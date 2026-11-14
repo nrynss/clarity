@@ -300,8 +300,9 @@ verified by diffing `lab/runs/v1/request.json` against
 1. the response schema's families array bounds: `minItems` 22 / `maxItems` 42
    in v1, `minItems` 1 / `maxItems` 2 in p1 — the schemas are byte-identical
    apart from those two values;
-2. the user turn: 106,322 bytes of `distill.md` in v1 (evidence, rules,
-   required ids) against 3,592 bytes of probe turn in p1;
+2. the user turn: 106,448 bytes in v1 (the `distill.md` template is 106,458
+   bytes with `{{version}}` substituted; 106,322 characters) against 3,592
+   bytes of probe turn in p1;
 3. the body size that follows from 2: 112,119 bytes against 8,537.
 
 `systemInstruction` is byte-identical, and `generationConfig` apart from the
