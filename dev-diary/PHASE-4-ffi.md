@@ -28,8 +28,10 @@ requires:   [T4.1, T3.1]
 fixture-ok: yes
 size:       S · light
 owns:       ffi/
-status:     claimed:claude-haiku-t4.2@opus-a
+status:     in-review
 ```
 Add T3.1's prompt assembly and verdict validation to the bindings.
 
 **Done when:** the smoke test covers a model answer finalizing through the bindings.
+
+**Notes (T4.2, in review).** The T3.1 verdict surface is exposed as pure conversion (package `app.clarity.ffi`): `assemble_prompt(defs?, assessment, text, path)` returns `Prompt` (text, lang, path, token estimates, truncation flag), or `ClarityPromptError.OverBudget`; `parse_model_verdict(raw, defs?, lang)` returns `ModelVerdict`, or `ModelAnswerError.Rejected` carrying a `Rejection` kind and no answer text; `finalize_model_verdict(assessment, raw?, defs?, lang)` returns `Finalized {verdict, answer?, rejection?}`, always through the invariant; `verdict_json_schema()` returns `model_verdict::JSON_SCHEMA`. Enums `InferencePath` (`ON_DEVICE`, `CLOUD`), `Lang`, `Rejection`. T4.1's functions are unchanged. The contract version stays 30, since it is uniffi's constant. **T5.3 calls:** `assemble_prompt` with `CLOUD` for any `PREFER_*` mode and `ON_DEVICE` only for `ONLY_ON_DEVICE`; `finalize_model_verdict` with `raw = null` on a failed or refused call and on `OverBudget`; `verdict_json_schema()` as the cloud structured-output schema. `budget::OUTPUT_TOKENS` (the `maxOutputTokens` to set) is not exposed yet; T5.3 needs it. Also fixed: the error fields `message` on `ClarityFfiError.Io` and `.Json` were renamed `detail`, because they clashed with `Throwable.message` and the committed Kotlin did not compile. `ffi/smoke/run-smoke.sh` now checks that the committed Kotlin matches a fresh generation and compiles it with the pinned kotlinc 2.4.21. The smoke test (Java) checks 16 checksums and the verdict contract: a REAL answer on en-045 finalizes to ASK, a fenced answer is `finalize(None)` with its kind, the cloud prompt is redacted, and the schema matches `docs/verdict.md`.
