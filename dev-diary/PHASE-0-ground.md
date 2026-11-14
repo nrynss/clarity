@@ -113,7 +113,7 @@ requires:   []
 fixture-ok: yes
 size:       M · frontier
 owns:       dev-diary/research/firebase.md
-status:     claimed:claude-opus-t0.4
+status:     in-review
 ```
 Reading and small experiments, no product code. Close product.md's open questions and the brief's risks:
 
@@ -126,6 +126,8 @@ Reading and small experiments, no product code. Close product.md's open question
 - The `uniffi` and NDK path for an arm64-v8a `.so` used from Kotlin.
 
 **Done when:** `research/firebase.md` answers each item with its source (doc URL and date read, or an experiment's result), and names any answer that changes product.md.
+
+**Notes (T0.4, `claude-opus-t0.4`).** Reading and two offline experiments; no Firebase or Google Cloud command, no project, no model call. Findings in `research/firebase.md`, each with its source URL and the version label the page shows (not a read date, per the diary's no-dates rule). Modes are `InferenceMode.PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`; every response carries `inferenceSource` (`ON_DEVICE` or `IN_CLOUD`); pins are BoM 35.2.0, `firebase-ai` 18.2.0, `firebase-ai-ondevice` 16.0.0-beta08 (outside the BoM), `firebase-ai-ksp-processor` 17.0.0, minSdk 26. **The on-device request is capped at 4,000 tokens in all**, so `PROMPT_TOKEN_BUDGET` should drop from 4,000 to about 2,000 for the projection, and 40 typical families (~2,670 estimated tokens) must be projected more tersely to fit. On-device structured output works only through a Kotlin `@Generable` class compiled by KSP, so the verdict schema is mirrored in Kotlin, not passed from Rust. Nano 4 is listed on Pixel 10/11, Galaxy S25/S26 and other flagships, but Firebase still calls it a preview category needing AICore Developer Preview enrolment: a phone must settle which model `STABLE` gives. App Check is now required for AI Logic; Play Integrity needs a Play Console link and a Play-recognised install by default, and no documented route presets a debug token in an installed app, so the judges' APK plan is open. Remote Config allows 1,000,000 value characters per project and the worst-case three-language pack is ~344,000, so one JSON parameter carries the pack and Firestore is only a contingency. The auto-created Gemini key is gone; AI Logic uses the Firebase API key and a service agent, so a personal Spark project with the Developer API provider needs no Vertex or billing; free-tier limits are shown only in AI Studio, and free-tier content is used to improve Google's products. uniffi 0.32.2 proc-macros in library mode built and generated Kotlin on the pinned toolchain; NDK r30 LTS, cargo-ndk 4.1.2, JNA `@aar`, and a 16 KB page-alignment check. The "Changes to the plan" section lists twelve edits to product.md and later tasks.
 
 ---
 
