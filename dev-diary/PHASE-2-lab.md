@@ -51,6 +51,7 @@ The prompt carries:
 - the evidence: a sample of `corpus/` (T1.7), per family, sized to the token budget T0.3 measured, with the genuine look-alikes marked as what a family must not match;
 - the family shape, field by field, from `docs/definitions.md` (T1.1), and every validation rule the core will apply (limits, scripts, hygiene, the projection budget), so the first answer can pass;
 - the required coverage (the families T1.5 lists) and freedom to add others;
+- the size rule from T1.1 and T0.4: the on-device budget leaves room for 40 families only with explanations of about 80 characters or fewer (`docs/definitions.md`, `prompt_budget`); ids are kebab-case;
 - the rules: no brand or institution names in phrases (describe the impersonated party generically), no real numbers, URLs only on `.example`; phrases are the words scammers actually use, in English; precision over recall (a REAL message called FAKE fails the gate);
 - the built-in risk signals (T1.2), so families add knowledge rather than repeat the lexicon.
 

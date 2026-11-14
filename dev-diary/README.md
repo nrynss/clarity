@@ -157,7 +157,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.4 Firebase and Nano 4 research | done |
 | T0.5 Firebase project | not-started (user) |
 | T0.6 Corpus generator probe (Featherless) | done |
-| T1.1 Definitions schema and validation ★ | claimed:claude-opus-t1.1 |
+| T1.1 Definitions schema and validation ★ | done |
 | T1.2 Signal lexicon and safety invariant ★ | done |
 | T1.2a Lexicon recall on the full English set | not-started |
 | T1.3 Allowlist and engine routing | done |
@@ -178,6 +178,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.1: definitions schema landed (orchestrator, agent)
+
+Hindi and Malayalam are optional under schema 1 (`required_langs(schema)`; P9 raises `SCHEMA` to 2 without changing types). Every validation rule has a code (32) and a bad-file example checked through `validate`, `compile` and `load`; a new rule does not compile without one. A narrow minimum-specificity rule: a family may hold at most `min_hits - 1` weak (common-word) patterns, and a text regex may not match any of 11 everyday sentences. The token estimate is recalibrated against Carbon's `countTokens` and the local Gemma 4 tokenizer (both 85 on T0.3's prompt) and now runs 1.09 to 1.33 times the real count; `PROMPT_TOKEN_BUDGET` is 2,000 after T0.4, so **40 families fit only with explanations of about 80 characters or fewer** (added to T2.2's prompt rules). `brands.rs` gains payment, remittance and crypto marks without flagging "wise", "visa" or "apple". `docs/definitions.md` documents every field and rule.
+
+Orchestrator validation: diff inside T1.1's paths; the invariant, engine and signals untouched; nine old test functions in `core/tests/definitions.rs` were folded into the rule table, and each old case was confirmed present there (including the `.example` acceptance case), so coverage grew, not shrank; rebased onto `main` cleanly and the gate passed with T1.2, T1.3 and T1.4 in place. Landed at `d0af47d`.
+
+Handoffs: T3.1 may instead project a shorter cue or drop the explanation from the projection; phrases match as substrings ("otp" in "hotpot"), documented; P9 needs Hindi and Malayalam common words and script variants of the new marks. T1.6 is now ready.
 
 ### Wave 1: T1.4, T1.2, T0.4, T2.1 landed; T1.5 waits on T1.2a; T1.1 and T1.7 paused (orchestrator)
 

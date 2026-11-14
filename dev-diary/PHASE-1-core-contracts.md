@@ -16,7 +16,7 @@ requires:   []
 fixture-ok: yes
 size:       M · frontier
 owns:       core/src/definitions.rs, core/src/brands.rs, core/src/verdict.rs, core/src/lib.rs, core/Cargo.toml, core/tests/definitions.rs, core/tests/fixtures/, docs/definitions.md
-status:     in-review
+status:     done
 ```
 The definitions file: one object per scam family (`id`, localized `name`, `impersonates`, `severity`, `asks_for`, `phrases`, `regex`, `sender_patterns`, `min_hits`, localized `explanation` and `action`), wrapped with `schema`, `version`, `generated_by`, `generated_at`. Validation before compile: structure, limits, every regex compiles and matches no empty text, hygiene (no brands, no 5+ digit literals, no real URLs or e-mail), and the prompt-projection budget. The same checks run in the lab and on the phone.
 
