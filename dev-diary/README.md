@@ -166,7 +166,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
-| T1.1b Tripwire gaps Carbon found | landed (in-review; review pending) |
+| T1.1b Tripwire gaps Carbon found | done |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
@@ -196,6 +196,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p1b: T1.1b closed (orchestrator `zcode`)
+
+The review re-verified all six marks' placement and evidence, the both-surfaces test (validate/compile/load in agreement, phrase and regex each), and — by temporary perturbation, both reverted — the echallan.apk DO-NOT-ADD decision: a whole-word `echallan` mark fails corpus hygiene, the testset brand check and the v1 gate at once, and even the narrow `echallan.apk` form fails the v1 gate, so no addable form keeps the landed artifacts green. The decision is sound and the residual gap stays owned by the T2.3/vN+1 lane. The review also discharged the docs handoff itself: `docs/definitions.md`'s brand rule now reads "crypto exchanges and token tickers" (dafa37e, docs-only, gate green). **T1.1b is `done`.**
 
 ### T1.1b landed: the tripwire carries Carbon's missing marks; echallan.apk not added (orchestrator `zcode`)
 

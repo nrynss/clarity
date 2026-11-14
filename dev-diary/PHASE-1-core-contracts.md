@@ -50,7 +50,7 @@ requires:   [T2.3, T2.3b]
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/brands.rs, core/tests/definitions.rs
-status:     in-review
+status:     done
 ```
 T2.3's third attempt used three social and app names in definitions. The tripwire caught "google" and "youtube" but not "twitter", which `brands.rs` does not list. Add the common social, messaging, video-call and remote-access app names the prompt forbids by category that are still missing, such as twitter, plus the names review-p2c found in v1: `irda`, `cisf`, `crpf`, `mudra`, `usdt`. Also decide on `echallan.apk` (review-p2d, in v1's `apk-install-trap`), a government service's name: add it as a mark or record why not, and if added, decide what happens to v1. Before adding each one, check it against ordinary English, the corpus and the test set. Add a test that each new mark is flagged in a phrase and in a regex alternation.
 
