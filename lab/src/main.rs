@@ -38,7 +38,7 @@ struct Request {
     /// An earlier definitions file to extend, and to compare recall against.
     #[arg(long)]
     previous: Option<PathBuf>,
-    /// Output token cap, thinking included (the non-streaming ceiling).
+    /// Output token cap, thinking included (the streaming ceiling).
     #[arg(long, default_value_t = DEFAULT_MAX_OUTPUT_TOKENS)]
     max_output_tokens: u32,
 }

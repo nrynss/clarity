@@ -221,7 +221,9 @@ fn request_shape_matches_the_recording_and_asks_for_the_agreed_settings() {
         body["generationConfig"]["responseMimeType"],
         "application/json"
     );
-    assert_eq!(body["generationConfig"]["maxOutputTokens"], 32768);
+    // T2.1a: the streaming ceiling, no longer the non-streaming 32,768.
+    assert_eq!(body["generationConfig"]["maxOutputTokens"], 65536);
+    assert!(body["generationConfig"].get("thinkingConfig").is_none());
     assert!(body["generationConfig"]["responseJsonSchema"]["properties"]["families"].is_object());
     assert!(body["generationConfig"].get("responseSchema").is_none());
     assert!(
@@ -231,12 +233,16 @@ fn request_shape_matches_the_recording_and_asks_for_the_agreed_settings() {
             .contains("version 1")
     );
 
-    // The endpoint is the recorded one, global, with the project substituted.
+    // T2.1a: the endpoint is the recorded one (global, project substituted)
+    // with the streaming method and `alt=sse`.
     assert_eq!(
         endpoint("{project}"),
-        recorded["request"]["url_template"].as_str().unwrap()
+        recorded["request"]["url_template"]
+            .as_str()
+            .unwrap()
+            .replace(":generateContent", ":streamGenerateContent?alt=sse")
     );
-    assert!(std::hint::black_box(clarity_lab::http::HTTP_TIMEOUT).as_secs() >= 15 * 60);
+    assert!(std::hint::black_box(clarity_lab::http::HTTP_TIMEOUT).as_secs() >= 60 * 60);
 }
 
 #[test]
@@ -830,4 +836,221 @@ fn help_lists_the_four_commands() {
     for c in ["prompt", "distill", "repair", "gate"] {
         assert!(text.contains(c), "--help lacks {c}");
     }
+}
+
+// --- T2.1a: the streamed call ----------------------------------------------------
+
+fn stream_fixture(name: &str) -> String {
+    std::fs::read_to_string(recordings().join("stream").join(name)).unwrap()
+}
+
+#[test]
+fn the_request_goes_to_the_streaming_url_with_the_65536_cap() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap();
+    let seen = http.seen.borrow();
+    let url = &seen[0].0;
+    assert_eq!(
+        url,
+        &format!(
+            "https://aiplatform.googleapis.com/v1/projects/{PROJECT}/locations/global/publishers/google/models/gemini-4-carbon:streamGenerateContent?alt=sse"
+        )
+    );
+    let body: Value = serde_json::from_slice(&seen[0].2).unwrap();
+    assert_eq!(body["generationConfig"]["maxOutputTokens"], 65536);
+    assert!(body["generationConfig"].get("thinkingConfig").is_none());
+    assert_eq!(DEFAULT_MAX_OUTPUT_TOKENS, 65_536);
+}
+
+#[test]
+fn a_replayed_stream_gives_the_same_families_and_gate_result_as_the_whole_answer() {
+    let whole_root = tempfile::tempdir().unwrap();
+    let whole = FakeHttp::with(vec![(200, fixture_text("ok_response.json"))]);
+    let a = distill::distill(&opts(whole_root.path()), &whole, &FixedToken::new()).unwrap();
+
+    let stream_root = tempfile::tempdir().unwrap();
+    let streamed = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    let b = distill::distill(&opts(stream_root.path()), &streamed, &FixedToken::new()).unwrap();
+
+    assert!(a.passed && b.passed, "{:?}", b.gate.failures);
+    assert_eq!(a.gate.failures, b.gate.failures);
+    assert_eq!(a.gate.warnings, b.gate.warnings);
+    assert_eq!(
+        std::fs::read(definitions_path(whole_root.path(), 1)).unwrap(),
+        std::fs::read(definitions_path(stream_root.path(), 1)).unwrap(),
+        "the same families, byte for byte"
+    );
+    assert_eq!(a.usage, b.usage);
+
+    // The raw stream is kept as it came, and the merge is saved beside it.
+    let dir = run_dir(stream_root.path(), 1);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("response.sse")).unwrap(),
+        stream_fixture("ok.sse")
+    );
+    let merged: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("response.json")).unwrap()).unwrap();
+    assert_eq!(merged["candidates"][0]["finishReason"], "STOP");
+    assert_eq!(merged["usageMetadata"]["thoughtsTokenCount"], 1500);
+    let parts = merged["candidates"][0]["content"]["parts"]
+        .as_array()
+        .unwrap();
+    assert_eq!(parts.len(), 6, "two thought parts and four text parts");
+    assert_eq!(parts[0]["thought"], true);
+    assert!(dir.join("usage.json").exists() && dir.join("gate.json").exists());
+}
+
+#[test]
+fn crlf_events_are_read_the_same() {
+    let root = tempfile::tempdir().unwrap();
+    let crlf = stream_fixture("ok.sse").replace('\n', "\r\n");
+    let http = FakeHttp::with(vec![(200, crlf)]);
+    let out = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap();
+    assert!(out.passed);
+}
+
+#[test]
+fn a_truncated_stream_and_a_max_tokens_stream_fail_with_the_stream_saved() {
+    for (name, reason) in [
+        ("truncated.sse", "missing"),
+        ("max_tokens.sse", "MAX_TOKENS"),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let http = FakeHttp::with(vec![(200, stream_fixture(name))]);
+        let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+        let msg = format!("{err:#}");
+        assert!(
+            msg.contains(reason) && msg.contains("not STOP"),
+            "{name}: {msg}"
+        );
+        let dir = run_dir(root.path(), 1);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("response.sse")).unwrap(),
+            stream_fixture(name)
+        );
+        assert!(!definitions_path(root.path(), 1).exists(), "{name}");
+        assert!(!dir.join("gate.json").exists(), "{name}");
+    }
+}
+
+#[test]
+fn a_malformed_event_an_error_event_and_an_empty_stream_fail_with_the_stream_saved() {
+    let good = stream_fixture("ok.sse");
+    let error_event = format!(
+        "{good}data: {}\n\n",
+        json!({"error": {"code": 500, "status": "INTERNAL", "message": "backend failed"}})
+    );
+    let cases = [
+        (
+            "malformed",
+            format!("{good}data: {{\"candidates\": [\n\n"),
+            "not valid JSON",
+        ),
+        ("error", error_event, "INTERNAL"),
+        ("empty", String::new(), "no chunks"),
+        ("only comments", ": keep-alive\n\n".to_string(), "no chunks"),
+    ];
+    for (name, body, expect) in cases {
+        let root = tempfile::tempdir().unwrap();
+        let http = FakeHttp::with(vec![(200, body.clone())]);
+        let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+        let msg = format!("{err:#}");
+        assert!(msg.contains(expect), "{name}: {msg}");
+        assert!(msg.contains("response.sse"), "{name}: {msg}");
+        let dir = run_dir(root.path(), 1);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("response.sse")).unwrap(),
+            body
+        );
+        assert!(!definitions_path(root.path(), 1).exists(), "{name}");
+    }
+}
+
+#[test]
+fn the_stream_is_scrubbed_before_it_is_saved() {
+    let leaky = stream_fixture("ok.sse").replacen(
+        "Plan the families",
+        &format!("{TOKEN} {PROJECT} plan the families"),
+        1,
+    );
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(200, leaky)]);
+    distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap();
+    let files = tree_text(root.path());
+    assert_no_secret(&files);
+    assert!(!files.contains(PROJECT));
+}
+
+#[test]
+fn a_saved_stream_blocks_a_second_distill_and_a_second_repair() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::default();
+    let dir = run_dir(root.path(), 1);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("response.sse"), "data: {}\n\n").unwrap();
+    let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+    assert!(format!("{err}").contains("one distill call per version"));
+    assert_eq!(http.requests(), 0);
+
+    // Repair: a saved repair.response.sse (without the .json) blocks it too.
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, stream_fixture("ok.sse")),
+    ]);
+    let tokens = FixedToken::new();
+    assert!(
+        !distill::distill(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+    let dir = run_dir(root.path(), 1);
+    std::fs::write(dir.join("repair.response.sse"), "data: {}\n\n").unwrap();
+    let err = distill::repair(&opts(root.path()), &http, &tokens).unwrap_err();
+    assert!(format!("{err}").contains("at most one repair call"));
+    assert_eq!(http.requests(), 1);
+}
+
+#[test]
+fn repair_streams_too_and_saves_its_own_stream() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, stream_fixture("ok.sse")),
+    ]);
+    let tokens = FixedToken::new();
+    assert!(
+        !distill::distill(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+    let second = distill::repair(&opts(root.path()), &http, &tokens).unwrap();
+    assert!(second.passed);
+    let dir = run_dir(root.path(), 1);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("repair.response.sse")).unwrap(),
+        stream_fixture("ok.sse")
+    );
+    assert!(dir.join("repair.response.json").exists());
+    let seen = http.seen.borrow();
+    assert!(seen[1].0.ends_with(":streamGenerateContent?alt=sse"));
+    let body: Value = serde_json::from_slice(&seen[1].2).unwrap();
+    assert_eq!(body["generationConfig"]["maxOutputTokens"], 65536);
+}
+
+#[test]
+fn an_error_array_from_the_server_is_an_error_without_a_saved_stream() {
+    let body = json!([{"error": {"code": 403, "status": "PERMISSION_DENIED",
+        "message": format!("no access for {PROJECT}")}}])
+    .to_string();
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(403, body)]);
+    let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(
+        msg.contains("PERMISSION_DENIED") && !msg.contains(PROJECT),
+        "{msg}"
+    );
+    assert!(!run_dir(root.path(), 1).join("response.sse").exists());
 }

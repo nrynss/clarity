@@ -7,10 +7,13 @@
 //! ```text
 //! lab/runs/vN/request.json        the exact body that was sent
 //! lab/runs/vN/request.sha256      its hash, for the user's approval record
-//! lab/runs/vN/response.json       the raw response (project id replaced)
+//! lab/runs/vN/response.sse        the raw event stream (project id replaced),
+//!                                 saved before anything is parsed
+//! lab/runs/vN/response.json       the stream merged into one generateContent
+//!                                 response
 //! lab/runs/vN/usage.json          usageMetadata, estimate and the actual cost
 //! lab/runs/vN/gate.json           the gate report
-//! lab/runs/vN/repair.*.json       the same four files for the one repair call
+//! lab/runs/vN/repair.*            the same files for the one repair call
 //! definitions/vN.json             written only when the gate passes
 //! ```
 
@@ -31,6 +34,7 @@ use crate::request::{
     render_repair_body, sha256_hex,
 };
 use crate::secret::scrub;
+use crate::stream::merge_stream;
 
 /// What goes into the request body.
 #[derive(Debug, Clone)]
@@ -147,7 +151,7 @@ pub fn gate_file(
     gate_text(&text, previous, testset, allowlist)
 }
 
-/// One `generateContent` call. Returns the raw response text with the project
+/// One `streamGenerateContent` call. Returns the raw response text with the project
 /// id replaced; the caller saves it before parsing anything.
 fn call_carbon(
     http: &dyn Http,
@@ -173,7 +177,11 @@ fn call_carbon(
         .map_err(|e| anyhow::anyhow!("{}", scrub(&e.to_string(), &secrets)))?;
     let text = String::from_utf8_lossy(&resp.body).into_owned();
     if resp.status != 200 {
-        let parsed: Option<Value> = serde_json::from_str(&text).ok();
+        // An error can also arrive as an array of chunks.
+        let parsed: Option<Value> = match serde_json::from_str::<Value>(&text).ok() {
+            Some(Value::Array(a)) => a.into_iter().find(|v| v.get("error").is_some()),
+            other => other,
+        };
         let status = parsed
             .as_ref()
             .and_then(|j| j.pointer("/error/status"))
@@ -200,7 +208,7 @@ fn preflight(opts: &RunOptions) -> Result<(PathBuf, PathBuf)> {
     if defs.exists() {
         bail!("{} already exists; not overwriting", defs.display());
     }
-    if dir.join("response.json").exists() {
+    if dir.join("response.sse").exists() || dir.join("response.json").exists() {
         bail!(
             "{} already holds a response: one distill call per version",
             dir.display()
@@ -266,10 +274,11 @@ fn run_call(
     )?;
 
     let raw = call_carbon(http, tokens, &opts.project, body)?;
-    write(dir, &format!("{prefix}response.json"), raw.as_bytes())?;
-    let response: Value = serde_json::from_str(&raw).map_err(|_| {
-        anyhow::anyhow!("the response is not JSON (saved as {prefix}response.json)")
-    })?;
+    // The raw stream first: whatever happens next, the billed answer is kept.
+    write(dir, &format!("{prefix}response.sse"), raw.as_bytes())?;
+    let response = merge_stream(&raw)
+        .map_err(|e| anyhow::anyhow!("{e} (the stream is saved as {prefix}response.sse)"))?;
+    write_json(dir, &format!("{prefix}response.json"), &response)?;
     let usage = Usage::from_metadata(response.get("usageMetadata").unwrap_or(&Value::Null));
     write_json(
         dir,
@@ -344,7 +353,7 @@ fn preflight_repair(opts: &RunOptions) -> Result<(PathBuf, PathBuf)> {
     if defs.exists() {
         bail!("{} already exists; nothing to repair", defs.display());
     }
-    if dir.join("repair.response.json").exists() {
+    if dir.join("repair.response.sse").exists() || dir.join("repair.response.json").exists() {
         bail!(
             "{} already holds a repair response: at most one repair call",
             dir.display()

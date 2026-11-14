@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
-/// Carbon answered one 32K-token structured response after about 13.6 minutes
-/// in T0.3's probe (research/carbon.md): the timeout is at least 15 minutes.
-pub const HTTP_TIMEOUT: Duration = Duration::from_secs(20 * 60);
+/// Carbon answered one small structured response after about 13.6 minutes in
+/// T0.3's probe (research/carbon.md); a full 65,536-token stream takes longer.
+/// The total timeout, body read included, is at least 60 minutes.
+pub const HTTP_TIMEOUT: Duration = Duration::from_secs(90 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct HttpRequest {

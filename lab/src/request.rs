@@ -24,8 +24,10 @@ pub const MODEL: &str = "gemini-4-carbon";
 /// Carbon answers at `global` only (research/carbon.md, question 1).
 pub const LOCATION: &str = "global";
 pub const HOST: &str = "aiplatform.googleapis.com";
-/// The non-streaming ceiling for one segment (research/carbon.md, question 4).
-pub const DEFAULT_MAX_OUTPUT_TOKENS: u32 = 32_768;
+/// The streaming ceiling for one segment (research/carbon.md, question 4; a
+/// non-streaming one stops at 32,768). Thinking counts against it, and the
+/// cost guard's worst case assumes all of it is used.
+pub const DEFAULT_MAX_OUTPUT_TOKENS: u32 = 65_536;
 
 pub const PROMPT_FILE: &str = "distill.md";
 pub const SCHEMA_FILE: &str = "families.schema.json";
@@ -33,7 +35,7 @@ pub const SYSTEM_FILE: &str = "system.md";
 
 pub fn endpoint(project: &str) -> String {
     format!(
-        "https://{HOST}/v1/projects/{project}/locations/{LOCATION}/publishers/google/models/{MODEL}:generateContent"
+        "https://{HOST}/v1/projects/{project}/locations/{LOCATION}/publishers/google/models/{MODEL}:streamGenerateContent?alt=sse"
     )
 }
 

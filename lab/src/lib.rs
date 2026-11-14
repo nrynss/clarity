@@ -11,3 +11,4 @@ pub mod distill;
 pub mod http;
 pub mod request;
 pub mod secret;
+pub mod stream;
