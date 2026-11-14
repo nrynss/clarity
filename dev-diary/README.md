@@ -172,9 +172,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | done |
-| T2.1c p9 through the renderer; stream errors; rerun binding | landed (in-review; next review pass) |
+| T2.1c p9 through the renderer; stream errors; rerun binding | done |
 | T2.2 Distillation prompt and schema | done |
-| T2.2a Remove the families bounds from the schema | landed (in-review; next review pass) |
+| T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
 | T2.3 Live v1 run ★ | blocked (new body 5c189cdc… rendered; awaiting the user's approval) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
@@ -186,6 +186,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p2b: T2.1c, T2.2a and the T2.3a addendum closed (orchestrator `zcode`)
+
+The review pass re-verified all three with its own evidence (all nine probe hashes against the files, the p1-vs-p9 two-line diff re-proven, the new body independently rendered to `5c189cdc…`/112,067 bytes, worst case recomputed to $1.5349, every test hunk read) and landed two fixes: the mid-stream-error test strengthened from 18-character filler runs to full 400-character runs (a re-introduced 300-char cut would previously have passed it), and three diary corrections. Landed at 2edb289, 195af59; gate green throughout. T2.1c, T2.2a and the T2.3a addendum are `done`. **T2.3 now waits on exactly one thing: the user's approval of the new body hash `5c189cdcd11815f11e7ebace7b3f72985890699ce9fec15f27d89f3d20257f61` (112,067 bytes; guard worst case $1.5349; brief to carry `--max-usd 1.54`, inside the previously approved $2 intent).**
 
 ### p9 answered: the families bounds are the 400's cause; T2.2a renders the fixed body (orchestrator `zcode`)
 

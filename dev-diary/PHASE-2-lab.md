@@ -104,7 +104,7 @@ requires:   [T2.1b]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/probes/
-status:     in-review
+status:     done
 ```
 Opened by review-p2 (findings 3 and 4, both LOW, both behaviour changes) plus the p9 diagnostic the user approved during T2.3a's close.
 
@@ -159,7 +159,7 @@ requires:   [T2.2]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/prompts/, lab/tests/prompts.rs, lab/tests/lab.rs (the p9-schema test only)
-status:     in-review
+status:     done
 ```
 T2.3a's ladder named the cause of the v1 400: p1 (families bounds `minItems: 1, maxItems: 2`) was **accepted** and p9 (byte-identical to the v1 request's schema and generationConfig, bounds `minItems: 22, maxItems: 42`) was **rejected** with the same `INVALID_ARGUMENT` — the bounds values are the only variable. The user approved this path when approving p9: the bounds go, the prompt's "at least 22 families" demand stays, and the core's gate enforces the count offline.
 
