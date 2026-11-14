@@ -1,5 +1,6 @@
-//! Renders (and re-renders) the eight v1-400 probe bodies and their README
-//! from T2.2's prompt files and the probe turn. Run from the repository root:
+//! Renders (and re-renders) the v1-400 probe bodies (p1–p8 from T2.1b, p9
+//! from T2.1c) and their README from T2.2's prompt files and the probe turn.
+//! Run from the repository root:
 //!
 //! ```text
 //! cargo run -q -p clarity-lab --bin render-probes
@@ -49,15 +50,20 @@ fn main() -> Result<()> {
     }
 
     let mut readme = String::from(
-        "# v1-400 probes (T2.1b)\n\n\
-Eight small request bodies for finding what Carbon rejected in T2.3's live\ncall (`HTTP 400 INVALID_ARGUMENT`, before generation). Rendered offline by\n\
+        "# v1-400 probes (T2.1b, T2.1c)\n\n\
+Nine small request bodies for finding what Carbon rejected in T2.3's live\ncall (`HTTP 400 INVALID_ARGUMENT`, before generation). Rendered offline by\n\
 `cargo run -q -p clarity-lab --bin render-probes` from `lab/prompts/system.md`,\n\
 `lab/prompts/families.schema.json` and `probe.md` in this directory;\n\
 `lab/tests/lab.rs` checks that the files on disk match the renderer.\n\n\
 Every probe asks for exactly two families (`courier-fee`, `kyc-block`) from\n\
 the six corpus lines in `probe.md`, and every probe schema bounds the families\n\
 array at `minItems` 1, `maxItems` 2 instead of 22-42; nothing else in the\n\
-schema changes but the one difference named below. An accepted probe is\n\
+schema changes but the one difference named below. The one exception is\n\
+`p9`, approved by the user at T2.3a's close after p1's acceptance had\n\
+excluded the keyword set and the 65,536 cap: it is p1 with v1's bounds\n\
+`minItems` 22, `maxItems` 42 — the only place v1 and p1 differ outside the\n\
+user turn — so its answer names the bounds values or the v1 user turn and\n\
+112 KB body as the cause. An accepted probe is\n\
 rejected-before-generation or costs cents; the guard's worst case below still\n\
 counts the full output cap at list price.\n\n\
 Nothing is sent from here. T2.3a sends them one by one, in the order below,\nwith `clarity-lab send --body <file> --out runs/<probe>/ --max-usd 1.40`,\n\

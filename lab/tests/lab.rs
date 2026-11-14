@@ -1639,7 +1639,7 @@ fn schema_keys(v: &Value, acc: &mut Vec<String>) {
 #[test]
 fn the_probe_bodies_on_disk_match_what_the_renderer_gives() {
     let rendered = probe_bodies();
-    assert_eq!(rendered.len(), 8);
+    assert_eq!(rendered.len(), 9);
     for (name, body) in &rendered {
         let on_disk = std::fs::read(probe_dir().join(name))
             .unwrap_or_else(|e| panic!("cannot read {name}: {e}"));
@@ -1661,25 +1661,50 @@ fn the_probe_bodies_on_disk_match_what_the_renderer_gives() {
 }
 
 #[test]
-fn every_probe_schema_bounds_families_at_one_and_two() {
-    for (name, body) in probe_bodies() {
-        let v: Value = serde_json::from_slice(&body).unwrap();
+fn every_probe_schema_carries_its_specified_families_bounds() {
+    for spec in &probes::PROBES {
+        let name = format!("{}.json", spec.name);
+        let v = probe_json(&name);
         let fam = v
             .pointer("/generationConfig/responseJsonSchema/properties/families")
             .unwrap();
         // p3 and p6 remove the minItems/maxItems group — the families bounds
         // with it: that removal is their one difference. Every other probe
-        // carries the probe bounds 1..=2 instead of the production 22..=42.
-        if name.starts_with("p3.") || name.starts_with("p6.") {
+        // carries its bounds: 1..=2 for the cheap probes, and v1's 22..=42
+        // for p9 (T2.1c).
+        if spec.remove.contains(&"minItems") {
             assert!(
                 fam.get("minItems").is_none() && fam.get("maxItems").is_none(),
                 "{name}: the bounds should be removed with the group"
             );
         } else {
-            assert_eq!(fam["minItems"], 1, "{name}");
-            assert_eq!(fam["maxItems"], 2, "{name}");
+            assert_eq!(fam["minItems"], json!(spec.bounds.0), "{name}");
+            assert_eq!(fam["maxItems"], json!(spec.bounds.1), "{name}");
         }
     }
+}
+
+#[test]
+fn p9s_schema_is_v1s_schema_and_its_bounds_are_v1s_bounds() {
+    // The point of p9 (T2.1c): p1's acceptance excluded the keyword set and
+    // the 65,536 cap, and the v1 and p1 bodies differ, outside the user turn,
+    // in exactly the families bounds values — so p9 carries v1's schema as is.
+    let v1_schema: Value = serde_json::from_str(
+        &std::fs::read_to_string(real_prompts().join("families.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let p9 = probe_json("p9.json");
+    let p9_schema = p9["generationConfig"]["responseJsonSchema"].clone();
+    assert_eq!(p9_schema, v1_schema, "p9's schema is not the v1 schema");
+    let v1_fam = v1_schema.pointer("/properties/families").unwrap();
+    assert_eq!(
+        p9_schema["properties"]["families"]["minItems"],
+        v1_fam["minItems"]
+    );
+    assert_eq!(
+        p9_schema["properties"]["families"]["maxItems"],
+        v1_fam["maxItems"]
+    );
 }
 
 #[test]
@@ -1716,6 +1741,29 @@ fn the_probe_bodies_differ_from_p1_exactly_as_listed() {
         v["generationConfig"]["responseJsonSchema"] = p1_schema.clone();
         assert_eq!(v, p1, "{name} differs from p1 beyond its schema");
     }
+
+    // p9 (T2.1c) differs from p1 exactly in the families bounds values:
+    // setting them back to p1's makes it p1, so nothing else — outside the
+    // user turn, which every probe replaces — separates p9 from p1.
+    let mut p9 = probe_json("p9.json");
+    assert_eq!(p9["generationConfig"]["maxOutputTokens"], 65536);
+    assert_eq!(
+        p9.pointer("/generationConfig/responseJsonSchema/properties/families/minItems"),
+        Some(&json!(22))
+    );
+    assert_eq!(
+        p9.pointer("/generationConfig/responseJsonSchema/properties/families/maxItems"),
+        Some(&json!(42))
+    );
+    let fam = p9
+        .pointer_mut("/generationConfig/responseJsonSchema/properties/families")
+        .unwrap();
+    fam["minItems"] = json!(1);
+    fam["maxItems"] = json!(2);
+    assert_eq!(
+        p9, p1,
+        "p9 differs from p1 beyond the families bounds values"
+    );
 }
 
 #[test]

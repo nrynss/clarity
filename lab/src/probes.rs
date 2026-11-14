@@ -1,5 +1,5 @@
-//! The eight v1-400 probe bodies (T2.1b), rendered offline from T2.2's
-//! `system.md` and `families.schema.json` plus the probe user turn
+//! The v1-400 probe bodies (T2.1b: p1–p8, T2.1c: p9), rendered offline from
+//! T2.2's `system.md` and `families.schema.json` plus the probe user turn
 //! (`lab/probes/v1-400/probe.md`).
 //!
 //! T2.3's approved v1 body was rejected with `HTTP 400 INVALID_ARGUMENT`
@@ -14,7 +14,11 @@
 //!
 //! Every probe schema bounds the families array at `minItems` 1, `maxItems` 2
 //! instead of 22–42; nothing else in the schema changes but the named keyword
-//! groups. The bodies are written to `lab/probes/v1-400/` (committed, with a
+//! groups. The one exception is `p9`, the probe the user approved at T2.3a's
+//! close: it carries v1's bounds `minItems` 22, `maxItems` 42 and is otherwise
+//! exactly p1 — p1's acceptance excluded the keyword set and the cap, and the
+//! v1 and p1 bodies differ, outside the user turn, in exactly these bounds
+//! values. The bodies are written to `lab/probes/v1-400/` (committed, with a
 //! README of hashes and worst cases) by the `render-probes` binary, and a test
 //! checks the files on disk match what this module renders.
 
@@ -29,33 +33,42 @@ use crate::request::{PromptFiles, load_prompt_files, render_body, sha256_hex};
 /// The probe user turn, relative to the probe directory.
 pub const PROBE_TURN_FILE: &str = "probe.md";
 
-/// One probe: its file name, output cap and the schema keyword groups it
-/// removes relative to p1 (an empty `remove` keeps the full keyword set).
+/// One probe: its file name, output cap, the families array bounds it carries,
+/// and the schema keyword groups it removes relative to p1 (an empty `remove`
+/// keeps the full keyword set).
 pub struct ProbeSpec {
     pub name: &'static str,
     pub cap: u32,
+    /// `(minItems, maxItems)` for the families array. A probe asks for exactly
+    /// two families and must stay cheap, so p1–p8 bound it at 1 to 2; `p9`
+    /// carries v1's 22 to 42 — its one difference from p1.
+    pub bounds: (u64, u64),
     pub remove: &'static [&'static str],
     /// The one difference from p1, as the README states it.
     pub difference: &'static str,
 }
 
-/// The ladder, in T2.3a's sending order.
-pub const PROBES: [ProbeSpec; 8] = [
+/// The ladder, in T2.3a's sending order (p9 last: the user approved it at
+/// T2.3a's close, after the ladder had stopped at p1's acceptance).
+pub const PROBES: [ProbeSpec; 9] = [
     ProbeSpec {
         name: "p1",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &[],
         difference: "none — the baseline: the full keyword set, streamed, cap 65,536",
     },
     ProbeSpec {
         name: "p2",
         cap: 32_768,
+        bounds: (1, 2),
         remove: &[],
         difference: "as p1 with cap 32,768 (the non-streaming ceiling)",
     },
     ProbeSpec {
         name: "p3",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &[
             "pattern",
             "minLength",
@@ -71,45 +84,57 @@ pub const PROBES: [ProbeSpec; 8] = [
     ProbeSpec {
         name: "p4",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &["pattern"],
         difference: "as p1 with pattern removed",
     },
     ProbeSpec {
         name: "p5",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &["minLength", "maxLength"],
         difference: "as p1 with minLength/maxLength removed",
     },
     ProbeSpec {
         name: "p6",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &["minItems", "maxItems"],
         difference: "as p1 with minItems/maxItems removed",
     },
     ProbeSpec {
         name: "p7",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &["minimum", "maximum"],
         difference: "as p1 with minimum/maximum removed",
     },
     ProbeSpec {
         name: "p8",
         cap: 65_536,
+        bounds: (1, 2),
         remove: &["additionalProperties"],
         difference: "as p1 with additionalProperties removed",
     },
+    ProbeSpec {
+        name: "p9",
+        cap: 65_536,
+        bounds: (22, 42),
+        remove: &[],
+        difference: "as p1 with the families array bounds minItems 22, maxItems 42 (v1's values) — the only difference from p1",
+    },
 ];
 
-/// The probe schema: `families.schema.json` with the families array bounded
-/// at 1 to 2 (a probe asks for exactly two families and must stay cheap),
-/// then this probe's keyword groups removed everywhere.
-pub fn probe_schema(schema: &Value, remove: &[&str]) -> Result<Value> {
+/// The probe schema: `families.schema.json` with the families array bounded at
+/// `bounds` (1 to 2 for the cheap probes, v1's 22 to 42 for p9), then this
+/// probe's keyword groups removed everywhere.
+pub fn probe_schema(schema: &Value, bounds: (u64, u64), remove: &[&str]) -> Result<Value> {
     let mut v = schema.clone();
     let families = v
         .pointer_mut("/properties/families")
         .context("the schema has no properties.families array")?;
-    families["minItems"] = json!(1);
-    families["maxItems"] = json!(2);
+    families["minItems"] = json!(bounds.0);
+    families["maxItems"] = json!(bounds.1);
     Ok(remove_keywords(v, remove))
 }
 
@@ -132,14 +157,14 @@ fn remove_keywords(value: Value, remove: &[&str]) -> Value {
     }
 }
 
-/// The eight rendered bodies, in ladder order: `(file name, bytes)`.
+/// The rendered bodies, in ladder order: `(file name, bytes)`.
 pub fn render(prompts_dir: &Path, probe_dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
     let files = load_prompt_files(prompts_dir)?;
     let turn = std::fs::read_to_string(probe_dir.join(PROBE_TURN_FILE))
         .with_context(|| format!("cannot read {} in {}", PROBE_TURN_FILE, probe_dir.display()))?;
     let mut out = Vec::with_capacity(PROBES.len());
     for spec in &PROBES {
-        let schema = probe_schema(&files.schema, spec.remove)?;
+        let schema = probe_schema(&files.schema, spec.bounds, spec.remove)?;
         let probe_files = PromptFiles {
             system: files.system.clone(),
             user_template: turn.clone(),
