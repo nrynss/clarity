@@ -996,6 +996,70 @@ fn a_malformed_event_an_error_event_and_an_empty_stream_fail_with_the_stream_sav
 }
 
 #[test]
+fn a_mid_stream_error_chunk_prints_its_full_message_and_violations() {
+    // T2.1c: like the non-200 path, the error chunk's message is not cut to
+    // 300 characters and its `details[].fieldViolations` are printed — the
+    // scrubbed stream is on disk either way, this is about the message.
+    let good = stream_fixture("ok.sse");
+    let error_event = format!(
+        "{good}data: {}\n\n",
+        json!({
+            "error": {
+                "code": 400,
+                "message": format!("Request contains an invalid argument. {}", "x".repeat(400)),
+                "status": "INVALID_ARGUMENT",
+                "details": [
+                    {
+                        "@type": "type.googleapis.com/google.rpc.BadRequest",
+                        "fieldViolations": [
+                            {
+                                "field": "generationConfig.responseJsonSchema.properties.families",
+                                "description": format!("unsupported keyword {}", "y".repeat(400)),
+                            },
+                            {"field": "generationConfig.maxOutputTokens", "description": "must be at most 65536"},
+                        ],
+                    },
+                ],
+            }
+        })
+    );
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(200, error_event.clone())]);
+    let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(msg.contains("INVALID_ARGUMENT"), "{msg}");
+    assert!(
+        msg.contains("xxxxxxxxxxxxxxxxxx"),
+        "the message was cut: {msg}"
+    );
+    assert!(
+        msg.contains("yyyyyyyyyyyyyyyyyy"),
+        "a description was cut: {msg}"
+    );
+    for expect in [
+        "generationConfig.responseJsonSchema.properties.families",
+        "generationConfig.maxOutputTokens",
+        "unsupported keyword",
+        "must be at most 65536",
+    ] {
+        assert!(
+            msg.contains(expect),
+            "missing violation detail {expect}: {msg}"
+        );
+    }
+    assert_no_secret(&msg);
+
+    // The whole scrubbed stream is still saved before anything is merged.
+    let dir = run_dir(root.path(), 1);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("response.sse")).unwrap(),
+        error_event
+    );
+    assert!(!dir.join("response.json").exists());
+    assert!(!definitions_path(root.path(), 1).exists());
+}
+
+#[test]
 fn the_stream_is_scrubbed_before_it_is_saved() {
     let leaky = stream_fixture("ok.sse").replacen(
         "Plan the families",

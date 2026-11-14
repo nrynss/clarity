@@ -51,6 +51,32 @@ pub fn parse_chunks(text: &str) -> Result<Vec<Value>> {
     Ok(chunks)
 }
 
+/// Every `details[].fieldViolations` pair (field, description) of an error
+/// body, in order. Google's `INVALID_ARGUMENT` names the rejected field here.
+/// Shared with the non-200 path in [`crate::distill`], so a mid-stream error
+/// chunk prints exactly what a rejected call prints.
+pub fn field_violations(error: Option<&Value>) -> Vec<(&str, &str)> {
+    let mut out = Vec::new();
+    let Some(details) = error
+        .and_then(|j| j.pointer("/error/details"))
+        .and_then(Value::as_array)
+    else {
+        return out;
+    };
+    for detail in details {
+        let Some(violations) = detail.get("fieldViolations").and_then(Value::as_array) else {
+            continue;
+        };
+        for v in violations {
+            out.push((
+                v.get("field").and_then(Value::as_str).unwrap_or(""),
+                v.get("description").and_then(Value::as_str).unwrap_or(""),
+            ));
+        }
+    }
+    out
+}
+
 /// Merge chunks into one `generateContent` response: all parts of candidate 0
 /// in order, `finishReason` and `usageMetadata` from the last chunk that has
 /// them, `promptFeedback`, `modelVersion` and `responseId` if any chunk has
@@ -70,14 +96,18 @@ pub fn merge_chunks(chunks: &[Value]) -> Result<Value> {
                 .get("status")
                 .and_then(Value::as_str)
                 .unwrap_or("no status");
-            let message: String = err
+            // In full, like the non-200 path: the whole scrubbed stream is
+            // already on disk, but the printed error should name the field on
+            // its own (T2.1c).
+            let message = err
                 .get("message")
                 .and_then(Value::as_str)
-                .unwrap_or_default()
-                .chars()
-                .take(300)
-                .collect();
-            bail!("stream chunk {} is an error ({status}): {message}", i + 1);
+                .unwrap_or_default();
+            let mut msg = format!("stream chunk {} is an error ({status}): {message}", i + 1);
+            for (field, description) in field_violations(Some(chunk)) {
+                msg.push_str(&format!("\n  {field}: {description}"));
+            }
+            bail!("{msg}");
         }
         for key in [
             "usageMetadata",
