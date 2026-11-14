@@ -62,7 +62,7 @@ requires:   [T2.1a]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/probes/
-status:     claimed:glm@zcode
+status:     in-review
 ```
 T2.3's approved call was rejected with `HTTP 400 INVALID_ARGUMENT` before generation, and the lab kept nothing that names the bad field. **User decision:** fix the logging, then probe (T2.3a), then approve one final body. No live call in this task.
 
@@ -79,8 +79,24 @@ T2.3's approved call was rejected with `HTTP 400 INVALID_ARGUMENT` before genera
 
 **Done when:** offline tests show that a 400 with `fieldViolations` saves a scrubbed `error.json` and prints the violations; that a second `distill` is refused with any earlier attempt on disk; that `--rerun-approved` with a wrong hash sends nothing, and with the right hash archives the earlier attempt and sends; that `send` saves its files and refuses a used directory; and that the probe bodies match their renderer and differ from p1 only as listed. The gate passes; no live call.
 
----
+**Notes.** A non-200 answer is saved scrubbed as `error.json` (`repair.error.json` for repair) under the run directory **before** the error returns, and the error prints `error.status`, the message and every `details[].fieldViolations` (field and description) in full — the 300-character cut is gone. The scrub list now also carries the long-lived credential values (new `TokenSource::scrub_values`) and redacts the `projects/<digits>` form a Google error echoes the project number in; token, credential values and project id are replaced as before. **The rerun lock:** `distill --version N` and `repair` refuse whenever the run directory holds any earlier attempt (`request.json`, `error.json`, `response.sse` or `response.json` — a rejected call counts, closing T2.3's finding 3), unless `--rerun-approved <sha256>` equals the newly rendered body's hash. A wrong hash sends and archives nothing; the right hash first moves the earlier attempt into `lab/runs/vN/attempt-<k>/` — a distill rerun archives the round's repair files with it, a repair rerun only the repair files — and then sends. **`send`:** `clarity-lab send --body <file> --out <dir> --max-usd X` streams one prepared body to the same endpoint with the same guard (run before any token is fetched), token handling and scrubbing, saves `request.json`, `request.sha256` and either `error.json` or (`response.sse`, `response.json`, `usage.json`) under `<dir>`, runs no gate, and refuses a directory that already holds a `request.json`/`request.sha256`. 14 new offline tests, 56 in `lab/tests/lab.rs`; the whole suite runs against fakes, no live call.
 
+**The probes** (`lab/probes/v1-400/`, rendered by `probes.rs` and the `render-probes` binary from `lab/prompts/system.md`, `lab/prompts/families.schema.json` and the probe turn `probe.md` — exactly two families, `courier-fee` and `kyc-block`, from three corpus lines of each, under the T2.2 rules in brief; every probe schema bounds `families` at `minItems` 1, `maxItems` 2 instead of 22–42):
+
+| file | sha256 | bytes | guard worst case | difference from p1 |
+|---|---|---|---|---|
+| `p1.json` | `1dcc2f6833e980684efc711b218e9fae579f405f3d9486b8d01be4007f6658de` | 8537 | $1.3278 | none: the full keyword set, streamed, cap 65,536 |
+| `p2.json` | `558d0ac027797c10e5d924e2455e89bb9d7200a4a86caef34aa3f7e7d55b83ab` | 8537 | $0.6724 | cap 32,768 |
+| `p3.json` | `b2d686d97d27f53a9d5c1db4a0868b29ee68d2623c851e6516843f09ca5234ed` | 7435 | $1.3256 | `pattern`, `minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum`, `additionalProperties` all removed |
+| `p4.json` | `4577fc1bf4cc1a6df934c3bdeb11bd7138572df38fde277957fbbb6b67bc22c5` | 8482 | $1.3277 | `pattern` removed |
+| `p5.json` | `d35b489abebe883d201527e5c4245b731685a3ce829952bbdea85b2d8f88ea25` | 7977 | $1.3267 | `minLength`/`maxLength` removed |
+| `p6.json` | `1860ccbe90e76baf7c318da2040090cb56fb13c0e403c4c5a8c37ee43849afa5` | 8331 | $1.3274 | `minItems`/`maxItems` removed |
+| `p7.json` | `6ee3a035722e403eab3fbaf8c15674dba6f6bfca2346379114fedc6047384f71` | 8477 | $1.3277 | `minimum`/`maximum` removed |
+| `p8.json` | `4cd53c7f17b4a82ba9857fc0eef925ff5a3145886eff189641a5ff820300093a` | 8316 | $1.3274 | `additionalProperties` removed |
+
+A test checks the files on disk match the renderer byte for byte, that p2–p8 differ from p1 exactly as listed, and that the README rows carry these hashes. Nothing is sent from here: each probe needs the user's approval by file and hash, and T2.3a sends them with `clarity-lab send` into `lab/probes/v1-400/runs/<probe>/`. Surprises worth knowing: removal runs at every schema depth, so p3 and p6 also lose the `families` bounds of their own group — those two probes carry no families bound at all, and the prompt's "exactly two families" is what keeps their answer small. The probe bodies are 7.4–8.5 KB against the 112 KB v1 body, so the guard's worst case (~$1.33) is almost entirely the 65,536 output cap; the input is about 4,300 tokens at the guard's 2-bytes-per-token floor. All eight share byte-identical `contents` and `systemInstruction`, and each named keyword is absent from exactly the probes that should lack it.
+
+---
 ### T2.3a: Find what Carbon rejected (probe ladder) ★
 ```yaml
 requires:   [T2.1b]
