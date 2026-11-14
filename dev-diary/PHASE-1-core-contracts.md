@@ -268,7 +268,7 @@ requires:   [T1.1]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/gate.rs, core/src/testset.rs, core/tests/testset.rs
-status:     in-review
+status:     done
 ```
 The lab gate, run before any definitions version ships: valid (T1.1), zero REAL-set false FAKEs, FAKE recall no worse than the previous version. Plus the test-set loader and its hygiene checks (no brands, reserved URLs, undiallable numbers, no REAL label with a risk signal).
 

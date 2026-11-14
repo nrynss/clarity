@@ -164,7 +164,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.3b Routing decisions implemented | done |
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | in-review (waits on T1.2a) |
-| T1.6 Gate and evaluation | not-started (draft) |
+| T1.6 Gate and evaluation | done |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
@@ -180,6 +180,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T1.6: gate and evaluation (landed)
+`Report` gains `by_language: BTreeMap<String, Box<Report>>` (one entry per `Lang::ALL` code), `held_out: Option<Box<Report>>` (cases whose id starts with `<lang>-h-`), and ASK counters `ask_total`, `ask_called_fake`, `ask_called_ask`, `ask_called_real`. `evaluate` keeps its signature and partitions internally via a `partition` flag so sub-reports do not recurse. `Box` makes the now-recursive `Report` legal. Tests: `gate_fails_on_invalid_schema`, `gate_passes_when_recall_not_dropped`, `ask_called_fake_is_counted`, `report_serializes_to_json`. Gate passes. Landed at 75e6303.
 ### T1.3b: routing decisions landed
 
 The user's three routing decisions are implemented and landed: an allowlisted sender's link or phone number keeps floor REAL but asks the model (no answer leaves REAL; the model can only raise); a `contacts` entry is a number, never an SMS header, and display names never make a message REAL (T1.3's `Mom` hole closed; T5.2's share flow passes the picked contact's number); and `finalize(None)` on the benign row is ASK — REAL now means allowlist match or a message the model cleared. Invariant untouched, exhaustive finalize sweep extended over reasons, gate green before and after landing. Handoffs: product.md's REAL wording is the orchestrator's to propose to the user; T5.2 passes the picked number, no core API change.
