@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T0.5 reuses the personal account's default project (user, orchestrator `opus-a`)
+
+The user chose to reuse the personal configuration's default project for Firebase rather than create a dedicated one: billing (Blaze) and an account-wide budget alert are already in place. Code and docs keep reading the project from `CLARITY_GCP_PROJECT` (`CLARITY_GCP=personal`); its id is written nowhere. Next for T0.5, each on the user's approval: an optional Clarity-scoped budget, the Firebase/App Check/Remote Config/Firestore/AI Logic APIs, adding Firebase (console: terms), Firestore location, the Android package name (immutable), AI Logic in the console, App Check and the debug token into the keyring by the user.
+
 ### T0.5 read-only check of the personal account (orchestrator `opus-a`)
 
 At the user's request a Sonnet agent read the personal gcloud configuration (`CLARITY_GCP=personal`) and changed nothing. Findings: ADC mints; one open billing account with an account-wide budget (50/90/100% alerts, notify only); the default project already has billing, `aiplatform`, `generativelanguage` and API keys, but no Firebase, Firestore, App Check or Remote Config API; the Firebase Management API is off everywhere, so no project is a Firebase project yet; **no organization**, so no org policy can block the auto-created Android API key (answers product.md's open question, to be confirmed when AI Logic is enabled); **`gemini-4-carbon` and `gemini-4-argon` are both listed GA in the account's Vertex catalog** (callability, location and price unverified; T6.5 needs one approved tiny call). A proposed setup plan (project, budget, APIs, Firebase, Firestore `asia-south1`, Android app, AI Logic, App Check, debug token to the keyring) waits on the user: reuse the default project or create a dedicated one, and the Android package name. Small finding for T0.2's area: after `CLARITY_GCP=personal source tools/env.sh` the agent saw `CLARITY_GCP` empty although the configuration resolved; not yet reproduced.
