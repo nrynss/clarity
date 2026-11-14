@@ -156,7 +156,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.2a Normalise drafts for the gate | done |
 | T0.3 Carbon live probe ★ | done |
 | T0.4 Firebase and Nano 4 research | done |
-| T0.5 Firebase project | not-started (user) |
+| T0.5 Firebase project | in-review (user steps done; T5.1's build confirms) |
 | T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | done |
 | T1.2 Signal lexicon and safety invariant ★ | done |
@@ -198,6 +198,10 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T0.5 user steps done (user, orchestrator `opus-a`)
+
+The user registered the Android app `app.clarity.android` on the new Firebase project, keeps `google-services.json` at `~/.config/clarity/google-services.json` (outside the repository; the gate's secret scan stays green), created the local Android debug keystore at its default path and added its SHA-256 fingerprint for Play Integrity, and stored the App Check debug token in the keyring as `service firebase-appcheck-debug account clarity` (the orchestrator checked it is present, 36 bytes, without reading it). The JDK and NDK are user-local (zcode, T4.1: `~/.local/opt/jdk-temurin-21`, `~/Android/Sdk/ndk/30.0.16248370`). T0.5's last Done-when clause, "T5.1 can build against the project", is confirmed by T5.1.
 
 ### T2.3 repair: definitions v1 passes the gate and is on main (orchestrator `opus-a`)
 

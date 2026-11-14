@@ -137,7 +137,7 @@ requires:   [T0.4]
 fixture-ok: no
 size:       S · user
 owns:       none (the Firebase console and the keyring)
-status:     not-started
+status:     in-review (user steps done; T5.1's build confirms)
 ```
 On the user's personal Google account (it must outlive judging): a Firebase project on the **Blaze** plan with a hard budget alert (user decision: hosting the brain, P6, needs billing; light use stays inside the free tier), with AI Logic enabled (Gemini Developer API provider to start), App Check, Remote Config and Firestore; the Android app registered. `google-services.json` stays outside the repository (gitignored). The App Check debug token goes in the keyring as `firebase-appcheck-debug`.
 
