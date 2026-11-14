@@ -515,6 +515,31 @@ fn the_families_array_is_at_least_one_with_no_upper_bound() {
     );
 }
 
+fn recorded_answer(run: &str) -> Value {
+    let path = repo_root().join("lab").join("runs").join("v1").join(run);
+    let response: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = clarity_lab::request::extract_output(&response).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn the_schema_rejects_the_empty_answer_and_takes_the_38_family_one() {
+    // T2.1d's `minItems: 1` against what Carbon really sent: the second
+    // attempt's `{"families": []}` (the bound-free schema allowed it) now
+    // fails the schema, and the third attempt's 38 families pass it, so no
+    // upper bound was needed for an answer of that size.
+    let empty = recorded_answer("attempt-2/response.json");
+    assert_eq!(empty, json!({"families": []}));
+    let errs = schema_errors(&empty);
+    assert!(
+        errs.iter().any(|e| e.contains("fewer than 1 items")),
+        "{errs:?}"
+    );
+    let full = recorded_answer("response.json");
+    assert_eq!(full["families"].as_array().unwrap().len(), 38);
+    assert_eq!(schema_errors(&full), Vec::<String>::new());
+}
+
 // --- (c) no test-set text -----------------------------------------------------
 
 #[test]
