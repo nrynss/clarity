@@ -301,7 +301,8 @@ verified by diffing `lab/runs/v1/request.json` against
    in v1, `minItems` 1 / `maxItems` 2 in p1 — the schemas are byte-identical
    apart from those two values;
 2. the user turn: 106,448 bytes in v1 (the `distill.md` template is 106,458
-   bytes with `{{version}}` substituted; 106,322 characters) against 3,592
+   bytes before `{{version}}` is substituted; the substituted turn, which is
+   what v1 sends, is 106,448 bytes and 106,322 characters) against 3,592
    bytes of probe turn in p1;
 3. the body size that follows from 2: 112,119 bytes against 8,537.
 
