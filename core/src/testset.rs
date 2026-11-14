@@ -87,6 +87,18 @@ pub struct Report {
     pub family_hits: BTreeMap<String, usize>,
     /// Messages settled without the model.
     pub settled: usize,
+    /// Per-language breakdown: a full Report for each language code.
+    pub by_language: BTreeMap<String, Box<Report>>,
+    /// Held-out slice (cases whose id starts with "<lang>-h-"), if any.
+    pub held_out: Option<Box<Report>>,
+    /// Number of ASK-labelled cases in this slice.
+    pub ask_total: usize,
+    /// ASK-labelled cases the engine called FAKE (not a failure, but counted).
+    pub ask_called_fake: usize,
+    /// ASK-labelled cases the engine called ASK.
+    pub ask_called_ask: usize,
+    /// ASK-labelled cases the engine called REAL.
+    pub ask_called_real: usize,
 }
 
 impl Report {
@@ -108,6 +120,15 @@ fn key(v: Verdict) -> String {
 }
 
 pub fn evaluate(defs: Option<&Compiled>, allowlist: &Allowlist, cases: &[Case]) -> Report {
+    evaluate_with(defs, allowlist, cases, true)
+}
+
+fn evaluate_with(
+    defs: Option<&Compiled>,
+    allowlist: &Allowlist,
+    cases: &[Case],
+    partition: bool,
+) -> Report {
     let mut r = Report {
         total: cases.len(),
         ..Default::default()
@@ -140,6 +161,35 @@ pub fn evaluate(defs: Option<&Compiled>, allowlist: &Allowlist, cases: &[Case]) 
         }
         if c.label == Verdict::Fake {
             r.fake_total += 1;
+        }
+        if c.label == Verdict::Ask {
+            r.ask_total += 1;
+            match a.floor {
+                Verdict::Fake => r.ask_called_fake += 1,
+                Verdict::Ask => r.ask_called_ask += 1,
+                Verdict::Real => r.ask_called_real += 1,
+            }
+        }
+    }
+    if partition {
+        for lang in Lang::ALL {
+            let lang_cases: Vec<Case> = cases.iter().filter(|c| c.lang == lang).cloned().collect();
+            r.by_language.insert(
+                lang.code().to_string(),
+                Box::new(evaluate_with(defs, allowlist, &lang_cases, false)),
+            );
+        }
+        let held_cases: Vec<Case> = cases
+            .iter()
+            .filter(|c| {
+                Lang::ALL
+                    .iter()
+                    .any(|l| c.id.starts_with(&format!("{}-h-", l.code())))
+            })
+            .cloned()
+            .collect();
+        if !held_cases.is_empty() {
+            r.held_out = Some(Box::new(evaluate_with(defs, allowlist, &held_cases, false)));
         }
     }
     r

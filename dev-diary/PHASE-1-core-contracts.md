@@ -268,7 +268,7 @@ requires:   [T1.1]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/gate.rs, core/src/testset.rs, core/tests/testset.rs
-status:     claimed:beam-t1.6
+status:     in-review
 ```
 The lab gate, run before any definitions version ships: valid (T1.1), zero REAL-set false FAKEs, FAKE recall no worse than the previous version. Plus the test-set loader and its hygiene checks (no brands, reserved URLs, undiallable numbers, no REAL label with a risk signal).
 
@@ -279,6 +279,8 @@ Known gaps in the draft:
 - A family that never fires is a warning only. Keep that, but list them in the report.
 
 **Done when:** the gate's three rules each have a failing and a passing test; the report serialises to JSON with per-language and held-out numbers; the test-set hygiene checks run on every `cargo test`.
+
+**Notes.** `Report` gains `by_language: BTreeMap<String, Box<Report>>` (one entry per `Lang::ALL` code, flat evaluation of that language's cases), `held_out: Option<Box<Report>>` (cases whose id starts with `<lang>-h-`, currently none in the 140-case set), and ASK counters `ask_total`, `ask_called_fake`, `ask_called_ask`, `ask_called_real`. `evaluate` keeps its signature and partitions internally via a `partition` flag so sub-reports do not recurse infinitely. `Box` is required because `Report` is now recursive. `GateResult` unchanged and already serialises. Tests added: `gate_fails_on_invalid_schema`, `gate_passes_when_recall_not_dropped`, `ask_called_fake_is_counted`, `report_serializes_to_json`. All gate checks pass.
 
 ---
 

@@ -6,7 +6,7 @@ use clarity_core::brands;
 use clarity_core::definitions::Definitions;
 use clarity_core::gate::gate;
 use clarity_core::signals::detect;
-use clarity_core::testset::{Case, evaluate, load_allowlist, load_cases};
+use clarity_core::testset::{Case, Channel, evaluate, load_allowlist, load_cases};
 use clarity_core::{Lang, Verdict};
 
 fn root() -> PathBuf {
@@ -188,4 +188,70 @@ fn gate_fails_on_a_real_false_fake_and_on_recall_drop() {
         "{:?}",
         g.failures
     );
+}
+
+#[test]
+fn gate_fails_on_invalid_schema() {
+    let allow = load_allowlist(root().join("testset/allowlist.json")).unwrap();
+    let mut defs = Definitions::from_json(include_str!("fixtures/defs_small.json")).unwrap();
+    defs.schema = 999;
+    let g = gate(defs, None, &allow, &cases());
+    assert!(!g.passed);
+    assert!(
+        g.failures.iter().any(|f| f.contains("schema")),
+        "{:?}",
+        g.failures
+    );
+}
+
+#[test]
+fn gate_passes_when_recall_not_dropped() {
+    let allow = load_allowlist(root().join("testset/allowlist.json")).unwrap();
+    let good = Definitions::from_json(include_str!("fixtures/defs_small.json")).unwrap();
+    let same = good.clone();
+    let g = gate(same, Some(good), &allow, &cases());
+    assert!(g.passed, "{:?}", g.failures);
+}
+
+#[test]
+fn ask_called_fake_is_counted() {
+    let allow = load_allowlist(root().join("testset/allowlist.json")).unwrap();
+    let defs = Definitions::from_json(include_str!("fixtures/defs_small.json"))
+        .unwrap()
+        .compile()
+        .unwrap();
+    let case = Case {
+        id: "en-ask-fake".to_string(),
+        lang: Lang::En,
+        label: Verdict::Ask,
+        channel: Channel::Sms,
+        sender: None,
+        text: "update your kyc now".to_string(),
+        note: None,
+    };
+    let r = evaluate(Some(&defs), &allow, &[case]);
+    assert_eq!(r.ask_total, 1);
+    assert_eq!(r.ask_called_fake, 1);
+}
+
+#[test]
+fn report_serializes_to_json() {
+    let allow = load_allowlist(root().join("testset/allowlist.json")).unwrap();
+    let defs = Definitions::from_json(include_str!("fixtures/defs_small.json"))
+        .unwrap()
+        .compile()
+        .unwrap();
+    let mut cs = cases();
+    if let Some(first) = cs.first().cloned() {
+        let mut h = first;
+        h.id = "en-h-999".to_string();
+        cs.push(h);
+    }
+    let r = evaluate(Some(&defs), &allow, &cs);
+    let json = serde_json::to_string(&r).unwrap();
+    assert!(json.contains("by_language"));
+    assert!(r.by_language.contains_key("en"));
+    assert!(r.by_language.contains_key("hi"));
+    assert!(r.by_language.contains_key("ml"));
+    assert!(r.held_out.is_some());
 }
