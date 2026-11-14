@@ -6,6 +6,12 @@
 //! (`-S` service, `-T` transactional, `-P` promotional, `-G` government).
 //! Only the header is matched. Phone numbers are matched on their last ten
 //! digits so `+91 …`, `0…` and bare forms agree.
+//!
+//! A `contacts` entry is a number, never a name: headers are matched against
+//! `senders` only, so a contact saved as `Mom` cannot make a sender calling
+//! itself `mom` REAL. A display name is not an identity (anyone can set one),
+//! so the share flow on the phone passes the picked contact's *number* and a
+//! skipped picker leaves the message to be judged on its content.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,9 +19,11 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Allowlist {
     /// SMS sender headers, e.g. `ZEPHBK` (prefix/suffix forms accepted).
+    /// Matched as headers only; a numeric entry still matches a number.
     #[serde(default)]
     pub senders: Vec<String>,
-    /// Phone numbers of real contacts, any common format.
+    /// Phone numbers of real contacts, any common format. Matched as numbers
+    /// only: a name stored here never matches a sender.
     #[serde(default)]
     pub contacts: Vec<String>,
 }
@@ -65,13 +73,24 @@ pub fn sender_key(raw: &str) -> Option<SenderKey> {
 
 impl Allowlist {
     /// The allowlist entry this sender matches, if any.
+    ///
+    /// A header sender is matched against `senders` only and a number against
+    /// `contacts` (then `senders`, so a numeric entry such as a short code
+    /// still matches): a `contacts` entry is a number, and a display name is
+    /// not an identity, so it can never make a message REAL.
     pub fn matches(&self, sender: &str) -> Option<SenderKey> {
         let key = sender_key(sender)?;
         let hit = match &key {
-            SenderKey::Phone(_) => self.contacts.iter().chain(self.senders.iter()),
-            SenderKey::Header(_) => self.senders.iter().chain(self.contacts.iter()),
-        }
-        .any(|entry| sender_key(entry).as_ref() == Some(&key));
+            SenderKey::Phone(_) => self
+                .contacts
+                .iter()
+                .chain(self.senders.iter())
+                .any(|entry| sender_key(entry).as_ref() == Some(&key)),
+            SenderKey::Header(_) => self
+                .senders
+                .iter()
+                .any(|entry| sender_key(entry).as_ref() == Some(&key)),
+        };
         hit.then_some(key)
     }
 }
@@ -311,35 +330,52 @@ mod tests {
     }
 
     #[test]
-    fn entries_cross_over_between_senders_and_contacts_today() {
-        // Characterisation: a number stored under `senders` and a header
-        // stored under `contacts` both still match.
+    fn numbers_stored_under_senders_still_match_but_contact_headers_do_not() {
+        // A numeric `senders` entry (a short code, a bank's number) is still
+        // tried against a number sender; a `contacts` entry is never tried
+        // against a header sender (T1.3b decision 2).
         let a = Allowlist {
             senders: vec!["+91 01234 56789".into()],
             contacts: vec!["AX-ZEPHBK".into()],
         };
         assert_eq!(a.matches("0123456789"), phone("0123456789"));
-        assert_eq!(a.matches("VM-ZEPHBK-S"), header("ZEPHBK"));
+        assert_eq!(a.matches("VM-ZEPHBK-S"), None);
     }
 
     #[test]
-    fn display_names_are_headers_to_this_code_and_collide_easily() {
-        // Characterisation for the WhatsApp-name reconciliation (T1.3 notes):
-        // a name is not a supported sender form. It goes through the header
-        // path, so spaces vanish and a trailing single S/T/P/G or a leading
-        // two-letter word is dropped.
-        assert_eq!(sender_key("Priya Sharma"), header("PRIYASHARMA"));
-        assert_eq!(sender_key("Priya S"), header("PRIYA"));
-        assert_eq!(sender_key("Priya T"), header("PRIYA"));
-        assert_eq!(sender_key("Jo Smith"), header("SMITH"));
+    fn contact_names_never_match_a_sender() {
+        // T1.3b decision 2: a `contacts` entry is a number, and a display
+        // name is not an identity, so a name saved as a contact can never
+        // make a sender allowlisted — not even the sender using that exact
+        // name, nor the header-path collisions T1.3 pinned (a trailing
+        // single S/T/P/G or a leading two-letter word dropped, spaces
+        // vanished).
         let a = Allowlist {
             senders: vec![],
-            contacts: vec!["Priya".into(), "Mom".into()],
+            contacts: vec!["Priya".into(), "Mom".into(), "+91 01234 56789".into()],
         };
-        assert_eq!(a.matches("Priya G"), header("PRIYA"));
-        // A contact name stored in `contacts` matches anyone who calls
-        // themselves that: a display name is not an identity.
-        assert_eq!(a.matches("mom"), header("MOM"));
+        for s in [
+            "Mom",
+            "mom",
+            "MOM",
+            "Priya",
+            "Priya G",
+            "Priya T",
+            "Priya Sharma",
+            "Jo Smith",
+        ] {
+            assert_eq!(a.matches(s), None, "{s}");
+        }
+        // The numbers in the same list keep matching on the last ten digits.
+        assert_eq!(a.matches("01234 56789"), phone("0123456789"));
+        // A name still parses as a header key, so it equals a header the user
+        // deliberately stored in `senders`; only `contacts` names are dead.
+        assert_eq!(sender_key("Priya Sharma"), header("PRIYASHARMA"));
+        let b = Allowlist {
+            senders: vec!["PRIYASHARMA".into()],
+            contacts: vec![],
+        };
+        assert_eq!(b.matches("priya sharma"), header("PRIYASHARMA"));
     }
 
     #[test]
