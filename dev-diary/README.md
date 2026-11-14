@@ -176,7 +176,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | blocked (new body 5c189cdc… rendered; awaiting the user's approval) |
+| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -186,6 +186,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### User approved the fixed v1 body; T2.3 re-claimed (user, orchestrator `opus-a`)
+
+The user approved the v1 request body sha256 `5c189cdcd11815f11e7ebace7b3f72985890699ce9fec15f27d89f3d20257f61` (112,067 bytes; T2.2a's schema without the families bounds), re-rendered and diffed by `opus-a` against the rejected `e20feff0…` (only `maxItems: 42`, `minItems: 22` removed), and told `opus-a` to send it. One distill call, `--max-usd 1.54` (guard worst case $1.5349, inside the $2.00 cap), `--rerun-approved` pinned to that hash, so the rejected attempt is archived to `attempt-1/`. No repair without the user's say-so. Lab ADC checked live. Opus, frontier.
 
 ### review-p2b: T2.1c, T2.2a and the T2.3a addendum closed (orchestrator `zcode`)
 
