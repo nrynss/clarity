@@ -170,6 +170,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
+| T4.1 uniffi bindings and the Android library ★ | landed (in-review; review-p4 pending) |
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | done |
@@ -178,7 +179,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | blocked (38 families, two brand words; awaiting the user) |
+| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a (repair) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -189,9 +190,17 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T4.1 landed: the T1 surface crosses the FFI, arm64 .so built and smoke-proven (orchestrator `zcode`)
+
+Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.4's research) exposes load-definitions (file **and** string — Remote Config's shape), load-allowlist, `assess`, `finalize` and `redact` as pure type conversion; the Kotlin bindings (package `app.clarity.ffi`) are generated and committed; `tools/build-android-lib.sh` builds the arm64-v8a `.so` (cargo-ndk 4.1.2, NDK r30 `30.0.16248370`, 16 KB page alignment verified with llvm-readelf and unit-tested against both of its output formats) into `ffi/dist/android/` for T5.1. I ran the smoke test myself: **JVM (Temurin 21) over the host `.so` — contract version and all 12 API checksums match the committed Kotlin, and the test-set verdicts match the Rust tests**, including the invariant holding against a REAL model answer and the benign-unknown ASK-when-unchecked rule; `file(1)` on the arm64 `.so`: `ELF 64-bit … ARM aarch64 … built by NDK r30 (16248370)`. Granted exceptions used: the `"ffi"` members line, cargo's lockfile regeneration, and an orchestrator-approved `ffi/dist/` ignore rule (build output never committed). Toolchains installed user-locally with the user's approval (no root). Judgement call for review: `load(path)` and `fromJson(json)` both exposed. T4.1 stays `in-review` for review-p4; T4.2 (T3.1's surface) and T5.1 (consumes `ffi/dist/android/`, JNA `@aar`, the ProGuard rules in `ffi/README.md`) are the named next owners.
+
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### User approved the v1 repair call (user, orchestrator `opus-a`)
+
+The user approved one `repair` call with body sha256 `6e5be5cc9166855111d9ad37141f399b2fca2d68908a8819d3a9ceb4e5e7aeac` (152,131 bytes: the approved `c9b57dd8…` request, Carbon's 38-family answer, and the lab's fixed repair message listing the two brand failures from `gate.json`), rendered offline by `opus-a` with the lab's own `render_repair_body`, and a budget of `--max-usd 1.70` (guard worst case about US$1.62). The repair message does not mention the unlisted "twitter" phrase; the user accepted that. No second repair.
 
 ### T2.3 third attempt: 38 families, gate failed on two brand words (orchestrator `opus-a`)
 
