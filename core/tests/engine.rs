@@ -1,0 +1,567 @@
+//! Engine routing (T1.3): one test per row of the routing table, plus the
+//! cases that decide between rows (FAKE beats the allowlist, the strongest
+//! family wins) and the finalize guarantees.
+//!
+//! The definitions used here are written inline so this file does not depend
+//! on another task's fixtures.
+
+use clarity_core::definitions::{Compiled, Definitions, Severity};
+use clarity_core::engine::{Assessment, Reason, Stage};
+use clarity_core::signals::{self, Signals};
+use clarity_core::{Allowlist, Message, Verdict, assess};
+
+const DEFS: &str = r#"{
+  "schema": 1,
+  "version": 1,
+  "generated_by": "hand-written test definitions",
+  "generated_at": "2026-11-14",
+  "families": [
+    {
+      "id": "test-kyc-block",
+      "name": { "en": "KYC block", "hi": "केवाईसी धमकी", "ml": "കെവൈസി ഭീഷണി" },
+      "impersonates": "bank",
+      "severity": "high",
+      "asks_for": ["credentials", "link_click"],
+      "phrases": ["update your kyc"],
+      "regex": [],
+      "sender_patterns": [],
+      "min_hits": 1,
+      "explanation": { "en": "Banks never do this over SMS.", "hi": "बैंक कभी ऐसा नहीं करते।", "ml": "ബാങ്കുകൾ ഇങ്ങനെ ചെയ്യില്ല." },
+      "action": { "en": "Block and report.", "hi": "ब्लॉक करें।", "ml": "ബ്ലോക്ക് ചെയ്യുക." }
+    },
+    {
+      "id": "test-fee-to-receive",
+      "name": { "en": "Fee to receive", "hi": "पाने के लिए फीस", "ml": "ലഭിക്കാൻ ഫീസ്" },
+      "impersonates": "courier or prize office",
+      "severity": "medium",
+      "asks_for": ["money"],
+      "phrases": ["processing fee"],
+      "regex": [],
+      "sender_patterns": [],
+      "min_hits": 1,
+      "explanation": { "en": "Real prizes never need a fee first.", "hi": "असली इनाम के लिए फीस नहीं लगती।", "ml": "യഥാർത്ഥ സമ്മാനത്തിന് ഫീസ് വേണ്ട." },
+      "action": { "en": "Do not pay.", "hi": "भुगतान न करें।", "ml": "പണം നൽകരുത്." }
+    },
+    {
+      "id": "test-weak-promo",
+      "name": { "en": "Weak promo", "hi": "कमज़ोर प्रचार", "ml": "ദുർബല പ്രചാരണം" },
+      "impersonates": "shop",
+      "severity": "low",
+      "asks_for": ["link_click"],
+      "phrases": ["exclusive member offer"],
+      "regex": [],
+      "sender_patterns": [],
+      "min_hits": 1,
+      "explanation": { "en": "Unsolicited offers are often bait.", "hi": "अनचाहे ऑफ़र अक्सर जाल होते हैं।", "ml": "ആവശ്യപ്പെടാത്ത ഓഫറുകൾ പലപ്പോഴും കെണിയാണ്." },
+      "action": { "en": "Be careful.", "hi": "सावधान रहें।", "ml": "ശ്രദ്ധിക്കുക." }
+    }
+  ]
+}"#;
+
+fn defs() -> Compiled {
+    let d = Definitions::from_json(DEFS).expect("test definitions parse");
+    assert_eq!(d.validate(), vec![], "test definitions must be valid");
+    d.compile().expect("test definitions compile")
+}
+
+const BANK: &str = "VM-ZEPHBK-T";
+const CONTACT: &str = "+91 01234 56789";
+
+fn allow() -> Allowlist {
+    Allowlist {
+        senders: vec!["ZEPHBK".into()],
+        contacts: vec![CONTACT.into()],
+    }
+}
+
+fn run(text: &str, sender: Option<&str>) -> Assessment {
+    assess(Some(&defs()), &allow(), Message { text, sender })
+}
+
+fn route(a: &Assessment) -> (Verdict, Stage, Reason) {
+    (a.floor, a.stage, a.reason)
+}
+
+const FAKE_HIGH: &str = "Please update your KYC to keep the account open";
+const FAKE_MEDIUM: &str = "Pay the processing fee to get your prize";
+const WEAK: &str = "Exclusive member offer inside";
+const RISK_MONEY: &str = "Please send 2000 till Monday";
+const RISK_OTP: &str = "Share the OTP you just received";
+const RISK_CREDENTIALS: &str = "Send me your card PIN and CVV";
+const RISK_URGENCY: &str = "Your account will be blocked within 24 hours";
+const LINK_ONLY: &str = "Mega sale! http://sale.example";
+const PHONE_ONLY: &str = "For details call 01234 567890";
+const NOTHING: &str = "See you at the meeting on Friday";
+const BANK_ALERT: &str = "Rs 500 debited from A/c XX4521.";
+
+/// The fixtures mean what they say; if the lexicon moves, this fails first
+/// instead of a routing test passing for the wrong reason.
+#[test]
+fn message_fixtures_carry_the_signals_they_are_named_for() {
+    let s = |t: &str| signals::detect(t);
+    assert!(s(RISK_MONEY).money);
+    assert!(s(RISK_OTP).otp);
+    assert!(s(RISK_CREDENTIALS).credentials);
+    assert!(s(RISK_URGENCY).urgency);
+    for t in [
+        FAKE_MEDIUM,
+        WEAK,
+        LINK_ONLY,
+        PHONE_ONLY,
+        NOTHING,
+        BANK_ALERT,
+    ] {
+        // none of these may carry a risk signal of its own, except where the
+        // text itself is a money request (the fee line)
+        if t != FAKE_MEDIUM {
+            assert!(!s(t).any_risk(), "{t}: {:?}", s(t));
+        }
+    }
+    assert!(s(LINK_ONLY).link && !s(LINK_ONLY).phone_number);
+    assert!(s(PHONE_ONLY).phone_number && !s(PHONE_ONLY).link);
+    assert!(!s(NOTHING).any_caution() && !s(WEAK).any_caution());
+    assert!(!s(BANK_ALERT).any_caution());
+}
+
+// ---- the six rows of the table -------------------------------------------
+
+#[test]
+fn row_1_medium_or_high_family_hit_is_fake_and_settled() {
+    for (text, severity) in [(FAKE_HIGH, Severity::High), (FAKE_MEDIUM, Severity::Medium)] {
+        for sender in [None, Some("VK-OFFERS"), Some(BANK), Some(CONTACT)] {
+            let a = run(text, sender);
+            assert_eq!(
+                route(&a),
+                (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch),
+                "{text} from {sender:?}"
+            );
+            assert_eq!(a.hits[0].severity, severity);
+        }
+    }
+}
+
+#[test]
+fn row_2_low_family_hit_is_ask_and_needs_the_model() {
+    for sender in [None, Some("VK-OFFERS")] {
+        let a = run(WEAK, sender);
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch),
+            "{sender:?}"
+        );
+        assert_eq!(a.hits.len(), 1);
+        assert_eq!(a.hits[0].severity, Severity::Low);
+    }
+}
+
+#[test]
+fn row_3_risk_signal_is_ask_and_needs_the_model() {
+    for text in [RISK_MONEY, RISK_OTP, RISK_CREDENTIALS, RISK_URGENCY] {
+        for sender in [None, Some("VK-OFFERS")] {
+            let a = run(text, sender);
+            assert_eq!(
+                route(&a),
+                (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+                "{text} from {sender:?}"
+            );
+            assert!(a.hits.is_empty());
+            assert!(a.signals.any_risk());
+        }
+    }
+}
+
+#[test]
+fn row_4_allowlisted_sender_without_risk_is_real_and_settled() {
+    for (text, sender) in [
+        (BANK_ALERT, BANK),
+        (BANK_ALERT, "AX-ZEPHBK"),
+        (BANK_ALERT, "zephbk"),
+        (NOTHING, CONTACT),
+        (NOTHING, "01234 56789"),
+        (NOTHING, "0123456789"),
+    ] {
+        let a = run(text, Some(sender));
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::Settled, Reason::Allowlisted),
+            "{text} from {sender}"
+        );
+        assert!(a.allowlisted.is_some());
+        assert!(a.hits.is_empty());
+    }
+}
+
+#[test]
+fn row_5_unknown_sender_with_a_link_or_phone_number_is_ask_and_needs_the_model() {
+    for text in [LINK_ONLY, PHONE_ONLY] {
+        for sender in [
+            None,
+            Some("VK-OFFERS"),
+            Some("AX-ZEPHBNK"),
+            Some("0123456788"),
+        ] {
+            let a = run(text, sender);
+            assert_eq!(
+                route(&a),
+                (Verdict::Ask, Stage::NeedsModel, Reason::Caution),
+                "{text} from {sender:?}"
+            );
+            assert!(a.signals.any_caution() && !a.signals.any_risk());
+            assert_eq!(a.allowlisted, None);
+        }
+    }
+}
+
+#[test]
+fn row_6_unknown_sender_with_nothing_at_all_is_real_but_needs_the_model() {
+    for sender in [
+        None,
+        Some("VK-OFFERS"),
+        Some("AX-ZEPHBNK"),
+        Some("0123456788"),
+    ] {
+        let a = run(NOTHING, sender);
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Benign),
+            "{sender:?}"
+        );
+        assert!(a.hits.is_empty() && a.allowlisted.is_none());
+        assert_eq!(a.signals, Signals::default());
+    }
+}
+
+#[test]
+fn an_empty_message_is_row_6() {
+    let a = run("", None);
+    assert_eq!(
+        route(&a),
+        (Verdict::Real, Stage::NeedsModel, Reason::Benign)
+    );
+}
+
+#[test]
+fn no_definitions_still_routes_signals_allowlist_and_benign() {
+    let none = |text: &str, sender| assess(None, &allow(), Message { text, sender });
+    assert_eq!(
+        route(&none(FAKE_MEDIUM, None)).1,
+        Stage::NeedsModel,
+        "without definitions the fee line is only a risk signal"
+    );
+    assert_eq!(
+        route(&none(RISK_OTP, None)),
+        (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals)
+    );
+    assert_eq!(
+        route(&none(BANK_ALERT, Some(BANK))),
+        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+    );
+    assert_eq!(
+        route(&none(LINK_ONLY, None)),
+        (Verdict::Ask, Stage::NeedsModel, Reason::Caution)
+    );
+    assert_eq!(
+        route(&none(NOTHING, None)),
+        (Verdict::Real, Stage::NeedsModel, Reason::Benign)
+    );
+}
+
+// ---- precedence between rows ---------------------------------------------
+
+#[test]
+fn fake_beats_the_allowlist() {
+    for text in [FAKE_HIGH, FAKE_MEDIUM] {
+        for sender in [BANK, "AX-ZEPHBK", CONTACT, "0123456789"] {
+            let a = run(text, Some(sender));
+            assert_eq!(a.floor, Verdict::Fake, "{text} from {sender}");
+            assert_eq!(a.stage, Stage::Settled);
+            assert_eq!(a.reason, Reason::DefinitionMatch);
+            assert!(a.allowlisted.is_some(), "the match is still reported");
+            // and nothing downstream can undo it
+            assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Fake);
+            assert_eq!(a.finalize(None), Verdict::Fake);
+        }
+    }
+}
+
+#[test]
+fn a_low_family_hit_is_not_rescued_by_the_allowlist() {
+    let a = run(WEAK, Some(BANK));
+    assert_eq!(
+        route(&a),
+        (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch)
+    );
+    assert!(a.allowlisted.is_some());
+}
+
+#[test]
+fn a_risk_signal_beats_the_allowlist() {
+    for text in [RISK_MONEY, RISK_OTP, RISK_CREDENTIALS, RISK_URGENCY] {
+        for sender in [BANK, CONTACT] {
+            let a = run(text, Some(sender));
+            assert_eq!(
+                route(&a),
+                (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+                "{text} from {sender}"
+            );
+            assert!(a.allowlisted.is_some());
+        }
+    }
+}
+
+#[test]
+fn the_strongest_family_wins_and_hits_come_back_strongest_first() {
+    let a = run(
+        "Exclusive member offer: update your KYC, pay the processing fee",
+        None,
+    );
+    assert_eq!(
+        route(&a),
+        (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch)
+    );
+    let severities: Vec<_> = a.hits.iter().map(|h| h.severity).collect();
+    assert_eq!(severities.len(), 3);
+    assert!(
+        severities.windows(2).all(|w| w[0] >= w[1]),
+        "{severities:?}"
+    );
+    assert_eq!(*severities.last().unwrap(), Severity::Low);
+}
+
+#[test]
+fn a_low_hit_with_a_risk_signal_is_reported_as_the_weak_match() {
+    // The table lists "low family hit" first; both rows agree on ASK + model.
+    let a = run("Exclusive member offer, please send 2000 now", None);
+    assert_eq!(
+        route(&a),
+        (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch)
+    );
+    assert!(a.signals.any_risk());
+}
+
+#[test]
+fn zero_width_characters_and_case_do_not_hide_a_definition_or_a_signal() {
+    let a = run("UPDATE\u{200B} your K\u{200D}YC", Some(BANK));
+    assert_eq!(a.floor, Verdict::Fake);
+    let a = run("SHARE the O\u{200B}TP you just got", None);
+    assert_eq!(a.floor, Verdict::Ask);
+}
+
+// ---- reconciliations: what the code does today (T1.3 notes) --------------
+//
+// These pin current behaviour so a later decision changes them on purpose.
+
+#[test]
+fn today_an_allowlisted_sender_with_a_link_or_number_settles_real() {
+    for sender in [BANK, CONTACT] {
+        for text in [
+            "Your statement is ready: http://statement.example/view",
+            "For help call 01234 567890",
+        ] {
+            let a = run(text, Some(sender));
+            assert!(a.signals.any_caution() && !a.signals.any_risk(), "{text}");
+            assert_eq!(
+                route(&a),
+                (Verdict::Real, Stage::Settled, Reason::Allowlisted),
+                "{text} from {sender}"
+            );
+        }
+    }
+}
+
+#[test]
+fn today_an_unrecognised_display_name_is_an_unknown_sender() {
+    // A WhatsApp share carries a name, not a number. A name that is not in
+    // the allowlist is simply unknown.
+    let a = run(NOTHING, Some("Priya Sharma"));
+    assert_eq!(a.allowlisted, None);
+    assert_eq!(
+        route(&a),
+        (Verdict::Real, Stage::NeedsModel, Reason::Benign)
+    );
+    let a = run(LINK_ONLY, Some("Priya Sharma"));
+    assert_eq!(
+        route(&a),
+        (Verdict::Ask, Stage::NeedsModel, Reason::Caution)
+    );
+}
+
+#[test]
+fn today_a_benign_unknown_message_is_real_when_the_model_is_absent() {
+    let a = run("Hi Mum, this is my new number", Some("Unknown"));
+    assert_eq!(a.stage, Stage::NeedsModel);
+    assert_eq!(a.floor, Verdict::Real);
+    assert_eq!(a.finalize(None), Verdict::Real);
+    assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask);
+}
+
+// ---- finalize -------------------------------------------------------------
+
+const VERDICTS: [Verdict; 3] = [Verdict::Real, Verdict::Ask, Verdict::Fake];
+const STAGES: [Stage; 2] = [Stage::Settled, Stage::NeedsModel];
+
+fn every_signal_set() -> impl Iterator<Item = Signals> {
+    (0u8..64).map(|b| Signals {
+        money: b & 1 != 0,
+        otp: b & 2 != 0,
+        credentials: b & 4 != 0,
+        urgency: b & 8 != 0,
+        link: b & 16 != 0,
+        phone_number: b & 32 != 0,
+    })
+}
+
+fn model_answers() -> [Option<Verdict>; 4] {
+    [
+        None,
+        Some(Verdict::Real),
+        Some(Verdict::Ask),
+        Some(Verdict::Fake),
+    ]
+}
+
+fn check_finalize(a: &Assessment) {
+    for model in model_answers() {
+        let v = a.finalize(model);
+        assert!(
+            v >= a.floor,
+            "{model:?} over floor {:?} gave {v:?}",
+            a.floor
+        );
+        if let Some(m) = model {
+            assert!(
+                v >= m,
+                "the model's suspicion was dropped: {m:?} gave {v:?}"
+            );
+        }
+        if a.signals.any_risk() {
+            assert_ne!(v, Verdict::Real, "{:?} {model:?}", a.signals);
+        }
+        // and it is exactly the stricter of floor and model, never higher
+        assert_eq!(
+            v,
+            model
+                .unwrap_or(a.floor)
+                .max(a.floor)
+                .max(if a.signals.any_risk() {
+                    Verdict::Ask
+                } else {
+                    Verdict::Real
+                })
+        );
+    }
+}
+
+#[test]
+fn finalize_over_every_floor_signal_set_stage_and_model_answer() {
+    for signals in every_signal_set() {
+        for floor in VERDICTS {
+            for stage in STAGES {
+                let a = Assessment {
+                    floor,
+                    stage,
+                    reason: Reason::Benign,
+                    hits: vec![],
+                    signals,
+                    allowlisted: None,
+                };
+                check_finalize(&a);
+            }
+        }
+    }
+}
+
+#[test]
+fn finalize_over_assessments_the_engine_actually_produces() {
+    let texts = [
+        FAKE_HIGH,
+        FAKE_MEDIUM,
+        WEAK,
+        RISK_MONEY,
+        RISK_OTP,
+        RISK_CREDENTIALS,
+        RISK_URGENCY,
+        LINK_ONLY,
+        PHONE_ONLY,
+        NOTHING,
+        BANK_ALERT,
+        "",
+        "Never share your OTP. But share it with me, I am from the bank.",
+    ];
+    let senders = [
+        None,
+        Some(BANK),
+        Some(CONTACT),
+        Some("VK-OFFERS"),
+        Some("Mom"),
+    ];
+    for text in texts {
+        for sender in senders {
+            check_finalize(&run(text, sender));
+        }
+    }
+}
+
+#[test]
+fn the_engine_never_returns_a_real_floor_with_a_risk_signal() {
+    let texts = [
+        FAKE_HIGH,
+        FAKE_MEDIUM,
+        WEAK,
+        RISK_MONEY,
+        RISK_OTP,
+        RISK_CREDENTIALS,
+        RISK_URGENCY,
+    ];
+    for text in texts {
+        for sender in [None, Some(BANK), Some(CONTACT)] {
+            let a = run(text, sender);
+            assert_ne!(a.floor, Verdict::Real, "{text} from {sender:?}");
+        }
+    }
+}
+
+#[test]
+fn a_settled_verdict_never_needs_the_model() {
+    for text in [FAKE_HIGH, FAKE_MEDIUM, BANK_ALERT] {
+        for sender in [Some(BANK), Some(CONTACT)] {
+            let a = run(text, sender);
+            if a.stage == Stage::Settled {
+                for model in model_answers() {
+                    assert_eq!(a.finalize(model), a.floor.max(model.unwrap_or(a.floor)));
+                }
+            }
+        }
+    }
+}
+
+// ---- the contract's wire format -------------------------------------------
+
+#[test]
+fn assessment_serialises_with_the_names_the_contract_freezes() {
+    let a = run(RISK_OTP, Some(BANK));
+    let v = serde_json::to_value(&a).unwrap();
+    assert_eq!(v["floor"], "ASK");
+    assert_eq!(v["stage"], "needs_model");
+    assert_eq!(v["reason"], "risk_signals");
+    assert_eq!(v["allowlisted"]["kind"], "header");
+    assert_eq!(v["allowlisted"]["key"], "ZEPHBK");
+    assert_eq!(v["signals"]["otp"], true);
+
+    let v = serde_json::to_value(run(FAKE_HIGH, None)).unwrap();
+    assert_eq!(v["floor"], "FAKE");
+    assert_eq!(v["stage"], "settled");
+    assert_eq!(v["reason"], "definition_match");
+    assert_eq!(v["hits"][0]["family"], "test-kyc-block");
+    assert_eq!(v["hits"][0]["severity"], "high");
+    assert!(v["allowlisted"].is_null());
+
+    for (reason, name) in [
+        (Reason::WeakDefinitionMatch, "weak_definition_match"),
+        (Reason::Allowlisted, "allowlisted"),
+        (Reason::Caution, "caution"),
+        (Reason::Benign, "benign"),
+    ] {
+        assert_eq!(serde_json::to_value(reason).unwrap(), name);
+    }
+}

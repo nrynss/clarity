@@ -12,6 +12,14 @@
 //! A FAKE hit beats the allowlist: a real contact's hijacked account asking
 //! for money is still a scam. The model can only raise the floor
 //! ([`crate::invariant::enforce`]).
+//!
+//! Rows are tried in the order of the table, strongest first, and the first
+//! that applies wins: a family hit (the strongest severity decides), then a
+//! risk signal, then the allowlist, then caution (link or phone number), then
+//! benign. So the allowlist rescues only a message with no family hit and no
+//! risk signal, and a link or number from an allowlisted sender does not stop
+//! it settling REAL. When the model stage is needed but no answer comes back,
+//! [`Assessment::finalize`] returns the floor.
 
 use serde::Serialize;
 

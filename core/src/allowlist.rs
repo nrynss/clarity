@@ -127,4 +127,230 @@ mod tests {
         assert_eq!(list().matches("  "), None);
         assert_eq!(Allowlist::default().matches("AX-ZEPHBK"), None);
     }
+
+    fn header(h: &str) -> Option<SenderKey> {
+        Some(SenderKey::Header(h.into()))
+    }
+
+    fn phone(p: &str) -> Option<SenderKey> {
+        Some(SenderKey::Phone(p.into()))
+    }
+
+    #[test]
+    fn every_category_suffix_is_dropped_with_and_without_a_prefix() {
+        for suffix in ["S", "T", "P", "G", "s", "t", "p", "g"] {
+            for s in [
+                format!("ZEPHBK-{suffix}"),
+                format!("AX-ZEPHBK-{suffix}"),
+                format!("vk-zephbk-{suffix}"),
+            ] {
+                assert_eq!(sender_key(&s), header("ZEPHBK"), "{s}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_four_suffix_letters_are_dropped() {
+        for s in [
+            "AX-ZEPHBK-X",
+            "AX-ZEPHBK-SS",
+            "AX-ZEPHBK-ST",
+            "AX-ZEPHBK-1",
+            "AX-ZEPHBK-GOV",
+        ] {
+            assert_ne!(sender_key(s), header("ZEPHBK"), "{s}");
+        }
+    }
+
+    #[test]
+    fn operator_prefix_is_exactly_two_letters() {
+        // One letter, three letters and digit prefixes are not operator
+        // prefixes, so they stay part of the header and never match.
+        let a = list();
+        for s in ["A-ZEPHBK", "AXE-ZEPHBK", "A1-ZEPHBK", "1X-ZEPHBK"] {
+            assert_eq!(a.matches(s), None, "{s}");
+        }
+        // Any two-letter prefix is accepted: the circle code varies per delivery.
+        for p in ["AX", "VM", "JD", "BZ", "ax", "Vk"] {
+            assert!(a.matches(&format!("{p}-ZEPHBK")).is_some(), "{p}");
+        }
+    }
+
+    #[test]
+    fn separators_and_case_are_forgiven_in_front_of_the_header() {
+        for s in [
+            "AX ZEPHBK",
+            "ax_zephbk",
+            "  AX-ZEPHBK  ",
+            "Ax-Zephbk-t",
+            "AX - ZEPHBK",
+        ] {
+            assert_eq!(sender_key(s), header("ZEPHBK"), "{s}");
+        }
+    }
+
+    #[test]
+    fn header_entries_may_be_stored_in_any_of_their_forms() {
+        for entry in ["ZEPHBK", "AX-ZEPHBK", "VM-ZEPHBK-S", "zephbk-t"] {
+            let a = Allowlist {
+                senders: vec![entry.into()],
+                contacts: vec![],
+            };
+            assert_eq!(a.matches("JD-ZEPHBK-P"), header("ZEPHBK"), "{entry}");
+        }
+    }
+
+    #[test]
+    fn lookalike_headers_with_other_scripts_or_hidden_characters_do_not_match() {
+        let a = list();
+        for s in [
+            "AX-ZEPHBK\u{200B}", // zero-width space appended
+            "AX-ZEPH\u{200B}BK", // zero-width space inside
+            "AX-Z\u{0415}PHBK",  // Cyrillic capital Ie for E
+            "AX-\u{FF3A}EPHBK",  // fullwidth Z
+            "AX-ZEPHBK.",        // trailing dot
+            "AX-ZEPHBKK",        // doubled letter
+            "AX-ZEPHB",          // truncated
+            "AX-ZEPHBK@example", // address-like
+            "\u{202E}AX-ZEPHBK", // right-to-left override
+            "ZEPHBK:AX",         // wrong separator, wrong order
+        ] {
+            assert_eq!(a.matches(s), None, "{s:?}");
+        }
+    }
+
+    #[test]
+    fn a_header_split_by_a_separator_is_collapsed_today() {
+        // Characterisation, not endorsement: the parts are joined, so a
+        // header with an inner separator equals the unsplit one. SMS headers
+        // cannot contain separators, so this only matters for display names.
+        assert_eq!(sender_key("ZEPH-BK"), header("ZEPHBK"));
+        assert_eq!(sender_key("ZEPH BK"), header("ZEPHBK"));
+    }
+
+    #[test]
+    fn phone_numbers_agree_across_country_code_trunk_zero_and_punctuation() {
+        let a = list();
+        for s in [
+            "0123456789",
+            "+91 0123456789",
+            "+91-01234-56789",
+            "91 01234 56789",
+            "00 91 01234 56789",
+            "(+91) 01234.56789",
+            "  +91 01234 56789\n",
+            "01234 56789",
+        ] {
+            assert_eq!(a.matches(s), phone("0123456789"), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn phone_numbers_that_differ_anywhere_in_the_last_ten_digits_do_not_match() {
+        let a = list();
+        for s in [
+            "+91 11234 56789",  // first of ten
+            "+91 01234 56788",  // last
+            "+91 01234 5678",   // nine digits
+            "+91 01234 567890", // eleven digits whose last ten differ
+        ] {
+            assert_eq!(a.matches(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn letters_in_a_number_make_it_a_header_not_a_phone() {
+        let a = list();
+        assert_eq!(a.matches("+91 01234 5678O"), None);
+        assert_eq!(sender_key("1800-BANK"), header("1800BANK"));
+    }
+
+    #[test]
+    fn only_the_last_ten_digits_count_so_other_country_codes_collide_today() {
+        // Characterisation of the "last ten digits" rule: a foreign number
+        // whose last ten digits equal a contact's matches that contact.
+        let a = list();
+        assert_eq!(a.matches("+1 012 345 6789"), phone("0123456789"));
+        assert_eq!(a.matches("+44 0123456789"), phone("0123456789"));
+    }
+
+    #[test]
+    fn short_codes_match_exactly_and_only_themselves() {
+        let a = Allowlist {
+            senders: vec!["56767".into()],
+            contacts: vec!["1860 123".into(), "100".into()],
+        };
+        assert_eq!(a.matches("56767"), phone("56767"));
+        assert_eq!(a.matches(" 5-6767 "), phone("56767"));
+        assert_eq!(a.matches("1860123"), phone("1860123"));
+        assert_eq!(a.matches("100"), phone("100"));
+        for s in [
+            "567670",          // longer
+            "5676",            // shorter
+            "156767",          // short code inside a longer one
+            "0123456767",      // a ten-digit number ending in the short code
+            "+91 0123 456767", // same, with a country code
+            "AX-56767",        // short code behind an operator prefix is a header
+            "1000",
+        ] {
+            assert_eq!(a.matches(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn empty_and_punctuation_only_senders_and_entries_never_match() {
+        let a = Allowlist {
+            senders: vec!["".into(), " ".into(), "--".into()],
+            contacts: vec!["".into(), "\t".into()],
+        };
+        for s in ["", " ", "--", "-", "\t", "AX-ZEPHBK", "0123456789"] {
+            assert_eq!(a.matches(s), None, "{s:?}");
+        }
+        assert_eq!(sender_key("--"), None);
+        assert_eq!(sender_key("\n"), None);
+    }
+
+    #[test]
+    fn entries_cross_over_between_senders_and_contacts_today() {
+        // Characterisation: a number stored under `senders` and a header
+        // stored under `contacts` both still match.
+        let a = Allowlist {
+            senders: vec!["+91 01234 56789".into()],
+            contacts: vec!["AX-ZEPHBK".into()],
+        };
+        assert_eq!(a.matches("0123456789"), phone("0123456789"));
+        assert_eq!(a.matches("VM-ZEPHBK-S"), header("ZEPHBK"));
+    }
+
+    #[test]
+    fn display_names_are_headers_to_this_code_and_collide_easily() {
+        // Characterisation for the WhatsApp-name reconciliation (T1.3 notes):
+        // a name is not a supported sender form. It goes through the header
+        // path, so spaces vanish and a trailing single S/T/P/G or a leading
+        // two-letter word is dropped.
+        assert_eq!(sender_key("Priya Sharma"), header("PRIYASHARMA"));
+        assert_eq!(sender_key("Priya S"), header("PRIYA"));
+        assert_eq!(sender_key("Priya T"), header("PRIYA"));
+        assert_eq!(sender_key("Jo Smith"), header("SMITH"));
+        let a = Allowlist {
+            senders: vec![],
+            contacts: vec!["Priya".into(), "Mom".into()],
+        };
+        assert_eq!(a.matches("Priya G"), header("PRIYA"));
+        // A contact name stored in `contacts` matches anyone who calls
+        // themselves that: a display name is not an identity.
+        assert_eq!(a.matches("mom"), header("MOM"));
+    }
+
+    #[test]
+    fn serde_round_trips_and_rejects_unknown_fields() {
+        let a = list();
+        let json = serde_json::to_string(&a).unwrap();
+        assert_eq!(serde_json::from_str::<Allowlist>(&json).unwrap(), a);
+        assert_eq!(
+            serde_json::from_str::<Allowlist>("{}").unwrap(),
+            Allowlist::default()
+        );
+        assert!(serde_json::from_str::<Allowlist>(r#"{"names":["Mom"]}"#).is_err());
+    }
 }
