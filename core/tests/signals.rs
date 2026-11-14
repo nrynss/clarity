@@ -98,12 +98,11 @@ fn benign_false_positive_rate() {
 // --- FAKE-set recall --------------------------------------------------------
 
 /// Floor on the share of English FAKE cases that carry any risk signal.
-/// Measured on the full 307-case English set (104 FAKE) at 102/104: en-019
+/// Measured on the full 311-case English set (107 FAKE) at 104/107: en-019
 /// and en-139 (task-scam openers that ask for nothing yet) are left to the
-/// definitions on purpose. The floor must also hold on the committed
-/// 140-case set main carries until T1.5 lands (34 FAKE, measured 33/34 with
-/// the same lexicon, missing only en-019), so it stays at 0.97: the highest
-/// value both configurations meet.
+/// definitions on purpose; the third miss, a held-out case, is recorded in
+/// T1.5a's notes and stays untouched. One further silent FAKE case
+/// (103/107 = 0.963) fails the floor.
 const MIN_FAKE_SIGNAL_RECALL: f64 = 0.97;
 
 #[test]
