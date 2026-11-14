@@ -211,7 +211,8 @@ Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale r
 ### T3.2 claimed; standing spend authorization (user, orchestrator `opus-a`)
 
 The user said to dispatch T3.2 and authorized "any recommended spending". The orchestrator records that as a standing authorization for spend it recommends, each budget stated in the brief and the handoff log. It does not cover Carbon, whose every prompt still needs the user's approval (AGENTS.md rule 5); T3.2 never calls Carbon.
-- **Budget:** US$5.00 of actual spend in total for T3.2, enforced by a `--max-usd` guard on every run. The guard counts the full output cap as its worst case.
+- **Model (user decision):** tune against the app's actual cloud model, the Gemini model the AI Logic cloud path will call, not a cheap lookalike for Nano. T3.2 records the model id and T5.3 must use the same one. Nano 4 is checked on a phone later.
+- **Budget:** US$10.00 of actual spend in total for T3.2, enforced by a `--max-usd` guard on every run. The guard counts the full output cap as its worst case.
 - **Account:** the personal configuration (`CLARITY_GCP=personal`), with `CLARITY_GCP_PROJECT` set to the Clarity Firebase project.
 - **API:** T3.2 may enable `aiplatform.googleapis.com` on that project if its stand-in model needs Vertex. Nothing else on the project changes.
 - **Scope:** `owns` is extended to the tune wiring in `lab/src/main.rs` and `lib.rs`, and to the instruction text in `core/src/prompt.rs`. The task says the final prompt lives in T3.1's code, and T3.1 is in review.
