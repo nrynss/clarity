@@ -87,7 +87,7 @@ requires:   [T0.1]
 fixture-ok: no
 size:       S · frontier · b
 owns:       dev-diary/research/carbon.md, testdata/carbon/
-status:     not-started
+status:     claimed:claude-opus-t0.3
 ```
 **The gate on the lab.** Against the live lab project, with the smallest call that answers each question, establish and record:
 

@@ -148,7 +148,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.1 Accounts and keys | ongoing (user) |
 | T0.2 Scaffold | done |
 | T0.2a Normalise drafts for the gate | done |
-| T0.3 Carbon live probe ★ | not-started |
+| T0.3 Carbon live probe ★ | claimed:claude-opus-t0.3 |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
 | T1.1 Definitions schema and validation ★ | not-started (draft) |
@@ -169,6 +169,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T0.3 claimed; probe prompt approved (user)
+
+The user approved T0.3's probe verbatim: two billed `generateContent` calls on `gemini-4-carbon` at `global` (C with `responseSchema`, D with `responseJsonSchema`), each asking for three invented English families in a one-family-shaped schema, `maxOutputTokens` 4096; plus unbilled calls (model metadata, `countTokens`, the `us-central1` 404). Budget US$2; the guard stops after C if it cost more than US$1. Assigned to a Claude subagent on Opus. Spend so far: US$0.
 
 ### T0.2: gate, environment selector and agent rules in (agent)
 
