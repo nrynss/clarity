@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, and T2.3 (the live v1 run) is claimed. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, T2.3's one call was rejected with HTTP 400 before generation; v1 does not exist yet and the next call needs a new approval. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -172,7 +172,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.2 Distillation prompt and schema | done |
-| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a |
+| T2.3 Live v1 run ★ | blocked (HTTP 400; awaiting the user) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -182,6 +182,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.3 live run rejected: HTTP 400, no definitions (orchestrator `opus-a`)
+
+The approved v1 body (sha256 `e20feff0…abcc`, re-checked before sending and in `lab/runs/v1/request.sha256`) was sent once with `--max-usd 2.00`. Carbon answered `HTTP 400 (INVALID_ARGUMENT): Request contains an invalid argument.` in about 3 seconds, before any stream: no tokens, response, usage, gate report or definitions. Spend expected US$0.00 (rejected before generation; not confirmed in billing). Landed at 9daba6b: `lab/runs/v1/request.json` and `request.sha256` only; the orchestrator re-checked the hash and scanned for the project id, project number and token (none). No retry, probe or repair. Suspects, never used by a live call before: the schema keywords `pattern`, length/count/range bounds and `additionalProperties`; `maxOutputTokens` 65,536 on `:streamGenerateContent`. Findings for the lab code (T2.1 area): a non-200 answer saves no error body, so any `fieldViolations` detail is lost; `preflight` does not block a second distill when only `request.json` exists. T2.3 is `blocked` until the user decides the next call. Orchestrator paused at the user's instruction.
 
 ### User approved the v1 Carbon request; T2.2 done; T2.3 claimed (user, orchestrator `opus-a`)
 

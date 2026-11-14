@@ -94,7 +94,7 @@ requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.2]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/
-status:     in-review
+status:     blocked (HTTP 400 on the approved body; next step is the user's)
 ```
 **The gate on the whole product.** On a live lab account, with the approved request body and a budget the user sets in the brief:
 
