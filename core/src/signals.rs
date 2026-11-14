@@ -6,7 +6,10 @@
 //!
 //! Signals detect *asking*, not *mentioning*: "share your OTP" is a signal,
 //! "your OTP is …, never share it" (a genuine bank message) is not. Negated
-//! warnings are stripped before the request patterns run.
+//! warnings are stripped before the request patterns run, unless they name an
+//! exception ("don't share it with anyone except me"), which makes them a
+//! request. Noun uses that look like requests ("pay slip", "promo code") are
+//! removed first.
 
 use std::sync::OnceLock;
 
@@ -64,6 +67,8 @@ impl Signals {
 
 struct Lexicon {
     negation: Regex,
+    negation_pivot: Regex,
+    not_a_request: Regex,
     money: Regex,
     otp_term: Regex,
     request: Regex,
@@ -82,10 +87,12 @@ fn lexicon() -> &'static Lexicon {
     static LEX: OnceLock<Lexicon> = OnceLock::new();
     LEX.get_or_init(|| Lexicon {
         // Warnings that *mention* sharing in order to forbid it. Stripped to
-        // the end of the sentence before request patterns run.
+        // the end of the sentence before request patterns run, unless the
+        // match also contains a `negation_pivot`.
         negation: re(&[
             r"\b(do not|don't|dont|never|not to|should not|shouldn't)\s+(share|disclose|give|tell|send|forward)[^.!?।\n]*",
             r"\b(no one|nobody)\b[^.!?।\n]{0,30}\b(will )?(ask|call)[^.!?।\n]*",
+            r"\b(will never|would never|never|will not|won't|does not|doesn't|do not|don't)\s+(ask|call|request|message|e-?mail|sms|text)\b[^.!?।\n]*",
             r"(शेयर|साझा)\s+(न|ना|मत)\s+कर[^.!?।\n]*",
             r"किसी\s+(को|के साथ)[^.!?।\n]{0,25}(न|ना|मत)\s+(बताएं|बताएँ|बताए|करें|दें)[^.!?।\n]*",
             r"\b(share|bataye?|bataen)\s+(na|mat)\s+(kare|karein|karen|karo)\b[^.!?\n]*",
@@ -93,15 +100,20 @@ fn lexicon() -> &'static Lexicon {
         ]),
         money: re(&[
             // English: imperative / obligation to pay, never a receipt.
-            r"\b(please|kindly|pls|plz|must|need to|have to|asked to|required to|you can|you should|to|and|then)\s+(pay|transfer|deposit|remit|send)\b",
-            r"(^|[.!?\n:]\s*)(pay|transfer|deposit|remit|send)\b",
-            r"\b(pay|transfer|deposit|remit|send)\s+(₹|rs\.?|inr|rupees|the|a|an|your|us|me|now|immediately|today|just|only|money|amount|fee)\b",
-            r"\b(payment|amount|bill|dues?|balance)\b[^.!?\n]{0,15}\b(due|pending|overdue|outstanding|unpaid)\b",
+            // "send" and "transfer" are everyday verbs ("send me the notes",
+            // "transfer the photos"); they count only with money as object.
+            r"\b(please|kindly|pls|plz|must|need to|have to|asked to|required to|you can|you should|to|and|then)\s+(pay|deposit|remit)\b",
+            r"(^|[.!?\n:]\s*)(pay|deposit|remit)\b",
+            r"\b(pay|deposit|remit)\s+(₹|rs\.?|inr|rupees|the|a|an|your|us|me|now|immediately|today|just|only|money|amount|fee)\b",
+            r"\b(send|transfer|remit)\b(\s+[^\s.!?]+){0,3}?\s+(₹|rs\b|inr\b|rupees\b|money\b|amount\b|fees?\b|funds\b|cash\b|savings\b|balance\b|payment\b|\d[\d,]{2,})",
+            r"\b(payment|amount|bill|dues?|balance)\b[^.!?\n]{0,15}\b(due|pending|overdue|outstanding|unpaid|not paid|not yet paid)\b",
             r"\b(processing|registration|clearance|customs|release|refundable|security|verification|activation|delivery|redelivery|handling|token|joining|training)\s+(fee|fees|charges?|deposit|amount)\b",
             r"\bscan\b[^.!?\n]{0,25}\bqr\b",
             r"\bqr\b[^.!?\n]{0,40}\bscan\b",
-            r"\b(depositing|paying|transferring|remitting)\b",
-            r"\b(return|refund|send back)\s+(it|the money|the amount|that amount|it back)\b",
+            r"\b(depositing|paying|transferring|remitting)\s+(\S+\s+)?(₹|rs\b|inr\b|rupees\b|money\b|amount\b|fees?\b|funds\b|savings\b|\d)",
+            r"\b(please|kindly|pls|plz)\s+(return|refund|send back)\b",
+            r"\b(return|refund|send back)\s+(the money|the amount|that amount)\b",
+            r"\b(return|refund|send back|send)\s+it(\s+back)?\s+to\s+(this|my|the|that)\s+(number|account|upi)\b",
             r"\binvest\s+(₹|rs\.?|inr|now|today|\d)",
             r"(₹|\brs\.?)\s?[\d,]+[^.!?\n]{0,15}\b(urgently|now|immediately|asap)\b",
             r"\bupi\s+(pin|request|collect)\b",
@@ -149,6 +161,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(password|passcode|mpin|m-pin|cvv|cvc|net ?banking (details|credentials)|login (details|id|credentials)|user ?id|kyc|aadhaar|aadhar|pan card|pan number|bank details|account details|card details|card number|account number|debit card number|credit card number|expiry date)\b",
             r"\b(atm|upi|card|secret)\s+pin\b",
             r"\bpin\s+(number|no|code)\b",
+            r"\b(share|send|tell|give|enter|provide|confirm|type)\s+(me\s+)?(your|ur)\s+pin\b",
             r"\b(remote access|screen ?shar\w*|anydesk-like|support app)\b",
             r"\binstall\b[^.!?\n]{0,30}\b(app|apk|application)\b",
             r"\.apk\b",
@@ -161,9 +174,14 @@ fn lexicon() -> &'static Lexicon {
         urgency: re(&[
             r"\b(urgent|urgently|immediately|right away|asap|act now|today itself|before midnight|at the earliest)\b",
             r"\bwithin\s+\d+\s*(hours?|hrs?|minutes?|mins?|days?)\b",
-            r"\b(last|final)\s+(chance|date|day|warning|notice|reminder|opportunity)\b",
-            r"\b(will|would|shall|may)\s+be\s+(blocked|suspended|deactivated|disconnected|closed|cancelled|canceled|frozen|seized|terminated|banned|penalised|penalized)\b",
-            r"\b(legal action|arrest|arrested|warrant|police case|fir|court case|summons|penalty)\b",
+            r"\b(last|final)\s+(chance|date|warning|notice|reminder|opportunity)\b",
+            r"\b(will|would|shall|may)\s+be\s+(blocked|suspended|deactivated|disconnected|frozen|seized|terminated|banned|penalised|penalized)\b",
+            // "closed" and "cancelled" are threats only when it is the
+            // reader's account or service; offices and meetings close too.
+            r"\b(account|card|sim|number|connection|service|kyc|wallet|policy|loan|pension|order|parcel|delivery|subscription)\b[^.!?\n]{0,15}\b(will|would|shall|may)\s+be\s+(closed|cancelled|canceled)\b",
+            r"\b(legal action|arrest|arrested|warrant|police case|fir|court case|summons)\b",
+            r"\b(pay|avoid|attract|face|levy|impose|imposed)\s+(a |the |heavy |huge |big )*penalty\b",
+            r"\bpenalty\s+(of|charges?|amount|will)\b",
             r"\bexpires?\s+(today|tonight|soon|in)\b",
             r"\b(turant|jaldi|fauran|abhi ke abhi|aaj hi)\b",
             r"\b(band|block|suspend)\s+(ho|kar\s+di?)\s*(jayega|jaayega|jayegi|jaegi|jaega|diya jayega)\b",
@@ -177,7 +195,29 @@ fn lexicon() -> &'static Lexicon {
         link: re(&[
             r"https?://",
             r"\bwww\.",
-            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|in|net|org|xyz|top|info|link|ly|me|co|site|online|app|club|live|shop|vip|cc|example|test)\b(/\S*)?",
+            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|xyz|info|ly|vip|cc|example|test)\b",
+            // TLDs that are also English words ("home.in", "ok.me"): a bare
+            // domain counts only with a path, a hyphen or digit in its name,
+            // or more than one label.
+            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(in|me|co|top|link|site|online|app|club|live|shop)/\S",
+            r"\b[a-z0-9]*[-0-9][a-z0-9-]*\.(in|me|co|top|link|site|online|app|club|live|shop)\b",
+            r"\b[a-z0-9-]+\.[a-z0-9-]+\.(in|me|co|top|link|site|online|app|club|live|shop)\b",
+        ]),
+        // Noun uses and confirmations that look like requests. Removed before
+        // any risk pattern runs: "pay slip", "promo code", "PIN was changed
+        // successfully", "delivered within 3 days".
+        not_a_request: re(&[
+            r"\bpay\s+(revision|slips?|scales?|hike|rise|raise|cut|structure|package|grade|band|day|cheque|check|commission|parity|stubs?)\b",
+            r"\bpay\s+(attention|heed|a visit|respects|tribute|homage|compliments?)\b",
+            r"\b(promo|coupon|discount|voucher|referral|invite|dress|zip|postal|source|ifsc|country|area|std|error|bar|colou?r|morse)\s+codes?\b",
+            r"\b(pin|mpin|password|passcode)\s+(was|has been)\s+(changed|reset|updated|set)\s+successfully\b",
+            // A delivery promise, not a deadline set on the reader.
+            r"\b(delivered|arrive|arrives|reach you|dispatched|shipped)\s+within\s+\d+\s*(hours?|hrs?|days?)\b",
+        ]),
+        // A negated warning that names an exception ("don't share it with
+        // anyone except me") is a request, not a warning: it is not stripped.
+        negation_pivot: re(&[
+            r"\b(except|but|other than|apart from|besides|save|only)\s+(to\s+|with\s+)?(me|us|myself|ourselves|this number|our)\b",
         ]),
         // 10-digit Indian mobile or landline-like run, with optional +91/0
         // and separators. Digits may be Unicode (Devanagari etc.).
@@ -200,12 +240,20 @@ pub fn detect(text: &str) -> Signals {
 /// Detect risk signals in text already passed through [`normalize`].
 pub fn detect_normalized(norm: &str) -> Signals {
     let lex = lexicon();
-    let stripped = lex.negation.replace_all(norm, " ");
+    let plain = lex.not_a_request.replace_all(norm, " ");
+    let plain = plain.as_ref();
+    let stripped = lex.negation.replace_all(plain, |c: &regex::Captures| {
+        if lex.negation_pivot.is_match(&c[0]) {
+            c[0].to_string()
+        } else {
+            " ".to_string()
+        }
+    });
     let stripped = stripped.as_ref();
 
     Signals {
         money: lex.money.is_match(stripped),
-        otp: lex.otp_term.is_match(norm) && lex.request.is_match(stripped),
+        otp: lex.otp_term.is_match(plain) && lex.request.is_match(stripped),
         credentials: lex.credentials.is_match(stripped),
         urgency: lex.urgency.is_match(stripped),
         link: lex.link.is_match(norm),

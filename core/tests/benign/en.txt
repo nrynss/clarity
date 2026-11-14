@@ -1,0 +1,257 @@
+# Benign English messages: one message per line. Lines starting with '#' and
+# blank lines are skipped. Everything here is invented and asks for nothing:
+# no money, no OTP, no credentials, no urgent action. Names are made up,
+# numbers are 10 digits starting with 0, URLs use the .example TLD, and no
+# third-party mark appears. core/tests/signals.rs measures how often a risk
+# signal fires on these lines and checks the hygiene rules above.
+
+# Family
+Reached home safely. Will call you after dinner.
+Amma made payasam today, wish you were here
+Did you eat? Don't skip lunch again
+Appa's train is delayed by an hour, he will reach around 9
+Can you pick up milk and bread on your way back?
+Ravi's birthday is on Sunday, let's plan something small at home
+I sent you the photos from the temple visit, check them when free
+Grandma is asking when you are coming home for the holidays
+Don't forget to take your umbrella, it's raining heavily here
+The plumber came and fixed the kitchen tap finally
+Send me the recipe for that lemon rice, Meena wants it
+Kids have a half day tomorrow, I will pick them up at 12
+Your cousin Anil got engaged! Wedding is in February
+Please tell Appa to take his medicine after breakfast
+Where did you keep the spare key to the cupboard?
+Ammu passed her driving test today, so proud of her
+Call me when you land, doesn't matter how late
+I'm at the vegetable market, do we need onions?
+The new curtains look really nice, good choice
+Dinner is ready, come down in five minutes
+Can you send me the address of the hall for the function?
+Chinnu lost her first tooth today
+Dad wants to know if you watched the match last night
+Got your parcel, the saree is beautiful, thank you so much
+We will leave for the village at 6 in the morning, be ready
+Charge your phone before you leave, it was at 10% last night
+Your sister says she will bring the cake
+I forwarded you the wedding invitation, please share it with Suresh uncle
+Remember to water the plants while we are away
+Water supply will be off tomorrow morning, fill the buckets tonight
+Grandpa's checkup went fine, doctor says his sugar is under control
+I left the lunch box on the dining table, can you bring it?
+Happy anniversary Amma and Appa, love you both
+How was the interview? Tell me everything when you call
+Meera aunty is visiting this weekend, clean your room
+I'll be late today, there's a meeting till 7
+Can you check if the gas stove knob is off? I think I left it on
+Send me a picture of the school notice, I can't find mine
+The cat has been sleeping on your bed all day
+Your exam timetable came, maths is first on Monday
+Bring the pickle jar back when you come please
+Mummy says the tailor will finish the blouse by Thursday
+Let's video call tonight, the kids want to say hi
+Uncle's flight lands at 11:40, can you go to the airport?
+The washing machine is making that noise again
+I paid the school van uncle for this month, don't worry about it
+Leela's baby shower is next Saturday, mark it
+Please give the old clothes to the watchman, he asked for them
+I'll transfer the photos to the laptop and send you the folder
+Your father is asking for the remote, where did you hide it?
+Nani wants you to call her, she misses you
+We are all fine here, take care of your health
+Sending love from all of us, eat properly
+Pongal holidays start from the 14th, book your tickets early
+Akka got the job! She joins on the first of next month
+Can you tell Divya the function starts at 6 and not 7?
+The doctor said rest for two days, nothing serious
+Bring your old school certificates when you come, Appa is filing them
+I made extra chapatis, take some for your roommate
+Good night, sleep well
+
+# Friends
+Bro, match starts at 7. Coming over?
+Sending the photos from the wedding tonight, they came out lovely
+Movie at 9:30 or the late show? I'm fine with both
+Happy birthday da! Party tonight, no excuses
+Did you finish the book I lent you?
+Let's meet at the usual tea stall at 5
+That trek was amazing, we should do it again in winter
+Can you send me the notes from yesterday's class?
+Lol that video you sent is hilarious
+I'm outside your building, come down
+Who is bringing the speaker for Saturday?
+Haha I knew you would say that
+Shall we split the cab tomorrow morning?
+I owe you one for helping me move last week
+Thanks for dinner yesterday, next time it's on me
+Got the tickets for the concert! Rows near the front
+Ping me when you reach, I'll come pick you up
+How's the new flat? Need help setting up?
+I'll pay you back for the movie tickets tomorrow
+Tell Arjun I said congrats on the promotion
+Saw your post, the beach looks beautiful
+Cricket at the ground this Sunday, 7 am sharp
+Can you forward me Karthik's number? I lost my contacts
+Wanna grab biryani after work?
+Just finished the series, that ending was crazy
+My laptop died again, borrowing my brother's for now
+Gym tomorrow? I'm skipping leg day though
+Ha, the dress code for the party is all white, don't come in black
+Remember our hostel days? Found an old photo
+Coffee this weekend? I'm free Saturday afternoon
+Sorry I missed your call, was driving
+Running 10 minutes late, order for me please
+Guess who I bumped into at the mall, Priya from school!
+The quiz answer was Kanchenjunga, I was right
+Send me the location pin, I'll drive over
+I'm cooking tonight, come by around 8
+Let me know if you need anything for the move
+Bought the same shoes as you, couldn't resist
+Can't make it tonight, family dinner. Next week for sure
+Your playlist is on repeat in my car
+Pass my wishes to your parents
+That restaurant you suggested was so good
+We're planning Goa in March, are you in?
+Sure, I'll bring the board games
+Big congrats on the baby! Send pics when you can
+Don't stress about the exam, you've got this
+Tell me honestly, does this shirt look okay?
+Missed the bus, taking an auto
+The promo code on the pizza menu says it is valid till Sunday, anyone want to order?
+The wifi at the cafe is so slow today
+Send me the referral code for the gym, they give both of us a free month
+Can you share the discount code from your last order? Mine expired
+Reached home.in 10 mins I'll call
+Ok.me and Ravi will come by 8
+I'm paying for lunch today, my treat
+Borrowed your charger, I'll return it tomorrow
+That penalty in the second half was never a foul
+
+# Work
+Hi team, standup moved to 10:30 today
+Please review the slides before the client call
+Meeting room 3 is booked from 2 to 4
+I've shared the draft report in the team folder, comments welcome
+Can we push our 1:1 to Thursday?
+Reminder: timesheets need to be filled by Friday evening
+The build is green again, thanks for the quick fix
+Lunch with the new joiners at 1, everyone welcome
+Server maintenance tonight from 11 PM to 1 AM, no action needed
+Great job on the demo yesterday, the client was happy
+I'll be working from home tomorrow, reachable on chat
+Can you send me the latest version of the proposal?
+Please share the meeting notes with the wider group
+Team outing is planned for the 22nd, vote for the venue in the form
+Kindly find the agenda attached for tomorrow's review
+Annual appraisal forms will open next week, details to follow
+Office will be closed on Monday for the festival
+The printer on the second floor is out of toner again
+Code review done, left a few small comments on the pull request
+Merged your branch, the code looks clean
+Can someone cover the support desk for an hour after lunch?
+New parking passes are available at the front desk
+I'm out sick today, will check messages in the evening
+The source code for the reporting tool is in the shared repo
+Training session on spreadsheets at 3, optional
+Please send the invoice copy to accounts for their records
+Welcome aboard Sneha! She joins the design team today
+Quarterly town hall is on Wednesday at 4
+Can you give me a hand with the client presentation?
+The cafeteria menu has changed, filter coffee is back
+I'll forward the client's feedback once I've read it
+Release notes are up on the wiki
+Fire drill at 11 am, please follow the wardens
+Let's take this offline and discuss after the call
+My flight got rescheduled, I'll join the offsite on Tuesday
+Thanks everyone for staying late yesterday
+The deadline for the design review is next Friday, no rush
+Please tell the vendor we will confirm the dates next week
+Updated the roster for next month, have a look
+The air conditioning on our floor is fixed now
+Interview panel for the analyst role is on Monday, please block your calendars
+Happy work anniversary Rakesh!
+I sent the files over the shared drive, let me know if they open
+The intern presentations are tomorrow, do come and cheer them on
+We hit our quarterly target, cake in the pantry at 5
+Pay revision letters will be shared by HR next week
+Can you share your screen during the call so we can see the dashboard?
+The team zip code for the courier form is in the office address sheet
+Your leave for the 12th has been approved
+Hi Anita, the contract draft is ready for your review
+Today is my last day here, thanks everyone for a wonderful three years
+The office will be closed for the long weekend, enjoy the break
+
+# Delivery and appointment notices
+Your order has been delivered. Thank you for shopping with us.
+Your parcel is out for delivery today between 2 PM and 6 PM.
+Your package has been shipped and will arrive by Thursday.
+Your order #48213 has been packed and will be dispatched tomorrow.
+Delivery attempted, nobody was home. We will try again tomorrow.
+Your grocery order will arrive in 20 minutes. Our partner Ganesh is on the way.
+Your food order has been picked up and is on its way.
+Your return request has been accepted. Pickup is scheduled for Saturday.
+Refund for order #59120 has been processed to your original payment method.
+Your cooking gas refill booking is confirmed. Delivery expected by 16-Nov. - Kaveri Gas
+Reminder: appointment with Dr. Nair tomorrow at 10:30 AM. Reply C to cancel. - Medhavi Clinic
+Your appointment with Dr. Menon is confirmed for 14-Dec at 4:15 PM. - Medhavi Clinic
+Your lab reports are ready. Collect them from the front desk. - Medhavi Clinic
+Your eye test is booked for Monday 11 AM. Please carry your old glasses.
+Hi, this is the class teacher. The parent meeting is moved to Friday 4 PM. Thank you.
+The school will remain closed tomorrow due to heavy rain.
+Your car service is complete and the vehicle is ready for pickup.
+Your table for 4 is reserved at 8 PM tonight. See you soon!
+Your train ticket is confirmed. Coach B2, seat 34. Have a safe journey.
+Your flight to Kochi departs at 6:40 AM. Web check-in is now open.
+Your library book is due for return on 20-Nov.
+The dentist has rescheduled your cleaning to Wednesday 5 PM.
+Your passport application appointment is on 3-Dec at 9:30 AM.
+Parent-teacher meeting on Saturday. Report cards will be distributed.
+Your courier has been delivered to the security desk of your building.
+The tailor says your order is ready for collection.
+Your bus departs from Platform 4 at 9:15 PM. Boarding starts at 8:45 PM.
+Your new water purifier will be installed on Friday between 10 AM and 1 PM.
+Your hall booking for 18-Jan is confirmed. - Lotus Community Centre
+Your vaccination slot is confirmed for Tuesday 10 AM at the community centre.
+Track your shipment at http://parcels.example/track/48213
+Your movie tickets are confirmed: Screen 2, seats F7 and F8, 6:30 PM show.
+The society meeting is on Sunday at 11 AM in the clubhouse.
+Your pet's grooming appointment is at 3 PM on Saturday.
+Your blood test sample has been collected. Results in 24 hours.
+Your order will be delivered within 3 days.
+
+# Genuine bank, utility and telecom alerts that ask for nothing
+482913 is your OTP to log in to Zephyr Bank net banking. Valid for 5 mins. Do not share it with anyone. Bank never asks for OTP.
+Rs 1,250.00 debited from A/c XX4521 on 12-Nov by UPI. Avl bal Rs 8,400.10. Not you? Report via the Zephyr Bank app.
+Rs 15,000.00 credited to A/c XX4521 on 01-Nov. Salary. Avl bal Rs 23,410.10.
+Payment of Rs 840 received for consumer no. ending 2231. Thank you. - Periyar Power
+Your monthly data pack has been renewed. Enjoy 2GB/day for 28 days. - Nilgiri Telecom
+Your Zephyr Bank statement for October has been generated and sent to your registered e-mail.
+Your new debit card has been dispatched and will reach you in 5-7 working days.
+Thank you for your recharge of Rs 299. Your plan is active till 12-Dec. - Nilgiri Telecom
+Rs 499.00 spent on your Zephyr Bank credit card ending 7710 at a grocery store on 10-Nov.
+Your fixed deposit of Rs 50,000 has been renewed for 12 months at 7.1%.
+Interest of Rs 312.40 credited to your savings account XX4521.
+Your cheque no. 000412 has been cleared. - Zephyr Bank
+Your Zephyr Bank credit card bill for October has been paid in full. Thank you.
+Auto-debit of Rs 6,200 for your loan EMI was successful. - Zephyr Bank
+Your address has been updated as requested. - Zephyr Bank
+Welcome to Zephyr Bank mobile banking. Never share your PIN or OTP with anyone.
+Zephyr Bank will never call you to ask for your card details. Stay alert.
+731045 is your verification code for Zephyr Bank. It is valid for 10 minutes. Do not share this code with anyone.
+Your electricity bill for October has been paid successfully. - Periyar Power
+Power supply in your area will be interrupted on Sunday from 9 AM to 1 PM for maintenance. - Periyar Power
+Your meter reading for November is 4,512 units. - Periyar Power
+Your cooking gas cylinder has been delivered. - Kaveri Gas
+Your gas subsidy of Rs 200 has been credited to your bank account. - Kaveri Gas
+Your number has been successfully ported to Nilgiri Telecom. Welcome!
+You have used 80% of your daily data. - Nilgiri Telecom
+Your Nilgiri Telecom bill of Rs 399 has been paid. Thank you.
+Your new SIM is active. Restart your phone to start using it. - Nilgiri Telecom
+Rs 2,000.00 received from Meera via UPI. Avl bal Rs 10,400.10.
+Your savings account statement is available in the Zephyr Bank app.
+Your request for a new chequebook has been processed. - Zephyr Bank
+Your nominee details have been updated. - Zephyr Bank
+Login to Zephyr Bank net banking on a new device at 9:14 PM. If this was you, no action is needed.
+Your Zephyr Bank debit card PIN was changed successfully at 6:02 PM.
+Your water bill payment of Rs 220 is received. - City Water Board
+Your property tax receipt for this year has been generated. - City Corporation
+Your net banking password was changed successfully. - Zephyr Bank

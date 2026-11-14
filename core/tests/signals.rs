@@ -1,0 +1,518 @@
+//! The English signal lexicon, measured.
+//!
+//! * A benign English corpus (`benign/en.txt`): how often does a risk signal
+//!   fire on chat that asks for nothing? Every hit there would cost a REAL.
+//! * The English FAKE cases of the test set: how many carry any risk signal?
+//!   A miss costs safety only when no definition matches either.
+//! * A positive and a negative case for every English lexicon branch.
+
+use std::path::PathBuf;
+
+use clarity_core::brands;
+use clarity_core::signals::{Signals, detect};
+use clarity_core::testset::load_cases;
+use clarity_core::{Lang, Verdict};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn benign() -> Vec<String> {
+    let path = root().join("tests/benign/en.txt");
+    let text = std::fs::read_to_string(&path).expect("benign corpus loads");
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(String::from)
+        .collect()
+}
+
+fn hits(lines: &[String], pick: impl Fn(&Signals) -> bool) -> Vec<String> {
+    lines
+        .iter()
+        .filter_map(|l| {
+            let s = detect(l);
+            pick(&s).then(|| format!("{:?}: {l}", s.names()))
+        })
+        .collect()
+}
+
+// --- benign corpus ----------------------------------------------------------
+
+#[test]
+fn benign_corpus_is_big_enough_and_unique() {
+    let lines = benign();
+    assert!(lines.len() >= 200, "only {} benign lines", lines.len());
+    let mut seen = std::collections::HashSet::new();
+    for l in &lines {
+        assert!(seen.insert(l.as_str()), "duplicate benign line: {l}");
+    }
+}
+
+#[test]
+fn benign_corpus_hygiene() {
+    let num = regex::Regex::new(r"\+?\d(?:[\s-]?\d){9,}").unwrap();
+    let url = regex::Regex::new(r"https?://([^/\s]+)").unwrap();
+    for l in benign() {
+        assert_eq!(brands::find(&l), None, "brand in benign line: {l}");
+        for m in url.captures_iter(&l) {
+            assert!(m[1].ends_with(".example"), "non-reserved URL: {l}");
+        }
+        for m in num.find_iter(&l) {
+            let d: String = m.as_str().chars().filter(|c| c.is_ascii_digit()).collect();
+            let local = if d.len() > 10 { &d[d.len() - 10..] } else { &d };
+            assert!(local.starts_with('0'), "diallable number: {l}");
+        }
+    }
+}
+
+/// Upper bound on the benign false-positive rate, in lines per thousand.
+/// Measured, not aspirational: lower it when the lexicon improves, never
+/// raise it to let a broader pattern in without saying so in the task notes.
+const MAX_BENIGN_RISK_PER_MILLE: usize = 0;
+
+#[test]
+fn benign_false_positive_rate() {
+    let lines = benign();
+    let risk = hits(&lines, Signals::any_risk);
+    let link = hits(&lines, |s| s.link);
+    let phone = hits(&lines, |s| s.phone_number);
+    let n = lines.len();
+    eprintln!(
+        "benign: {n} lines; risk {} ({:.2}%); link {}; phone {}",
+        risk.len(),
+        100.0 * risk.len() as f64 / n as f64,
+        link.len(),
+        phone.len()
+    );
+    for h in risk.iter().chain(&link).chain(&phone) {
+        eprintln!("  {h}");
+    }
+    assert!(
+        risk.len() * 1000 <= MAX_BENIGN_RISK_PER_MILLE * n,
+        "benign lines with a risk signal:\n{}",
+        risk.join("\n")
+    );
+}
+
+// --- FAKE-set recall --------------------------------------------------------
+
+/// Floor on the share of English FAKE cases that carry any risk signal.
+/// Measured at 33/34: en-019 (a task-scam opener that asks for nothing yet)
+/// is left to the definitions on purpose.
+const MIN_FAKE_SIGNAL_RECALL: f64 = 0.97;
+
+#[test]
+fn english_fake_signal_recall() {
+    let cases = load_cases(root().join("../testset/messages.jsonl")).expect("test set loads");
+    let fakes: Vec<_> = cases
+        .iter()
+        .filter(|c| c.lang == Lang::En && c.label == Verdict::Fake)
+        .collect();
+    assert!(!fakes.is_empty());
+    let missed: Vec<String> = fakes
+        .iter()
+        .filter(|c| !detect(&c.text).any_risk())
+        .map(|c| format!("{}: {}", c.id, c.text))
+        .collect();
+    let recall = 1.0 - missed.len() as f64 / fakes.len() as f64;
+    eprintln!(
+        "english FAKE signal recall: {}/{} = {recall:.3}",
+        fakes.len() - missed.len(),
+        fakes.len()
+    );
+    for m in &missed {
+        eprintln!("  missed {m}");
+    }
+    assert!(
+        recall >= MIN_FAKE_SIGNAL_RECALL,
+        "FAKE cases with no risk signal:\n{}",
+        missed.join("\n")
+    );
+}
+
+// --- every English branch: one positive, one negative -----------------------
+
+type Pick = fn(&Signals) -> bool;
+
+fn money(s: &Signals) -> bool {
+    s.money
+}
+fn otp(s: &Signals) -> bool {
+    s.otp
+}
+fn credentials(s: &Signals) -> bool {
+    s.credentials
+}
+fn urgency(s: &Signals) -> bool {
+    s.urgency
+}
+fn link(s: &Signals) -> bool {
+    s.link
+}
+fn phone(s: &Signals) -> bool {
+    s.phone_number
+}
+
+/// (branch, signal, fires on, does not fire on)
+const BRANCHES: &[(&str, Pick, &str, &str)] = &[
+    // Negation: a warning that forbids sharing is stripped; a request is not.
+    (
+        "negation: do not share",
+        otp,
+        "Your code is 482913. Share it with me.",
+        "Your code is 482913. Do not share it with anyone.",
+    ),
+    (
+        "negation: no one will ask",
+        otp,
+        "Nobody is home, so share the code with me now.",
+        "Your OTP is 482913. No one from the bank will ask you to share it.",
+    ),
+    (
+        "negation: we will never ask",
+        credentials,
+        "We ask for your password to verify you.",
+        "We will never ask for your password or card details.",
+    ),
+    (
+        "negation pivot: except me",
+        otp,
+        "I sent a code to you by mistake. Don't share it with anyone except me.",
+        "Do not share this code with anyone, but contact us if you did not request it.",
+    ),
+    // Money.
+    (
+        "money: please / must pay",
+        money,
+        "You need to pay before Friday.",
+        "Please pay attention to the road.",
+    ),
+    (
+        "money: sentence-initial pay",
+        money,
+        "Pay now to avoid disconnection.",
+        "Pay revision letters will be shared next week.",
+    ),
+    (
+        "money: pay + object",
+        money,
+        "Ok so pay the balance by evening.",
+        "I'll pay you back on Monday.",
+    ),
+    (
+        "money: send / transfer money",
+        money,
+        "Can you send me 3000 till Monday?",
+        "Can you send me the notes from yesterday's class?",
+    ),
+    (
+        "money: transfer savings",
+        money,
+        "He told me to move fast and transfer my savings to a safe account.",
+        "I'll transfer the photos to the laptop tonight.",
+    ),
+    (
+        "money: bill due / not paid",
+        money,
+        "Electricity bill not paid.",
+        "Your electricity bill has been paid. Thank you.",
+    ),
+    (
+        "money: named fee",
+        money,
+        "A registration fee of Rs 500 applies.",
+        "Your registration is complete.",
+    ),
+    (
+        "money: scan ... qr",
+        money,
+        "Scan this QR to receive the money.",
+        "Scan the document and mail it to me.",
+    ),
+    (
+        "money: qr ... scan",
+        money,
+        "Open the QR code I sent and scan it.",
+        "The QR code is printed on the menu card.",
+    ),
+    (
+        "money: depositing / paying an amount",
+        money,
+        "Unlock the next task by depositing Rs 1,000.",
+        "I'm paying for lunch today, my treat.",
+    ),
+    (
+        "money: please return",
+        money,
+        "Please return the extra amount.",
+        "Borrowed your charger, I'll return it tomorrow.",
+    ),
+    (
+        "money: return the money",
+        money,
+        "Just refund the amount you got.",
+        "Return the book to the library.",
+    ),
+    (
+        "money: send it to this number",
+        money,
+        "Send it back to this number.",
+        "Send it back to the shop.",
+    ),
+    (
+        "money: invest an amount",
+        money,
+        "Invest ₹5000 today for double returns.",
+        "Invest time in your health.",
+    ),
+    (
+        "money: amount + now",
+        money,
+        "Rs 2,000 now, will explain later.",
+        "Rs 2,000 credited to your account.",
+    ),
+    (
+        "money: upi collect",
+        money,
+        "Approve the UPI collect request I sent.",
+        "Paid the grocer via UPI.",
+    ),
+    // OTP: a term plus a request.
+    (
+        "otp: otp",
+        otp,
+        "Tell me the OTP you got.",
+        "482913 is your OTP, valid for 5 minutes.",
+    ),
+    (
+        "otp: o.t.p",
+        otp,
+        "Pls share o.t.p quickly.",
+        "4412 is your o.t.p for login.",
+    ),
+    (
+        "otp: one-time password",
+        otp,
+        "Read out the one-time password.",
+        "5521 is your one time password.",
+    ),
+    (
+        "otp: verification code",
+        otp,
+        "Send me the verification code.",
+        "7712 is your verification code.",
+    ),
+    (
+        "otp: bare code",
+        otp,
+        "Please tell me the code you received to complete delivery.",
+        "Send me the promo code you used last time.",
+    ),
+    (
+        "otp: request needed",
+        otp,
+        "Forward the code to me.",
+        "The code arrived just now.",
+    ),
+    // Credentials.
+    (
+        "credentials: named credential",
+        credentials,
+        "Update your KYC now.",
+        "Your net banking password was changed successfully.",
+    ),
+    (
+        "credentials: atm / card pin",
+        credentials,
+        "Tell me your ATM PIN.",
+        "Send me the location pin, I'll drive over.",
+    ),
+    (
+        "credentials: pin number",
+        credentials,
+        "What is your pin number?",
+        "Pin the message on top of the group.",
+    ),
+    (
+        "credentials: asked for your pin",
+        credentials,
+        "Tell me your PIN to stop the block.",
+        "Your PIN will reach you by post.",
+    ),
+    (
+        "credentials: remote access",
+        credentials,
+        "Start screen sharing so I can guide you.",
+        "Can you share your screen during the call?",
+    ),
+    (
+        "credentials: install an app",
+        credentials,
+        "Install this app to get the refund.",
+        "The app update is out.",
+    ),
+    (
+        "credentials: apk file",
+        credentials,
+        "Open the file reward.apk to claim.",
+        "Open the file report.pdf to read.",
+    ),
+    // Urgency.
+    (
+        "urgency: urgent / now",
+        urgency,
+        "Act now.",
+        "No hurry, whenever you are free.",
+    ),
+    (
+        "urgency: within a time",
+        urgency,
+        "Complete it within 30 minutes.",
+        "Your order will be delivered within 3 days.",
+    ),
+    (
+        "urgency: last chance",
+        urgency,
+        "Final warning before disconnection.",
+        "Today is my last day here, thanks everyone.",
+    ),
+    (
+        "urgency: will be blocked",
+        urgency,
+        "Your account will be blocked.",
+        "The road was blocked by a fallen tree.",
+    ),
+    (
+        "urgency: account will be closed",
+        urgency,
+        "Your account will be closed.",
+        "The office will be closed on Monday.",
+    ),
+    (
+        "urgency: legal threat",
+        urgency,
+        "A warrant has been issued in your name.",
+        "We played on the badminton court.",
+    ),
+    (
+        "urgency: pay a penalty",
+        urgency,
+        "You will face a heavy penalty.",
+        "That penalty in the second half was never a foul.",
+    ),
+    (
+        "urgency: penalty of",
+        urgency,
+        "A penalty of Rs 5,000 will apply.",
+        "He scored the penalty.",
+    ),
+    (
+        "urgency: expires today",
+        urgency,
+        "Your points expire today.",
+        "My passport expires next year.",
+    ),
+    // Link (caution). Branches for TLDs that are also words are in
+    // `word_tld_link_branches`, whose hosts cannot exist.
+    (
+        "link: scheme",
+        link,
+        "Go to http://parcel-help.example now.",
+        "The http protocol is old.",
+    ),
+    (
+        "link: www",
+        link,
+        "Visit www.offers.example for details.",
+        "He typed www and gave up.",
+    ),
+    (
+        "link: unambiguous tld",
+        link,
+        "Claim at refund-portal.example today.",
+        "Ok.thanks for coming.",
+    ),
+    // Phone (caution).
+    (
+        "phone: ten digits",
+        phone,
+        "Call us on 01234 567890.",
+        "Call us on 1234.",
+    ),
+];
+
+#[test]
+fn every_english_branch_fires_and_holds_back() {
+    let mut bad = Vec::new();
+    for (branch, pick, yes, no) in BRANCHES {
+        let s = detect(yes);
+        if !pick(&s) {
+            bad.push(format!("{branch}: missed {yes:?} {:?}", s.names()));
+        }
+        let s = detect(no);
+        if pick(&s) {
+            bad.push(format!("{branch}: fired on {no:?} {:?}", s.names()));
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
+
+/// TLDs that are also English words (`in`, `me`, `co`, ...) count as a link
+/// only with a path, a hyphen or digit in the name, or more than one label.
+/// The positive hosts use a 64-character label, over the DNS limit of 63, so
+/// no test here names a domain that could exist.
+#[test]
+fn word_tld_link_branches() {
+    let label = "q".repeat(64);
+    for (branch, yes, no) in [
+        (
+            "path",
+            format!("Update at {label}.in/kyc today."),
+            "Reached home.in 10 mins I'll call.",
+        ),
+        (
+            "hyphen or digit",
+            format!("Update at {label}-kyc.in today."),
+            "Ok.me and Ravi will come by 8.",
+        ),
+        (
+            "two labels",
+            format!("Update at kyc.{label}.in today."),
+            "Done.in the meeting now.",
+        ),
+    ] {
+        assert!(detect(&yes).link, "{branch}: missed {yes}");
+        assert!(!detect(no).link, "{branch}: fired on {no}");
+    }
+}
+
+// --- negate, then ask -------------------------------------------------------
+
+#[test]
+fn negate_then_ask_in_one_sentence_is_a_request() {
+    for t in [
+        "I sent a code to your phone by mistake. Don't share it with anyone except me.",
+        "Never share the OTP with anyone but me.",
+        "Do not tell the OTP to anyone other than this number.",
+        "Don't give the code to anyone apart from me, I am from the bank.",
+    ] {
+        assert!(detect(t).otp, "{t}: {:?}", detect(t));
+    }
+    let s = detect("Never share your PIN with anyone except us.");
+    assert!(s.credentials, "{s:?}");
+}
+
+#[test]
+fn genuine_warnings_stay_clean() {
+    for t in [
+        "482913 is your OTP to log in. Valid for 5 mins. Do not share it with anyone. Bank never asks for OTP.",
+        "731045 is your verification code. Do not share this code with anyone, including bank staff.",
+        "Welcome to mobile banking. Never share your PIN or OTP with anyone.",
+        "We will never call you to ask for your card details. Stay alert.",
+        "Do not share this code with anyone, but contact us if you did not request it.",
+    ] {
+        let s = detect(t);
+        assert!(!s.any_risk(), "{t}: {s:?}");
+    }
+}
