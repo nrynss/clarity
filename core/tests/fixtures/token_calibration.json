@@ -1,0 +1,41 @@
+{
+  "about": "Real token counts that estimate_tokens must not undercount. Gemma 4's tokenizer gave 85 tokens for the T0.3 countTokens prompt, the same as gemini-4-carbon's countTokens, so it stands in for the Gemini-family tokenizer offline. Method in docs/definitions.md.",
+  "samples": [
+    {
+      "what": "prompt projection of defs_small.json, en",
+      "tokenizer": "gemma-4-E4B-it (llama-tokenize --no-bos)",
+      "text": "kyc-account-block | KYC / account-block threat | bank | asks: credentials,link_click | Banks never block accounts over SMS links. This is a phishing page.\nfee-to-receive | Pay a fee to receive | courier, lender or prize office | asks: money | Real prizes, loans and parcels never need a fee paid first.\nlookalike-bank-sender | Look-alike sender | bank | asks: link_click | The sender ID imitates a bank's but is not the same.\nremote-access-helpdesk | Fake helpdesk asking for a screen-sharing app | bank or telecom helpdesk | asks: remote_access,otp | Real support staff never ask you to install a remote-access app or read out a code.\n",
+      "tokens": 164
+    },
+    {
+      "what": "prompt projection of defs_small.json, hi",
+      "tokenizer": "gemma-4-E4B-it (llama-tokenize --no-bos)",
+      "text": "kyc-account-block | केवाईसी / खाता बंद होने की धमकी | bank | asks: credentials,link_click | बैंक कभी SMS लिंक से खाता बंद नहीं करते। यह फ़िशिंग है।\nfee-to-receive | पाने के लिए फीस | courier, lender or prize office | asks: money | असली इनाम, लोन या पार्सल के लिए पहले फीस नहीं देनी पड़ती।\nlookalike-bank-sender | मिलता-जुलता भेजने वाला | bank | asks: link_click | भेजने वाले की आईडी बैंक जैसी है पर वही नहीं है।\nremote-access-helpdesk | Fake helpdesk asking for a screen-sharing app | bank or telecom helpdesk | asks: remote_access,otp | Real support staff never ask you to install a remote-access app or read out a code.\n",
+      "tokens": 169
+    },
+    {
+      "what": "prompt projection of defs_small.json, ml",
+      "tokenizer": "gemma-4-E4B-it (llama-tokenize --no-bos)",
+      "text": "kyc-account-block | കെവൈസി / അക്കൗണ്ട് ബ്ലോക്ക് ഭീഷണി | bank | asks: credentials,link_click | ബാങ്കുകൾ ഒരിക്കലും SMS ലിങ്ക് വഴി അക്കൗണ്ട് ബ്ലോക്ക് ചെയ്യില്ല. ഇത് ഫിഷിംഗ് ആണ്.\nfee-to-receive | ലഭിക്കാൻ ഫീസ് | courier, lender or prize office | asks: money | യഥാർത്ഥ സമ്മാനത്തിനോ വായ്പയ്ക്കോ പാഴ്സലിനോ മുൻകൂർ ഫീസ് വേണ്ട.\nlookalike-bank-sender | സമാനമായ അയച്ചയാൾ | bank | asks: link_click | അയച്ചയാളുടെ ഐഡി ബാങ്കിന്റേത് പോലെ തോന്നുന്നു, പക്ഷേ അതല്ല.\nremote-access-helpdesk | Fake helpdesk asking for a screen-sharing app | bank or telecom helpdesk | asks: remote_access,otp | Real support staff never ask you to install a remote-access app or read out a code.\n",
+      "tokens": 201
+    },
+    {
+      "what": "action lines of defs_small.json, en",
+      "tokenizer": "gemma-4-E4B-it (llama-tokenize --no-bos)",
+      "text": "Do not click. Block and report.\nDo not pay. Block and report.\nCheck the sender against your bank's real ID.\nDo not install anything. Hang up and call the number on your card.\n",
+      "tokens": 46
+    },
+    {
+      "what": "action lines of defs_small.json, hi",
+      "tokenizer": "gemma-4-E4B-it (llama-tokenize --no-bos)",
+      "text": "क्लिक न करें। ब्लॉक करके रिपोर्ट करें।\nभुगतान न करें। ब्लॉक करें।\nबैंक की असली आईडी से मिलाएँ।\nDo not install anything. Hang up and call the number on your card.\n",
+      "tokens": 45
+    },
+    {
+      "what": "action lines of defs_small.json, ml",
+      "tokenizer": "gemma-4-E4B-it (llama-tokenize --no-bos)",
+      "text": "ക്ലിക്ക് ചെയ്യരുത്. ബ്ലോക്ക് ചെയ്ത് റിപ്പോർട്ട് ചെയ്യുക.\nപണം നൽകരുത്. ബ്ലോക്ക് ചെയ്യുക.\nബാങ്കിന്റെ യഥാർത്ഥ ഐഡിയുമായി ഒത്തുനോക്കുക.\nDo not install anything. Hang up and call the number on your card.\n",
+      "tokens": 62
+    }
+  ]
+}

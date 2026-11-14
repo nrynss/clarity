@@ -42,6 +42,19 @@
       "min_hits": 2,
       "explanation": { "en": "The sender ID imitates a bank's but is not the same.", "hi": "भेजने वाले की आईडी बैंक जैसी है पर वही नहीं है।", "ml": "അയച്ചയാളുടെ ഐഡി ബാങ്കിന്റേത് പോലെ തോന്നുന്നു, പക്ഷേ അതല്ല." },
       "action": { "en": "Check the sender against your bank's real ID.", "hi": "बैंक की असली आईडी से मिलाएँ।", "ml": "ബാങ്കിന്റെ യഥാർത്ഥ ഐഡിയുമായി ഒത്തുനോക്കുക." }
+    },
+    {
+      "id": "remote-access-helpdesk",
+      "name": { "en": "Fake helpdesk asking for a screen-sharing app" },
+      "impersonates": "bank or telecom helpdesk",
+      "severity": "low",
+      "asks_for": ["remote_access", "otp"],
+      "phrases": ["screen sharing app", "remote support app", "read out the code on your screen"],
+      "regex": ["(install|download)[^.]{0,30}(screen ?shar|remote (support|access|desktop))"],
+      "sender_patterns": [],
+      "min_hits": 1,
+      "explanation": { "en": "Real support staff never ask you to install a remote-access app or read out a code." },
+      "action": { "en": "Do not install anything. Hang up and call the number on your card." }
     }
   ]
 }
