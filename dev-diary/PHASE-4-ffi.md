@@ -12,7 +12,7 @@ requires:   [T1.1, T1.2, T1.3, T1.4]
 fixture-ok: yes
 size:       M · mid
 owns:       ffi/, tools/build-android-lib.sh
-status:     in-review
+status:     done
 ```
 A `clarity-ffi` crate exposing, through uniffi: load definitions from JSON, load the allowlist, `assess`, prompt assembly and verdict validation (once T3.1 lands; until then the T1 surface), `finalize`, `redact`. No logic in the FFI layer beyond type conversion. A script builds the `arm64-v8a` `.so` and the Kotlin sources into a place T5.1 consumes.
 
