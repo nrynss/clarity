@@ -11,9 +11,10 @@
 //! a miss puts a mark in a shipped file. Known ambiguous entries: `tcs` (also
 //! "tax collected at source"), `bhim` (also a given name), `lic`, `telegram`,
 //! `amazon` and `google`. Words that are mainly ordinary English (`wise`,
-//! `visa`, `apple`, `square`, `chase`) are not listed; a mark that is also an
+//! `visa`, `square`, `chase`) are not listed; a mark that is also an
 //! everyday word is caught only through an unambiguous variant
-//! (`transferwise`).
+//! (`transferwise`). `apple` is listed (as a device mark) despite being a
+//! common noun, because the corpus generator reached for it.
 
 use std::sync::OnceLock;
 
@@ -62,7 +63,6 @@ pub const BLOCKED: &[&str] = &[
     "cashapp",
     "zelle",
     "revolut",
-    "monzo",
     "western union",
     "moneygram",
     "transferwise",
