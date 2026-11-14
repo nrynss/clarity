@@ -173,7 +173,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | landed (in-review; review-p2 pending) |
 | T2.2 Distillation prompt and schema | done |
-| T2.3a Probe ladder for the 400 ★ | claimed:glm@zcode (running) |
+| T2.3a Probe ladder for the 400 ★ | landed (in-review; review-p2 pending) |
 | T2.3 Live v1 run ★ | blocked (HTTP 400; awaiting the user) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -184,6 +184,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.3a landed: the 400 was not the keywords and not the cap (orchestrator `zcode`)
+
+Validated and landed at 72c36d8. One send: **p1 accepted (HTTP 200, `finishReason: STOP`)** — every suspect schema keyword and the 65,536 streamed cap are not what Carbon rejected; p2–p8 were never sent, per ladder rule 1. The cause is narrowed by diffing the two request bodies: outside the user turn they differ in exactly one place — the families array bounds values (`minItems` 22/`maxItems` 42 in v1, 1/2 in p1). So the cause is (a) the bounds values or (b) the v1 user turn / 112 KB body. Spend: **US$0.05366 list, US$0.02683 net** for the task; project total US$0.11526 list / US$0.05763 net (T0.3 US$0.0616, T2.3's 400 free). p1's answer: two clean families (`courier-fee` medium, `kyc-block` high), strict-parseable, thinking at 3.3x the visible answer (matches T0.3). Validation I ran myself: sent body hash equals the approved p1 hash; leak scans with the real project value clean; the answer text strict-parses; gate green in the worktree and on main. **Recommendation (needs the user's approval — one more probe, outside the approved eight): `p9` = p1 with families bounds 22/42.** Rejected → remove the bounds from `families.schema.json` (T2.2's area); accepted → the cause is the user turn/body size (T2.2 bisects). Finding for T2.3's brief: `cargo run -p clarity-lab` is now ambiguous (`render-probes` exists) — use `--bin clarity-lab`. The task stays `in-review` for review-p2; its worktree is kept until the p9 decision in case the same agent is resumed.
 
 ### T2.3a probe approval (user, recorded by orchestrator `zcode`)
 
