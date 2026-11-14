@@ -21,6 +21,9 @@ local.properties
 # Lab scratch (raw model output before validation)
 lab/out/
 
+# FFI build output (the Android .so layout and the fetched JNA jar)
+ffi/dist/
+
 # Editors / OS
 .idea/
 .vscode/
