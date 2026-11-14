@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T0.5 cloud setup done; the console steps are the user's (orchestrator `opus-a`)
+
+At the user's choice, one project was unlinked from the billing account to free a slot (its paid resources stop until relinked; that is the user's call). The new project is now linked (Blaze), with a project-scoped `clarity-budget` of INR 1,000 a month at 50/90/100% (notify only; the account-wide budget is unchanged), its Firebase, App Check, Remote Config, Firestore and AI Logic APIs enabled, and Firestore native `(default)` in `asia-south1`. Each step ran as its own command and was verified. Left to the user in the console: add Firebase (terms), turn on AI Logic with the Gemini Developer API, register the Android app `app.clarity.android`, create the App Check debug token and store it as `firebase-appcheck-debug` in the keyring. T0.5 stays `not-started` (user) until those are done.
+
 ### T0.5 blocked: the billing account is at its linked-project limit (orchestrator `opus-a`)
 
 The agent created the new project (first-choice id, no fallback) and enabled the approved APIs on it (Firebase, App Check, Remote Config, Firestore, AI Logic `firebasevertexai`, `generativelanguage`, `billingbudgets`, plus their default dependencies). Linking it to the open billing account failed: `FAILED_PRECONDITION`, `QuotaFailure: Cloud billing quota exceeded` (the account already has five projects linked). So no billing, no budget, no Firestore yet. The agent ran the API step after the failed link by chaining commands, against "stop at the first failure"; the step was approved and touched only the new project, so nothing is undone. Next is the user's: unlink an unused project from the billing account, request a billing-quota increase, or put Firebase on an already-billed project.
