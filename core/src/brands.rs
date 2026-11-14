@@ -134,7 +134,176 @@ pub const BLOCKED: &[&str] = &[
     "എയർടെൽ",
     "വാട്സ്ആപ്പ്",
     "കെഎസ്ഇബി",
+    // Absorbed from corpus/tests corpus.rs EXTRA_MARKS (T1.1a): real banks,
+    // couriers, public bodies, apps and device marks the generator reached
+    // for. Whole-word matching; ordinary words stay whole-word only so they do
+    // not trip inside other words.
+    "bank of india",
+    "indian overseas bank",
+    "uco bank",
+    "bank of maharashtra",
+    "punjab & sind",
+    "rbl",
+    "dbs",
+    "hsbc",
+    "citibank",
+    "citi bank",
+    "standard chartered",
+    "au small finance",
+    "au bank",
+    "jana small finance",
+    "equitas",
+    "ujjivan",
+    "dcb bank",
+    "karnataka bank",
+    "karur vysya",
+    "city union bank",
+    "j&k bank",
+    "csb bank",
+    "dhanlaxmi",
+    "saraswat",
+    "ippb",
+    "bajaj finserv",
+    "bajaj finance",
+    "muthoot",
+    "manappuram",
+    "tata capital",
+    "aditya birla",
+    "groww",
+    "zerodha",
+    "upstox",
+    "angel one",
+    "dtdc",
+    "ekart",
+    "xpressbees",
+    "ecom express",
+    "shadowfax",
+    "aramex",
+    "ups",
+    "usps",
+    "royal mail",
+    "rbi",
+    "cbi",
+    "trai",
+    "uidai",
+    "sebi",
+    "irdai",
+    "epfo",
+    "ncb",
+    "nia",
+    "kbc",
+    "kaun banega crorepati",
+    "digilocker",
+    "umang",
+    "parivahan",
+    "mparivahan",
+    "jeevan pramaan",
+    "pm kisan",
+    "bescom",
+    "msedcl",
+    "mahadiscom",
+    "tneb",
+    "tangedco",
+    "bses",
+    "mtnl",
+    "tata",
+    "reliance",
+    "jiomart",
+    "ola",
+    "uber",
+    "rapido",
+    "nykaa",
+    "ajio",
+    "bigbasket",
+    "zepto",
+    "dunzo",
+    "dmart",
+    "snapdeal",
+    "makemytrip",
+    "policybazaar",
+    "bookmyshow",
+    "byjus",
+    "byju's",
+    "zoom",
+    "skype",
+    "gmail",
+    "rustdesk",
+    "ultraviewer",
+    "airdroid",
+    "axis",
+    "apple",
+    "iphone",
+    "samsung",
+    "oneplus",
+    "rolex",
+    "gucci",
+    "louis vuitton",
+    "accenture",
+    "cognizant",
+    "hcl",
+    "tech mahindra",
+    "capgemini",
+    "deloitte",
+    "ibm",
+    "freecharge",
+    "airtel money",
+    "american express",
+    "amex",
+    "monzo",
 ];
+
+/// Distinctive marks caught even inside a longer word ("CityKotak"), in text
+/// and in sender strings. Only strings that occur in no English word belong
+/// here; ordinary words stay in [`BLOCKED`] with whole-word matching.
+pub const BLOCKED_EMBEDDED: &[&str] = &[
+    "hdfc",
+    "icici",
+    "kotak",
+    "paytm",
+    "phonepe",
+    "gpay",
+    "mobikwik",
+    "airtel",
+    "flipkart",
+    "amazon",
+    "indusind",
+    "bandhan",
+    "yono",
+    "bluedart",
+    "delhivery",
+    "swiggy",
+    "zomato",
+    "paypal",
+    "whatsapp",
+];
+
+/// Short marks caught inside an SMS sender header ("AX-SBIINB"), where a
+/// substring match is safe because a header is a code, not words.
+pub const BLOCKED_HEADER: &[&str] = &[
+    "sbi", "pnb", "axis", "canara", "bob", "jio", "lic", "boi", "uco",
+];
+
+/// The first embedded mark found as a substring of `text`, if any.
+pub fn find_embedded(text: &str) -> Option<String> {
+    let n = normalize(text);
+    for m in BLOCKED_EMBEDDED {
+        if n.contains(&normalize(m)) {
+            return Some((*m).to_string());
+        }
+    }
+    None
+}
+
+/// The first header mark found as a substring of `text`, if any.
+pub fn find_header(text: &str) -> Option<String> {
+    let n = normalize(text);
+    for m in BLOCKED_HEADER {
+        if n.contains(&normalize(m)) {
+            return Some((*m).to_string());
+        }
+    }
+    None
+}
 
 fn matcher() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();

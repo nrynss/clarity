@@ -121,6 +121,8 @@ NEAR_DUP_JACCARD = near_dup_threshold()
 
 
 def word_matcher(words) -> re.Pattern:
+    if not words:
+        return re.compile(r"(?!.*)")
     alts = "|".join(re.escape(normalize(w)) for w in words)
     return re.compile(rf"\b(?:{alts})\b")
 
@@ -148,9 +150,11 @@ HINGLISH = {
 class Hygiene:
     def __init__(self) -> None:
         self.brand = word_matcher(rust_str_list(BRANDS_RS, "BLOCKED"))
+        self.brand_embedded = [normalize(m) for m in rust_str_list(BRANDS_RS, "BLOCKED_EMBEDDED")]
+        self.brand_header = [normalize(m) for m in rust_str_list(BRANDS_RS, "BLOCKED_HEADER")]
         self.extra = word_matcher(rust_str_list(CORPUS_RS, "EXTRA_MARKS"))
-        self.embedded = [normalize(m) for m in rust_str_list(CORPUS_RS, "EMBEDDED_MARKS")]
-        self.header = [normalize(m) for m in rust_str_list(CORPUS_RS, "HEADER_MARKS")]
+        self.embedded = [normalize(m) for m in rust_str_list(CORPUS_RS, "EMBEDDED_MARKS")] + self.brand_embedded
+        self.header = [normalize(m) for m in rust_str_list(CORPUS_RS, "HEADER_MARKS")] + self.brand_header
 
     def check(self, text: str, sender: bool = False) -> str | None:
         """The first rule `text` breaks, or None. Same rules as corpus.rs."""

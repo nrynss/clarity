@@ -242,13 +242,13 @@ requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/brands.rs, core/tests/corpus.rs
-status:     claimed:beam-t1.1a
+status:     in-review
 ```
 T1.7's corpus test keeps local mark lists (`EXTRA_MARKS`, `EMBEDDED_MARKS`, `HEADER_MARKS` in `core/tests/corpus.rs`) for real Indian banks, couriers, public bodies and apps the generator reached for, marks hidden inside words ("CityKotak") and inside sender headers ("SBIINB"). Move what belongs in the shared tripwire into `brands.rs` (substring matching for distinctive marks and for headers, without flagging ordinary words), shrink the local lists to match, and keep every test-set, corpus and validation test green.
 
 **Done when:** `brands.rs` catches every mark the local lists caught, the local lists are gone or justified, and the gate passes.
 
----
+**Notes.** Moved all whole-word marks from `EXTRA_MARKS` into `BLOCKED` (minus spaced variants that are ordinary phrases: "phone pe", "pay tm", "g pay", which produced a false positive on hi-029). Added `BLOCKED_EMBEDDED` + `find_embedded` and `BLOCKED_HEADER` + `find_header` for substring matching of distinctive marks and sender-header codes. Emptied the three local lists; `extra_marks()` now returns a never-matching regex when empty. `corpus.rs` hygiene now consults `brands::find_embedded` and `brands::find_header`; sender check retains a fallback over the (now empty) local lists. Updated `tools/generate/generate.py` to read the new constants and to handle empty lists. Gate passes (core + workspace).
 
 ### T1.6: Gate and evaluation
 ```yaml

@@ -63,171 +63,15 @@ const NEAR_DUP_JACCARD: f64 = 0.4;
 /// portals and public bodies that the generator reached for. Until T1.1 adds
 /// them, the corpus keeps this list itself. `tools/generate/generate.py` reads
 /// this constant, so the generator's filter and this test agree.
-const EXTRA_MARKS: &[&str] = &[
-    // Payment and remittance
-    "paypal",
-    "venmo",
-    "cash app",
-    "cashapp",
-    "revolut",
-    "western union",
-    "zelle",
-    "moneygram",
-    "monzo",
-    "phone pe",
-    "pay tm",
-    "g pay",
-    "freecharge",
-    "airtel money",
-    "american express",
-    "amex",
-    "binance",
-    "coinbase",
-    "wazirx",
-    // Banks and lenders
-    "bank of india",
-    "indian overseas bank",
-    "uco bank",
-    "bank of maharashtra",
-    "punjab & sind",
-    "rbl",
-    "dbs",
-    "hsbc",
-    "citibank",
-    "citi bank",
-    "standard chartered",
-    "au small finance",
-    "au bank",
-    "jana small finance",
-    "equitas",
-    "ujjivan",
-    "dcb bank",
-    "karnataka bank",
-    "karur vysya",
-    "city union bank",
-    "j&k bank",
-    "csb bank",
-    "dhanlaxmi",
-    "saraswat",
-    "ippb",
-    "bajaj finserv",
-    "bajaj finance",
-    "muthoot",
-    "manappuram",
-    "tata capital",
-    "aditya birla",
-    "groww",
-    "zerodha",
-    "upstox",
-    "angel one",
-    // Couriers
-    "dtdc",
-    "ekart",
-    "xpressbees",
-    "ecom express",
-    "shadowfax",
-    "aramex",
-    "ups",
-    "usps",
-    "royal mail",
-    // Public bodies and portals, named only generically in the corpus
-    "rbi",
-    "cbi",
-    "trai",
-    "uidai",
-    "sebi",
-    "irdai",
-    "epfo",
-    "ncb",
-    "nia",
-    "kbc",
-    "kaun banega crorepati",
-    "digilocker",
-    "umang",
-    "parivahan",
-    "mparivahan",
-    "jeevan pramaan",
-    "irctc",
-    "pm kisan",
-    "bescom",
-    "msedcl",
-    "mahadiscom",
-    "tneb",
-    "tangedco",
-    "bses",
-    "mtnl",
-    // Companies, shops and apps
-    "tata",
-    "reliance",
-    "jiomart",
-    "ola",
-    "uber",
-    "rapido",
-    "nykaa",
-    "ajio",
-    "bigbasket",
-    "zepto",
-    "dunzo",
-    "dmart",
-    "snapdeal",
-    "makemytrip",
-    "policybazaar",
-    "bookmyshow",
-    "byjus",
-    "byju's",
-    "truecaller",
-    "zoom",
-    "skype",
-    "gmail",
-    "rustdesk",
-    "ultraviewer",
-    "airdroid",
-    "axis",
-    "apple",
-    "iphone",
-    "samsung",
-    "oneplus",
-    "rolex",
-    "gucci",
-    "louis vuitton",
-    "accenture",
-    "cognizant",
-    "hcl",
-    "tech mahindra",
-    "capgemini",
-    "deloitte",
-    "ibm",
-];
+const EXTRA_MARKS: &[&str] = &[];
 
 /// Distinctive marks caught even inside a longer word ("CityKotak"), in the
 /// text and the sender. Only strings that occur in no English word are here.
-const EMBEDDED_MARKS: &[&str] = &[
-    "hdfc",
-    "icici",
-    "kotak",
-    "paytm",
-    "phonepe",
-    "gpay",
-    "mobikwik",
-    "airtel",
-    "flipkart",
-    "amazon",
-    "indusind",
-    "bandhan",
-    "yono",
-    "bluedart",
-    "delhivery",
-    "swiggy",
-    "zomato",
-    "paypal",
-    "whatsapp",
-];
+const EMBEDDED_MARKS: &[&str] = &[];
 
 /// Short marks caught inside an SMS sender header ("AX-SBIINB"), where a
 /// substring match is safe because a header is a code, not words.
-const HEADER_MARKS: &[&str] = &[
-    "sbi", "pnb", "axis", "canara", "bob", "jio", "lic", "boi", "uco",
-];
+const HEADER_MARKS: &[&str] = &[];
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -281,6 +125,9 @@ fn all_lines() -> Vec<(String, Line)> {
 fn extra_marks() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
+        if EXTRA_MARKS.is_empty() {
+            return Regex::new(r"[^\s\S]").unwrap();
+        }
         let alts = EXTRA_MARKS
             .iter()
             .map(|m| regex::escape(&normalize(m)))
@@ -296,8 +143,13 @@ fn hygiene(s: &str) -> Option<String> {
     if let Some(b) = brands::find(s) {
         return Some(format!("brand {b:?}"));
     }
+    if let Some(b) = brands::find_embedded(s) {
+        return Some(format!("embedded mark {b:?}"));
+    }
     let n = normalize(s);
-    if let Some(m) = extra_marks().find(&n) {
+    if !EXTRA_MARKS.is_empty()
+        && let Some(m) = extra_marks().find(&n)
+    {
         return Some(format!("mark {:?}", m.as_str()));
     }
     if let Some(m) = EMBEDDED_MARKS.iter().find(|m| n.contains(*m)) {
@@ -416,13 +268,17 @@ fn every_line_passes_hygiene() {
                 v.push(format!("corpus/{file}.jsonl: {why}: {:?}", l.text));
             }
             if let Some(s) = l.sender.as_deref() {
-                let lower = s.to_lowercase();
-                let why = hygiene(s).or_else(|| {
-                    HEADER_MARKS
-                        .iter()
-                        .find(|m| lower.contains(*m))
-                        .map(|m| format!("mark {m:?} in sender header"))
-                });
+                let why = hygiene(s)
+                    .or_else(|| {
+                        brands::find_header(s).map(|m| format!("mark {m:?} in sender header"))
+                    })
+                    .or_else(|| {
+                        let lower = s.to_lowercase();
+                        HEADER_MARKS
+                            .iter()
+                            .find(|m| lower.contains(*m))
+                            .map(|m| format!("mark {m:?} in sender header"))
+                    });
                 if let Some(why) = why {
                     v.push(format!("corpus/{file}.jsonl sender: {why}: {s:?}"));
                 }
