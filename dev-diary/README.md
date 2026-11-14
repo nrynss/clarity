@@ -177,7 +177,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | blocked (new body c9b57dd8… awaiting the user's approval) |
+| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### User approved the c9b57dd8 body; T2.3 third attempt claimed (user, orchestrator `opus-a`)
+
+The user approved the v1 request body sha256 `c9b57dd828d7b07847370ca3d62c19329655d09a1495cabbbc2cb501b4ee2bdd` (112,152 bytes; T2.1d: `thinkingLevel` LOW, families `minItems: 1`), re-rendered by `opus-a` on main after T1.5a's test-set swap (the test set is not in the body, so the hash is unchanged). One distill call, `--max-usd 1.54`, `--rerun-approved` pinned to that hash; the second attempt is archived to `attempt-2/`. No repair without the user's say-so. Lab ADC checked live. Opus, frontier.
 
 ### T2.1d done: the v1 body asks for LOW thinking and at least one family (orchestrator `opus-a`)
 
