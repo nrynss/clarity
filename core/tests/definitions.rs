@@ -251,6 +251,34 @@ fn every_rule_has_a_bad_file_that_trips_it() {
     }
 }
 
+/// T1.1b: the marks Carbon's live runs reached for are rejected on both
+/// surfaces a definition carries — a phrase and a regex alternation — and
+/// by validate, compile and load alike.
+#[test]
+fn carbon_gap_marks_are_rejected_in_phrases_and_regex_alternations() {
+    for (mark, phrase) in [
+        ("twitter", "complaint registered on twitter"),
+        ("irda", "irda registration fee"),
+        ("cisf", "cisf recruitment fee"),
+        ("crpf", "crpf constable fee"),
+        ("mudra", "mudra loan approval fee"),
+        ("usdt", "pay 500 usdt to release"),
+    ] {
+        assert_trips(
+            &|d: &mut Definitions| d.families[0].phrases.push(phrase.into()),
+            Rule::Brand,
+        );
+        assert_trips(
+            &|d: &mut Definitions| {
+                d.families[0]
+                    .regex
+                    .push(format!(r"\b(?:{mark}|agent) fee\b"))
+            },
+            Rule::Brand,
+        );
+    }
+}
+
 #[test]
 fn fixture_is_valid_and_loads_from_disk() {
     let d = defs();

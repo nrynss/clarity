@@ -10,7 +10,9 @@
 //! hit only rejects a definition or a test case, which can be reworded, while
 //! a miss puts a mark in a shipped file. Known ambiguous entries: `tcs` (also
 //! "tax collected at source"), `bhim` (also a given name), `lic`, `telegram`,
-//! `amazon` and `google`. Words that are mainly ordinary English (`wise`,
+//! `amazon` and `google`; `twitter` (an ordinary, if rare, verb) and `mudra`
+//! (a yoga and dance term) joined them for the same reason. Words that are
+//! mainly ordinary English (`wise`,
 //! `visa`, `square`, `chase`) are not listed; a mark that is also an
 //! everyday word is caught only through an unambiguous variant
 //! (`transferwise`). `apple` is listed (as a device mark) despite being a
@@ -68,10 +70,13 @@ pub const BLOCKED: &[&str] = &[
     "transferwise",
     "skrill",
     "payoneer",
-    // Crypto exchanges (investment-group scams)
+    // Crypto exchanges (investment-group scams). `usdt` is the Tether
+    // ticker; scam text also glues it to amounts ("500USDT"), so it is in
+    // BLOCKED_EMBEDDED too, where a whole word cannot match.
     "binance",
     "coinbase",
     "wazirx",
+    "usdt",
     // Telecom / utilities
     "jio",
     "airtel",
@@ -99,6 +104,8 @@ pub const BLOCKED: &[&str] = &[
     "speed post",
     "whatsapp",
     "telegram",
+    // Carbon's v1 attempt wrote "complaint registered on twitter" (T2.3).
+    "twitter",
     "instagram",
     "facebook",
     "youtube",
@@ -187,10 +194,15 @@ pub const BLOCKED: &[&str] = &[
     "trai",
     "uidai",
     "sebi",
+    // IRDA is the insurance regulator's older short name.
+    "irda",
     "irdai",
     "epfo",
     "ncb",
     "nia",
+    // Paramilitary forces, impersonated in fake-recruitment scams.
+    "cisf",
+    "crpf",
     "kbc",
     "kaun banega crorepati",
     "digilocker",
@@ -199,6 +211,8 @@ pub const BLOCKED: &[&str] = &[
     "mparivahan",
     "jeevan pramaan",
     "pm kisan",
+    // The MUDRA loan scheme; the yoga term yields, as with `bhim`.
+    "mudra",
     "bescom",
     "msedcl",
     "mahadiscom",
@@ -275,6 +289,8 @@ pub const BLOCKED_EMBEDDED: &[&str] = &[
     "zomato",
     "paypal",
     "whatsapp",
+    // Crypto amounts are written glued ("500USDT"); in no English word.
+    "usdt",
 ];
 
 /// Short marks caught inside an SMS sender header ("AX-SBIINB"), where a
@@ -357,6 +373,23 @@ mod tests {
         ] {
             assert_eq!(find(text).as_deref(), Some(mark), "{text}");
         }
+    }
+
+    #[test]
+    fn finds_the_marks_carbon_reached_for() {
+        for (text, mark) in [
+            ("complaint registered on Twitter", "twitter"),
+            ("irda registration fee", "irda"),
+            ("cisf recruitment fee", "cisf"),
+            ("crpf constable fee", "crpf"),
+            ("mudra loan approval fee", "mudra"),
+            ("pay 500 usdt to release", "usdt"),
+        ] {
+            assert_eq!(find(text).as_deref(), Some(mark), "{text}");
+        }
+        // Glued to an amount: whole-word matching misses, embedded catches.
+        assert_eq!(find("pay 500USDT now"), None);
+        assert_eq!(find_embedded("pay 500USDT now").as_deref(), Some("usdt"));
     }
 
     #[test]
