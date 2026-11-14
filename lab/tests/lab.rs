@@ -1805,7 +1805,7 @@ fn p9s_schema_is_the_rejected_v1s_schema() {
     // in exactly the families bounds values — so p9 carried v1's schema as
     // is. p9 was rejected, and T2.2a then removed the bounds from the live
     // schema, so the comparison runs against the schema inside the recorded
-    // v1 request (`lab/runs/v1/request.json`, the historical record of the
+    // v1 request (`lab/runs/v1/attempt-1/request.json`, the historical record of the
     // rejected body), not the live prompts file.
     let recorded: Value = serde_json::from_str(
         &std::fs::read_to_string(

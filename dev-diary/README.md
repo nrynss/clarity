@@ -176,7 +176,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a |
+| T2.3 Live v1 run ★ | blocked (accepted but empty; next body awaits the user) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -186,6 +186,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.3 second attempt: accepted, empty answer (orchestrator `opus-a`)
+
+Landed at 520c0aa after validation (rebased onto main, gate green, leak scans clean). The approved body `5c189cdc…` (hash re-checked) was sent once with `--max-usd 1.54`; the rejected `e20feff0…` request is archived in `lab/runs/v1/attempt-1/`. Carbon answered HTTP 200 `STOP` with `{"families": []}`: 32,841 prompt, 32,467 thought and 26 answer tokens, about 7.5 minutes. **Spend US$0.781224 list / US$0.390612 net; project total US$0.896484 list / US$0.448242 net.** Likely cause (thought text is not returned, so inferred): default `MEDIUM` thinking stops near 32k, and the bound-free schema (T2.2a) let Carbon close with an empty array. The archive step broke `p9s_schema_is_the_rejected_v1s_schema`; the orchestrator extended T2.3's owns to that one path, and the agent re-pointed it to `attempt-1/`; the orchestrator corrected the comment above it. No repair or retry. Next is the user's: the orchestrator recommends `thinkingConfig` `LOW` plus `minItems: 1` (one or two lab lines and a test, then a new hash to approve); alternatives are batches of about 20 families, or the default thinking level again.
 
 ### T0.5 cloud setup done; the console steps are the user's (orchestrator `opus-a`)
 

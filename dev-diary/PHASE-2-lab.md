@@ -202,7 +202,7 @@ requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.1b, T2.2,
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/, lab/tests/lab.rs (the p9 record path only)
-status:     in-review
+status:     blocked (second attempt accepted but empty; the next body is the user's call)
 ```
 **The gate on the whole product.** On a live lab account, with the approved request body and a budget the user sets in the brief:
 
