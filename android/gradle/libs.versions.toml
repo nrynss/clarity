@@ -1,0 +1,31 @@
+# Every version is pinned exactly. Firebase artifacts that the BoM manages carry no
+# version here; the ones outside the BoM are pinned (dev-diary/research/firebase.md, section 1).
+[versions]
+agp = "9.5.1"
+kotlin = "2.4.21"
+firebase-bom = "35.2.0"
+firebase-ai-ondevice = "16.0.0-beta08"
+jna = "5.17.0"
+coroutines = "1.11.0"
+androidx-activity = "1.13.0"
+androidx-lifecycle = "2.11.0"
+junit = "4.13.2"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+firebase-ai = { module = "com.google.firebase:firebase-ai" }
+firebase-ai-ondevice = { module = "com.google.firebase:firebase-ai-ondevice", version.ref = "firebase-ai-ondevice" }
+firebase-appcheck = { module = "com.google.firebase:firebase-appcheck" }
+firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug" }
+firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
+firebase-config = { module = "com.google.firebase:firebase-config" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
+androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "androidx-lifecycle" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

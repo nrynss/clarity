@@ -30,11 +30,10 @@ ffi/dist/
 *.iml
 .DS_Store
 
-# Android
-# Draft guesses: which of these paths exist is confirmed by T5.1.
+# Android (T5.1): Gradle and AGP build output
 android/.gradle/
-android/build/
-android/app/build/
+android/**/build/
+android/.kotlin/
 android/captures/
 
 # Claude Code task worktrees
