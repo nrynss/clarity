@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T0.5 blocked: the billing account is at its linked-project limit (orchestrator `opus-a`)
+
+The agent created the new project (first-choice id, no fallback) and enabled the approved APIs on it (Firebase, App Check, Remote Config, Firestore, AI Logic `firebasevertexai`, `generativelanguage`, `billingbudgets`, plus their default dependencies). Linking it to the open billing account failed: `FAILED_PRECONDITION`, `QuotaFailure: Cloud billing quota exceeded` (the account already has five projects linked). So no billing, no budget, no Firestore yet. The agent ran the API step after the failed link by chaining commands, against "stop at the first failure"; the step was approved and touched only the new project, so nothing is undone. Next is the user's: unlink an unused project from the billing account, request a billing-quota increase, or put Firebase on an already-billed project.
+
 ### T0.5 setup approved (user, orchestrator `opus-a`)
 
 The user chose the new project's id (its fallback a short suffix if taken), a Clarity-only monthly budget alert of INR 1,000 (50/90/100%, notify only), the Android package `app.clarity.android`, and approved an agent to: create the project and link it to the open billing account (Blaze); create that budget; enable the Firebase, App Check, Remote Config, Firestore and AI Logic APIs; create Firestore (native) in `asia-south1`. Not approved and left to the user in the console: adding Firebase (terms), registering the Android app, AI Logic's provider, App Check and the debug token. The personal configuration's default project is not changed.
