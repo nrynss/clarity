@@ -62,7 +62,7 @@ requires:   [T2.1a]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/probes/
-status:     not-started
+status:     claimed:glm@zcode
 ```
 T2.3's approved call was rejected with `HTTP 400 INVALID_ARGUMENT` before generation, and the lab kept nothing that names the bad field. **User decision:** fix the logging, then probe (T2.3a), then approve one final body. No live call in this task.
 
@@ -87,7 +87,7 @@ requires:   [T2.1b]
 fixture-ok: no
 size:       S · frontier · b
 owns:       lab/probes/v1-400/runs/, dev-diary/research/carbon.md (a T2.3a section)
-status:     not-started
+status:     claimed:glm@zcode (waits on T2.1b and the user's probe approval)
 ```
 **User decision:** probe before re-approving. Each probe body is shown to the user by its file and hash, and approved before any is sent. Budget: about US$0.25 of actual spend in total. A 400 is rejected before generation and is expected to be free. The guard's per-call worst case is still computed on the full output cap (about $1.33 at 65,536), so each `send` takes a `--max-usd` of 1.40, and the run stops once the actual cost in `usage.json` totals $0.25.
 
