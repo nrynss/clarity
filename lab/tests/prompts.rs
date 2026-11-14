@@ -291,7 +291,8 @@ fn the_rendered_body_is_well_inside_the_input_and_cost_limits() {
     let text = String::from_utf8(bytes.clone()).unwrap();
     assert!(estimate_tokens(&text) < 100_000);
     let est = cost::estimate(bytes.len(), DEFAULT_MAX_OUTPUT_TOKENS);
-    assert!(est.worst_case_usd < 1.0, "{est:?}");
+    // The bound covers the streamed 65,536-token output cap (T2.1a, user decision).
+    assert!(est.worst_case_usd < 2.0, "{est:?}");
 }
 
 // --- (b) the schema and the core agree ----------------------------------------
