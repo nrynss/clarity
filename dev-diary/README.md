@@ -170,7 +170,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
-| T2.2 Distillation prompt and schema | not-started |
+| T2.2 Distillation prompt and schema | claimed:claude-opus-t2.2@opus-a |
 | T2.3 Live v1 run ★ | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -181,6 +181,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.2 claimed (user, orchestrator `opus-a`)
+
+The user asked to start T2.2. Opus, as for the earlier frontier tasks. Its `owns` gains `lab/tests/prompts.rs` for the test that the response schema and the core's `Family` type agree (T2.1's tests are closed). No Carbon call in this task: the rendered prompt comes to the user for approval before T2.3.
 
 ### The brain is a hosted cloud service (user, orchestrator `opus-a`)
 

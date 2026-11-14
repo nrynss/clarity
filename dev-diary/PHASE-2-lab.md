@@ -39,8 +39,8 @@ Request shape and response parsing are tested offline against T0.3's recordings.
 requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       M · frontier
-owns:       lab/prompts/
-status:     not-started
+owns:       lab/prompts/, lab/tests/prompts.rs
+status:     claimed:claude-opus-t2.2@opus-a
 ```
 The prompt that makes Carbon write ~40 families, and the response schema it answers in. **The user approves both before any call (T2.3).**
 
