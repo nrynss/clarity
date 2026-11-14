@@ -153,7 +153,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.1 Accounts and keys | ongoing (user) |
 | T0.2 Scaffold | done |
 | T0.2a Normalise drafts for the gate | done |
-| T0.3 Carbon live probe ★ | claimed:claude-opus-t0.3 |
+| T0.3 Carbon live probe ★ | done |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
 | T0.6 Local generator probe | not-started |
@@ -176,6 +176,20 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T0.3: Carbon live probe done (orchestrator, agent)
+
+`gemini-4-carbon` answers `generateContent` at `location=global` through `authorized_user` ADC with `x-goog-user-project`; `us-central1` returns 404 and the project-scoped model GET does not exist. Both `responseSchema` and `responseJsonSchema` are honoured, including enums inside arrays and nested objects. Neither answer was filtered or refused (`finishReason: STOP`, no safety fields), even under the approved prompt's purpose-free framing. The schema adds about 630 prompt tokens; thinking is reported and billed as output, at about three times the visible answer. Explicit context caching is not available for Carbon. Spend: C US$0.0324, D US$0.0292, unbilled calls US$0; total US$0.0616 at list price (US$0.0308 after the promotional credit) of the US$2 budget. **Running Carbon spend: US$0.0616.**
+
+Orchestrator validation: the branch touched only T0.3's paths; the request bodies match the user-approved prompt verbatim with no extra fields; the spend recomputes from `usageMetadata`; a file-name-only scan finds no project id, project number, token or account e-mail in `testdata/` or `dev-diary/`; the gate passed in the worktree and on `main`. Landed at `c49719c`.
+
+Findings, each with an owner:
+- **Large-response latency not measured** (the approved prompt asked for three families): T2.3 records its own, and T2.1 uses an HTTP timeout of at least 15 minutes. D took 819 s against C's 20 s for a similar answer; one sample cannot say why.
+- **Ids came back snake_case with counters** (`fam_bank_otp_02`): T2.2's prompt asks for kebab-case and the schema carries a `pattern` (via `responseJsonSchema`); T1.1's validation already rejects them.
+- **`maxOutputTokens`**: 32,768 per non-streaming call; T2.1 sets it for ~40 families and counts thinking as output.
+- **product.md's Accounts table names the lab project id**, which AGENTS.md rule 7 keeps out of the repository. product.md is the user's document: the user decides (open).
+
+**Corpus provider found (user).** The user has a **Featherless** account (flat-rate, OpenAI-compatible API serving Hugging Face open models, including uncensored ones), used as the runtime model provider in an earlier hackathon project. Its key is already in the user's keyring and environment. It is an alternative to the local `llama-server` path for T0.6 and T1.7; which one T1.7 uses is the user's decision.
 
 ### Corpus from a local model; Carbon writes definitions from a detection framing (user)
 

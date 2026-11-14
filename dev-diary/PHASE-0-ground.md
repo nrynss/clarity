@@ -87,7 +87,7 @@ requires:   [T0.1]
 fixture-ok: no
 size:       S · frontier · b
 owns:       dev-diary/research/carbon.md, testdata/carbon/
-status:     in-review
+status:     done
 ```
 **The gate on the lab.** Against the live lab project, with the smallest call that answers each question, establish and record:
 
@@ -173,7 +173,7 @@ Every server is started bounded so it cannot outlive the task: `timeout <seconds
 ## Exit criteria
 
 - [x] The gate and CI run on every change (T0.2).
-- [ ] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
+- [x] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
 - [ ] Every product.md open question has an answer or a named owner (T0.4).
 - [ ] The Firebase project exists and the app can be built against it (T0.5).
 - [ ] A local generator runs with schema-constrained output and a recorded quality sample (T0.6).
