@@ -1373,6 +1373,50 @@ fn rerun_approved_with_the_right_hash_archives_the_earlier_attempt_and_sends() {
     assert!(definitions_path(root.path(), 1).exists());
 }
 
+// --- T2.1c: the rerun hash binds on a first run too ------------------------------
+
+#[test]
+fn rerun_approved_with_a_wrong_hash_sends_nothing_even_on_a_first_run() {
+    // T2.1c: the binding holds whenever the flag is given. With nothing on
+    // disk a wrong hash used to be silently ignored and the body sent anyway.
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::default();
+    let tokens = FixedToken::new();
+    let rendered = render_request(&opts(root.path()).spec).unwrap();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some("deadbeef".to_string());
+    let err = distill::distill(&o, &http, &tokens).unwrap_err();
+    let msg = format!("{err}");
+    assert!(
+        msg.contains("deadbeef") && msg.contains("nothing was sent"),
+        "{msg}"
+    );
+    // The error names the actual hash against the approved one.
+    assert!(
+        msg.contains(&clarity_lab::request::sha256_hex(&rendered)),
+        "{msg}"
+    );
+    assert_eq!(http.requests(), 0);
+    assert_eq!(tokens.calls.get(), 0, "no token was even fetched");
+    assert!(!run_dir(root.path(), 1).exists(), "nothing was written");
+}
+
+#[test]
+fn rerun_approved_with_the_right_hash_sends_on_a_first_run() {
+    let root = tempfile::tempdir().unwrap();
+    let rendered = render_request(&opts(root.path()).spec).unwrap();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&rendered));
+    let http = FakeHttp::with(vec![(200, fixture_text("ok_response.json"))]);
+    let out = distill::distill(&o, &http, &FixedToken::new()).unwrap();
+    assert!(out.passed, "{:?}", out.gate.failures);
+    assert_eq!(http.requests(), 1);
+    assert_eq!(
+        std::fs::read(run_dir(root.path(), 1).join("request.json")).unwrap(),
+        rendered
+    );
+}
+
 #[test]
 fn a_distill_rerun_archives_the_rounds_repair_files_too() {
     let root = tempfile::tempdir().unwrap();

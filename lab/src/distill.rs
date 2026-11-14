@@ -37,7 +37,7 @@ use crate::request::{
     render_repair_body, sha256_hex,
 };
 use crate::secret::scrub_remote;
-use crate::stream::merge_stream;
+use crate::stream::{field_violations, merge_stream};
 
 /// What goes into the request body.
 #[derive(Debug, Clone)]
@@ -58,9 +58,11 @@ pub struct RunOptions {
     pub project: String,
     /// ISO date written into `generated_at`.
     pub generated_at: String,
-    /// The rerun lock (T2.1b): when the version's run directory already holds
-    /// an earlier attempt, the only way to send again is this sha256 of the
-    /// newly rendered body, recorded from the user's approval.
+    /// The rerun lock (T2.1b), strict since T2.1c: whenever this sha256 is
+    /// given, the newly rendered body must hash to it or nothing is sent —
+    /// first run or rerun. When the version's run directory also holds an
+    /// earlier attempt, it is the only way to send again, and the attempt is
+    /// archived first.
     pub rerun_approved: Option<String>,
 }
 
@@ -248,30 +250,6 @@ fn error_value(text: &str) -> Option<Value> {
     }
 }
 
-/// Every `details[].fieldViolations` pair (field, description) of an error
-/// body, in order. Google's `INVALID_ARGUMENT` names the rejected field here.
-fn field_violations(error: Option<&Value>) -> Vec<(&str, &str)> {
-    let mut out = Vec::new();
-    let Some(details) = error
-        .and_then(|j| j.pointer("/error/details"))
-        .and_then(Value::as_array)
-    else {
-        return out;
-    };
-    for detail in details {
-        let Some(violations) = detail.get("fieldViolations").and_then(Value::as_array) else {
-            continue;
-        };
-        for v in violations {
-            out.push((
-                v.get("field").and_then(Value::as_str).unwrap_or(""),
-                v.get("description").and_then(Value::as_str).unwrap_or(""),
-            ));
-        }
-    }
-    out
-}
-
 /// The files one distill round can leave at the top of its run directory: the
 /// distill attempt's own record, and the one repair call that may follow it.
 const ROUND_FILES: [&str; 14] = [
@@ -345,11 +323,12 @@ fn archive_attempt(dir: &Path, prefix: &str) -> Result<PathBuf> {
     Ok(archive)
 }
 
-/// The T2.1b rerun lock. `dir` holding any earlier attempt of this call means
-/// one was already sent: refuse unless the sha256 of the newly rendered body
-/// is the one the user approved with `--rerun-approved`. A wrong hash sends
-/// nothing and archives nothing; the right hash archives the earlier attempt
-/// first, so no record is overwritten.
+/// The T2.1b rerun lock, strict since T2.1c. Whenever `approved` is given,
+/// the sha256 of the newly rendered body must equal it or nothing is sent and
+/// nothing is archived — even on a first run with nothing on disk, where a
+/// wrong hash used to be ignored. `dir` holding any earlier attempt of this
+/// call additionally means one was already sent: refuse without the flag, and
+/// with it archive the earlier attempt first, so no record is overwritten.
 fn lock_rerun(
     dir: &Path,
     prefix: &str,
@@ -357,8 +336,18 @@ fn lock_rerun(
     approved: Option<&str>,
     what: &str,
 ) -> Result<()> {
+    if let Some(approved) = approved {
+        let sha = sha256_hex(body);
+        if !sha.eq_ignore_ascii_case(approved.trim()) {
+            bail!(
+                "refusing to send: the rendered body's sha256 is {sha}, not the \
+                 approved {}; nothing was sent and nothing was archived",
+                approved.trim()
+            );
+        }
+    }
     if let Some(marker) = attempt_marker(dir, prefix) {
-        let Some(approved) = approved else {
+        if approved.is_none() {
             bail!(
                 "{} already holds an earlier {} attempt ({}): one {} call per \
                  version; rerun only with --rerun-approved <sha256>",
@@ -366,14 +355,6 @@ fn lock_rerun(
                 what,
                 marker,
                 what
-            );
-        };
-        let sha = sha256_hex(body);
-        if !sha.eq_ignore_ascii_case(approved.trim()) {
-            bail!(
-                "refusing to rerun: the rendered body's sha256 is {sha}, not the \
-                 approved {}; nothing was sent and nothing was archived",
-                approved.trim()
             );
         }
         archive_attempt(dir, prefix)?;
@@ -508,7 +489,8 @@ fn max_output_tokens_of(body: &[u8]) -> Result<u32> {
 
 /// The `distill` command: one call, the gate, and `definitions/vN.json` only
 /// on a pass. A second call needs `--rerun-approved <sha256>` (the rerun
-/// lock) and archives the earlier attempt first.
+/// lock) and archives the earlier attempt first; whenever the flag is given,
+/// the rendered body's hash must equal it, first run or rerun.
 pub fn distill(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight(opts)?;
     let body = render_request(&opts.spec)?;

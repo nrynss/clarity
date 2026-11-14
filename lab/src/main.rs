@@ -66,10 +66,9 @@ enum Command {
         /// Refuse to send if the worst-case cost estimate exceeds this (USD).
         #[arg(long)]
         max_usd: f64,
-        /// The rerun lock: when an earlier attempt exists under lab/runs/vN/,
-        /// send again only if the newly rendered body's sha256 equals this
-        /// (the user's approval). The earlier attempt is archived, not
-        /// overwritten.
+        /// The rerun lock: send only if the newly rendered body's sha256
+        /// equals this (the user's approval) — first run or rerun. An earlier
+        /// attempt under lab/runs/vN/ is archived, not overwritten.
         #[arg(long)]
         rerun_approved: Option<String>,
         #[command(flatten)]
@@ -87,7 +86,8 @@ enum Command {
         /// Required: the user has said to spend on a repair call.
         #[arg(long)]
         user_approved: bool,
-        /// The same rerun lock as distill, for the one repair call.
+        /// The same binding as distill: send only if the newly rendered
+        /// repair body's sha256 equals this, first run or rerun.
         #[arg(long)]
         rerun_approved: Option<String>,
         #[command(flatten)]
