@@ -441,6 +441,22 @@ mod tests {
     }
 
     #[test]
+    fn leaves_no_identifying_digit_runs() {
+        let msgs = [
+            "OTP 0042 and 774411, a/c XX1234, ph 9-8-7-6-5-4-3-2-1-0, upi a.b@x",
+            "Ref 20261114 card 5500 0000 0000 0004 call (012) 3456 7890",
+        ];
+        for m in msgs {
+            let r = redact(m);
+            let mut run = 0;
+            for c in r.chars() {
+                run = if c.is_numeric() { run + 1 } else { 0 };
+                assert!(run < 4, "digit run left in {r:?}");
+            }
+        }
+    }
+
+    #[test]
     fn idempotent() {
         let m = "OTP 482913, a/c XX4521, call 01234 567890, pay ₹500 to a@b \
                  via https://x.example/p/9f8e?u=7 or bit.ly/Ab3";
