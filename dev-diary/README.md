@@ -171,10 +171,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
-| T2.1b Keep the error, lock reruns, render probes | landed (in-review; review-p2 pending) |
+| T2.1b Keep the error, lock reruns, render probes | done |
+| T2.1c p9 through the renderer; stream errors; rerun binding | not-started |
 | T2.2 Distillation prompt and schema | done |
-| T2.3a Probe ladder for the 400 ★ | landed (in-review; review-p2 pending) |
-| T2.3 Live v1 run ★ | blocked (HTTP 400; awaiting the user) |
+| T2.3a Probe ladder for the 400 ★ | done (p9 send remains, user-approved) |
+| T2.3 Live v1 run ★ | blocked (awaiting p9's answer, then a new body approval) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -184,6 +185,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p2: the wave holds; T2.1b and T2.3a closed; T2.1c opened; p9 approved (orchestrator `zcode`)
+
+The Phase 2 review agent re-verified every Done-when of T2.1, T2.1a, T2.1b, T2.2 and T2.3a against the code (evidence run by the reviewer; gate green twice; every recomputed number — hashes, sizes, token counts, costs, worst cases — matched its record) and confirmed the wave ready to close. Two small fixes landed from the review at 768a72c (tests for the repair error path, a non-JSON error body, and the probe README difference column) and 28bb0c4 (the v1 user turn is 106,448 bytes, not characters). T2.1b and T2.3a are `done`. Two LOW findings need behaviour changes and became **T2.1c** together with the p9 renderer support: (1) `merge_chunks` still cuts a mid-stream error chunk's message to 300 characters and drops `fieldViolations` (nothing is lost — the scrubbed stream is on disk); (2) `--rerun-approved` is only consulted when an earlier attempt exists, so a wrong hash on a first run sends anyway. The user then approved **p9** (p1 with families bounds 22/42) as one more live probe: it separates the last two suspects of the v1 400 — T2.1c renders it through the renderer, T2.3a's continuation sends it under the standing $0.25 stop.
 
 ### T2.3a landed: the 400 was not the keywords and not the cap (orchestrator `zcode`)
 

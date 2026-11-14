@@ -62,7 +62,7 @@ requires:   [T2.1a]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/probes/
-status:     in-review
+status:     done
 ```
 T2.3's approved call was rejected with `HTTP 400 INVALID_ARGUMENT` before generation, and the lab kept nothing that names the bad field. **User decision:** fix the logging, then probe (T2.3a), then approve one final body. No live call in this task.
 
@@ -97,13 +97,31 @@ T2.3's approved call was rejected with `HTTP 400 INVALID_ARGUMENT` before genera
 A test checks the files on disk match the renderer byte for byte, that p2–p8 differ from p1 exactly as listed, and that the README rows carry these hashes. Nothing is sent from here: each probe needs the user's approval by file and hash, and T2.3a sends them with `clarity-lab send` into `lab/probes/v1-400/runs/<probe>/`. Surprises worth knowing: removal runs at every schema depth, so p3 and p6 also lose the `families` bounds of their own group — those two probes carry no families bound at all, and the prompt's "exactly two families" is what keeps their answer small. The probe bodies are 7.4–8.5 KB against the 112 KB v1 body, so the guard's worst case (~$1.33) is almost entirely the 65,536 output cap; the input is about 4,300 tokens at the guard's 2-bytes-per-token floor. All eight share byte-identical `contents` and `systemInstruction`, and each named keyword is absent from exactly the probes that should lack it.
 
 ---
+
+### T2.1c: p9 through the renderer; stream-error violations; strict rerun-hash binding
+```yaml
+requires:   [T2.1b]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/src/, lab/tests/lab.rs, lab/probes/
+status:     not-started
+```
+Opened by review-p2 (findings 3 and 4, both LOW, both behaviour changes) plus the p9 diagnostic the user approved during T2.3a's close.
+
+1. **p9.** Add `p9` to the probe renderer: as p1 with the `families` array bounds `minItems: 22, maxItems: 42` — the only difference, isolating the last suspect of the v1 400 (p1's acceptance excluded the keyword set and the 65,536 cap; the v1 and p1 bodies differ, outside the user turn, in exactly these bounds values). README row, worst case, and the on-disk/difference tests follow the pattern of p1–p8. Nothing is sent here: the body's hash goes to the user's recorded p9 approval, and T2.3a's continuation sends it.
+2. **Stream-error violations in full.** `merge_chunks` (`lab/src/stream.rs`) still cuts a mid-stream error chunk's message to 300 characters and drops `details[].fieldViolations`, unlike the non-200 path where T2.1b removed the cut. Print them in full (the whole scrubbed stream is already on disk as `response.sse`, so nothing is lost — this is about the printed message).
+3. **Strict rerun-hash binding.** `--rerun-approved <sha256>` is consulted only when an earlier attempt exists; on a first run with nothing on disk a wrong hash is silently ignored and the body sends anyway. Enforce the binding whenever the flag is given: the rendered body's hash must equal it, or nothing is sent.
+
+**Done when:** `p9.json` on disk matches the renderer, its README row carries hash, size and worst case, and the difference tests cover it; a mid-stream error chunk's violations print in full (test); `--rerun-approved` with a wrong hash sends nothing even with no earlier attempt on disk (test); the gate passes; no live call.
+
+---
 ### T2.3a: Find what Carbon rejected (probe ladder) ★
 ```yaml
 requires:   [T2.1b]
 fixture-ok: no
 size:       S · frontier · b
 owns:       lab/probes/v1-400/runs/, dev-diary/research/carbon.md (a T2.3a section)
-status:     in-review
+status:     done (p9, user-approved, remains to be sent after T2.1c)
 ```
 **User decision:** probe before re-approving. Each probe body is shown to the user by its file and hash, and approved before any is sent. Budget: about US$0.25 of actual spend in total. A 400 is rejected before generation and is expected to be free. The guard's per-call worst case is still computed on the full output cap (about $1.33 at 65,536), so each `send` takes a `--max-usd` of 1.40, and the run stops once the actual cost in `usage.json` totals $0.25.
 
