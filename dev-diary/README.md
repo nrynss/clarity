@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T0.5 changed: a new, dedicated project (user, orchestrator `opus-a`)
+
+The user reversed the reuse decision: Clarity's Firebase project is a new project on the personal account, linked to the open billing account (Blaze), with its own budget alert. This supersedes "T0.5 reuses the personal account's default project" below. The personal gcloud configuration's default project is left unchanged; tasks select the new project through configuration (`CLARITY_GCP_PROJECT`), never a constant. Project id, budget and package name are the user's.
+
 ### T0.5 reuses the personal account's default project (user, orchestrator `opus-a`)
 
 The user chose to reuse the personal configuration's default project for Firebase rather than create a dedicated one: billing (Blaze) and an account-wide budget alert are already in place. Code and docs keep reading the project from `CLARITY_GCP_PROJECT` (`CLARITY_GCP=personal`); its id is written nowhere. Next for T0.5, each on the user's approval: an optional Clarity-scoped budget, the Firebase/App Check/Remote Config/Firestore/AI Logic APIs, adding Firebase (console: terms), Firestore location, the Android package name (immutable), AI Logic in the console, App Check and the debug token into the keyring by the user.
