@@ -148,6 +148,26 @@ size:       M · frontier
 owns:       lab/prompts/, lab/tests/prompts.rs
 status:     done
 ```
+
+---
+
+### T2.2a: Remove the families bounds from the response schema
+```yaml
+requires:   [T2.2]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/prompts/, lab/tests/prompts.rs, lab/tests/lab.rs (the p9-schema test only)
+status:     claimed:glm@zcode
+```
+T2.3a's ladder named the cause of the v1 400: p1 (families bounds `minItems: 1, maxItems: 2`) was **accepted** and p9 (byte-identical to the v1 request's schema and generationConfig, bounds `minItems: 22, maxItems: 42`) was **rejected** with the same `INVALID_ARGUMENT` — the bounds values are the only variable. The user approved this path when approving p9: the bounds go, the prompt's "at least 22 families" demand stays, and the core's gate enforces the count offline.
+
+- Remove `minItems`/`maxItems` from the `families` array in `lab/prompts/families.schema.json`. Nothing else in the schema or the prompt text changes.
+- Update every pin of the bounds: `lab/tests/prompts.rs` (the schema-shape and limits tests that assert 22/42) and the T2.2 notes' design-choice sentence here.
+- Re-point T2.1c's `p9s_schema_is_v1s_schema…` (lab/tests/lab.rs): p9's schema can no longer equal the live prompts file, so compare it against the recorded v1 request's schema (`lab/runs/v1/request.json`, the historical record of what was rejected) — the test keeps its meaning, now as history instead of live agreement.
+- Render `clarity-lab prompt --version 1`; the new body differs from the rejected one only by the bounds' absence.
+
+**Done when:** the schema carries no `minItems`/`maxItems` on the families array (a test asserts the keywords are gone); the rendered body's only difference from `lab/runs/v1/request.json` is the bounds' absence (documented diff or test); the gate passes; no live call; the new body's hash, size and guard worst case are in the report for the user's T2.3 approval.
+
 The prompt that makes Carbon write ~40 families, and the response schema it answers in. **The user approves both before any call (T2.3).**
 
 **Detection framing.** The prompt states the real purpose: Clarity is a scam *detector*; each family exists so a phone can recognise the pattern and warn the person receiving it, explaining why it is a scam and what to do. It asks for detection signatures (short trigger fragments, regexes, sender patterns) plus the warning and the advice, never complete messages a scammer could send. Generating scam text is T1.7's job, locally.

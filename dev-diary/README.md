@@ -174,8 +174,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1b Keep the error, lock reruns, render probes | done |
 | T2.1c p9 through the renderer; stream errors; rerun binding | landed (in-review; next review pass) |
 | T2.2 Distillation prompt and schema | done |
+| T2.2a Remove the families bounds from the schema | claimed:glm@zcode |
 | T2.3a Probe ladder for the 400 ★ | done (p9 send remains, user-approved) |
-| T2.3 Live v1 run ★ | blocked (awaiting p9's answer, then a new body approval) |
+| T2.3 Live v1 run ★ | blocked (cause found: the families bounds; T2.2a renders the fix, then the user approves the new hash) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
