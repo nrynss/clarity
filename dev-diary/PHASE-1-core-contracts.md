@@ -111,7 +111,7 @@ requires:   []
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/redact.rs
-status:     claimed:claude-sonnet-t1.4
+status:     in-review
 ```
 Deterministic on-device redaction before any submission leaves the phone: OTP-like codes, account, card and Aadhaar-like numbers, phone numbers, masked accounts, e-mail and UPI ids. Currency amounts stay.
 
@@ -121,6 +121,34 @@ Known gaps in the draft:
 - Bare amounts without a currency mark and years both become `[CODE]`.
 
 **Done when:** a property-style test shows no digit run of four or more survives except a currency amount; redaction is idempotent; what it does and does not remove is listed in the task notes for T6.1.
+
+**Notes.** `redact(text)` runs in this order: links, e-mail and UPI ids, masked accounts, long numbers, spelled-out digits, then any remaining run of four or more digits. It is idempotent, and every pattern uses `\p{N}`, so digits in Devanagari, Malayalam, Arabic-Indic and fullwidth forms count. Placeholders: `[EMAIL]`, `[UPI-ID]`, `[ACCOUNT]`, `[NUMBER]` (nine or more digits), `[CODE]` (a shorter run), `/[PATH]` (a link's path).
+
+Decisions:
+- *Links keep scheme and host and nothing else.* User info, port, path, query and fragment are dropped; a path longer than `/` becomes `/[PATH]`. The host is the scam's shape (a lookalike domain, a shortener); the path and query are where a per-victim id lives. This covers `scheme://...`, `www....` and bare `host.tld/...`, including deep links such as `upi://pay?...`. A subdomain can still carry a name in letters (`asha-menon.example`); only digits in it are removed.
+- *Names and addresses are not promised.* Finding them in running text needs language understanding, which is not deterministic, so the code does not try and a test pins that it does not. Only digit runs inside an address (house number, PIN code) go, incidentally.
+- *A bare number is never kept.* A four-digit year, a bare amount and an OTP look the same to a pattern. Keeping the wrong one leaks a code; dropping the wrong one costs the lab a detail. So `Pay 4999` becomes `Pay [CODE]` and `Pay Rs 4999` stays. An amount is kept only when marked: `₹`, `$`, `€`, `£`, `Rs`, `INR`, `रु`, `rupees` just before it, or `/-`, `rs`, `rupees`, `INR`, `रुपये`, `रुपए`, `രൂപ` just after it (one space allowed). Amounts under four digits are never touched.
+- Reading `Rs`/`INR` as a marker is by position only, so an OTP written right after those words is kept; that is the cost of keeping amounts.
+
+For T6.1's consent screen, what it removes:
+- Links: everything after the host.
+- Phone, card, Aadhaar-like and account numbers of nine or more digits, in any spacing or dashes.
+- Masked account numbers (`XX4521`, `**** 9087`).
+- E-mail addresses and UPI ids.
+- OTP-like codes and any other run of four or more digits, in any script, unless it is marked as a money amount; digits spelled one at a time (`4 8 2 9 1 3`) too.
+
+What it does not remove (say this on the screen):
+- Personal names, including in greetings and signatures.
+- Street addresses, place names and organisation names, apart from digit runs of four or more inside them.
+- Numbers of three digits or fewer, and codes split into groups of two or three (`482 913`).
+- Digits written as words (`four eight two`), and letters-only codes or handles.
+- Money amounts that carry a currency mark.
+- The words of the message and the host of every link.
+- Anything in a picture; redaction runs on text only.
+
+Suggested consent wording: "Numbers, codes, e-mail addresses and links' paths are removed. Names and addresses are not found automatically: read the text below and cancel if it contains anything personal." The screen must show the exact string `redact` returns and send that string, nothing re-derived.
+
+Tests (core/src/redact.rs): property-style checks over 10,000 seeded random messages each (ASCII, Devanagari, Malayalam, Arabic-Indic and fullwidth digits; amounts with marks; masked accounts; grouped numbers; links with secret path and query tokens; e-mail and UPI ids): no run of four or more digits survives unless marked as a currency amount, no link secret survives, and redaction is idempotent. Shape tests pin each rule above. A mutation (raising the code threshold) was confirmed to fail them. Handoff: `core/src/lib.rs`'s module doc still says "strips OTPs, account and phone numbers"; T1.1's owner may add "links' paths" there.
 
 ---
 
