@@ -177,6 +177,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T1.7's generator is DeepSeek-V4-Flash (user)
+
+Following T0.6, the user chose `deepseek-ai/DeepSeek-V4-Flash` on Featherless to generate the corpus, with the CyberStrike abliterated model as the fallback for any family DeepSeek refuses or softens (only three mild families were tested). T1.7 records the model per file and logs the reason for any fallback.
+
 ### T0.6: Featherless corpus generator proven (orchestrator, agent)
 
 Featherless works as the corpus generator. The user's pick, `huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated`, is on the plan (context 32,768); it was compared with `Qwen/Qwen3.6-35B-A3B` and `deepseek-ai/DeepSeek-V4-Flash` on one fixed prompt for three families (KYC block, courier fee, relative on a new number). 19 requests (15 API calls plus 4 documentation fetches) of the 200 cap, about 17.5 minutes of 60, about US$0.04 of credits. **Running Featherless spend: about US$0.04.**
