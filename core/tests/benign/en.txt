@@ -64,6 +64,10 @@ Akka got the job! She joins on the first of next month
 Can you tell Divya the function starts at 6 and not 7?
 The doctor said rest for two days, nothing serious
 Bring your old school certificates when you come, Appa is filing them
+Grandpa had a cardiac arrest scare last month, he is stable now
+She shares the class photos with the whole group every year
+We need to move the dressing table to the spare room this weekend
+Please bring your Aadhaar card for the hospital file update at the desk
 I made extra chapatis, take some for your roommate
 Good night, sleep well
 
@@ -120,6 +124,8 @@ The promo code on the pizza menu says it is valid till Sunday, anyone want to or
 The wifi at the cafe is so slow today
 Send me the referral code for the gym, they give both of us a free month
 Can you share the discount code from your last order? Mine expired
+The festival offer expires in 3 days, check the pamphlet before ordering
+Rs 500 transferred t0 your account, thanks brother
 Reached home.in 10 mins I'll call
 Ok.me and Ravi will come by 8
 I'm paying for lunch today, my treat
@@ -168,6 +174,9 @@ Please tell the vendor we will confirm the dates next week
 Updated the roster for next month, have a look
 The air conditioning on our floor is fixed now
 Interview panel for the analyst role is on Monday, please block your calendars
+The compliance report is due within 5 days, please start early
+Last date to submit the travel claim is the 20th, remember
+Transfer of Rs 500 from the team fund to the event account went through, noted
 Happy work anniversary Rakesh!
 I sent the files over the shared drive, let me know if they open
 The intern presentations are tomorrow, do come and cheer them on
@@ -217,6 +226,9 @@ The society meeting is on Sunday at 11 AM in the clubhouse.
 Your pet's grooming appointment is at 3 PM on Saturday.
 Your blood test sample has been collected. Results in 24 hours.
 Your order will be delivered within 3 days.
+A delivery fee of Rs 40 was paid by the seller, nothing due on delivery.
+482913 is your one time password for the broadband reset. Do not share it with anyone.
+Keep your account number handy when you call the branch helpline.
 
 # Genuine bank, utility and telecom alerts that ask for nothing
 482913 is your OTP to log in to Zephyr Bank net banking. Valid for 5 mins. Do not share it with anyone. Bank never asks for OTP.

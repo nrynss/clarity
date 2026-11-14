@@ -98,8 +98,12 @@ fn benign_false_positive_rate() {
 // --- FAKE-set recall --------------------------------------------------------
 
 /// Floor on the share of English FAKE cases that carry any risk signal.
-/// Measured at 33/34: en-019 (a task-scam opener that asks for nothing yet)
-/// is left to the definitions on purpose.
+/// Measured on the full 307-case English set (104 FAKE) at 102/104: en-019
+/// and en-139 (task-scam openers that ask for nothing yet) are left to the
+/// definitions on purpose. The floor must also hold on the committed
+/// 140-case set main carries until T1.5 lands (34 FAKE, measured 33/34 with
+/// the same lexicon, missing only en-019), so it stays at 0.97: the highest
+/// value both configurations meet.
 const MIN_FAKE_SIGNAL_RECALL: f64 = 0.97;
 
 #[test]
@@ -181,6 +185,20 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         "I sent a code to you by mistake. Don't share it with anyone except me.",
         "Do not share this code with anyone, but contact us if you did not request it.",
     ),
+    // OCR noise from screenshots: digits inside words are read as letters
+    // (normalize); a digit without letters on both sides is a real digit.
+    (
+        "ocr: t0day reads as today",
+        urgency,
+        "Y0ur p0ints w0rth Rs 3,250 expire t0day.",
+        "Rs 3,250 credited, avl bal Rs 9,710.",
+    ),
+    (
+        "ocr: acc0unt no reads as account no",
+        credentials,
+        "Verify your acc0unt no. at the portal.",
+        "Your consumer no. ending 2231 is up to date.",
+    ),
     // Money.
     (
         "money: please / must pay",
@@ -205,6 +223,48 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         money,
         "Can you send me 3000 till Monday?",
         "Can you send me the notes from yesterday's class?",
+    ),
+    (
+        "money: transfer of rs is a receipt",
+        money,
+        "Transfer Rs 500 to this account now.",
+        "Transfer of Rs 500 to Meera completed successfully.",
+    ),
+    (
+        "money: send it back to a number",
+        money,
+        "Please send it back to 01511 45678.",
+        "Please send it back to the shop.",
+    ),
+    (
+        "money: need an amount",
+        money,
+        "Need Rs 9,500 for the hostel today.",
+        "I need a break from work this month.",
+    ),
+    (
+        "money: move funds",
+        money,
+        "They asked me to move funds for verification.",
+        "We need to move the meeting to Friday.",
+    ),
+    (
+        "money: recharge an amount",
+        money,
+        "For the VIP tasks, recharge Rs 2,000 to your wallet.",
+        "Thank you for your recharge of Rs 299.",
+    ),
+    (
+        "money: paid a duty / fine",
+        money,
+        "Customs released it after I paid a duty of Rs 45,000.",
+        "I paid a visit to the temple town.",
+    ),
+    (
+        "money: fee was paid is a receipt",
+        money,
+        "Pay the delivery fee to release the parcel.",
+        "A delivery fee of Rs 40 was paid by the seller.",
     ),
     (
         "money: transfer savings",
@@ -298,6 +358,12 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         "5521 is your one time password.",
     ),
     (
+        "otp: third-person shares",
+        otp,
+        "He said the arrears would be released if she shares the OTP.",
+        "The bank shares the fraud alerts with all customers.",
+    ),
+    (
         "otp: verification code",
         otp,
         "Send me the verification code.",
@@ -321,6 +387,30 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         credentials,
         "Update your KYC now.",
         "Your net banking password was changed successfully.",
+    ),
+    (
+        "credentials: account no",
+        credentials,
+        "Verify your account no. at the portal.",
+        "Your consumer no. ending 2231 is up to date.",
+    ),
+    (
+        "credentials: one-time password is not a password",
+        credentials,
+        "Tell me your password to verify you.",
+        "482913 is your one time password for login. Do not share it with anyone.",
+    ),
+    (
+        "credentials: bring a document to a desk",
+        credentials,
+        "Share your Aadhaar number on this link.",
+        "Please bring your Aadhaar card for the hospital file.",
+    ),
+    (
+        "credentials: keep it handy",
+        credentials,
+        "Tell me your account number.",
+        "Keep your account number handy for the call.",
     ),
     (
         "credentials: atm / card pin",
@@ -372,10 +462,22 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         "Your order will be delivered within 3 days.",
     ),
     (
+        "urgency: within days needs an action",
+        urgency,
+        "Pay within 3 days to avoid suspension.",
+        "The report is due within 5 days.",
+    ),
+    (
         "urgency: last chance",
         urgency,
         "Final warning before disconnection.",
         "Today is my last day here, thanks everyone.",
+    ),
+    (
+        "urgency: last date is a notice",
+        urgency,
+        "Final notice: settle the challan today.",
+        "Last date to submit the form is the 20th.",
     ),
     (
         "urgency: will be blocked",
@@ -390,10 +492,22 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         "The office will be closed on Monday.",
     ),
     (
+        "urgency: service will be cut",
+        urgency,
+        "Your power will be cut at 10 PM.",
+        "The cake will be cut at the party.",
+    ),
+    (
         "urgency: legal threat",
         urgency,
         "A warrant has been issued in your name.",
         "We played on the badminton court.",
+    ),
+    (
+        "urgency: arrest needs a legal context",
+        urgency,
+        "An arrest warrant will be issued in your name.",
+        "He recovered after a cardiac arrest.",
     ),
     (
         "urgency: pay a penalty",
@@ -412,6 +526,12 @@ const BRANCHES: &[(&str, Pick, &str, &str)] = &[
         urgency,
         "Your points expire today.",
         "My passport expires next year.",
+    ),
+    (
+        "urgency: expires in hours",
+        urgency,
+        "Your KYC expires in 2 hours.",
+        "Your coupon expires in 3 days.",
     ),
     // Link (caution). Branches for TLDs that are also words are in
     // `word_tld_link_branches`, whose hosts cannot exist.
@@ -501,6 +621,9 @@ fn negate_then_ask_in_one_sentence_is_a_request() {
     }
     let s = detect("Never share your PIN with anyone except us.");
     assert!(s.credentials, "{s:?}");
+    // A warning that continues into a coordinated request is a request.
+    let s = detect("They told me not to tell family, and to move funds for verification.");
+    assert!(s.money, "{s:?}");
 }
 
 #[test]

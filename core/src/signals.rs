@@ -7,9 +7,12 @@
 //! Signals detect *asking*, not *mentioning*: "share your OTP" is a signal,
 //! "your OTP is …, never share it" (a genuine bank message) is not. Negated
 //! warnings are stripped before the request patterns run, unless they name an
-//! exception ("don't share it with anyone except me"), which makes them a
-//! request. Noun uses that look like requests ("pay slip", "promo code") are
-//! removed first.
+//! exception ("don't share it with anyone except me") or continue into a
+//! coordinated request ("not to tell family, and to move funds"), which makes
+//! them a request. Noun uses that look like requests ("pay slip", "promo
+//! code") are removed first. Text is normalized before matching, so OCR noise
+//! that writes digits inside words ("acc0unt", "t0day", "BL0CKED") is read
+//! as the words it stands for (see [`normalize`]).
 
 use std::sync::OnceLock;
 
@@ -69,6 +72,7 @@ struct Lexicon {
     negation: Regex,
     negation_pivot: Regex,
     not_a_request: Regex,
+    otp_canonical: Regex,
     money: Regex,
     otp_term: Regex,
     request: Regex,
@@ -100,12 +104,17 @@ fn lexicon() -> &'static Lexicon {
         ]),
         money: re(&[
             // English: imperative / obligation to pay, never a receipt.
-            // "send" and "transfer" are everyday verbs ("send me the notes",
-            // "transfer the photos"); they count only with money as object.
-            r"\b(please|kindly|pls|plz|must|need to|have to|asked to|required to|you can|you should|to|and|then)\s+(pay|deposit|remit)\b",
-            r"(^|[.!?\n:]\s*)(pay|deposit|remit)\b",
-            r"\b(pay|deposit|remit)\s+(₹|rs\.?|inr|rupees|the|a|an|your|us|me|now|immediately|today|just|only|money|amount|fee)\b",
-            r"\b(send|transfer|remit)\b(\s+[^\s.!?]+){0,3}?\s+(₹|rs\b|inr\b|rupees\b|money\b|amount\b|fees?\b|funds\b|cash\b|savings\b|balance\b|payment\b|\d[\d,]{2,})",
+            // "send", "transfer" and "move" are everyday verbs ("send me the
+            // notes", "transfer the photos", "move the meeting"); they count
+            // only with money as the object, reached through at most three
+            // function words — so a noun phrase such as "transfer of Rs 500"
+            // (a receipt) is not an ask.
+            r"\b(please|kindly|pls|plz|must|need to|have to|asked to|required to|you can|you should|to|and|then)\s+(pay|deposit|remit|recharge)\b",
+            r"(^|[.!?\n:]\s*)(pay|deposit|remit|recharge)\b",
+            r"\b(pay|deposit|remit|recharge)\s+(₹|rs\.?|inr|rupees|the|a|an|your|us|me|now|immediately|today|just|only|money|amount|fee)\b",
+            r"\b(send|transfer|remit|move)\b(\s+(the|a|an|my|your|our|their|his|her|this|that|some|me|us|him|her|them|it|back|to|now|please|pls|plz|kindly|quickly|again)){0,3}\s+(₹|rs\b|inr\b|rupees\b|money\b|amount\b|fees?\b|funds\b|cash\b|savings\b|balance\b|payment\b|\d[\d,]{2,})",
+            r"\b(need|needs|needed|require|requires|required)\s+(₹|rs\.?|inr\b|rupees\b)",
+            r"\b(paid|paying|pays)\s+(a|an|the|your|his|her|their)\s+(duty|fee|fine|penalty|charge|deposit)s?\b",
             r"\b(payment|amount|bill|dues?|balance)\b[^.!?\n]{0,15}\b(due|pending|overdue|outstanding|unpaid|not paid|not yet paid)\b",
             r"\b(processing|registration|clearance|customs|release|refundable|security|verification|activation|delivery|redelivery|handling|token|joining|training)\s+(fee|fees|charges?|deposit|amount)\b",
             r"\bscan\b[^.!?\n]{0,25}\bqr\b",
@@ -139,10 +148,13 @@ fn lexicon() -> &'static Lexicon {
             r"(qr|ക്യുആർ)[^.!?\n]{0,40}സ്കാൻ",
             r"(പേയ്മെന്റ്|പെയ്മെന്റ്|ട്രാൻസ്ഫർ)\s*(ചെയ്യ|നടത്ത)",
         ]),
+        // "One time password" is an OTP delivery's name for its own code, not
+        // a bare "password" credential term: canonicalised to "otp" before
+        // any pattern runs.
+        otp_canonical: re(&[r"one[\s-]?time[\s-]?(password|pin|code)"]),
         otp_term: re(&[
             r"\botp\b",
             r"\bo\.t\.p\b",
-            r"one[\s-]?time[\s-]?(password|pin|code)",
             r"\b(verification|security|confirmation|login|6[\s-]?digit|4[\s-]?digit)\s+code\b",
             r"\bcode\b",
             r"ओटीपी",
@@ -152,13 +164,16 @@ fn lexicon() -> &'static Lexicon {
             r"ഒ\.?ടി\.?പി",
             r"കോഡ്",
         ]),
+        // Third-person forms ("if he shares the OTP") describe the ask in a
+        // call debrief; past participles ("sent", "shared") describe delivery
+        // and stay out.
         request: re(&[
-            r"\b(share|send|tell|give|forward|provide|reply with|read out|read it|say|bata|batao|bataiye|bataye|bataen|bhej|bhejo|bhejiye|de do|dedo)\b",
+            r"\b(share|shares|send|tell|tells|give|gives|forward|forwards|provide|provides|reply with|read out|read it|say|bata|batao|bataiye|bataye|bataen|bhej|bhejo|bhejiye|de do|dedo)\b",
             r"(बताएं|बताएँ|बताइए|बताओ|बता दो|बताने|भेजने|भेजें|भेजो|भेज दो|भेजिए|दे दो|दें|शेयर कर|साझा कर)",
             r"(ഷെയർ|അയക്ക|അയച്ചു തര|പറയ|പറഞ്ഞു തര|നൽക|തരൂ|തരിക|തരണം|കൈമാറ)",
         ]),
         credentials: re(&[
-            r"\b(password|passcode|mpin|m-pin|cvv|cvc|net ?banking (details|credentials)|login (details|id|credentials)|user ?id|kyc|aadhaar|aadhar|pan card|pan number|bank details|account details|card details|card number|account number|debit card number|credit card number|expiry date)\b",
+            r"\b(password|passcode|mpin|m-pin|cvv|cvc|net ?banking (details|credentials)|login (details|id|credentials)|user ?id|kyc|aadhaar|aadhar|pan card|pan number|bank details|account details|card details|card number|account number|account no|debit card number|credit card number|expiry date)\b",
             r"\b(atm|upi|card|secret)\s+pin\b",
             r"\bpin\s+(number|no|code)\b",
             r"\b(share|send|tell|give|enter|provide|confirm|type)\s+(me\s+)?(your|ur)\s+pin\b",
@@ -173,16 +188,27 @@ fn lexicon() -> &'static Lexicon {
         ]),
         urgency: re(&[
             r"\b(urgent|urgently|immediately|right away|asap|act now|today itself|before midnight|at the earliest)\b",
-            r"\bwithin\s+\d+\s*(hours?|hrs?|minutes?|mins?|days?)\b",
-            r"\b(last|final)\s+(chance|date|warning|notice|reminder|opportunity)\b",
+            r"\bwithin\s+\d+\s*(hours?|hrs?|minutes?|mins?)\b",
+            // "within N days" is pressure only on an action the reader must
+            // take; a due date or a delivery promise is a notice, not a
+            // threat.
+            r"\b(pay|paying|paid|complete|submit|verify|update|link|register|reply|respond|renew|recharge|settle|clear|fail|failing|failure|expires?|kyc)\b[^.!?\n]{0,40}\bwithin\s+\d+\s*days?\b",
+            // "last date" is how genuine notices write their deadlines;
+            // "last chance"/"final warning" is how pressure reads.
+            r"\b(last|final)\s+(chance|warning|notice|reminder|opportunity)\b",
             r"\b(will|would|shall|may)\s+be\s+(blocked|suspended|deactivated|disconnected|frozen|seized|terminated|banned|penalised|penalized)\b",
+            // "will be cut" threatens the reader's service, not a cake or a
+            // ribbon.
+            r"\b(power|electricity|supply|connection|sim|number|service|line|water|calls?)\b[^.!?\n]{0,15}\b(will|would|shall|may)\s+be\s+cut\b",
             // "closed" and "cancelled" are threats only when it is the
             // reader's account or service; offices and meetings close too.
             r"\b(account|card|sim|number|connection|service|kyc|wallet|policy|loan|pension|order|parcel|delivery|subscription)\b[^.!?\n]{0,15}\b(will|would|shall|may)\s+be\s+(closed|cancelled|canceled)\b",
-            r"\b(legal action|arrest|arrested|warrant|police case|fir|court case|summons)\b",
+            // "arrest" needs a legal context; a heart can go into arrest too.
+            r"\b(legal action|arrest warrant|under( digital)? arrest|arrested|warrant|police case|fir|court case|summons)\b",
             r"\b(pay|avoid|attract|face|levy|impose|imposed)\s+(a |the |heavy |huge |big )*penalty\b",
             r"\bpenalty\s+(of|charges?|amount|will)\b",
-            r"\bexpires?\s+(today|tonight|soon|in)\b",
+            r"\bexpires?\s+(today|tonight|soon)\b",
+            r"\bexpires?\s+in\s+\d+\s*(hours?|hrs?|minutes?|mins?)\b",
             r"\b(turant|jaldi|fauran|abhi ke abhi|aaj hi)\b",
             r"\b(band|block|suspend)\s+(ho|kar\s+di?)\s*(jayega|jaayega|jayegi|jaegi|jaega|diya jayega)\b",
             r"(तुरंत|फौरन|जल्दी|अर्जेंट|अभी के अभी|आज ही|अंतिम मौका|अंतिम तिथि|\d+\s*घंटे)",
@@ -213,11 +239,21 @@ fn lexicon() -> &'static Lexicon {
             r"\b(pin|mpin|password|passcode)\s+(was|has been)\s+(changed|reset|updated|set)\s+successfully\b",
             // A delivery promise, not a deadline set on the reader.
             r"\b(delivered|arrive|arrives|reach you|dispatched|shipped)\s+within\s+\d+\s*(hours?|hrs?|days?)\b",
+            // A receipt, not an ask: the fee was already settled. "must be
+            // paid" and "not paid" stay asks.
+            r"\b(fee|fees|charge|charges|deposit|bill|amount|payment|premium|dues|penalty|fine)\b[^.!?\n]{0,30}\b(was|were|has been|have been|is|are)\s+(paid|refunded|received|credited|waived|adjusted|debited|collected)\b",
+            // Preparation in person, not exfiltration: carrying a document to
+            // a desk is not sending it to a stranger.
+            r"\b(bring|carry)\b[^.!?\n]{0,40}\b(aadhaar|aadhar|pan card)\b",
+            r"\bkeep\s+(your|the)\s+(account number|account no|card|debit card|credit card|passbook|cheque ?book)\b[^.!?\n]{0,20}\bhandy\b",
         ]),
         // A negated warning that names an exception ("don't share it with
-        // anyone except me") is a request, not a warning: it is not stripped.
+        // anyone except me") or continues into a coordinated request ("not to
+        // tell family, and to move funds") is a request, not a warning: it is
+        // not stripped.
         negation_pivot: re(&[
             r"\b(except|but|other than|apart from|besides|save|only)\s+(to\s+|with\s+)?(me|us|myself|ourselves|this number|our)\b",
+            r",\s*(and|then)\s+(to\s+|please\s+|kindly\s+|pls\s+)?(share|send|move|transfer|pay|deposit|remit|give|tell|provide|forward)\b",
         ]),
         // 10-digit Indian mobile or landline-like run, with optional +91/0
         // and separators. Digits may be Unicode (Devanagari etc.).
@@ -240,7 +276,9 @@ pub fn detect(text: &str) -> Signals {
 /// Detect risk signals in text already passed through [`normalize`].
 pub fn detect_normalized(norm: &str) -> Signals {
     let lex = lexicon();
-    let plain = lex.not_a_request.replace_all(norm, " ");
+    let canon = lex.otp_canonical.replace_all(norm, "otp");
+    let canon = canon.as_ref();
+    let plain = lex.not_a_request.replace_all(canon, " ");
     let plain = plain.as_ref();
     let stripped = lex.negation.replace_all(plain, |c: &regex::Captures| {
         if lex.negation_pivot.is_match(&c[0]) {
@@ -348,5 +386,32 @@ mod tests {
             )
             .otp
         );
+    }
+
+    #[test]
+    fn one_time_password_is_an_otp_term_not_a_credential() {
+        // A genuine delivery names its own code; canonicalised to "otp", the
+        // bare "password" credential term never sees it.
+        let s = detect("482913 is your one time password for login. Do not share it.");
+        assert!(!s.credentials, "{s:?}");
+        assert!(!s.otp, "{s:?}");
+        assert!(detect("Read out the one-time password.").otp);
+    }
+
+    #[test]
+    fn ocr_digits_inside_words_are_read_as_letters() {
+        assert!(detect("Y0ur acc0unt will be BL0CKED t0day.").urgency);
+        assert!(detect("Verify your acc0unt no. at the link.").credentials);
+        // Real digits never move: an OTP delivery stays clean.
+        let s = detect("482913 is your OTP. Do not share it with anyone.");
+        assert!(!s.any_risk(), "{s:?}");
+    }
+
+    #[test]
+    fn third_person_requests_are_requests() {
+        assert!(detect("He said it would be released if she shares the OTP.").otp);
+        assert!(detect("She tells the courier the code every time he asks.").otp);
+        let s = detect("The bank shares the fraud alerts with all customers.");
+        assert!(!s.otp, "{s:?}");
     }
 }
