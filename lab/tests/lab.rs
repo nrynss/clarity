@@ -1089,6 +1089,25 @@ fn an_error_array_from_the_server_is_an_error_without_a_saved_stream() {
     );
 }
 
+#[test]
+fn a_non_json_error_body_is_kept_whole_and_still_reports_the_status() {
+    // T0.3's project-scoped metadata calls answered Google's front-end HTML,
+    // not a JSON API error (research/carbon.md, question 1); the same can
+    // happen on the model path. Nothing parses, so the violations list is
+    // empty — but the status is printed and the body is still kept.
+    let html = recorded_raw("a_model.response.html");
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(404, html.clone())]);
+    let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(msg.contains("404") && msg.contains("error.json"), "{msg}");
+    let dir = run_dir(root.path(), 1);
+    let kept = std::fs::read_to_string(dir.join("error.json")).unwrap();
+    assert_eq!(kept, html, "the HTML body is kept whole");
+    assert!(!dir.join("response.sse").exists());
+    assert!(!definitions_path(root.path(), 1).exists());
+}
+
 // --- T2.1b: keep the error -------------------------------------------------------
 
 const PROJECT_NUMBER: &str = "123456789012";
@@ -1378,6 +1397,65 @@ fn repair_has_the_same_rerun_lock() {
     );
 }
 
+#[test]
+fn a_repair_400_saves_repair_error_json_and_locks_the_repair_rerun() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (400, invalid_argument_body()),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    assert!(
+        !distill::distill(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+
+    // The repair call is rejected before generation: the scrubbed body is
+    // kept as repair.error.json and the violations are printed in full.
+    let err = distill::repair(&opts(root.path()), &http, &tokens).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(
+        msg.contains("400") && msg.contains("INVALID_ARGUMENT"),
+        "{msg}"
+    );
+    assert!(msg.contains("generationConfig.maxOutputTokens"), "{msg}");
+    let dir = run_dir(root.path(), 1);
+    let kept = std::fs::read_to_string(dir.join("repair.error.json")).unwrap();
+    assert!(kept.contains("fieldViolations"), "{kept}");
+    assert_no_secret(&kept);
+    assert!(
+        !kept.contains(PROJECT) && !kept.contains(PROJECT_NUMBER),
+        "{kept}"
+    );
+    assert!(!dir.join("repair.response.sse").exists());
+
+    // A rejected repair is an attempt too: a second repair is refused.
+    let err = distill::repair(&opts(root.path()), &http, &tokens).unwrap_err();
+    assert!(
+        format!("{err}").contains("one repair call per version"),
+        "{err}"
+    );
+    assert_eq!(http.requests(), 2);
+    assert!(!dir.join("attempt-1").exists());
+
+    // With the approved hash of the same repair body the earlier attempt is
+    // archived (repair files only) and the repair is sent.
+    let repair_body = http.seen.borrow()[1].2.clone();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&repair_body));
+    let out = distill::repair(&o, &http, &tokens).unwrap();
+    assert!(out.passed, "{:?}", out.gate.failures);
+    assert_eq!(http.requests(), 3);
+    let attempt = dir.join("attempt-1");
+    assert!(attempt.join("repair.request.json").exists());
+    assert!(attempt.join("repair.error.json").exists());
+    assert!(!attempt.join("request.json").exists(), "distill files stay");
+    assert!(dir.join("request.json").exists() && dir.join("gate.json").exists());
+    assert!(definitions_path(root.path(), 1).exists());
+}
+
 // --- T2.1b: send -----------------------------------------------------------------
 
 #[test]
@@ -1651,5 +1729,13 @@ fn the_probe_readme_lists_each_files_hash_size_and_worst_case() {
         // T2.3a's brief: each send takes a --max-usd of 1.40, so the worst
         // case at the 65,536 cap must stay under it.
         assert!(worst < 1.40, "{file}: worst case {worst}");
+    }
+    // The one-difference column is what the renderer states, too.
+    for spec in &probes::PROBES {
+        assert!(
+            readme.contains(spec.difference),
+            "the README lacks the difference for {}",
+            spec.name
+        );
     }
 }
