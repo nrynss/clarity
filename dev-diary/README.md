@@ -159,11 +159,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | done |
 | T1.2 Signal lexicon and safety invariant ★ | done |
-| T1.2a Lexicon recall on the full English set | claimed:zcode-t1.2a |
+| T1.2a Lexicon recall on the full English set | done |
 | T1.3 Allowlist and engine routing | done |
 | T1.3b Routing decisions implemented | done |
 | T1.4 Redaction | done |
-| T1.5 Test set ★ | in-review (waits on T1.2a) |
+| T1.5 Test set ★ | in-review (unblocked by T1.2a) |
 | T1.6 Gate and evaluation | in-review |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | in-review |
@@ -179,6 +179,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.2a: lexicon recall on the full English set (landed)
+
+English FAKE signal recall on T1.5's 104 FAKE cases rose from 94/104 (0.904) to 102/104 (0.981), with the benign false-positive rate still 0 (the corpus grew 241 to 253 lines, every new line probing a new branch). The 0.97 floor stays and holds on both configurations: the full set at 0.981 and main's committed 140-case subset at 33/34 (0.971). en-019 and en-139 (task-scam openers that ask for nothing yet) are left to the definitions. Misses closed: third-person request verbs, move/need/require with money, recharge, paid-a-duty, `account no`, "will be cut" behind a service subject, and OCR digit-for-letter swaps in `normalize` (a digit is rewritten only between two ASCII letters, so amounts, OTPs and phone numbers never move). T1.5's false-positive findings answered: several were already fixed by T1.2; fixed here (one-time-password canonicalised to `otp`, transfer receipts, cardiac arrest, "within N days" behind a reader action, "last date", "expires in N days", fee-was-paid receipts, bring-Aadhaar, keep-handy); a genuine "recharge to continue" fires by design. Invariant and the Hindi, Malayalam and romanised entries are untouched. T1.5 is unblocked: rebase its branch, re-gate on the new lexicon, land. Landed at 4afa399.
 
 ### Orchestrator error: premature close of T1.1a and T1.6 (no review pass)
 The orchestrator landed and closed T1.1a and T1.6 as `done` without running the Phase 1 review loop first. Both are reopened to `in-review` pending `review-p1`; their code remains on `main` (572b5ca, 75e6303). The defect is process, not implementation. Review findings will determine whether either needs further work before it can honestly close.

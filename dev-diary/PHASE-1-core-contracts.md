@@ -71,7 +71,7 @@ requires:  [T1.2]
 fixture-ok: yes
 size:       S · frontier
 owns:       core/src/signals.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
-status:     in-review
+status:     done
 ```
 T1.2's regression floor (English FAKE signal recall at least 0.97) was measured on the 34 English FAKE cases then in the set. T1.5's 104 FAKE cases score 94/104 (0.904) on T1.2's lexicon, so T1.5 cannot land. Starting from T1.5's branch content (its `testset/messages.jsonl`), close the misses T1.5 reported where a pattern can do it soundly (inflected verbs such as "shares the OTP", "move funds", "paid a duty", "needed Rs"; "recharge Rs"; "will be cut"; OCR digit-for-letter swaps such as "acc0unt", "t0day", "BL0CKED", handled in normalization only if it cannot damage numbers), keep the benign false-positive rate at 0, and re-baseline the floor on the full set at the measured value, saying which cases remain for the definitions (as en-019 is). Also answer T1.5's false-positive list where it shows a lexicon bug.
 
