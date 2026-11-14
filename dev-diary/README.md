@@ -146,7 +146,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | Task | Status |
 |---|---|
 | T0.1 Accounts and keys | ongoing (user) |
-| T0.2 Scaffold | not-started |
+| T0.2 Scaffold | claimed:t0.2-scaffold |
+| T0.2a Normalise drafts for the gate | claimed:t0.2a-fmt |
 | T0.3 Carbon live probe ★ | not-started |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |

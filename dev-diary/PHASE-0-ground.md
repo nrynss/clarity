@@ -39,7 +39,7 @@ requires:   []
 fixture-ok: yes
 size:       S · light
 owns:       AGENTS.md, tools/check.sh, tools/env.sh, .github/, rust-toolchain.toml, rustfmt.toml, Cargo.toml, .gitignore
-status:     not-started
+status:     claimed:t0.2-scaffold
 ```
 Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add the rest. No licence for now, by the user's decision: T8.6 adds it before the repository goes public.
 
@@ -50,6 +50,22 @@ Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add 
 - Draft gap: `Cargo.toml` names no `rust-version`; `.gitignore` covers Android paths only by guess (T5.1 confirms them).
 
 **Done when:** the gate passes on a clean clone; CI is green; sourcing `tools/env.sh` under both selections sets the variables and the project id and prints no secret; a planted `application_default_credentials.json` makes the gate fail.
+
+---
+
+### T0.2a: Normalise the drafts for the gate
+```yaml
+requires:   []
+fixture-ok: yes
+size:       XS · light
+owns:       core/src/, core/tests/
+status:     claimed:t0.2a-fmt
+```
+Split out of T0.2: the gate T0.2 adds fails on the drafts from `ba817fb`. `cargo fmt --check` reports 61 diffs and `cargo clippy --workspace --all-targets -- -D warnings` reports three errors (`manual_pattern_char_comparison` in `allowlist.rs`, collapsible `if` in `definitions.rs` and in `gate.rs`). T0.2 cannot own those files, and their P1 owners have not started.
+
+Mechanical only: `cargo fmt`, then the three lint fixes without changing behaviour. Land it before T0.2 so the gate goes green on `main`, and before the P1 tasks so their diffs stay about substance.
+
+**Done when:** `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass; `cargo test --workspace` still passes with the same tests; no assertion, fixture or test-set case changed.
 
 ---
 
