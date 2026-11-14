@@ -172,7 +172,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | done |
-| T2.1c p9 through the renderer; stream errors; rerun binding | not-started |
+| T2.1c p9 through the renderer; stream errors; rerun binding | landed (in-review; next review pass) |
 | T2.2 Distillation prompt and schema | done |
 | T2.3a Probe ladder for the 400 ★ | done (p9 send remains, user-approved) |
 | T2.3 Live v1 run ★ | blocked (awaiting p9's answer, then a new body approval) |
@@ -185,6 +185,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1c landed; p9 cleared to send (orchestrator `zcode`)
+
+Landed at 6a8e05c after validation (diff confined to owned paths; p9's sha256 `0d9cae400e78e7063dcfd7f59b687d9d2475703e62bee640909f1ddd8c6bd524`, 8,539 bytes, verified independently; p1–p8 byte-identical to their approved hashes; p9's non-content part equals v1's request byte for byte and its contents equal p1's; gate green in the worktree and on main, 62 lab tests). The three review findings are closed in code: p9 is rendered through the renderer with its README row and a test pinning its schema to v1's; a mid-stream error chunk now prints its full message and `fieldViolations` (shared with the non-200 path so the two cannot drift); `--rerun-approved` binds on a first run too. **p9 is cleared to send** under the user's approval recorded at 404d65b: one `send --max-usd 1.40`, the $0.25 cumulative stop stands between calls (a single accepted p9 may generate a full 22-family answer under the guard, the task's stated design). T2.1c stays `in-review` for the next review pass, which will also cover p9's send. The T2.3a agent resumes in its kept worktree to send it.
 
 ### review-p2: the wave holds; T2.1b and T2.3a closed; T2.1c opened; p9 approved (orchestrator `zcode`)
 
