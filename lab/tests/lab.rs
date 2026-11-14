@@ -434,7 +434,7 @@ fn the_guard_refuses_before_any_token_or_network_use() {
     let http = FakeHttp::default();
     let tokens = FixedToken::new();
     let mut o = opts(root.path());
-    o.max_usd = 0.10; // the 32,768-token output cap alone is about $0.66
+    o.max_usd = 0.10; // the 65,536-token output cap alone is about $1.31
     let err = distill::distill(&o, &http, &tokens).unwrap_err();
     assert!(format!("{err}").contains("refusing to send"), "{err}");
     assert_eq!(http.requests(), 0);
@@ -1975,4 +1975,79 @@ fn the_probe_readme_lists_each_files_hash_size_and_worst_case() {
             spec.name
         );
     }
+}
+
+// --- the shipped v1 and its run record ------------------------------------------
+
+fn repo_root() -> PathBuf {
+    lab_dir().join("..")
+}
+
+fn v1_run(name: &str) -> PathBuf {
+    lab_dir().join("runs").join("v1").join(name)
+}
+
+fn v1_run_json(name: &str) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(v1_run(name)).unwrap()).unwrap()
+}
+
+#[test]
+fn the_shipped_v1_definitions_pass_the_gate_with_no_real_false_fake() {
+    // T2.3's Done-when, kept true: `definitions/v1.json` passes the lab gate
+    // on the real test set with zero REAL messages called FAKE. Nothing else
+    // in the gate runs the shipped file, so a later core change (a new
+    // tripwire mark, a lexicon or routing change) that breaks v1 fails here.
+    let root = repo_root();
+    let r = gate_file(
+        &root.join("definitions").join("v1.json"),
+        None,
+        &root.join("testset").join("messages.jsonl"),
+        &root.join("testset").join("allowlist.json"),
+    )
+    .unwrap();
+    assert!(
+        r.passed,
+        "definitions/v1.json fails the gate: {:?}",
+        r.failures
+    );
+    let report = r.report.expect("a passing gate has a report");
+    assert!(
+        report.real_false_fake.is_empty(),
+        "{:?}",
+        report.real_false_fake
+    );
+}
+
+#[test]
+fn definitions_v1_is_the_repair_answer_wrapped_without_edits() {
+    // T2.3: v1 is Carbon's repair answer as the lab wrapped it, not a hand
+    // edit. A deliberate change to v1 has to change this test with it.
+    let text = std::fs::read_to_string(repo_root().join("definitions").join("v1.json")).unwrap();
+    let defs: Value = serde_json::from_str(&text).unwrap();
+    let answer = request::extract_output(&v1_run_json("repair.response.json")).unwrap();
+    let families = request::parse_families(&answer).unwrap();
+    assert_eq!(defs["families"], Value::Array(families));
+    assert_eq!(defs["schema"], json!(clarity_core::definitions::SCHEMA));
+    assert_eq!(defs["version"], json!(1));
+    assert_eq!(defs["generated_by"], json!(request::MODEL));
+}
+
+#[test]
+fn the_recorded_v1_repair_body_is_what_the_lab_renders_from_the_third_attempt() {
+    // The user approved the repair body by hash (6e5be5cc…aeac): the third
+    // attempt's request, Carbon's answer and the gate's two failures, put
+    // together by `render_repair_body`. Rendering them again from the
+    // committed run files gives the same bytes.
+    let answer = request::extract_output(&v1_run_json("response.json")).unwrap();
+    let failures: Vec<String> = v1_run_json("gate.json")["failures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f.as_str().unwrap().to_string())
+        .collect();
+    let body =
+        request::render_repair_body(&v1_run_json("request.json"), &answer, &failures).unwrap();
+    assert_eq!(body, std::fs::read(v1_run("repair.request.json")).unwrap());
+    let recorded = std::fs::read_to_string(v1_run("repair.request.sha256")).unwrap();
+    assert_eq!(request::sha256_hex(&body), recorded.trim());
 }
