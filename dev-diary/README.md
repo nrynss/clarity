@@ -70,7 +70,7 @@ T2.3 is the gate on the whole product: definitions v1 must be written by Carbon 
 | **B: Lab** | P2 | T2.3 only | T2.1 | Offline against T0.3's recording until T2.3 |
 | **C: Ground** | P0 | Yes | T0.4 | T0.4 is reading; T0.6 is done |
 | **F: Corpus** | P0, P1 | Yes (Featherless) | T0.6 | T0.6 then T1.7; feeds T2.2; local models are the fallback |
-| **D: Model stage** | P3 | T3.2 only | T3.1 | After T2.3 |
+| **D: Model stage** | P3 | T3.2 only | T3.1 | claimed:claude-opus-t3.1@opus-a |
 | **E: Android** | P4, P5 | AI Logic calls only | T4.1 | After P1 freezes |
 
 If capacity is short: track A and B first. Definitions v1 depends on both and is the one piece of work tied to an account's lifetime.
@@ -183,6 +183,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | not-started |
+| T5.1 | claimed:claude-sonnet-t5.1@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -204,6 +205,13 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T3.1 and T5.1 claimed and dispatched (user, orchestrator `opus-a`)
+
+The user said to dispatch both. Their owned paths don't overlap: T3.1 owns `core/src/prompt.rs`, `core/src/model_verdict.rs`, `core/tests/model_stage.rs` and `docs/verdict.md`; T5.1 owns `android/` and the Android section of `tools/check.sh`.
+- **T3.1** is on Opus (frontier). It gets a granted exception for the `pub mod` and re-export lines its modules need in `core/src/lib.rs` (T1.1 is closed).
+- **T5.1** is on Sonnet (mid). It owns T0.5's build proof and confirms that Firebase and AI Logic are on. It may install the Android SDK command-line tools, platform and build-tools user-locally under `~/Android/Sdk`, from Google's official source with verified checksums; no root.
+- **T5.1 constraints:** `google-services.json` and the App Check debug token stay out of every file in the working tree, build outputs included (the secret scan walks them). The gate must still work from a fresh clone with no network, and the brief requires the agent to report how its Android section meets that.
 
 ### T0.5 closed (user, orchestrator `opus-a`)
 

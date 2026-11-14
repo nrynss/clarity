@@ -12,7 +12,7 @@ requires:   [T0.5, T4.1]
 fixture-ok: no
 size:       M · mid
 owns:       android/, tools/check.sh (Android section only)
-status:     not-started
+status:     claimed:claude-sonnet-t5.1@opus-a
 ```
 Kotlin app with pinned Firebase SDK versions; App Check (Play Integrity, debug token from the keyring for debug builds); Remote Config fetch; the core `.so` and bindings from T4.1. `google-services.json` supplied locally, never committed. The gate gains the Android build and unit tests.
 

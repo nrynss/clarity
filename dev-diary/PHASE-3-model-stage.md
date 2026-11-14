@@ -12,7 +12,7 @@ requires:   [T1.3, T2.3]
 fixture-ok: yes
 size:       M · frontier
 owns:       core/src/prompt.rs, core/src/model_verdict.rs, core/tests/model_stage.rs, docs/verdict.md
-status:     not-started
+status:     claimed:claude-opus-t3.1@opus-a
 ```
 - **Prompt assembly** in core (English; P9 adds Hindi and Malayalam): the definitions projection, the message (redacted where the path is cloud), the engine's floor and signals, and the instruction to answer in the verdict schema. Deterministic and within the budget T0.4 measured for Nano 4.
 - **The verdict schema:** a small JSON object (verdict, family id or none, one-line reason, with a language field so P9 needs no schema change) usable as structured output on both the on-device and cloud paths.
