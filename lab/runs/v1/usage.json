@@ -1,34 +1,33 @@
 {
   "actual": {
-    "candidate_tokens": 26,
-    "cost_usd_list": 0.781224,
-    "cost_usd_net_of_promo": 0.390612,
-    "prompt_tokens": 32841,
-    "thought_tokens": 32467,
-    "total_tokens": 65334
+    "candidate_tokens": 11081,
+    "cost_usd_list": 0.35302,
+    "cost_usd_net_of_promo": 0.17651,
+    "prompt_tokens": 32850,
+    "thought_tokens": 0,
+    "total_tokens": 43931
   },
   "estimate": {
-    "input_tokens": 56034,
+    "input_tokens": 56076,
     "output_tokens": 65536,
-    "worst_case_usd": 1.534856
+    "worst_case_usd": 1.535024
   },
   "usageMetadata": {
-    "candidatesTokenCount": 26,
+    "candidatesTokenCount": 11081,
     "candidatesTokensDetails": [
       {
         "modality": "TEXT",
-        "tokenCount": 26
+        "tokenCount": 11081
       }
     ],
-    "promptTokenCount": 32841,
+    "promptTokenCount": 32850,
     "promptTokensDetails": [
       {
         "modality": "TEXT",
-        "tokenCount": 32841
+        "tokenCount": 32850
       }
     ],
-    "thoughtsTokenCount": 32467,
-    "totalTokenCount": 65334,
+    "totalTokenCount": 43931,
     "trafficType": "ON_DEMAND"
   }
 }

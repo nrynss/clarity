@@ -1,7 +1,8 @@
 {
   "passed": false,
   "failures": [
-    "no families"
+    "[fake-helpline-call] names a third-party mark (\"google\"): \"\\\\b(complaint|refund desk|customer care)[^.]{0,40}\\\\b(google form|fill this form|upi pin|cvv)\\\\b\"",
+    "[video-call-extortion] names a third-party mark (\"youtube\"): \"\\\\b(nude|obscene|private) video\\\\b[^.]{0,45}\\\\b(upload|contacts|youtube|pay|delete)\\\\b\""
   ],
   "warnings": [],
   "report": null,

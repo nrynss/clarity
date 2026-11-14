@@ -147,6 +147,7 @@
             ],
             "type": "object"
           },
+          "minItems": 1,
           "type": "array"
         }
       },
@@ -155,7 +156,10 @@
       ],
       "type": "object"
     },
-    "responseMimeType": "application/json"
+    "responseMimeType": "application/json",
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    }
   },
   "systemInstruction": {
     "parts": [

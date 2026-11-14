@@ -1,0 +1,9 @@
+{
+  "passed": false,
+  "failures": [
+    "no families"
+  ],
+  "warnings": [],
+  "report": null,
+  "baseline_recall": null
+}
