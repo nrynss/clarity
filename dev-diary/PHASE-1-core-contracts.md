@@ -208,7 +208,7 @@ requires:   [T1.2a]
 fixture-ok: yes
 size:       L · frontier
 owns:       testset/
-status:     claimed:claude-opus-t1.5
+status:     in-review
 ```
 "A few hundred synthetic messages, labelled REAL / FAKE / ASK" (product.md). The draft has 140 (60 English, 40 Hindi, 40 Malayalam) and a fictional world in `testset/README.md`. This task grows the **English** cases; the Hindi and Malayalam cases are P9's (T9.3) and stay untouched.
 
@@ -222,6 +222,8 @@ The set is not shown to Carbon in T2.2's prompt, so the gate measures generalisa
 **Generated candidates.** Hand-written cases need nothing else. Once T1.7's generator lands, this task may also take generated candidates, but only from a **separate run** with its own prompt and, where possible, a different model from the corpus's, each case checked by hand before it is labelled. The held-out slice stays hand-written. No test-set case may duplicate a corpus line (`core/tests/corpus.rs` checks).
 
 **Done when:** at least 250 English cases pass `core/tests/testset.rs`; the rubric is written; the Hindi and Malayalam cases are unchanged.
+
+**Notes.** 307 English cases, all hand-written (no model call, no corpus line): 103 REAL, 104 FAKE, 100 ASK; 141 sms, 116 whatsapp, 50 call. The held-out slice `en-h-001` to `en-h-060` is 20 / 20 / 20 (28 sms, 22 whatsapp, 10 call); the tunable `en-NNN` range is 247 (83 / 84 / 80). Every FAKE family on the list has at least 3 cases (kyc-block, otp-hijack and power-disconnection 7 each); all but pension and romance-gift appear in the held-out slice. Hard cases are tagged in the note: 13 look-alike headers, 8 OCR, 18 genuine OTP or fee mentions, 14 from a real contact's number. Every English note now starts `family:<slug>` (en-001 to en-060 got tags; their texts are unchanged), so per-family counts need no new field. The world gained four senders (`KNKCOR`, `TMRMRT`, `SHKINS`, `GULSCH`) and four contacts, in `allowlist.json` and the README; the README holds the label rubric. Without definitions the floor puts all 103 REAL at REAL, FAKE at ASK 98 / REAL 6, ASK at ASK 43 / REAL 57; 95 of 104 FAKE carry a lexicon risk signal. Lexicon findings for T1.2 (signals.rs untouched): genuine texts that trip it include "one time password" in an OTP delivery (credentials), "Transfer of Rs 500 … successful", "Send me the photos", "forgot to send", "Send your CV" (money), "dress code" next to "tell" (otp), "penalty shootout", "cardiac arrest", "within 5 days", "will be closed on Saturday", "Last date", "expires in 3 days" (urgency), "Your ATM PIN has been changed", "Bring your Aadhaar card", "keep your account number handy" (credentials), "how can I return it" and "delivery fee of Rs 40 was paid" (money). Missed by it on FAKE cases: inflected verbs ("shares the OTP", "move funds", "paid a duty", "needed Rs 60,000"), "recharge Rs 2,000", "will be cut", and OCR swaps (`acc0unt`, `t0day`). For T1.3: sender `AX-ZEPH-BK` normalises to `ZEPHBK` and matches the allowlist (case tagged `lookalike`, labelled ASK). Native review of hi/ml moved to P9, so T1.5u corrections no longer apply here.
 
 ---
 
