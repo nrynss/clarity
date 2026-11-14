@@ -184,7 +184,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | not-started |
 | T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
-| T3.2 Verdict prompt tuning ★ | claimed:claude-opus-t3.2@opus-a |
+| T3.2 Verdict prompt tuning ★ | in-review (landed; awaiting the P3 review pass) |
 | T4.2 Bindings follow the verdict contract | in-review (landed; awaiting the P4 review pass) |
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
@@ -216,6 +216,37 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T3.2 landed: the verdict prompt tuned on the app's cloud model (orchestrator `opus-a`)
+
+Landed ff-only (Opus; rebased onto main by the agent; gate exit 0 on the branch and on main). The orchestrator checked: only `instruction()` changed in `core/src/prompt.rs`; T3.1's 20 tests pass unedited; the field contract, `parse`, `finalize`, the invariant and the routing are untouched; the held-out slice has exactly one run (`final-held-out`); the run files scan clean.
+
+**Model:** `gemini-3.5-flash-lite` on Vertex `global`, with `JSON_SCHEMA`, `maxOutputTokens` 256 and `MINIMAL` thinking. It is the AI Logic cloud fallback model T0.4 recommended, and T5.1's probe uses the same id. **T5.3 must use the same id and config.**
+
+**Final prompt** `ff6359a1…`, on en-NNN: 0 REAL false FAKEs, FAKE recall 87 of 87, 0 ASK on REAL, 20 ASK finalized REAL (16 of them settled by the engine and never sent).
+
+**Held-out, scored once:**
+
+| label | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 20 | 0 | 0 |
+| ASK | 8 | 9 | 3 |
+| FAKE | 0 | 0 | 20 |
+
+So FAKE recall is 20 of 20, against 2 of 20 for definitions alone. Of the 8 ASK cases finalized REAL, the engine settled 7.
+
+**Spend:** US$0.853050 at list, 9 runs and 1,195 calls, of the US$10.00 budget.
+
+**Findings for the user:**
+- **The routing table settles some ASK cases as REAL.** An allowlisted sender with no risk signal and no link is settled REAL without the model, which covers a contact's odd request (T1.3b's routing). The prompt cannot reach those cases; it is a frozen contract, so the user decides.
+- **The prompt carries no sender**, so look-alike headers (en-208, en-209) come back REAL. That is T3.1's choice, and a change to the prompt contract.
+
+**Smaller findings:**
+- The model leans more suspicious than the labels on some ASK cases (7 on en-NNN, 3 held out finalized FAKE). That is the fail-safe direction.
+- T3.1's 800-token minimum for the message is what constrains the instruction.
+- `research/README.md` needs a row for `tuning.md`; the orchestrator adds it.
+
+T3.2 stays `in-review` for the P3 review pass. T5.3 is ready, and needs Gemini API credit in AI Studio for the live cloud answer.
 
 ### T4.2 landed: the verdict contract crosses the FFI (orchestrator `opus-a`)
 
