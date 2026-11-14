@@ -16,7 +16,7 @@ requires:   []
 fixture-ok: yes
 size:       M · frontier
 owns:       core/src/definitions.rs, core/src/brands.rs, core/src/verdict.rs, core/src/lib.rs, core/Cargo.toml, core/tests/definitions.rs, core/tests/fixtures/, docs/definitions.md
-status:     claimed:claude-opus-t1.1
+status:     in-review
 ```
 The definitions file: one object per scam family (`id`, localized `name`, `impersonates`, `severity`, `asks_for`, `phrases`, `regex`, `sender_patterns`, `min_hits`, localized `explanation` and `action`), wrapped with `schema`, `version`, `generated_by`, `generated_at`. Validation before compile: structure, limits, every regex compiles and matches no empty text, hygiene (no brands, no 5+ digit literals, no real URLs or e-mail), and the prompt-projection budget. The same checks run in the lab and on the phone.
 
@@ -31,6 +31,16 @@ Known gaps in the draft:
 - The engine tests also live in `core/tests/definitions.rs`; T1.3 adds `core/tests/engine.rs`. Keep both, or move the engine tests here into T1.3's file with T1.3's owner (handoff note).
 
 **Done when:** every validation rule has a test that a bad file trips; a hand-written fixture of at least three families passes; `Definitions::load` rejects a file that `validate` rejects; the schema is documented field by field in `docs/definitions.md`.
+
+**Notes.** Every validation rule is now a `Rule` code carried on each `Issue` (32 rules, listed with their limits in `docs/definitions.md`). `core/tests/definitions.rs` has an exhaustive `examples(rule)` table, so a new rule does not compile without a bad file; each example is checked through `validate`, `compile` and `Definitions::load` from a file on disk, and all three must report the same issues. The fixture has four families: three in all three languages, one English-only.
+
+- *Languages.* `Localized` is `en: String` plus optional `hi`/`ml`, absent from the JSON when unset, with an English fallback for display and the projection. Which languages are required is `required_langs(schema)`: schema 1 needs `en`, schema 2 needs all three. T9.5 raises `SCHEMA` to 2 and updates the fixtures; nothing else changes. Script checks run only on text that is present, and `en` must now contain Latin letters.
+- *Minimum specificity (decided: yes, narrow).* A pattern made only of common words (`COMMON_WORDS`: greetings, function words, generic bank/shop nouns) or numbers is weak, and a family may have at most `min_hits - 1` weak patterns, so it can never match on common words alone. Literal regexes are judged like phrases. Single specific words stay allowed, because T1.6's gate test adds `"debited"` and expects the gate, not validation, to reject it; the REAL set stays the real test. A text regex also may not match any built-in everyday sentence (`BENIGN_PROBES`), which closes `.` / `\d+` / `[a-z]`.
+- *New hygiene.* Bare domains (`kyc-update.in`) outside reserved names, control characters and line breaks (prompt injection into the model's prompt), `|` in projected fields, brands in the `id`, and `generated_at` / `generated_by` format.
+- *Token estimate.* Calibrated offline: the local Gemma 4 tokenizer counts T0.3's Carbon prompt at 85 tokens, exactly `countTokens`, so it stood in for the Gemini tokenizer on the fixture projections and the 140 test-set messages. The old heuristic undercounted English (0.95 of Carbon's answers, 0.97 of the English projection). The new one (ASCII 3.5 chars a token, digits 1 each, Devanagari 2.5, Malayalam 2, other 1) is 1.09 to 1.33 times the real count on every recorded sample; a test keeps Carbon's recordings and the Gemma counts and requires estimate >= real and <= 2 x real.
+- *Budget.* `PROMPT_TOKEN_BUDGET` is now 2,000 (was 4,000), from T0.4: the whole on-device Nano request is capped at 4,000 tokens and T0.4's split gives the projection about 2,000; the estimate runs about 10% high, so the real projection stays nearer 1,800. With the current projection 40 typical English families fit only with explanations of about 80 characters or less (160 characters: 2,880 estimated tokens). T1.1 did not redesign the projection: T2.2 must ask Carbon for explanations of at most about 80 characters, or T3.1 must project a shorter cue (or leave the explanation out). A test pins this design point.
+- *Brands.* Added PayPal, Venmo, Cash App/CashApp, Zelle, Revolut, Monzo, Western Union, MoneyGram, TransferWise, Skrill, Payoneer, Binance, Coinbase, WazirX, Truecaller and IRCTC. Bare `wise` (and `visa`, `apple`) are left out as everyday words, tested against "a wise choice", "otherwise", "likewise". Known ambiguous entries kept on purpose: `tcs`, `bhim`, `lic`, `telegram`. The list finds nothing in the 140 test-set texts or the 60 saved T0.6 generator samples.
+- The engine tests stay in `core/tests/definitions.rs`, unchanged; T1.3 may move them to `core/tests/engine.rs`. `core/Cargo.toml` now inherits the workspace `rust-version` (T0.2's handoff).
 
 ---
 
