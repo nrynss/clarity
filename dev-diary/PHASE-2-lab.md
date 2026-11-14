@@ -94,7 +94,7 @@ requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.2]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/
-status:     claimed:claude-opus-t2.3@opus-a
+status:     in-review
 ```
 **The gate on the whole product.** On a live lab account, with the approved request body and a budget the user sets in the brief:
 
@@ -105,6 +105,8 @@ status:     claimed:claude-opus-t2.3@opus-a
 Record in the task notes: tokens in and out, the cost, the gate report on the English cases (REAL false FAKEs, FAKE recall overall and on the held-out slice), families that never fired, and anything Carbon refused or ignored.
 
 **Done when:** `definitions/v1.json` passes `clarity-lab gate` with zero REAL false FAKEs; the raw run is committed under `lab/runs/v1/` with no token, e-mail or project number; the spend is in the handoff log.
+
+**Notes.** **The live call was rejected: no definitions.** The rendered body hashed to the approved `e20feff0…abcc` (112,119 bytes) before sending, and `lab/runs/v1/request.sha256` records the same hash. `source tools/env.sh && cargo run -q -p clarity-lab -- distill --version 1 --max-usd 2.00` passed the guard, minted a token and sent the one request; Carbon answered within about 3 seconds with `HTTP 400 (INVALID_ARGUMENT): Request contains an invalid argument.` and the command exited 2. No stream began, so there are no tokens in, candidates or thoughts, no `finishReason`, no `usage.json`, no `response.sse`/`response.json` and no `gate.json`; a 400 rejected before generation processes no tokens, so the spend is expected to be US$0.00 (not confirmed against the billing console). Only `request.json` and `request.sha256` are committed. No retry, probe or repair was made. **Findings for the orchestrator:** (1) the cause is not identifiable from the message; the plausible suspects are untested parts of the body: the schema keywords T0.3 never sent (`pattern`, `minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum`, `additionalProperties`; T0.3's accepted schema used types, enums, arrays of objects and `required`), and `maxOutputTokens` 65,536 on the streaming endpoint, which research/carbon.md documents but no live call has used. Finding out costs a call the user must approve. (2) `call_carbon` does not save a non-200 body, so the full error (which may carry a `fieldViolations` detail naming the field) was not kept; only its first 300 characters of `message` were printed. (3) `preflight` blocks a second distill only when `response.sse` or `response.json` exists, so with only `request.json` on disk a rerun of `distill --version 1` would send again; any rerun needs a new approval and a change to the body means a new hash anyway.
 
 ---
 
