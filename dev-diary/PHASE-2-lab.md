@@ -34,7 +34,7 @@ Request shape and response parsing are tested offline against T0.3's recordings.
 
 ### T2.2: Distillation prompt and response schema
 ```yaml
-requires:   [T1.1]
+requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       M · frontier
 owns:       lab/prompts/
@@ -42,14 +42,17 @@ status:     not-started
 ```
 The prompt that makes Carbon write ~40 families, and the response schema it answers in. **The user approves both before any call (T2.3).**
 
+**Detection framing.** The prompt states the real purpose: Clarity is a scam *detector*; each family exists so a phone can recognise the pattern and warn the person receiving it, explaining why it is a scam and what to do. It asks for detection signatures (short trigger fragments, regexes, sender patterns) plus the warning and the advice, never complete messages a scammer could send. Generating scam text is T1.7's job, locally.
+
 The prompt carries:
-- the job: ruthless compression of the current Indian scam landscape (from public reports and news it was trained on; no claim of live crawling) into a stable instruction set a small on-device model can apply;
+- the job: ruthless compression of the scam landscape, as shown by the evidence below and what Carbon knows of current Indian scam waves (no claim of live crawling), into a stable instruction set a small on-device model can apply;
+- the evidence: a sample of `corpus/` (T1.7), per family, sized to the token budget T0.3 measured, with the genuine look-alikes marked as what a family must not match;
 - the family shape, field by field, from `docs/definitions.md` (T1.1), and every validation rule the core will apply (limits, scripts, hygiene, the projection budget), so the first answer can pass;
 - the required coverage (the families T1.5 lists) and freedom to add others;
 - the rules: no brand or institution names in phrases (describe the impersonated party generically), no real numbers, URLs only on `.example`; phrases are the words scammers actually use, in English; precision over recall (a REAL message called FAKE fails the gate);
 - the built-in risk signals (T1.2), so families add knowledge rather than repeat the lexicon.
 
-It does **not** carry the test set: the gate must measure generalisation.
+It does **not** carry the test set: the gate must measure generalisation. The corpus sample is not the test set (T1.7 keeps them apart).
 
 The response schema is the `families` array only, in the form T0.3 found Carbon accepts. A lab test (T2.1) checks the schema and the core's `Family` type agree.
 
@@ -59,7 +62,7 @@ The response schema is the `families` array only, in the form T0.3 found Carbon 
 
 ### T2.3: Live v1 run ★
 ```yaml
-requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T2.1, T2.2]
+requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.2]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/

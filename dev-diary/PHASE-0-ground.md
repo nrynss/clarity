@@ -141,10 +141,38 @@ On the user's personal Google account (it must outlive judging): a Firebase proj
 
 ---
 
+### T0.6: Local generator probe
+```yaml
+requires:   []
+fixture-ok: no
+size:       S · frontier
+owns:       dev-diary/research/local-llm.md, testdata/local-llm/
+status:     not-started
+```
+**Why:** Carbon writes the definitions from a detection framing (T2.2). The raw material, realistic synthetic scam messages at volume, is the request a cloud model is most likely to refuse, so it comes from a local model (T1.7). This task proves the local path before T1.7 depends on it.
+
+On this workstation, with `llama-server` (llama.cpp, already installed) and models already on disk (no downloads):
+- the uncensored Qwen3.6-35B-A3B (IQ4_XS, in the Hugging Face cache), with MoE expert weights on the CPU (`--n-cpu-moe`) and the rest on the GPU;
+- the stock Qwen3.6-35B-A3B (Q4_K_XL, in `~/models`), for comparison: with a detection framing it may not refuse at all;
+- optionally the uncensored Ornith-1.5-9B (Q6_K), which fits on the GPU, as a fast second generator.
+
+Establish and record:
+1. The launch command for each that fits the GPU (12 GB, part of it in use by other work) and system RAM, and the server's OpenAI-compatible endpoint on `127.0.0.1` only.
+2. Schema-constrained output (`response_format` with a JSON schema, or `--json-schema`) for a batch of messages shaped like a corpus line (T1.7).
+3. Throughput (tokens per second) and wall time for 20 messages, per model.
+4. Quality on a small sample from three families on T1.5's list: does each model comply, do the messages read like real scams, how often do they carry a real brand, a diallable number or a real URL (run `brands::find` and the test-set hygiene rules over them), and how varied are they.
+
+Every server is started bounded so it cannot outlive the task: `timeout <seconds> llama-server …`, never a backgrounded process cleaned up with a trailing `kill`. No model output goes into `testset/`.
+
+**Done when:** `research/local-llm.md` holds each item's command and result, per model, with a recommendation for T1.7's generator; a sample of 20 messages per model is in `testdata/local-llm/` after hygiene filtering; no server is left running.
+
+---
+
 ## Exit criteria
 
 - [x] The gate and CI run on every change (T0.2).
 - [ ] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
 - [ ] Every product.md open question has an answer or a named owner (T0.4).
 - [ ] The Firebase project exists and the app can be built against it (T0.5).
+- [ ] A local generator runs with schema-constrained output and a recorded quality sample (T0.6).
 - [ ] T0.1 stays `ongoing` until cutover; that does not block P0's exit.

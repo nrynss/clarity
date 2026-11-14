@@ -117,7 +117,29 @@ Grow the English cases to at least 250, balanced across the three labels, with:
 
 The set is not shown to Carbon in T2.2's prompt, so the gate measures generalisation. Keep a held-out slice the lab never tunes against (mark it in the case, e.g. an `id` prefix or a `split` field agreed with T1.6).
 
+**Generated candidates.** Hand-written cases need nothing else. Once T1.7's generator lands, this task may also take generated candidates, but only from a **separate run** with its own prompt and, where possible, a different model from the corpus's, each case checked by hand before it is labelled. The held-out slice stays hand-written. No test-set case may duplicate a corpus line (`core/tests/corpus.rs` checks).
+
 **Done when:** at least 250 English cases pass `core/tests/testset.rs`; the rubric is written; the Hindi and Malayalam cases are unchanged.
+
+---
+
+### T1.7: Distillation corpus ★
+```yaml
+requires:   [T0.6]
+fixture-ok: no
+size:       L · frontier
+owns:       corpus/, tools/generate/, core/tests/corpus.rs
+status:     not-started
+```
+The evidence Carbon distils from (T2.2): synthetic messages, generated locally with T0.6's recommended generator, labelled by scam family. product.md has Carbon distil "scam reports"; real reports carry PII, so this corpus stands in for them.
+
+- `tools/generate/`: the generator client (against `llama-server`'s OpenAI-compatible endpoint), the per-family recipes (prompt, model, settings, seed), and a README. Re-running a recipe regenerates its file.
+- `corpus/`: one JSONL file per family (`family`, `channel`, optional `sender`, `text`, `recipe`), covering every family on T1.5's list, at least 30 messages each, plus genuine look-alikes (real bank alerts, OTP deliveries, bills) labelled `genuine` so Carbon learns what a family must not match.
+- `core/tests/corpus.rs`: every corpus line passes the test-set hygiene rules (no brand via `brands::find`, `.example` URLs only, undiallable numbers), and **no corpus line duplicates or nearly duplicates a test-set case** (normalized-text match plus a word n-gram overlap threshold; state the threshold). Failing generations are regenerated or dropped, never hand-edited to pass silently; the recipe records the drop rate.
+
+**Corpus and test set stay apart.** The corpus is what the lab learns from; the test set (T1.5) is what the gate scores. A test-set message never enters the corpus, and the corpus never enters `testset/`. If T1.5 takes generated candidates, they come from a separate run with a different prompt and, where possible, a different model, and the held-out slice is hand-written.
+
+**Done when:** every family on T1.5's list has at least 30 generated messages and the genuine look-alikes exist; `core/tests/corpus.rs` passes in the gate; the recipes regenerate the files; the drop rate and generator are recorded in the task notes.
 
 ---
 
@@ -143,6 +165,7 @@ Known gaps in the draft:
 
 ## Exit criteria
 
-- [ ] T1.1 to T1.6 done.
+- [ ] T1.1 to T1.7 done.
+- [ ] The corpus and the test set share no case (T1.7's check passes).
 - [ ] The contracts freeze: `Definitions`, `Family`, `Verdict`, `Signals`, `Assessment`, `Hit`, the routing table and the test-set case format. A later change is the orchestrator's call and updates fixtures in the same commit.
 - [ ] The invariant tests are exhaustive and pass; no task weakened one.

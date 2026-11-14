@@ -33,3 +33,6 @@ android/.gradle/
 android/build/
 android/app/build/
 android/captures/
+
+# Claude Code task worktrees
+/.claude/worktrees/

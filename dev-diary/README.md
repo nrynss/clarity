@@ -34,7 +34,7 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
 | Phase | Document | Requires | Runs parallel with | Blocks |
 |---|---|---|---|---|
 | **P0** Ground | [PHASE-0-ground.md](PHASE-0-ground.md) | none | P1 | T2.3, P5 |
-| **P1** Core contracts | [PHASE-1-core-contracts.md](PHASE-1-core-contracts.md) | none (drafts landed) | P0, T2.1, T2.2 | P2, P3, P4 |
+| **P1** Core contracts | [PHASE-1-core-contracts.md](PHASE-1-core-contracts.md) | none (drafts landed); T0.6 for T1.7 | P0, T2.1 | P2, P3, P4 |
 | **P2** Lab: definitions v1 | [PHASE-2-lab.md](PHASE-2-lab.md) | T0.3, P1 for the live run | P0, P1 | P3, P5 (definitions), P6 |
 | **P3** Model stage | [PHASE-3-model-stage.md](PHASE-3-model-stage.md) | T1.3, T1.5, T2.3 | P4 | P5 (verdict) |
 | **P4** FFI | [PHASE-4-ffi.md](PHASE-4-ffi.md) | P1 frozen | P3 | P5 |
@@ -48,6 +48,7 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
   T0.1 accounts (ongoing) ─┬─▶ T0.3 Carbon probe ─────────────────────────────┐
   T0.2 scaffold ───────────┤                                                   │
                            └─▶ T0.4 Firebase research ─▶ T0.5 Firebase project ┼─▶ P5 Android ─┐
+  T0.6 local generator ─▶ T1.7 corpus (local, uncensored) ─▶ T2.2 detection-framed prompt     │
   drafts (ba817fb) ─▶ T1.1 … T1.6 core contracts ─┬─▶ T2.3 live v1 ◀─ T2.1, T2.2┘              │
                                                   ├─▶ P4 FFI ─────────────────────────────────┤
                                                   └─▶ P3 model stage ◀─ T2.3 ─────────────────┤
@@ -57,6 +58,8 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
 
 T2.3 is the gate on the whole product: definitions v1 must be written by Carbon on a lab account while one is live, validated and regressed by clarity-core, and committed here. Everything Carbon produces lives in this repository, never only in an account that expires.
 
+**Two models, two jobs.** A local uncensored model generates the synthetic scam messages (the corpus, T1.7), the request a cloud model is most likely to refuse. Carbon, given a sample of that corpus and a detection framing, writes the definitions (T2.2, T2.3). The corpus is what the lab learns from; the test set is what the gate scores; they never mix.
+
 ---
 
 ## Parallel Tracks
@@ -65,7 +68,8 @@ T2.3 is the gate on the whole product: definitions v1 must be written by Carbon 
 |---|---|---|---|---|
 | **A: Core** | P1 | No | T1.1 | Six tasks with disjoint `owns`; all start from drafts |
 | **B: Lab** | P2 | T2.3 only | T2.1 | Offline against T0.3's recording until T2.3 |
-| **C: Ground** | P0 | Yes | T0.3 | T0.3 is a live Carbon call; T0.4 is reading |
+| **C: Ground** | P0 | Yes | T0.3 | T0.3 is a live Carbon call; T0.4 is reading; T0.6 is local and free |
+| **F: Corpus** | P0, P1 | No (local GPU) | T0.6 | T0.6 then T1.7; feeds T2.2 |
 | **D: Model stage** | P3 | T3.2 only | T3.1 | After T2.3 |
 | **E: Android** | P4, P5 | AI Logic calls only | T4.1 | After P1 freezes |
 
@@ -77,6 +81,7 @@ If capacity is short: track A and B first. Definitions v1 depends on both and is
 
 ```
 T0.1 lab ADC live + T0.3 Carbon probe
+  -> local generator (T0.6) -> corpus (T1.7)
   -> core contracts (T1.1, T1.2, T1.5, T1.6) -> lab CLI (T2.1) -> distillation prompt approved (T2.2)
   -> live v1 run (T2.3) -> verdict prompt + schema (T3.1) -> FFI (T4.1)
   -> AI Logic hybrid call (T5.3) -> verdict screen (T5.4) -> learning loop (T6.3)
@@ -151,12 +156,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.3 Carbon live probe ★ | claimed:claude-opus-t0.3 |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
+| T0.6 Local generator probe | not-started |
 | T1.1 Definitions schema and validation ★ | not-started (draft) |
 | T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
 | T1.3 Allowlist and engine routing | not-started (draft) |
 | T1.4 Redaction | not-started (draft) |
 | T1.5 Test set ★ | not-started (draft, 60 English cases) |
 | T1.6 Gate and evaluation | not-started (draft) |
+| T1.7 Distillation corpus ★ | not-started |
 | T2.1 Lab CLI, offline | not-started |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
@@ -169,6 +176,16 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### Corpus from a local model; Carbon writes definitions from a detection framing (user)
+
+The user ruled the split. Generating realistic scam messages at volume is the request a cloud model is most likely to refuse, so a **local uncensored model** generates the synthetic corpus (T0.6 proves the local path with `llama-server` and models already on the workstation; T1.7 builds `corpus/`). **Carbon still writes the definitions**: T2.2's prompt now states the detection purpose and carries a sample of the corpus as evidence, and asks for signatures, warnings and advice rather than scam text. T2.2 and T2.3 now require T1.7.
+
+Two rules come with it. The corpus and the test set never mix: the corpus is what the lab learns from, the test set what the gate scores, and `core/tests/corpus.rs` rejects a corpus line that duplicates or nearly duplicates a test case; generated test candidates come from a separate run, and the held-out slice stays hand-written. Every generated line passes the test-set hygiene rules (no brands, undiallable numbers, `.example` URLs); failures are regenerated or dropped, and each recipe is recorded so the corpus regenerates.
+
+T0.3's approved probe prompt asks Carbon to write families with no stated purpose, the riskier framing; a refusal there does not predict T2.2. T0.3 was told to record safety blocks and refusals and to skip its second billed call if the first is blocked.
+
+`.gitignore` now ignores `.claude/worktrees/`, where task worktrees live.
 
 ### T0.3 claimed; probe prompt approved (user)
 
