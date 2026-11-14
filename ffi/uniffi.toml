@@ -1,0 +1,4 @@
+# uniffi binding configuration. The Kotlin package the Android app imports;
+# without this the bindings land in the default `uniffi.clarity_ffi`.
+[bindings.kotlin]
+package_name = "app.clarity.ffi"
