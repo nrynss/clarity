@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T0.5 setup approved (user, orchestrator `opus-a`)
+
+The user chose the new project's id (its fallback a short suffix if taken), a Clarity-only monthly budget alert of INR 1,000 (50/90/100%, notify only), the Android package `app.clarity.android`, and approved an agent to: create the project and link it to the open billing account (Blaze); create that budget; enable the Firebase, App Check, Remote Config, Firestore and AI Logic APIs; create Firestore (native) in `asia-south1`. Not approved and left to the user in the console: adding Firebase (terms), registering the Android app, AI Logic's provider, App Check and the debug token. The personal configuration's default project is not changed.
+
 ### T0.5 changed: a new, dedicated project (user, orchestrator `opus-a`)
 
 The user reversed the reuse decision: Clarity's Firebase project is a new project on the personal account, linked to the open billing account (Blaze), with its own budget alert. This supersedes "T0.5 reuses the personal account's default project" below. The personal gcloud configuration's default project is left unchanged; tasks select the new project through configuration (`CLARITY_GCP_PROJECT`), never a constant. Project id, budget and package name are the user's.
