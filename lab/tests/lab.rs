@@ -14,6 +14,7 @@ use clarity_lab::distill::{
     self, RequestSpec, RunOptions, civil_date, definitions_path, gate_file, render_request, run_dir,
 };
 use clarity_lab::http::{Http, HttpRequest, HttpResponse};
+use clarity_lab::probes;
 use clarity_lab::request::{self, DEFAULT_MAX_OUTPUT_TOKENS, endpoint};
 use clarity_lab::secret::Secret;
 use serde_json::{Value, json};
@@ -1504,4 +1505,151 @@ fn send_keeps_a_non_200_answer_as_error_json() {
     );
     assert!(out_dir.join("request.json").exists());
     assert!(!out_dir.join("response.sse").exists());
+}
+
+// --- T2.1b: the v1-400 probe bodies ------------------------------------------------
+
+fn probe_dir() -> PathBuf {
+    lab_dir().join("probes").join("v1-400")
+}
+
+fn real_prompts() -> PathBuf {
+    lab_dir().join("prompts")
+}
+
+fn probe_bodies() -> Vec<(String, Vec<u8>)> {
+    probes::render(&real_prompts(), &probe_dir()).unwrap()
+}
+
+fn probe_json(name: &str) -> Value {
+    let (_, body) = probe_bodies()
+        .into_iter()
+        .find(|(n, _)| n == name)
+        .unwrap_or_else(|| panic!("no probe {name}"));
+    serde_json::from_slice(&body).unwrap()
+}
+
+/// Every keyword the ladder names, with the probes that remove it.
+const KEYWORD_GROUPS: [(&str, &[&str]); 8] = [
+    ("pattern", &["p3", "p4"]),
+    ("minLength", &["p3", "p5"]),
+    ("maxLength", &["p3", "p5"]),
+    ("minItems", &["p3", "p6"]),
+    ("maxItems", &["p3", "p6"]),
+    ("minimum", &["p3", "p7"]),
+    ("maximum", &["p3", "p7"]),
+    ("additionalProperties", &["p3", "p8"]),
+];
+
+fn schema_keys(v: &Value, acc: &mut Vec<String>) {
+    match v {
+        Value::Object(map) => {
+            for (k, val) in map {
+                acc.push(k.clone());
+                schema_keys(val, acc);
+            }
+        }
+        Value::Array(items) => {
+            for x in items {
+                schema_keys(x, acc);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn the_probe_bodies_on_disk_match_what_the_renderer_gives() {
+    let rendered = probe_bodies();
+    assert_eq!(rendered.len(), 8);
+    for (name, body) in &rendered {
+        let on_disk = std::fs::read(probe_dir().join(name))
+            .unwrap_or_else(|e| panic!("cannot read {name}: {e}"));
+        assert_eq!(&on_disk, body, "{name} on disk differs from the renderer");
+    }
+    // The renderer reuses the exact distill body shape: the same keys, the
+    // system instruction, and the probe turn as the one user turn.
+    let p1 = probe_json("p1.json");
+    assert_eq!(
+        p1["generationConfig"]["responseMimeType"],
+        "application/json"
+    );
+    assert!(p1["generationConfig"].get("responseSchema").is_none());
+    assert!(p1.pointer("/systemInstruction/parts/0/text").is_some());
+    let text = p1["contents"][0]["parts"][0]["text"].as_str().unwrap();
+    assert!(text.contains("exactly two families"));
+    assert!(text.contains("`courier-fee`") && text.contains("`kyc-block`"));
+    assert_eq!(p1["contents"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn every_probe_schema_bounds_families_at_one_and_two() {
+    for (name, body) in probe_bodies() {
+        let v: Value = serde_json::from_slice(&body).unwrap();
+        let fam = v
+            .pointer("/generationConfig/responseJsonSchema/properties/families")
+            .unwrap();
+        // p3 and p6 remove the minItems/maxItems group — the families bounds
+        // with it: that removal is their one difference. Every other probe
+        // carries the probe bounds 1..=2 instead of the production 22..=42.
+        if name.starts_with("p3.") || name.starts_with("p6.") {
+            assert!(
+                fam.get("minItems").is_none() && fam.get("maxItems").is_none(),
+                "{name}: the bounds should be removed with the group"
+            );
+        } else {
+            assert_eq!(fam["minItems"], 1, "{name}");
+            assert_eq!(fam["maxItems"], 2, "{name}");
+        }
+    }
+}
+
+#[test]
+fn the_probe_bodies_differ_from_p1_exactly_as_listed() {
+    let p1 = probe_json("p1.json");
+    assert_eq!(p1["generationConfig"]["maxOutputTokens"], 65536);
+
+    // p2 differs only in the cap: giving it p1's cap makes it p1.
+    let mut p2 = probe_json("p2.json");
+    assert_eq!(p2["generationConfig"]["maxOutputTokens"], 32768);
+    p2["generationConfig"]["maxOutputTokens"] = json!(65536);
+    assert_eq!(p2, p1);
+
+    // p3 to p8 differ only in the schema: restoring p1's schema makes each
+    // p1, and exactly its keyword group is gone.
+    let p1_schema = p1["generationConfig"]["responseJsonSchema"].clone();
+    let mut p1_keys = Vec::new();
+    schema_keys(&p1_schema, &mut p1_keys);
+    for idx in 3..=8 {
+        let name = format!("p{idx}.json");
+        let mut v = probe_json(&name);
+        assert_eq!(v["generationConfig"]["maxOutputTokens"], 65536, "{name}");
+        let schema = v["generationConfig"]["responseJsonSchema"].clone();
+        let mut keys = Vec::new();
+        schema_keys(&schema, &mut keys);
+        for (keyword, removers) in KEYWORD_GROUPS {
+            let absent = !keys.contains(&keyword.to_string());
+            assert_eq!(
+                absent,
+                removers.contains(&format!("p{idx}").as_str()),
+                "{name}: keyword `{keyword}` removal is wrong"
+            );
+        }
+        v["generationConfig"]["responseJsonSchema"] = p1_schema.clone();
+        assert_eq!(v, p1, "{name} differs from p1 beyond its schema");
+    }
+}
+
+#[test]
+fn the_probe_readme_lists_each_files_hash_size_and_worst_case() {
+    let readme = std::fs::read_to_string(probe_dir().join("README.md")).unwrap();
+    for (name, body) in probe_bodies() {
+        let (file, sha, size, worst) =
+            probes::readme_row(name.trim_end_matches(".json"), &body).unwrap();
+        let row = format!("| `{file}` | `{sha}` | {size} | ${worst:.4} |");
+        assert!(readme.contains(&row), "the README lacks the row for {file}");
+        // T2.3a's brief: each send takes a --max-usd of 1.40, so the worst
+        // case at the 65,536 cap must stay under it.
+        assert!(worst < 1.40, "{file}: worst case {worst}");
+    }
 }
