@@ -104,7 +104,7 @@ requires:   [T2.1b]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/probes/
-status:     not-started
+status:     in-review
 ```
 Opened by review-p2 (findings 3 and 4, both LOW, both behaviour changes) plus the p9 diagnostic the user approved during T2.3a's close.
 
@@ -113,6 +113,8 @@ Opened by review-p2 (findings 3 and 4, both LOW, both behaviour changes) plus th
 3. **Strict rerun-hash binding.** `--rerun-approved <sha256>` is consulted only when an earlier attempt exists; on a first run with nothing on disk a wrong hash is silently ignored and the body sends anyway. Enforce the binding whenever the flag is given: the rendered body's hash must equal it, or nothing is sent.
 
 **Done when:** `p9.json` on disk matches the renderer, its README row carries hash, size and worst case, and the difference tests cover it; a mid-stream error chunk's violations print in full (test); `--rerun-approved` with a wrong hash sends nothing even with no earlier attempt on disk (test); the gate passes; no live call.
+
+**Notes.** All three items landed offline, gate green, nothing sent. **p9:** `ProbeSpec` now carries the families bounds each probe keeps (`bounds`), so the renderer's one schema rule is `probe_schema(schema, bounds, remove)`; p9 is p1 with `bounds (22, 42)` and no keyword removed, which makes its schema byte-identical to `lab/prompts/families.schema.json` — one test pins that equality, another pins that setting p1's bounds values back into p9 gives p1 (the only difference from p1). `lab/probes/v1-400/` holds nine bodies; p1–p8 re-rendered byte-identical, so their README hashes are unchanged. **p9's approval record: sha256 `0d9cae40…bd524`, 8,539 bytes, guard worst case US$1.3278 at list; the README row carries the hash in full**, and T2.3a's continuation sends it (`--bin clarity-lab`). **Stream errors:** the `fieldViolations` walker moved from `distill.rs` to `stream::field_violations`, shared with the non-200 path so the two cannot drift, and `merge_chunks` now prints `error.status`, the uncut message and every `details[].fieldViolations` (field and description); the error still fires only after `response.sse` is on disk. **Strict rerun-hash binding:** `lock_rerun` checks the approved hash before the attempt-marker check, so with `--rerun-approved` given a wrong hash sends and writes nothing even on a first run, with the error naming the actual against the approved hash; with an earlier attempt on disk the T2.1b behaviour is unchanged (refuse without the flag; archive into `attempt-<k>/`, then send, with it). The `--rerun-approved` help in the CLI says the same. Three new offline tests (62 in `lab/tests/lab.rs`, 12 in `lab/tests/prompts.rs`), all against fakes; closes review-p2 findings 3 and 4.
 
 ---
 ### T2.3a: Find what Carbon rejected (probe ladder) ★
