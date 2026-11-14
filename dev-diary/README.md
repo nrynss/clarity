@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1 is done; T2.2 is landed and in review, waiting on the user's approval of the rendered body; T2.3 needs that approval, a budget and a live lab account. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, and T2.3 (the live v1 run) is claimed. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -171,8 +171,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
-| T2.2 Distillation prompt and schema | in-review (landed 69f25f1; awaiting the user's approval of hash `e20feff0…abcc`) |
-| T2.3 Live v1 run ★ | not-started |
+| T2.2 Distillation prompt and schema | done |
+| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -182,6 +182,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### User approved the v1 Carbon request; T2.2 done; T2.3 claimed (user, orchestrator `opus-a`)
+
+The user approved the rendered v1 request body, sha256 `e20feff0a3142002128bfee6dc581b49f4b84c0e5d5f82c5a7bd4de6a81aabcc` (112,119 bytes; `lab/prompts/` at 69f25f1 with T2.1a's streamed 65,536-token cap), and set a US$2.00 cap on the distill call (guard worst case US$1.535). Any other body needs a new approval; a `repair` call needs the user's say-so. T2.2 is done. The lab ADC was checked live (a token mints; nothing printed). T2.3 is claimed for Opus (frontier), the run pinned to that hash.
 
 ### T2.1a done: the distill call streams with a 65k cap (orchestrator `opus-a`)
 

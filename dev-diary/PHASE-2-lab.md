@@ -62,7 +62,7 @@ requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       M · frontier
 owns:       lab/prompts/, lab/tests/prompts.rs
-status:     in-review
+status:     done
 ```
 The prompt that makes Carbon write ~40 families, and the response schema it answers in. **The user approves both before any call (T2.3).**
 
@@ -90,11 +90,11 @@ The response schema is the `families` array only, in the form T0.3 found Carbon 
 
 ### T2.3: Live v1 run ★
 ```yaml
-requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.2]
+requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.2]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/
-status:     not-started
+status:     claimed:claude-opus-t2.3@opus-a
 ```
 **The gate on the whole product.** On a live lab account, with the approved request body and a budget the user sets in the brief:
 
