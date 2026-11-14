@@ -94,9 +94,12 @@ The personal allowlist (SMS sender headers matched without operator prefix or ca
 | medium or high family hit | FAKE | settled |
 | low family hit | ASK | model |
 | risk signal | ASK | model |
-| allowlisted sender, no risk | REAL | settled |
+| allowlisted sender, no risk, no link or number | REAL | settled |
+| allowlisted sender, link or phone number | REAL | model |
 | unknown sender, link or phone number | ASK | model |
 | unknown sender, nothing at all | REAL | model |
+
+*T1.3b updated this table: the allowlist row now splits by link or number presence, and `finalize` with no model answer returns ASK on the benign row (see T1.3b's notes).*
 
 Known gaps in the draft:
 - An allowlisted sender with a link settles REAL. Decide whether a link from your own bank needs the model.
@@ -123,7 +126,7 @@ requires:   [T1.3]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
-status:     claimed:zcode-t1.3b
+status:     in-review
 ```
 Split from T1.3, which landed the routing and allowlist tests and recorded three product questions with options and recommendations (see T1.3's notes): an allowlisted sender with a link or phone number; WhatsApp shares that carry a contact name, not a number (and contacts also matching as headers); and a benign unknown message that stays REAL when the model gives no answer. **The user's decisions:**
 1. **Allowlisted sender with a link or phone number:** the floor stays REAL, but the stage is `NeedsModel`, so the model can only raise it; a model failure leaves REAL. Without a link or number, allowlisted and clean stays REAL and settled.
@@ -133,6 +136,15 @@ Split from T1.3, which landed the routing and allowlist tests and recorded three
 Implement exactly these, update the routing table in T1.3 and in `engine.rs`'s docs, and update the tests that pin today's behaviour ("today" in their names).
 
 **Done when:** each decision is implemented and tested; the invariant tests pass unchanged; the routing table here and in the code agree.
+
+**Notes.** All three decisions are in, and nothing else moved: `invariant.rs` and its five tests are untouched, the two engine tests in `core/tests/definitions.rs` pass unchanged, and `core/tests/testset.rs` (whose `allowlisted_real_messages_settle_real` checks floors only) is unaffected — decision 1 changes the stage, never the floor.
+
+- *Decision 1 (allowlisted + link or number).* The allowlist arm in `assess` now picks the stage from `signals.any_caution()`: settled REAL when the message carries no link or phone number, `NeedsModel` with floor REAL when it does. The reason stays `Allowlisted` in both. `core/tests/engine.rs` row 4 pins the clean side (also asserting the fixtures carry no caution) and the new row 5 the link/number side from all four senders: floor REAL, `NeedsModel`, `finalize(None)` REAL, and the model only raising (Ask/Fake) or confirming (REAL).
+- *Decision 2 (names).* `Allowlist::matches` consults `senders` only for a header key, so a `contacts` entry can no longer match as an SMS header; a number is still tried against `contacts` and then `senders` (a short code stored as a sender still matches). T1.3's surprises 1 (`Mom`) and 2 (`Priya S`/`Jo Smith` header collisions) are gone as sources of REAL; surprise 3 (last-ten-digits foreign-number match) is untouched and stays pinned, undecided. The engine test saves `Mom` and `Priya Sharma` as contacts and routes their messages on content alone (benign row / caution row), while the picked contact's number still settles REAL — the number T5.2's picker passes.
+- *Decision 3 (no answer on the benign row).* `finalize` proposes ASK instead of the floor when `stage == NeedsModel && reason == Benign`; every other no-answer case still proposes the floor, so the settled and caution-split allowlist rows keep REAL and nothing leaks. REAL on the benign row now needs `finalize(Some(Real))`. The exhaustive finalize test sweeps `reason` as well now (64 signal sets x 3 floors x 2 stages x 6 reasons x 4 answers) and checks the three guarantees (never below floor, never below the model, never REAL with a risk signal) plus the exact formula with the new no-answer term.
+- *"Today" tests changed on purpose:* `today_an_allowlisted_sender_with_a_link_or_number_settles_real` became row 5 above; `today_an_unrecognised_display_name_is_an_unknown_sender` became `a_display_name_is_an_unknown_sender_even_when_saved_as_a_contact` (the name is now saved in the allowlist and still does not match); `today_a_benign_unknown_message_is_real_when_the_model_is_absent` became `a_benign_unknown_message_is_ask_when_the_model_gives_no_answer`. In `allowlist.rs`, `entries_cross_over_between_senders_and_contacts_today` became `numbers_stored_under_senders_still_match_but_contact_headers_do_not` and `display_names_are_headers_to_this_code_and_collide_easily` became `contact_names_never_match_a_sender`. The remaining "today" tests (`a_header_split_by_a_separator_is_collapsed_today`, `only_the_last_ten_digits_count_so_other_country_codes_collide_today`) pin undecided behaviour and are unchanged. Test counts are unchanged: 20 allowlist unit tests, 23 engine tests.
+- *product.md handoff (orchestrator to propose to the user):* the Verdicts table's REAL row ("Personal allowlist match, or benign heuristics — nothing else") should now read as *allowlist match, or a message the model cleared*; an unknown message the model never checked is ASK. Not edited here: product.md is the user's document.
+- *T5.2 handoff:* the share flow's contact picker passes the picked contact's number as the sender; a skipped picker passes no sender. The engine needs no new API for this.
 
 ---
 
