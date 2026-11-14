@@ -147,8 +147,6 @@
             ],
             "type": "object"
           },
-          "maxItems": 42,
-          "minItems": 22,
           "type": "array"
         }
       },

@@ -1808,7 +1808,14 @@ fn p9s_schema_is_the_rejected_v1s_schema() {
     // v1 request (`lab/runs/v1/request.json`, the historical record of the
     // rejected body), not the live prompts file.
     let recorded: Value = serde_json::from_str(
-        &std::fs::read_to_string(lab_dir().join("runs").join("v1").join("request.json")).unwrap(),
+        &std::fs::read_to_string(
+            lab_dir()
+                .join("runs")
+                .join("v1")
+                .join("attempt-1")
+                .join("request.json"),
+        )
+        .unwrap(),
     )
     .unwrap();
     let v1_schema = recorded["generationConfig"]["responseJsonSchema"].clone();
