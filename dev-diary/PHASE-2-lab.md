@@ -172,7 +172,7 @@ requires:   [T2.3]
 fixture-ok: no
 size:       XS · light
 owns:       definitions/, lab/runs/v1/ (a new removal record only), lab/tests/lab.rs (the v1 pin tests only)
-status:     in-review
+status:     done
 ```
 review-p2c found five names in v1 that the tripwire misses but guideline 6 and the prompt forbid: `irda` (`insurance-bonus`), `cisf` and `crpf` (`army-buyer-advance`), `mudra` (`govt-scheme-fee`) and `usdt` (`crypto-doubling`). None of those four families fires on the test set. **The user decides** between:
 - a recorded edit of those strings, to a generic category, re-gated and committed with the edit noted in the run record;

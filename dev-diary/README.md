@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 is done after review-p2c, with T2.3b (five public-body and mark names in v1, the user's decision) open. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 and T2.3b are done: v1 is 34 Carbon-written families (four that named public bodies dropped by the user's decision). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -181,7 +181,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
 | T2.3 Live v1 run ★ | done |
-| T2.3b Public-body and mark names in v1 | in-review (landed; awaiting a review pass) |
+| T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -204,6 +204,18 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### review-p2d: T2.3b closed (orchestrator `opus-a`)
+
+The review re-verified T2.3b with its own evidence:
+- the commit's scope is four files, and only `removed.json` is new under `lab/runs`;
+- v1 equals the repair answer minus exactly the four recorded ids, in order, with the wrapper unchanged;
+- the gate exits 0, and its report differs from the 38-family version only by the four never-fired warnings;
+- all 22 required ids are present, and none of the eight banned words;
+- the pin test is sound and the gate test untouched;
+- `./tools/check.sh` exits 0.
+
+The review made no commits. **T2.3b is `done`.** One LOW finding goes to **T1.1b**, which is now ready: `echallan.apk` in `apk-install-trap` names a government service, and T1.1b decides whether it becomes a mark (and what then happens to v1). The orchestrator updated the stale current-status line.
 
 ### T2.3b landed: v1 is 34 families (orchestrator `opus-a`)
 
