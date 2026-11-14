@@ -208,7 +208,7 @@ requires:   [T1.2a]
 fixture-ok: yes
 size:       L · frontier
 owns:       testset/
-status:     in-review
+status:     done
 ```
 "A few hundred synthetic messages, labelled REAL / FAKE / ASK" (product.md). The draft has 140 (60 English, 40 Hindi, 40 Malayalam) and a fictional world in `testset/README.md`. This task grows the **English** cases; the Hindi and Malayalam cases are P9's (T9.3) and stay untouched.
 
@@ -263,7 +263,7 @@ requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/brands.rs, core/tests/corpus.rs
-status:     in-review
+status:     done
 ```
 
 **Reopened.** Closed as `done` by the orchestrator without a Phase 1 review pass; reopened pending the `review-p1` review. The implementation remains on `main` (572b5ca); the premature close is the defect, not the code. Review findings will land on `review-p1`.
@@ -273,13 +273,27 @@ T1.7's corpus test keeps local mark lists (`EXTRA_MARKS`, `EMBEDDED_MARKS`, `HEA
 
 **Notes.** Moved all whole-word marks from `EXTRA_MARKS` into `BLOCKED` (minus spaced variants that are ordinary phrases: "phone pe", "pay tm", "g pay", which produced a false positive on hi-029). Added `BLOCKED_EMBEDDED` + `find_embedded` and `BLOCKED_HEADER` + `find_header` for substring matching of distinctive marks and sender-header codes. Emptied the three local lists; `extra_marks()` now returns a never-matching regex when empty. `corpus.rs` hygiene now consults `brands::find_embedded` and `brands::find_header`; sender check retains a fallback over the (now empty) local lists. Updated `tools/generate/generate.py` to read the new constants and to handle empty lists. Gate passes (core + workspace).
 
+### T1.5a: Replace held-out cases the lexicon was tuned on
+```yaml
+requires:   [T1.5, T1.2a]
+fixture-ok: yes
+size:       XS · light
+owns:       testset/
+status:     not-started
+```
+T1.2a tuned the lexicon against four held-out cases: FAKE `en-h-024`, `en-h-031`, `en-h-037` and ASK `en-h-058` (the orchestrator's T1.2a brief said "the full set" without excluding the slice). By the rule in `testset/README.md`, move each into the tunable `en-NNN` range (new ids, same text and label) and hand-write a fresh held-out case in its place: same label, same family or kind, different wording, not seen by any tuning step. Keep the slice at 20/20/20.
+
+**Done when:** none of the four texts carries an `en-h-` id; the slice is still 60 cases at 20/20/20; the gate passes (the lexicon recall floor and corpus near-duplicate check included).
+
+---
+
 ### T1.6: Gate and evaluation
 ```yaml
 requires:   [T1.1]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/gate.rs, core/src/testset.rs, core/tests/testset.rs
-status:     in-review
+status:     done
 
 **Reopened.** Closed as `done` by the orchestrator without a Phase 1 review pass; reopened pending the `review-p1` review. Implementation remains on `main` (75e6303); the premature close is the defect, not the code.
 ```
@@ -299,7 +313,7 @@ Known gaps in the draft:
 
 ## Exit criteria
 
-- [ ] T1.1 to T1.7 done.
-- [ ] The corpus and the test set share no case (T1.7's check passes).
-- [ ] The contracts freeze: `Definitions`, `Family`, `Verdict`, `Signals`, `Assessment`, `Hit`, the routing table and the test-set case format. A later change is the orchestrator's call and updates fixtures in the same commit.
-- [ ] The invariant tests are exhaustive and pass; no task weakened one.
+- [x] T1.1 to T1.7 done (with T1.1a, T1.2a, T1.3b; T1.5a open, see below).
+- [x] The corpus and the test set share no case (T1.7's check passes against T1.5's full set).
+- [x] The contracts freeze: `Definitions`, `Family`, `Verdict`, `Signals`, `Assessment`, `Hit`, the routing table and the test-set case format. A later change is the orchestrator's call and updates fixtures in the same commit.
+- [x] The invariant tests are exhaustive and pass; no task weakened one.

@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 and P1 are open. T0.1 is `ongoing`. T0.2 and T0.2a are `done`; the gate and CI are live. Phases P0 to P8 are **English only**; Hindi and Malayalam are P9, a standalone later phase. Draft code written before this diary landed at `ba817fb` (workspace, clarity-core, the first test set): the P1 tasks that own those files review them for gaps rather than start from nothing. Ready next: T0.3, T0.4 and the P1 tasks.
+**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1 is done; T2.2 is ready (T1.1 and T1.7 landed); T2.3 needs a live lab account and the user's approval of T2.2's prompt. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -163,10 +163,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.3 Allowlist and engine routing | done |
 | T1.3b Routing decisions implemented | done |
 | T1.4 Redaction | done |
-| T1.5 Test set ★ | in-review (unblocked by T1.2a) |
-| T1.6 Gate and evaluation | in-review |
+| T1.5 Test set ★ | done |
+| T1.6 Gate and evaluation | done |
+| T1.5a Replace held-out cases the lexicon was tuned on | not-started |
 | T1.7 Distillation corpus ★ | done |
-| T1.1a Brand tripwire absorbs the corpus lists | in-review |
+| T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
@@ -179,6 +180,20 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### P1 closed: independent validation of T1.1a, T1.3b, T1.6, T1.2a; T1.5 landed (orchestrator)
+
+A second orchestrator session dispatched and landed T1.2a, T1.3b, T1.1a and T1.6, closed T1.1a and T1.6 before any review, reopened them, merged a Phase 1 review branch (`review-p1`, as a merge commit rather than a fast-forward), then landed and closed T1.2a without validation recorded. This entry is the independent validation of all four and the landing of T1.5.
+
+- **T1.1a** (`572b5ca`): `brands.rs` gains `BLOCKED_EMBEDDED` and `BLOCKED_HEADER`; the corpus test's local lists are empty. It also edited `tools/generate/generate.py`, outside its `owns`: the generator reads those lists by name, so moving them required it. **Accepted** as a scoping miss in the claim (the orchestrator's), not the agent's. Done.
+- **T1.3b** (`da984ab`, `e6a994c`): the user's three decisions are each tested (`row_5_allowlisted_sender_with_a_link_or_number_is_real_and_needs_the_model`, `contact_names_never_match_a_sender`, `a_display_name_is_an_unknown_sender_even_when_saved_as_a_contact`, `a_benign_unknown_message_is_ask_when_the_model_gives_no_answer`). Ten test functions were removed; each is a "today" test the task was told to replace, or a renamed and widened equivalent (the routing table gained a seventh row; the exhaustive `finalize` sweep now also covers the reason). The invariant is untouched. Done.
+- **T1.6** (`75e6303`): the report carries `by_language`, `held_out`, ASK counts and serialises to JSON; each of the gate's three rules has a passing and a failing test. Done.
+- **T1.2a** (`a7da051`, `e0549e4`): with T1.5's full set in place, the gate passes; the benign false-positive rate is held at 0 and the English FAKE signal-recall floor at 0.97 (102/104). The OCR fold in `normalize` fixes "acc0unt bl0cked t0day" and leaves phone numbers, amounts, masked accounts and headers intact, but also folds digits inside codes ("A1B2C3" to "aib2c3"): matching only, never displayed or redacted text, so accepted; the rule is added to T2.2's prompt. **Finding:** the lexicon was tuned on held-out cases `en-h-024`, `en-h-031`, `en-h-037` and `en-h-058` (the T1.2a brief said "the full set" without excluding the slice: the orchestrator's error). New task **T1.5a** replaces them; until it lands, held-out lexicon numbers are optimistic. Done.
+- **T1.5** landed at `f51da8b`: 307 English cases (103 REAL / 104 FAKE / 100 ASK), held-out `en-h-001..060` at 20/20/20, full label rubric (closes review finding SF4), Hindi and Malayalam unchanged. Done.
+
+Review findings: SF1 (product.md's REAL row predates T1.3b decision 3) is the user's to approve; SF2 is historical diary text, left as written; SF3 (`generated_at` accepts any text after `T`) is accepted as lenient, owner T1.1 if strictness is ever wanted.
+
+**P1 exit criteria are met.** Open in P1: T1.5a.
 
 ### T1.2a: lexicon recall on the full English set (landed)
 
