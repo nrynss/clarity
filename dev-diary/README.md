@@ -181,6 +181,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### product.md's REAL row follows T1.3b (user)
+
+The user approved review finding SF1: product.md's Verdicts table now says REAL is a personal allowlist match, or a benign-looking message the model checked and did not flag, and that no model answer means ASK. This matches T1.3b's decision 3 and `engine.rs`; the model still only moves verdicts towards suspicion (a benign floor is REAL only if the model, once asked, does not raise it).
+
 ### P1 closed: independent validation of T1.1a, T1.3b, T1.6, T1.2a; T1.5 landed (orchestrator)
 
 A second orchestrator session dispatched and landed T1.2a, T1.3b, T1.1a and T1.6, closed T1.1a and T1.6 before any review, reopened them, merged a Phase 1 review branch (`review-p1`, as a merge commit rather than a fast-forward), then landed and closed T1.2a without validation recorded. This entry is the independent validation of all four and the landing of T1.5.

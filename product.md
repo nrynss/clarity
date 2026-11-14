@@ -14,7 +14,7 @@ Three-way, never binary:
 
 | Verdict | Comes from | Action |
 |---|---|---|
-| **REAL** | Personal allowlist match, or benign heuristics — nothing else | none |
+| **REAL** | Personal allowlist match, or a benign-looking message the model checked and did not flag — nothing else (no model answer means ASK) | none |
 | **FAKE** | A definition matched (named, explained in the user's language) | Block & report |
 | **ASK SOMEONE** | Unsure; treated as suspicious | One tap forwards to a trusted contact |
 
