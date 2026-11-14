@@ -279,11 +279,18 @@ requires:   [T1.5, T1.2a]
 fixture-ok: yes
 size:       XS · light
 owns:       testset/
-status:     claimed:glm@zcode
+status:     in-review
 ```
 T1.2a tuned the lexicon against four held-out cases: FAKE `en-h-024`, `en-h-031`, `en-h-037` and ASK `en-h-058` (the orchestrator's T1.2a brief said "the full set" without excluding the slice). By the rule in `testset/README.md`, move each into the tunable `en-NNN` range (new ids, same text and label) and hand-write a fresh held-out case in its place: same label, same family or kind, different wording, not seen by any tuning step. Keep the slice at 20/20/20.
 
 **Done when:** none of the four texts carries an `en-h-` id; the slice is still 60 cases at 20/20/20; the gate passes (the lexicon recall floor and corpus near-duplicate check included).
+
+**Notes.** Id mapping: `en-h-024` → `en-248`, `en-h-031` → `en-249`, `en-h-037` → `en-250`, `en-h-058` → `en-251` — ids only; each moved line is byte-identical otherwise (verified by diffing against the previous commit). Fresh hand-written held-out cases: `en-h-061` (FAKE, digital-arrest), `en-h-062` (FAKE, tax-refund, `hard:ocr`), `en-h-063` (FAKE, customs-gift), `en-h-064` (ASK, unverified-caller). The slice stays 60 at 20/20/20; the tunable `en-NNN` range grows to 251 (83 REAL / 87 FAKE / 81 ASK); English totals are now 311 cases (103 / 107 / 101). Hindi and Malayalam untouched. The world gains nothing: the one new header, `JD-ITRFD`, is a scam sender, and scam senders are not allowlisted.
+
+- *Wording.* `en-h-061` swaps the cyber-police SIM-fraud video call for a "police officer" citing a money-laundering case with arrest "by tonight" and a transfer to a "safe government account" (the old case's "move funds for 'verification'" becomes "transfer Rs 2,50,000 … for checking"). `en-h-062` keeps the OCR-noisy tax-refund SMS kind but drops the "INCOME TAX REFUND" opener and the `acc0unt no` credential for a refund-approval shape with stray spacing in the amount and a 1-for-l misread in "detai1s". `en-h-063` replaces gold coins and a duty paid "into an officer's account" with a cousin's gift parcel held at the customs office and a clearance charge over UPI. `en-h-064` replaces the gas-agency subsidy story (bring Aadhaar and passbook) with a telecom-office caller confirming address and date of birth. All four follow the README's world and rubric: invented names, `.example` URLs, no brand, no diallable number.
+- *Measured.* English FAKE signal recall on the new set: **104/107 = 0.972** (floor 0.97 holds). The fresh cases: `en-h-061` money + urgency, `en-h-063` money, `en-h-064` no signal (ASK, model-routed — matches its label, like `en-h-050`). **`en-h-062` carries no risk signal** (link only, caution): "Verify bank detai1s" hides "bank details" behind a 1-for-l OCR misread that `normalize`'s fold table (1 → i, never l) does not undo, so the credential branch misses and the case is model-routed. The case was written in one pass and left exactly as written, per the honesty rule; the silent miss is a lexicon finding for the T1.2 line, not a defect in the case. Margin after this: the floor tolerates no further silent FAKE case (103/107 = 0.963 would fail).
+- *Outside this task's `owns`, left alone.* The recall test's comment in `core/tests/signals.rs` still says "the full 307-case English set (104 FAKE)"; the set is now 311 (107 FAKE). The file is T1.2a's; its owner may refresh the comment.
+- Gate: `./tools/check.sh` green from the worktree — fmt, clippy, the full suite (recall floor, testset hygiene, undiallable numbers, no-REAL-with-risk-signal, and the corpus near-duplicate check against the four new texts) and the secret scan.
 
 ---
 
