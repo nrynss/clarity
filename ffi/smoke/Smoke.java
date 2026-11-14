@@ -597,7 +597,15 @@ public class Smoke {
         check(signals(a)[1], "otp signal");
         eq(VERDICT_ASK, finalizeVerdict(a, VERDICT_REAL), "no-defs finalize(REAL) stays ASK");
         freeAssessment(a);
-        System.out.println("PASS assess with no definitions routes the OTP signal to ASK");
+        // The allowlist row neither (the case ffi/tests/surface.rs pins with
+        // the same sender): Real and settled on the header key alone.
+        a = assess(null, allowlist, "Rs 500 debited from A/c XX4521.", "VM-ZEPHBK-T");
+        eq(VERDICT_REAL, floor(a), "no-defs allowlist floor");
+        eq(STAGE_SETTLED, stage(a), "no-defs allowlist stage");
+        eq(REASON_ALLOWLISTED, reason(a), "no-defs allowlist reason");
+        eq("Header(ZEPHBK)", allowlisted(a), "no-defs allowlist key");
+        freeAssessment(a);
+        System.out.println("PASS assess with no definitions routes the OTP signal and the allowlist row");
 
         // Redaction through the same library.
         String original = "Dear customer, update your KYC at http://zephyr-kyc.example/upd?token=482913 - code 482913, call +91 01234 56789";
