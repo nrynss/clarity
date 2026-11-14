@@ -1,13 +1,14 @@
 //! The engine: one message in, a floor verdict and a routing decision out.
 //!
-//! | Situation                                   | Floor | Stage      |
-//! |---------------------------------------------|-------|------------|
-//! | medium/high family hit                      | FAKE  | settled    |
-//! | low family hit                              | ASK   | model      |
-//! | risk signal (money/OTP/credentials/urgency) | ASK   | model      |
-//! | allowlisted sender, no risk                 | REAL  | settled    |
-//! | unknown sender, link or phone number        | ASK   | model      |
-//! | unknown sender, nothing at all (benign)     | REAL  | model      |
+//! | Situation                                    | Floor | Stage      |
+//! |----------------------------------------------|-------|------------|
+//! | medium/high family hit                       | FAKE  | settled    |
+//! | low family hit                               | ASK   | model      |
+//! | risk signal (money/OTP/credentials/urgency)  | ASK   | model      |
+//! | allowlisted sender, no risk, no link/number  | REAL  | settled    |
+//! | allowlisted sender, link or phone number     | REAL  | model      |
+//! | unknown sender, link or phone number         | ASK   | model      |
+//! | unknown sender, nothing at all (benign)      | REAL  | model      |
 //!
 //! A FAKE hit beats the allowlist: a real contact's hijacked account asking
 //! for money is still a scam. The model can only raise the floor
@@ -17,9 +18,13 @@
 //! that applies wins: a family hit (the strongest severity decides), then a
 //! risk signal, then the allowlist, then caution (link or phone number), then
 //! benign. So the allowlist rescues only a message with no family hit and no
-//! risk signal, and a link or number from an allowlisted sender does not stop
-//! it settling REAL. When the model stage is needed but no answer comes back,
-//! [`Assessment::finalize`] returns the floor.
+//! risk signal. It settles REAL only when the message also carries no link
+//! or phone number: the allowlist proves who the sender appears to be, not
+//! that the link is theirs, so a link or number keeps the floor at REAL
+//! (the model can only raise it) but still asks the model. When the model
+//! stage is needed but no answer comes back, [`Assessment::finalize`] returns
+//! the floor — except on the benign row, where the floor's REAL says only
+//! "nothing suspicious here" and an unchecked unknown message is ASK.
 
 use serde::Serialize;
 
@@ -68,9 +73,25 @@ pub struct Assessment {
 
 impl Assessment {
     /// Final verdict given the model's opinion (or `None` if it was not asked
-    /// or failed). Always goes through the invariant.
+    /// or failed). Always goes through the invariant: never less suspicious
+    /// than the floor or than the model's answer, and never REAL with a risk
+    /// signal.
+    ///
+    /// With no answer, the floor stands — except on the benign row (unknown
+    /// sender, nothing at all): its REAL means only "nothing suspicious", so
+    /// an unknown message the model never checked is ASK; REAL needs the
+    /// model to have cleared it. An allowlisted sender's REAL is different:
+    /// the model is asked only about a link or number and can only raise the
+    /// verdict, so a missing answer leaves REAL.
     pub fn finalize(&self, model: Option<Verdict>) -> Verdict {
-        enforce(model.unwrap_or(self.floor), self.floor, &self.signals)
+        let proposed = match model {
+            Some(m) => m,
+            None if self.stage == Stage::NeedsModel && self.reason == Reason::Benign => {
+                Verdict::Ask
+            }
+            None => self.floor,
+        };
+        enforce(proposed, self.floor, &self.signals)
     }
 }
 
@@ -87,7 +108,19 @@ pub fn assess(defs: Option<&Compiled>, allowlist: &Allowlist, msg: Message<'_>) 
         }
         Some(Severity::Low) => (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch),
         None if signals.any_risk() => (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
-        None if allowlisted.is_some() => (Verdict::Real, Stage::Settled, Reason::Allowlisted),
+        // The allowlist proves who the sender appears to be, not that a link
+        // or number in the message is theirs: the floor stays REAL (the model
+        // can only raise it, and a missing answer leaves REAL) but the model
+        // is still asked.
+        None if allowlisted.is_some() => (
+            Verdict::Real,
+            if signals.any_caution() {
+                Stage::NeedsModel
+            } else {
+                Stage::Settled
+            },
+            Reason::Allowlisted,
+        ),
         None if signals.any_caution() => (Verdict::Ask, Stage::NeedsModel, Reason::Caution),
         None => (Verdict::Real, Stage::NeedsModel, Reason::Benign),
     };

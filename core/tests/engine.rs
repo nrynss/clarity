@@ -1,6 +1,6 @@
-//! Engine routing (T1.3): one test per row of the routing table, plus the
-//! cases that decide between rows (FAKE beats the allowlist, the strongest
-//! family wins) and the finalize guarantees.
+//! Engine routing (T1.3, decisions by T1.3b): one test per row of the routing
+//! table, plus the cases that decide between rows (FAKE beats the allowlist,
+//! the strongest family wins) and the finalize guarantees.
 //!
 //! The definitions used here are written inline so this file does not depend
 //! on another task's fixtures.
@@ -123,7 +123,7 @@ fn message_fixtures_carry_the_signals_they_are_named_for() {
     assert!(!s(BANK_ALERT).any_caution());
 }
 
-// ---- the six rows of the table -------------------------------------------
+// ---- the seven rows of the table -----------------------------------------
 
 #[test]
 fn row_1_medium_or_high_family_hit_is_fake_and_settled() {
@@ -171,7 +171,7 @@ fn row_3_risk_signal_is_ask_and_needs_the_model() {
 }
 
 #[test]
-fn row_4_allowlisted_sender_without_risk_is_real_and_settled() {
+fn row_4_allowlisted_sender_with_no_risk_link_or_number_is_real_and_settled() {
     for (text, sender) in [
         (BANK_ALERT, BANK),
         (BANK_ALERT, "AX-ZEPHBK"),
@@ -181,6 +181,7 @@ fn row_4_allowlisted_sender_without_risk_is_real_and_settled() {
         (NOTHING, "0123456789"),
     ] {
         let a = run(text, Some(sender));
+        assert!(!a.signals.any_caution(), "{text}: {:?}", a.signals);
         assert_eq!(
             route(&a),
             (Verdict::Real, Stage::Settled, Reason::Allowlisted),
@@ -192,7 +193,31 @@ fn row_4_allowlisted_sender_without_risk_is_real_and_settled() {
 }
 
 #[test]
-fn row_5_unknown_sender_with_a_link_or_phone_number_is_ask_and_needs_the_model() {
+fn row_5_allowlisted_sender_with_a_link_or_number_is_real_and_needs_the_model() {
+    // T1.3b decision 1: the floor stays REAL, so the model can only raise it
+    // and a missing answer leaves REAL; but the model is asked, because the
+    // allowlist proves who the sender appears to be, not that the link is
+    // theirs.
+    for text in [LINK_ONLY, PHONE_ONLY] {
+        for sender in [BANK, "AX-ZEPHBK", CONTACT, "0123456789"] {
+            let a = run(text, Some(sender));
+            assert!(a.signals.any_caution() && !a.signals.any_risk(), "{text}");
+            assert_eq!(
+                route(&a),
+                (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+                "{text} from {sender}"
+            );
+            assert!(a.allowlisted.is_some());
+            assert_eq!(a.finalize(None), Verdict::Real, "{text} from {sender}");
+            assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real);
+            assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask);
+            assert_eq!(a.finalize(Some(Verdict::Fake)), Verdict::Fake);
+        }
+    }
+}
+
+#[test]
+fn row_6_unknown_sender_with_a_link_or_phone_number_is_ask_and_needs_the_model() {
     for text in [LINK_ONLY, PHONE_ONLY] {
         for sender in [
             None,
@@ -213,7 +238,7 @@ fn row_5_unknown_sender_with_a_link_or_phone_number_is_ask_and_needs_the_model()
 }
 
 #[test]
-fn row_6_unknown_sender_with_nothing_at_all_is_real_but_needs_the_model() {
+fn row_7_unknown_sender_with_nothing_at_all_is_real_but_needs_the_model() {
     for sender in [
         None,
         Some("VK-OFFERS"),
@@ -232,7 +257,7 @@ fn row_6_unknown_sender_with_nothing_at_all_is_real_but_needs_the_model() {
 }
 
 #[test]
-fn an_empty_message_is_row_6() {
+fn an_empty_message_is_row_7() {
     let a = run("", None);
     assert_eq!(
         route(&a),
@@ -347,52 +372,62 @@ fn zero_width_characters_and_case_do_not_hide_a_definition_or_a_signal() {
     assert_eq!(a.floor, Verdict::Ask);
 }
 
-// ---- reconciliations: what the code does today (T1.3 notes) --------------
-//
-// These pin current behaviour so a later decision changes them on purpose.
+// ---- the T1.3b decisions (decision 1 is row 5 above) ---------------------
 
 #[test]
-fn today_an_allowlisted_sender_with_a_link_or_number_settles_real() {
-    for sender in [BANK, CONTACT] {
-        for text in [
-            "Your statement is ready: http://statement.example/view",
-            "For help call 01234 567890",
-        ] {
-            let a = run(text, Some(sender));
-            assert!(a.signals.any_caution() && !a.signals.any_risk(), "{text}");
-            assert_eq!(
-                route(&a),
-                (Verdict::Real, Stage::Settled, Reason::Allowlisted),
-                "{text} from {sender}"
-            );
-        }
+fn a_display_name_is_an_unknown_sender_even_when_saved_as_a_contact() {
+    // T1.3b decision 2: a contact entry is a number, and a display name is
+    // not an identity. The share flow passes the picked contact's number; a
+    // name never makes a message REAL, so a skipped picker leaves the
+    // message to be judged on content only.
+    let names = Allowlist {
+        senders: vec![],
+        contacts: vec!["Mom".into(), "Priya Sharma".into(), CONTACT.into()],
+    };
+    let x =
+        |text: &str, sender: Option<&str>| assess(Some(&defs()), &names, Message { text, sender });
+    for sender in ["Mom", "mom", "MOM", "Priya Sharma", "priya s"] {
+        let a = x(NOTHING, Some(sender));
+        assert_eq!(a.allowlisted, None, "{sender}");
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Benign),
+            "{sender}"
+        );
+        let a = x(LINK_ONLY, Some(sender));
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::Caution),
+            "{sender}"
+        );
     }
-}
-
-#[test]
-fn today_an_unrecognised_display_name_is_an_unknown_sender() {
-    // A WhatsApp share carries a name, not a number. A name that is not in
-    // the allowlist is simply unknown.
-    let a = run(NOTHING, Some("Priya Sharma"));
-    assert_eq!(a.allowlisted, None);
+    // The picked contact's number (what T5.2's picker passes) still matches.
+    let a = x(NOTHING, Some(CONTACT));
     assert_eq!(
         route(&a),
-        (Verdict::Real, Stage::NeedsModel, Reason::Benign)
-    );
-    let a = run(LINK_ONLY, Some("Priya Sharma"));
-    assert_eq!(
-        route(&a),
-        (Verdict::Ask, Stage::NeedsModel, Reason::Caution)
+        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
     );
 }
 
 #[test]
-fn today_a_benign_unknown_message_is_real_when_the_model_is_absent() {
+fn a_benign_unknown_message_is_ask_when_the_model_gives_no_answer() {
+    // T1.3b decision 3: the benign row's REAL says only "nothing suspicious
+    // here"; an unknown message the model never checked is ASK, and REAL
+    // needs the model to have cleared it.
     let a = run("Hi Mum, this is my new number", Some("Unknown"));
     assert_eq!(a.stage, Stage::NeedsModel);
     assert_eq!(a.floor, Verdict::Real);
-    assert_eq!(a.finalize(None), Verdict::Real);
+    assert_eq!(a.finalize(None), Verdict::Ask);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real);
     assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask);
+    assert_eq!(a.finalize(Some(Verdict::Fake)), Verdict::Fake);
+
+    // The change must not leak into other rows: the settled allowlist row
+    // keeps REAL with no answer (the allowlisted-link row is pinned in the
+    // row 5 test above).
+    let a = run(BANK_ALERT, Some(BANK));
+    assert_eq!((a.floor, a.stage), (Verdict::Real, Stage::Settled));
+    assert_eq!(a.finalize(None), Verdict::Real);
 }
 
 // ---- finalize -------------------------------------------------------------
@@ -420,6 +455,17 @@ fn model_answers() -> [Option<Verdict>; 4] {
     ]
 }
 
+/// What `finalize` proposes when no model answer came back: the floor, except
+/// ASK on the benign row (T1.3b decision 3), whose REAL only says "nothing
+/// suspicious here".
+fn unanswered(a: &Assessment) -> Verdict {
+    if a.stage == Stage::NeedsModel && a.reason == Reason::Benign {
+        Verdict::Ask
+    } else {
+        a.floor
+    }
+}
+
 fn check_finalize(a: &Assessment) {
     for model in model_answers() {
         let v = a.finalize(model);
@@ -437,11 +483,12 @@ fn check_finalize(a: &Assessment) {
         if a.signals.any_risk() {
             assert_ne!(v, Verdict::Real, "{:?} {model:?}", a.signals);
         }
-        // and it is exactly the stricter of floor and model, never higher
+        // and it is exactly the invariant over the floor and the model's
+        // answer (or the no-answer proposal), never higher
         assert_eq!(
             v,
             model
-                .unwrap_or(a.floor)
+                .unwrap_or_else(|| unanswered(a))
                 .max(a.floor)
                 .max(if a.signals.any_risk() {
                     Verdict::Ask
@@ -453,19 +500,29 @@ fn check_finalize(a: &Assessment) {
 }
 
 #[test]
-fn finalize_over_every_floor_signal_set_stage_and_model_answer() {
+fn finalize_over_every_floor_signal_set_stage_reason_and_model_answer() {
+    let reasons = [
+        Reason::DefinitionMatch,
+        Reason::WeakDefinitionMatch,
+        Reason::RiskSignals,
+        Reason::Allowlisted,
+        Reason::Caution,
+        Reason::Benign,
+    ];
     for signals in every_signal_set() {
         for floor in VERDICTS {
             for stage in STAGES {
-                let a = Assessment {
-                    floor,
-                    stage,
-                    reason: Reason::Benign,
-                    hits: vec![],
-                    signals,
-                    allowlisted: None,
-                };
-                check_finalize(&a);
+                for reason in reasons {
+                    let a = Assessment {
+                        floor,
+                        stage,
+                        reason,
+                        hits: vec![],
+                        signals,
+                        allowlisted: None,
+                    };
+                    check_finalize(&a);
+                }
             }
         }
     }
