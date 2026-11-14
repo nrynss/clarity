@@ -28,7 +28,7 @@ requires:   [T4.1, T3.1]
 fixture-ok: yes
 size:       S · light
 owns:       ffi/
-status:     not-started
+status:     claimed:claude-haiku-t4.2@opus-a
 ```
 Add T3.1's prompt assembly and verdict validation to the bindings.
 
