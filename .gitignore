@@ -28,6 +28,7 @@ lab/out/
 .DS_Store
 
 # Android
+# Draft guesses: which of these paths exist is confirmed by T5.1.
 android/.gradle/
 android/build/
 android/app/build/

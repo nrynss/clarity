@@ -1,0 +1,179 @@
+# tools/env.sh -- source this, never run it, before any live run.
+#
+#   source tools/env.sh                  # lab configuration (default)
+#   CLARITY_GCP=personal source tools/env.sh
+#
+# It selects one gcloud configuration directory and exports what the lab and
+# any live tool need:
+#
+#   CLARITY_GCP                    lab | personal (exported back, default lab)
+#   CLOUDSDK_CONFIG                the selected configuration directory
+#   GOOGLE_APPLICATION_CREDENTIALS $CLOUDSDK_CONFIG/application_default_credentials.json
+#   CLARITY_GCP_PROJECT            [core] project of that configuration's active config
+#
+# Rules it keeps:
+#   - A variable that is already set is left alone.
+#   - A missing configuration is named on stderr; the caller's shell survives.
+#   - It holds no credential value of its own and prints no secret.
+#   - Nothing here shells out to gcloud, and no project id is hard-coded.
+#   - The account e-mail is never read, exported or printed.
+#
+# It works from bash and zsh, from any directory, in any worktree: the caller's
+# cwd is not used and no path is assumed.
+
+# --- sourced, not executed ---------------------------------------------------
+
+_clarity_sourced=0
+if [ -n "${BASH_SOURCE:-}" ]; then
+    # bash: the sourced file is BASH_SOURCE[0], which is not $0 unless executed.
+    [ "${BASH_SOURCE[0]}" != "$0" ] && _clarity_sourced=1
+elif [ -n "${ZSH_VERSION:-}" ]; then
+    # zsh: a sourced file adds ':file' to ZSH_EVAL_CONTEXT; top-level does not.
+    case "${ZSH_EVAL_CONTEXT:-}" in
+        *:file) _clarity_sourced=1 ;;
+    esac
+elif [ "${0##*/}" != "env.sh" ]; then
+    # Neither bash nor zsh, but this file is not the shell's own argv[0].
+    _clarity_sourced=1
+fi
+
+if [ "$_clarity_sourced" -ne 1 ]; then
+    printf 'tools/env.sh: source this file, do not execute it:\n    source tools/env.sh\n' >&2
+    exit 1
+fi
+unset _clarity_sourced
+
+# --- configuration selection -------------------------------------------------
+
+_clarity_gcp=${CLARITY_GCP:-lab}
+_clarity_home=${HOME:-}
+if [ -z "$_clarity_home" ]; then
+    printf 'tools/env.sh: HOME is not set; cannot locate a gcloud configuration\n' >&2
+    unset _clarity_gcp _clarity_home
+    return 1
+fi
+case "$_clarity_gcp" in
+    lab) _clarity_default_config=$_clarity_home/.config/gcloud-clarity ;;
+    personal) _clarity_default_config=$_clarity_home/.config/gcloud ;;
+    *)
+        printf "tools/env.sh: CLARITY_GCP must be 'lab' or 'personal' (got '%s'); nothing exported\n" \
+            "$_clarity_gcp" >&2
+        unset _clarity_gcp _clarity_home _clarity_default_config
+        return 1
+        ;;
+esac
+export CLARITY_GCP=$_clarity_gcp
+
+# An already-set CLOUDSDK_CONFIG wins; the project and ADC file then come from
+# that configuration, so the selection stays coherent.
+if [ -n "${CLOUDSDK_CONFIG:-}" ]; then
+    _clarity_config=$CLOUDSDK_CONFIG
+else
+    _clarity_config=$_clarity_default_config
+fi
+unset _clarity_gcp _clarity_home _clarity_default_config
+
+if [ ! -d "$_clarity_config" ]; then
+    printf 'tools/env.sh: CLOUDSDK_CONFIG is missing: %s is not a directory\n' \
+        "$_clarity_config" >&2
+    unset _clarity_config
+    return 1
+fi
+export CLOUDSDK_CONFIG=$_clarity_config
+
+# --- project id from the active configuration --------------------------------
+
+# gcloud records the active configuration's name in active_config and its
+# settings in configurations/config_<name>. Newer layouts keep the '.ini'
+# suffix; older ones do not. Read it as text: no gcloud call, no hard-coded id.
+_clarity_project=
+_clarity_active_file=$_clarity_config/active_config
+if [ -f "$_clarity_active_file" ]; then
+    _clarity_active=
+    IFS= read -r _clarity_active <"$_clarity_active_file" || true
+    if [ -n "$_clarity_active" ]; then
+        _clarity_ini=$_clarity_config/configurations/config_$_clarity_active.ini
+        [ -f "$_clarity_ini" ] || _clarity_ini=$_clarity_config/configurations/config_$_clarity_active
+        if [ -f "$_clarity_ini" ]; then
+            _clarity_project=$(awk '
+                /^[[:space:]]*\[/ {
+                    section = $0
+                    gsub(/[][[:space:]]/, "", section)
+                    next
+                }
+                section == "core" && /^[[:space:]]*project[[:space:]]*=/ {
+                    sub(/^[^=]*=[[:space:]]*/, "")
+                    sub(/[[:space:]]+$/, "")
+                    sub(/\r$/, "")
+                    print
+                    exit
+                }
+            ' "$_clarity_ini")
+        else
+            printf 'tools/env.sh: configuration file is missing: %s\n' \
+                "$_clarity_ini" >&2
+        fi
+    else
+        printf 'tools/env.sh: no active configuration recorded in %s\n' \
+            "$_clarity_active_file" >&2
+    fi
+else
+    printf 'tools/env.sh: active configuration is missing: %s\n' \
+        "$_clarity_active_file" >&2
+fi
+unset _clarity_active_file _clarity_active _clarity_ini
+
+if [ -z "${CLARITY_GCP_PROJECT:-}" ]; then
+    if [ -n "$_clarity_project" ]; then
+        export CLARITY_GCP_PROJECT=$_clarity_project
+    else
+        printf 'tools/env.sh: CLARITY_GCP_PROJECT is not set: no [core] project in the active configuration under %s; set it yourself or fix that configuration\n' \
+            "$_clarity_config" >&2
+        unset _clarity_project _clarity_config
+        return 1
+    fi
+fi
+unset _clarity_project
+
+# --- Application Default Credentials -----------------------------------------
+
+if [ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]; then
+    export GOOGLE_APPLICATION_CREDENTIALS=$_clarity_config/application_default_credentials.json
+    if [ ! -f "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
+        # The path is the correct one for this configuration; the file is
+        # created by 'gcloud auth application-default login'. Say so, do not
+        # fail: other exports are still valid and the refresh may come later.
+        printf 'tools/env.sh: GOOGLE_APPLICATION_CREDENTIALS is set but the ADC file is missing: %s (run: gcloud auth application-default login)\n' \
+            "$GOOGLE_APPLICATION_CREDENTIALS" >&2
+    fi
+fi
+unset _clarity_config
+
+# --- keyring values ----------------------------------------------------------
+#
+# Secrets other than ADC live in the keyring entries written by 'secret-tool
+# store' as 'service <x> account clarity'. Add an entry here when a task needs
+# one; the value is exported under the variable name given, and an already-set
+# variable is left alone. There are no entries yet (T5.1 adds the App Check
+# debug token, T8.2 the Android keystore), so no secret-tool call is made now.
+#
+#   _clarity_keyring_export CLARITY_APPCHECK_DEBUG_TOKEN firebase-appcheck-debug
+#   _clarity_keyring_export CLARITY_ANDROID_KEYSTORE android-keystore
+
+_clarity_keyring_export() {
+    _clarity_kr_var=$1
+    _clarity_kr_service=$2
+    eval "_clarity_kr_current=\${$_clarity_kr_var-}"
+    if [ -z "$_clarity_kr_current" ] && command -v secret-tool >/dev/null 2>&1; then
+        _clarity_kr_value=$(secret-tool lookup service "$_clarity_kr_service" account clarity 2>/dev/null) || _clarity_kr_value=
+        if [ -n "$_clarity_kr_value" ]; then
+            export "$_clarity_kr_var=$_clarity_kr_value"
+        fi
+        unset _clarity_kr_value
+    fi
+    unset _clarity_kr_var _clarity_kr_service _clarity_kr_current
+}
+
+# No keyring entries yet: nothing to look up. An absent entry is not an error.
+
+unset -f _clarity_keyring_export

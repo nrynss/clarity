@@ -39,7 +39,7 @@ requires:   []
 fixture-ok: yes
 size:       S · light
 owns:       AGENTS.md, tools/check.sh, tools/env.sh, .github/, rust-toolchain.toml, rustfmt.toml, Cargo.toml, .gitignore
-status:     claimed:t0.2-scaffold
+status:     in-review
 ```
 Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add the rest. No licence for now, by the user's decision: T8.6 adds it before the repository goes public.
 
@@ -50,6 +50,14 @@ Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add 
 - Draft gap: `Cargo.toml` names no `rust-version`; `.gitignore` covers Android paths only by guess (T5.1 confirms them).
 
 **Done when:** the gate passes on a clean clone; CI is green; sourcing `tools/env.sh` under both selections sets the variables and the project id and prints no secret; a planted `application_default_credentials.json` makes the gate fail.
+
+**Notes (T0.2, `t0.2-scaffold`).** All eight owned paths are in place. `tools/check.sh` resolves the repository root from its own location, so it runs from any worktree or clone, and runs formatting, clippy under `-D warnings`, the workspace tests and the secret scan in that order, stopping at the first failure. The scan walks the working tree, not the git index, so a gitignored file that is present still fails it; it prunes `.git`, `target` and other build output, matches names (ADC, `google-services.json`, keystore, App Check debug token) and falls back to content markers for a renamed file, and prints file names and a category only. Planted ADC, Firebase client config and keystore files each fail the gate and are named. Content markers are assembled from fragments so the gate does not match its own source; the one deliberate narrowing is that ADC content detection needs both the `authorized_user` type and a refresh token, so prose that quotes one field name alone does not trip it.
+
+`tools/env.sh` selects `lab` (default) or `personal`, exports `CLOUDSDK_CONFIG` unless already set, derives `CLARITY_GCP_PROJECT` by reading `active_config` and `configurations/config_<name>[.ini]` as text (no gcloud call, no hard-coded id), and points `GOOGLE_APPLICATION_CREDENTIALS` at that configuration's ADC file. An already-set variable is left alone, a missing directory, configuration file or project is named on stderr, and the caller's shell survives. It refuses to run when executed, makes no `secret-tool` call while the keyring list is empty, and never reads or exports the account e-mail. Checked under bash and zsh, four working directories, another worktree, and with each variable pre-set; sourcing prints no ADC content.
+
+`rust-toolchain.toml` pins 1.99.1 with rustfmt and clippy; `Cargo.toml` gains `rust-version = "1.99.1"` in `[workspace.package]` and nothing else. Members pick that up only when their own `Cargo.toml` adds `rust-version.workspace = true`, which is T1.1's (`core/`) and T2.1's (`lab/`) to do; the toolchain pin already enforces the version for the whole workspace. `rustfmt.toml` sets only `edition = "2024"`, which is what rustfmt already inferred: `cargo fmt --check` exits 0 with the file present and no file is reformatted. `.gitignore` keeps every secret pattern and `lab/out/`; only a comment was added, recording that the Android paths are draft guesses for T5.1 to confirm.
+
+The gate passes here and in a fresh clone of the branch. CI cannot be green yet: the repository has no remote, so the workflow in `.github/workflows/ci.yml` (checkout, then `./tools/check.sh`, with no gate command repeated) has never run. It is not pushed and no remote was created.
 
 ---
 

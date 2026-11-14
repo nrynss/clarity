@@ -1,0 +1,19 @@
+name: Gate
+
+# The gate is tools/check.sh and only tools/check.sh: formatting, lints, tests
+# and the secret scan all live there, so local and CI cannot drift.
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: tools/check.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run the gate
+        run: ./tools/check.sh
