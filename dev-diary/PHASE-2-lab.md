@@ -56,6 +56,52 @@ status:     done
 
 ---
 
+### T2.1b: Keep Carbon's error, lock reruns, render the 400 probes
+```yaml
+requires:   [T2.1a]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/src/, lab/tests/lab.rs, lab/probes/
+status:     not-started
+```
+T2.3's approved call was rejected with `HTTP 400 INVALID_ARGUMENT` before generation, and the lab kept nothing that names the bad field. **User decision:** fix the logging, then probe (T2.3a), then approve one final body. No live call in this task.
+
+- **Keep the error.** On any non-200 answer, save the body, scrubbed of the token and project id, as `error.json` (`repair.error.json` for repair) before returning the error. Print `error.status`, the message and any `details[].fieldViolations` (field and description) in full, not cut to 300 characters.
+- **Lock reruns to an approved hash.** `distill --version N` refuses when `lab/runs/vN/` holds any earlier attempt (`request.json`, `error.json`, `response.sse` or `response.json`), unless `--rerun-approved <sha256>` is given. That flag sends only if the newly rendered body's hash equals it. It first moves the earlier attempt's files into `lab/runs/vN/attempt-<k>/`, so no record is overwritten.
+- **`send` subcommand for probes.** `clarity-lab send --body <file> --out <dir> --max-usd X` streams one prepared body to the same endpoint, with the same guard, token handling and scrubbing. It saves `request.json`, `request.sha256` and either `error.json` or `response.sse`, `response.json` and `usage.json` under `<dir>`. It runs no gate and refuses if `<dir>` already holds a request.
+- **Probe bodies in `lab/probes/v1-400/`.** These are rendered by a test or a small binary in `lab/` from `lab/prompts/system.md`, `lab/prompts/families.schema.json` and one short probe user turn (`probe.md`). The probe turn asks for exactly **two** families (courier fee, KYC block) from at most six corpus lines, using the T2.2 rules in brief. In every probe schema the families array is `minItems` 1, `maxItems` 2 instead of 22–42, so a probe costs cents; nothing else changes. Each probe changes one thing:
+  - `p1`: the full keyword set, stream, cap 65,536;
+  - `p2`: as p1 with cap 32,768;
+  - `p3`: as p1 with `pattern`, `minLength`, `maxLength`, `minItems`, `maxItems`, `minimum`, `maximum` and `additionalProperties` all removed;
+  - `p4` to `p8`: as p1 with one group removed each: `pattern`; `minLength`/`maxLength`; `minItems`/`maxItems`; `minimum`/`maximum`; `additionalProperties`.
+
+  The README lists each file, its sha256, its size, the guard's worst case and the one difference. A test checks that the files on disk match what the renderer gives.
+
+**Done when:** offline tests show that a 400 with `fieldViolations` saves a scrubbed `error.json` and prints the violations; that a second `distill` is refused with any earlier attempt on disk; that `--rerun-approved` with a wrong hash sends nothing, and with the right hash archives the earlier attempt and sends; that `send` saves its files and refuses a used directory; and that the probe bodies match their renderer and differ from p1 only as listed. The gate passes; no live call.
+
+---
+
+### T2.3a: Find what Carbon rejected (probe ladder) ★
+```yaml
+requires:   [T2.1b]
+fixture-ok: no
+size:       S · frontier · b
+owns:       lab/probes/v1-400/runs/, dev-diary/research/carbon.md (a T2.3a section)
+status:     not-started
+```
+**User decision:** probe before re-approving. Each probe body is shown to the user by its file and hash, and approved before any is sent. Budget: about US$0.25 of actual spend in total. A 400 is rejected before generation and is expected to be free. The guard's per-call worst case is still computed on the full output cap (about $1.33 at 65,536), so each `send` takes a `--max-usd` of 1.40, and the run stops once the actual cost in `usage.json` totals $0.25.
+
+Order, sending only what the previous answer leaves open, each with `clarity-lab send` into `lab/probes/v1-400/runs/<probe>/`:
+1. `p1`. If it is accepted, the schema keywords and the cap are not the cause: stop and report, with p1's answer as evidence.
+2. `p2`. If p2 is accepted and p1 was not, the 65,536 cap is the cause.
+3. `p3`. If p3 is accepted, the keywords are the cause: send `p4`…`p8` to find which group.
+
+Record every probe's status, `fieldViolations` and usage in research/carbon.md. Recommend the change to the v1 body (a schema change is T2.2's area, a cap change T2.1's). The user then approves the new v1 hash for T2.3.
+
+**Done when:** the cause is named with the probe answers as evidence; every sent probe has its files committed (scanned for the token, the project id and number, and e-mail); the spend is in the handoff log.
+
+---
+
 ### T2.2: Distillation prompt and response schema
 ```yaml
 requires:   [T1.1, T1.7]
@@ -90,7 +136,7 @@ The response schema is the `families` array only, in the form T0.3 found Carbon 
 
 ### T2.3: Live v1 run ★
 ```yaml
-requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.2]
+requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.1b, T2.2, T2.3a]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/

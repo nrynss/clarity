@@ -171,7 +171,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
+| T2.1b Keep the error, lock reruns, render probes | not-started |
 | T2.2 Distillation prompt and schema | done |
+| T2.3a Probe ladder for the 400 ★ | not-started |
 | T2.3 Live v1 run ★ | blocked (HTTP 400; awaiting the user) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -182,6 +184,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1b and T2.3a opened: fix the logging, then probe (user, orchestrator `opus-a`)
+
+The user chose to find the cause of T2.3's 400 before re-approving a body. T2.1b (offline, S · mid) does three things: it saves Carbon's scrubbed error body and prints any `fieldViolations`; it refuses a rerun unless `--rerun-approved <sha256>` matches, archiving the earlier attempt; and it adds `clarity-lab send` and renders eight cheap probe bodies (two families each, one difference each: the cap, all new keywords, or one keyword group). T2.3a (live, S · frontier · b) sends them in order, stopping as soon as the cause is clear. Each probe body needs the user's approval before sending; the budget is about US$0.25 of actual spend. T2.3 now requires both. The user said to create the tasks and not dispatch; nothing is claimed.
 
 ### T2.3 live run rejected: HTTP 400, no definitions (orchestrator `opus-a`)
 
