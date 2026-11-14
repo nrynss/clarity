@@ -185,7 +185,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1e The lab checks the answer's ids | not-started |
 | T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
 | T3.2 Verdict prompt tuning ★ | claimed:claude-opus-t3.2@opus-a |
-| T4.2 Bindings follow the verdict contract | claimed:claude-haiku-t4.2@opus-a |
+| T4.2 Bindings follow the verdict contract | in-review (landed; awaiting the P4 review pass) |
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -216,6 +216,24 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T4.2 landed: the verdict contract crosses the FFI (orchestrator `opus-a`)
+
+Landed ff-only after a rebase onto T5.1 (Haiku). The gate exits 0 on the branch and on main, with the Android build passing. The orchestrator ran the smoke test itself: every check passed, including REAL on `en-045` finalizing to ASK through the bindings, a malformed answer giving `finalize(None)` with its rejection kind, the cloud prompt redacted, and the schema matching docs/verdict.md.
+- **New surface** (package `app.clarity.ffi`, pure conversion):
+  - `assemble_prompt`, with the `InferencePath` enum;
+  - `parse_model_verdict`;
+  - `finalize_model_verdict`;
+  - `verdict_json_schema`;
+  - `Lang` and the 8-kind `Rejection` enum.
+- **T5.1's defect is fixed at the source:** the clashing field is now `detail`, and the smoke test compiles the generated Kotlin with kotlinc 2.4.21, using pinned jars from the local Gradle cache matched by sha256.
+
+**Findings:**
+- **T5.1's `prepareFfiKotlin` workaround** is now a no-op and should be removed. Owner: the P5 review pass, or T5.3, which next touches `android/`.
+- **`prompt::budget::OUTPUT_TOKENS`** (256, the `maxOutputTokens` to set) is not exposed. Owner: T5.3, which may add it as a one-function `ffi/` change.
+- **Not checked on a device:** the arm64 `.so` is built and aligned but has not been loaded on one; the Kotlin is compiled but not run there. Owner: T5.3.
+
+T4.2 stays `in-review` for the P4 review pass. T5.3 now waits only on T3.2.
 
 ### T5.1 landed: the Android scaffold (orchestrator `opus-a`)
 
