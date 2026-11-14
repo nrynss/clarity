@@ -166,7 +166,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
-| T1.1b Tripwire gaps Carbon found | claimed:glm@zcode |
+| T1.1b Tripwire gaps Carbon found | landed (in-review; review pending) |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
@@ -196,6 +196,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.1b landed: the tripwire carries Carbon's missing marks; echallan.apk not added (orchestrator `zcode`)
+
+Landed at 0e16af1 after validation (gate green in the worktree and on main, twice). Added to `brands.rs` as whole-word BLOCKED: `twitter`, `irda`, `cisf`, `crpf`, `mudra`, `usdt` — `usdt` also in `BLOCKED_EMBEDDED` (scam text glues it to amounts, "500USDT"; no English word contains it); `twitter` stays whole-word like `telegram` (ordinary, if rare, verb); `mudra` accepted like `bhim` with the yoga/dance false-positive cost recorded. Per-mark evidence searched corpus, test set, benign corpus and v1 — none appears. New test `carbon_gap_marks_are_rejected_in_phrases_and_regex_alternations` trips every mark through validate/compile/load on both surfaces, and the landed artifacts stay green (v1 pin tests, corpus 7/7, testset 14/14). **`echallan.apk`: decided DO NOT ADD** — it is the government service's own app name used descriptively everywhere (the exact string occurs only in v1; "echallan" sits inside invented `.example` URLs in corpus and test set), so any addable mark breaks a landed, user-approved artifact, while `apk-install-trap`'s own regexes already catch the scam shape and the phrase carries no unique detection weight (one of six at min_hits 1). The residual gap (a future definition may name `echallan.apk` and pass hygiene) stays with the T2.3/vN+1 lane. Handoff: `docs/definitions.md` says "crypto exchanges" — `usdt` is a token ticker; T1.1's owner may widen the word.
 
 ### review-p4: T4.1 closed (orchestrator `zcode`)
 
