@@ -279,8 +279,24 @@ requires:   [T1.5, T1.2a]
 fixture-ok: yes
 size:       XS · light
 owns:       testset/
-status:     in-review
+status:     done
 ```
+
+---
+
+### T1.2b: English lexicon and normalize follow-ups
+```yaml
+requires:   [T1.2a]
+fixture-ok: yes
+size:       S · light
+owns:       core/src/signals.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
+status:     not-started
+```
+Owner of the English lexicon findings that arrive between T1.2a's close and P9 (T9.1 owns the files but must leave English unchanged until then). Opened with one finding attached from T1.5a's close:
+
+- The 1-for-l OCR fold: "Verify bank detai1s" (en-h-062) hides "bank details" because `normalize`'s digit-as-letter table maps `1 → i` and never `l`. Decide soundly whether `1 → l` can join the table (watch digits, amounts, "A1B2C3"-style codes and the existing tests: `reads_digits_inside_words_as_letters`, `real_digits_are_never_rewritten`) or whether the credential branch should read "detai1s"-shaped tokens some other way. The case stays as written either way (it is held-out and honest).
+
+**Done when:** the en-h-062 finding is fixed or explicitly rejected with the reasoning recorded in the task notes; the benign false-positive rate stays 0; the English FAKE signal-recall floor holds at 0.97 on the current set (104/107 today; the margin tolerates no additional silent FAKE case); the invariant tests are unchanged; Hindi, Malayalam and romanised entries are untouched.
 T1.2a tuned the lexicon against four held-out cases: FAKE `en-h-024`, `en-h-031`, `en-h-037` and ASK `en-h-058` (the orchestrator's T1.2a brief said "the full set" without excluding the slice). By the rule in `testset/README.md`, move each into the tunable `en-NNN` range (new ids, same text and label) and hand-write a fresh held-out case in its place: same label, same family or kind, different wording, not seen by any tuning step. Keep the slice at 20/20/20.
 
 **Done when:** none of the four texts carries an `en-h-` id; the slice is still 60 cases at 20/20/20; the gate passes (the lexicon recall floor and corpus near-duplicate check included).

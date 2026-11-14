@@ -166,7 +166,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
-| T1.5a Replace held-out cases the lexicon was tuned on | claimed:glm@zcode |
+| T1.5a Replace held-out cases the lexicon was tuned on | done |
+| T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
@@ -187,6 +188,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
+
+Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
 
 ### T2.3 third attempt: 38 families, gate failed on two brand words (orchestrator `opus-a`)
 
