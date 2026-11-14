@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 and T2.3b are done: v1 is 34 Carbon-written families (four that named public bodies dropped by the user's decision). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 and T2.3b are done: v1 is 34 Carbon-written families (four that named public bodies dropped by the user's decision). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -156,7 +156,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.2a Normalise drafts for the gate | done |
 | T0.3 Carbon live probe ★ | done |
 | T0.4 Firebase and Nano 4 research | done |
-| T0.5 Firebase project | in-review (user steps done; T5.1's build confirms) |
+| T0.5 Firebase project | done |
 | T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | done |
 | T1.2 Signal lexicon and safety invariant ★ | done |
@@ -204,6 +204,10 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T0.5 closed (user, orchestrator `opus-a`)
+
+The user closed T0.5 with the cloud setup and the console steps done. That breaks the cycle in which T5.1 requires T0.5 while T0.5's last clause ("T5.1 can build against the project") is proved by T5.1. T5.1 now owns that proof. Its brief must also confirm that Firebase is added and AI Logic (Gemini Developer API) is enabled on the project, and report to the user if not. `google-services.json` is at `~/.config/clarity/`; the debug token is in the keyring. T5.1 is ready.
 
 ### review-p2d: T2.3b closed (orchestrator `opus-a`)
 

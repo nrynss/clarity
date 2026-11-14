@@ -137,11 +137,13 @@ requires:   [T0.4]
 fixture-ok: no
 size:       S · user
 owns:       none (the Firebase console and the keyring)
-status:     in-review (user steps done; T5.1's build confirms)
+status:     done
 ```
 On the user's personal Google account (it must outlive judging): a Firebase project on the **Blaze** plan with a hard budget alert (user decision: hosting the brain, P6, needs billing; light use stays inside the free tier), with AI Logic enabled (Gemini Developer API provider to start), App Check, Remote Config and Firestore; the Android app registered. `google-services.json` stays outside the repository (gitignored). The App Check debug token goes in the keyring as `firebase-appcheck-debug`.
 
 **Done when:** T5.1 can build against the project with `google-services.json` supplied locally, and the debug token is readable from the keyring.
+
+**Closed by the user** once the console steps were done, to break the cycle with T5.1: T5.1 requires T0.5, and T0.5's build clause is proved by T5.1. T5.1 owns that proof. It also confirms that Firebase is added and AI Logic is enabled on the project, and reports to the user if either is missing.
 
 ---
 
