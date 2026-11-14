@@ -171,7 +171,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
 | T2.1a Streamed distill call, 65k cap | done |
-| T2.1b Keep the error, lock reruns, render probes | claimed:glm@zcode |
+| T2.1b Keep the error, lock reruns, render probes | landed (in-review; review-p2 pending) |
 | T2.2 Distillation prompt and schema | done |
 | T2.3a Probe ladder for the 400 ★ | claimed:glm@zcode (waits on T2.1b and the user's probe approval) |
 | T2.3 Live v1 run ★ | blocked (HTTP 400; awaiting the user) |
@@ -184,6 +184,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1b landed: error keeping, rerun lock, send, and the eight probe bodies (orchestrator `zcode`)
+
+Validated and landed at 2469973 (gate green in the worktree and on main; diff confined to `lab/src/`, `lab/tests/lab.rs`, `lab/probes/` and its phase-file lines; `core/` untouched). Non-200 answers now save a scrubbed `error.json` and print every `fieldViolation` in full; `distill`/`repair` refuse a rerun unless `--rerun-approved <sha256>` matches, archiving the earlier attempt into `attempt-<k>/`; `clarity-lab send` streams one prepared body under the same guard and scrubbing; and `lab/probes/v1-400/` holds p1–p8 with a README of sha256, size, worst case and the one difference per probe (verified independently). Probe worst cases are $0.67–$1.33 (guard, list price); an accepted probe costs cents. The task stays `in-review` until the P2 review pass after T2.3a lands. **T2.3a now waits only on the user's approval of the probe files by hash** — nothing has been sent.
 
 ### T2.1b and T2.3a claimed and dispatched (orchestrator `zcode`)
 
