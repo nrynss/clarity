@@ -142,6 +142,28 @@ Record every probe's status, `fieldViolations` and usage in research/carbon.md. 
 
 ---
 
+### T2.1d: LOW thinking and at least one family
+```yaml
+requires:   [T2.3]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/src/, lab/tests/lab.rs, lab/tests/prompts.rs, lab/prompts/families.schema.json
+status:     claimed:claude-sonnet-t2.1d@opus-a
+```
+**User decision (after T2.3's empty answer):** T2.3's second attempt was accepted but answered `{"families": []}` after 32,467 thought tokens. Default `MEDIUM` thinking appears to stop near 32k, and the bound-free schema let Carbon close with an empty array. The v1 body changes in two ways:
+- `generationConfig.thinkingConfig` with level `LOW` (research/carbon.md, question 4: `LOW`, `MEDIUM`, `HIGH`; a budget or `MINIMAL` is a 400). It goes on distill and repair bodies; `send` sends prepared bodies unchanged.
+- The `families` array in `families.schema.json` gets `minItems: 1` and no `maxItems`. p1 proved `minItems: 1` accepted; 22/42 was the 400.
+
+Everything else in the body stays byte-identical. The probe files in `lab/probes/v1-400/` and the run records in `lab/runs/` are history: they do not change. If the probe renderer derives from the live schema, it is pinned to the schema as it was, so the probe-files-match-renderer test still passes on the unchanged files.
+
+**Done when:**
+- `clarity-lab prompt --version 1` differs from `5c189cdc…` only by the `thinkingConfig` object and `minItems: 1`, and prints its new hash.
+- The tests that asserted "no `thinkingConfig`" and "no families bounds" now assert the new contract. These are user-decided contract changes, not weakened tests.
+- The probe files and their hashes are unchanged.
+- The gate passes. No live call.
+
+---
+
 ### T2.2: Distillation prompt and response schema
 ```yaml
 requires:   [T1.1, T1.7]
@@ -198,7 +220,7 @@ The response schema is the `families` array only, in the form T0.3 found Carbon 
 
 ### T2.3: Live v1 run ★
 ```yaml
-requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.1b, T2.2, T2.3a]
+requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.1b, T2.2, T2.3a, T2.1d]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/, lab/tests/lab.rs (the p9 record path only)

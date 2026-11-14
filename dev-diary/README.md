@@ -173,6 +173,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | done |
 | T2.1c p9 through the renderer; stream errors; rerun binding | done |
+| T2.1d LOW thinking and at least one family | claimed:claude-sonnet-t2.1d@opus-a |
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
@@ -186,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1d opened and claimed: LOW thinking, minItems 1 (user, orchestrator `opus-a`)
+
+The user chose the orchestrator's recommendation after T2.3's empty answer: send `thinkingConfig` level `LOW`, and put `minItems: 1` (no `maxItems`) back on the families array. It is a T2.1/T2.2-area change, so a new task, T2.1d, on Sonnet (mid). The probe files and run records stay unchanged. It ends in a new v1 hash for the user to approve; T2.3 requires it.
 
 ### T2.3 second attempt: accepted, empty answer (orchestrator `opus-a`)
 
