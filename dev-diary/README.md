@@ -154,17 +154,17 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.2 Scaffold | done |
 | T0.2a Normalise drafts for the gate | done |
 | T0.3 Carbon live probe ★ | done |
-| T0.4 Firebase and Nano 4 research | not-started |
+| T0.4 Firebase and Nano 4 research | claimed:claude-opus-t0.4 |
 | T0.5 Firebase project | not-started (user) |
 | T0.6 Corpus generator probe (Featherless) | done |
-| T1.1 Definitions schema and validation ★ | not-started (draft) |
-| T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
-| T1.3 Allowlist and engine routing | not-started (draft) |
-| T1.4 Redaction | not-started (draft) |
-| T1.5 Test set ★ | not-started (draft, 60 English cases) |
+| T1.1 Definitions schema and validation ★ | claimed:claude-opus-t1.1 |
+| T1.2 Signal lexicon and safety invariant ★ | claimed:claude-opus-t1.2 |
+| T1.3 Allowlist and engine routing | claimed:claude-sonnet-t1.3 |
+| T1.4 Redaction | claimed:claude-sonnet-t1.4 |
+| T1.5 Test set ★ | claimed:claude-opus-t1.5 |
 | T1.6 Gate and evaluation | not-started (draft) |
-| T1.7 Distillation corpus ★ | not-started |
-| T2.1 Lab CLI, offline | not-started |
+| T1.7 Distillation corpus ★ | claimed:claude-opus-t1.7 |
+| T2.1 Lab CLI, offline | claimed:claude-sonnet-t2.1 |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
 | P3 to P6, P8 | not-started |
@@ -176,6 +176,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### Wave 1 dispatched (user)
+
+The user assigned: Opus for T1.1, T1.2, T1.5, T1.7 and T0.4; Sonnet for T1.3, T1.4 and T2.1. All eight run at once; their `owns` paths do not overlap. T1.7's guard: at most 600 Featherless requests, US$2 of credits and 3 hours of wall time. Two scoping fixes with the claims: T1.2's `owns` gains `core/tests/signals.rs` and `core/tests/benign/` for its benign-chat measurement, and T1.5 marks held-out cases with the id prefix `en-h-` (the loader T1.6 owns denies unknown fields).
 
 ### T1.7's generator is DeepSeek-V4-Flash (user)
 

@@ -16,7 +16,7 @@ requires:   []
 fixture-ok: yes
 size:       M · frontier
 owns:       core/src/definitions.rs, core/src/brands.rs, core/src/verdict.rs, core/src/lib.rs, core/Cargo.toml, core/tests/definitions.rs, core/tests/fixtures/, docs/definitions.md
-status:     not-started
+status:     claimed:claude-opus-t1.1
 ```
 The definitions file: one object per scam family (`id`, localized `name`, `impersonates`, `severity`, `asks_for`, `phrases`, `regex`, `sender_patterns`, `min_hits`, localized `explanation` and `action`), wrapped with `schema`, `version`, `generated_by`, `generated_at`. Validation before compile: structure, limits, every regex compiles and matches no empty text, hygiene (no brands, no 5+ digit literals, no real URLs or e-mail), and the prompt-projection budget. The same checks run in the lab and on the phone.
 
@@ -39,8 +39,8 @@ Known gaps in the draft:
 requires:   []
 fixture-ok: yes
 size:       M · frontier
-owns:       core/src/signals.rs, core/src/invariant.rs, core/src/normalize.rs
-status:     not-started
+owns:       core/src/signals.rs, core/src/invariant.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
+status:     claimed:claude-opus-t1.2
 ```
 **The one rule that must never break:** anything asking for money, an OTP, credentials or urgency can never be REAL, whatever the model says; the model can only move a verdict towards suspicion. `invariant::enforce` is that rule. `signals::detect` is its input: a lexicon built into the core, which definitions can never weaken. This task works on the **English** lexicon; the draft's Hindi, Malayalam and romanised entries stay as they are for P9 (T9.1). Signals detect *asking*, not *mentioning*: "share your OTP" is a signal; a genuine "your OTP is …, never share it" is not.
 
@@ -59,7 +59,7 @@ requires:   []
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
-status:     not-started
+status:     claimed:claude-sonnet-t1.3
 ```
 The personal allowlist (SMS sender headers matched without operator prefix or category suffix; phone numbers on the last ten digits) and the routing table in `engine.rs`: one message in, a floor verdict and whether the model is needed.
 
@@ -87,7 +87,7 @@ requires:   []
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/redact.rs
-status:     not-started
+status:     claimed:claude-sonnet-t1.4
 ```
 Deterministic on-device redaction before any submission leaves the phone: OTP-like codes, account, card and Aadhaar-like numbers, phone numbers, masked accounts, e-mail and UPI ids. Currency amounts stay.
 
@@ -106,7 +106,7 @@ requires:   []
 fixture-ok: yes
 size:       L · frontier
 owns:       testset/
-status:     not-started
+status:     claimed:claude-opus-t1.5
 ```
 "A few hundred synthetic messages, labelled REAL / FAKE / ASK" (product.md). The draft has 140 (60 English, 40 Hindi, 40 Malayalam) and a fictional world in `testset/README.md`. This task grows the **English** cases; the Hindi and Malayalam cases are P9's (T9.3) and stay untouched.
 
@@ -115,7 +115,7 @@ Grow the English cases to at least 250, balanced across the three labels, with:
 - hard cases: look-alike sender headers, OCR noise from screenshots, a genuine message that mentions an OTP or a fee, and a real contact whose account is hijacked;
 - a written label rubric in `testset/README.md` (what makes ASK rather than FAKE).
 
-The set is not shown to Carbon in T2.2's prompt, so the gate measures generalisation. Keep a held-out slice the lab never tunes against (mark it in the case, e.g. an `id` prefix or a `split` field agreed with T1.6).
+The set is not shown to Carbon in T2.2's prompt, so the gate measures generalisation. Keep a held-out slice the lab never tunes against, marked by the id prefix `en-h-` (a new field would break the loader T1.6 owns, which denies unknown fields).
 
 **Generated candidates.** Hand-written cases need nothing else. Once T1.7's generator lands, this task may also take generated candidates, but only from a **separate run** with its own prompt and, where possible, a different model from the corpus's, each case checked by hand before it is labelled. The held-out slice stays hand-written. No test-set case may duplicate a corpus line (`core/tests/corpus.rs` checks).
 
@@ -129,7 +129,7 @@ requires:   [T0.6]
 fixture-ok: no
 size:       L · frontier · b
 owns:       corpus/, tools/generate/, core/tests/corpus.rs
-status:     not-started
+status:     claimed:claude-opus-t1.7
 ```
 The evidence Carbon distils from (T2.2): synthetic messages, generated on Featherless with T0.6's recommended model and settings, labelled by scam family. product.md has Carbon distil "scam reports"; real reports carry PII, so this corpus stands in for them.
 

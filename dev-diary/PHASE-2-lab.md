@@ -16,7 +16,7 @@ requires:   [T0.3]
 fixture-ok: yes
 size:       M · mid
 owns:       lab/src/, lab/Cargo.toml, lab/tests/
-status:     not-started
+status:     claimed:claude-sonnet-t2.1
 ```
 A Rust CLI on the current core:
 

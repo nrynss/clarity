@@ -113,7 +113,7 @@ requires:   []
 fixture-ok: yes
 size:       M · frontier
 owns:       dev-diary/research/firebase.md
-status:     not-started
+status:     claimed:claude-opus-t0.4
 ```
 Reading and small experiments, no product code. Close product.md's open questions and the brief's risks:
 
