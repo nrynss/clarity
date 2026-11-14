@@ -169,8 +169,8 @@ unset _clarity_config
 # Secrets other than ADC live in the keyring entries written by 'secret-tool
 # store' as 'service <x> account clarity'. Add an entry here when a task needs
 # one; the value is exported under the variable name given, and an already-set
-# variable is left alone. There are no entries yet (T5.1 adds the App Check
-# debug token, T8.2 the Android keystore), so no secret-tool call is made now.
+# variable is left alone. Entries so far: the Featherless key (T0.6). T5.1 adds
+# the App Check debug token and T8.2 the Android keystore:
 #
 #   _clarity_keyring_export CLARITY_APPCHECK_DEBUG_TOKEN firebase-appcheck-debug
 #   _clarity_keyring_export CLARITY_ANDROID_KEYSTORE android-keystore
@@ -189,6 +189,7 @@ _clarity_keyring_export() {
     unset _clarity_kr_var _clarity_kr_service _clarity_kr_current
 }
 
-# No keyring entries yet: nothing to look up. An absent entry is not an error.
+# An absent entry is not an error: the variable stays unset.
+_clarity_keyring_export FEATHERLESS_API_KEY featherless
 
 unset -f _clarity_keyring_export

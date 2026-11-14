@@ -45,6 +45,9 @@ workspace `edition = "2024"` and `resolver = "3"`.
   written and read with `secret-tool`. `tools/env.sh` exports them by variable
   name and gains entries as tasks need them. Never in a file, never in an
   environment dump, never in a commit.
+  - Featherless (the corpus generator, OpenAI-compatible API):
+    `secret-tool lookup service featherless account clarity`, exported as
+    `FEATHERLESS_API_KEY` by `tools/env.sh`. Use the variable, never the value.
 - **No secret is ever printed.** Not in a log, a report, a test failure, a
   panic message, a diff, or a shell trace. To look for one, use
   `grep -rlF -- "$VALUE"` with the value loaded from the keyring or the
