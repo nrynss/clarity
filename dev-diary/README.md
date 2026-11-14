@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 and P1 are open. T0.1 is `ongoing`. Phases P0 to P8 are **English only**; Hindi and Malayalam are P9, a standalone later phase. Draft code written before this diary landed at `ba817fb` (workspace, clarity-core, the first test set): the P1 tasks that own those files review them for gaps rather than start from nothing. Nothing is dispatched yet.
+**Current status:** P0 and P1 are open. T0.1 is `ongoing`. T0.2 and T0.2a are `done`; the gate and CI are live. Phases P0 to P8 are **English only**; Hindi and Malayalam are P9, a standalone later phase. Draft code written before this diary landed at `ba817fb` (workspace, clarity-core, the first test set): the P1 tasks that own those files review them for gaps rather than start from nothing. Ready next: T0.3, T0.4 and the P1 tasks.
 
 ---
 
@@ -146,7 +146,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | Task | Status |
 |---|---|
 | T0.1 Accounts and keys | ongoing (user) |
-| T0.2 Scaffold | claimed:t0.2-scaffold |
+| T0.2 Scaffold | done |
 | T0.2a Normalise drafts for the gate | done |
 | T0.3 Carbon live probe ★ | not-started |
 | T0.4 Firebase and Nano 4 research | not-started |
@@ -169,6 +169,18 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T0.2: gate, environment selector and agent rules in (agent)
+
+The gate now exists as one script. `tools/check.sh` resolves the repository root from its own location, runs `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then a secret scan of the working tree, and stops at the first failure. The scan walks the tree rather than the git index, so a gitignored-but-present ADC file, `google-services.json`, keystore or App Check debug token fails the build and is named — file names and a category only, never content. Planted files were confirmed to fail the gate in a fresh clone, including one renamed to a harmless `.txt`, and the gate returns green once they are removed. `.github/workflows/ci.yml` runs the gate and nothing else.
+
+`tools/env.sh` selects the lab (default) or personal gcloud configuration, exports `CLOUDSDK_CONFIG` and `GOOGLE_APPLICATION_CREDENTIALS`, and derives `CLARITY_GCP_PROJECT` by reading the configuration's active config as text: no gcloud call, no hard-coded project. The `CLARITY_GCP` label describes the configuration directory actually selected rather than the selector requested, so a pre-set `CLOUDSDK_CONFIG` naming the personal directory reports `personal` even when the selector defaulted to lab, and a custom directory leaves the caller's label untouched and raises no warning. Already-set variables are left alone; a missing directory, configuration file or project is named on stderr and the caller's shell survives. It refuses to run when executed and makes no `secret-tool` call while the keyring list is empty. Verified under bash and zsh, from several directories, from another worktree, with each variable pre-set, and against both label/directory disagreements and a custom configuration directory; sourcing prints no credential material.
+
+`AGENTS.md` carries the seven guidelines, the gate, the credential rules, the safety invariant and the commit rules. The toolchain is pinned to 1.99.1, `Cargo.toml` gains the missing `rust-version`, `rustfmt.toml` states the edition rustfmt already used (nothing was reformatted), and `.gitignore` keeps every secret pattern with a comment that its Android paths are T5.1's to confirm.
+
+The repository now has a private remote, created and first pushed with the user's approval, and CI ran the gate green on that push: formatting, lints, the 52-test suite and the secret scan, in 1m24s. CI is the same script, so a local green and a CI green mean the same thing.
+
+Three handoffs: members inherit the new workspace `rust-version` only when their own `Cargo.toml` adds `rust-version.workspace = true` — T1.1 owns `core/`, T2.1 owns `lab/`, and the toolchain pin enforces the version meanwhile; the CI badge and branch protection are the user's call and no protection rule is set; and the repository stays **private** until T8.4, so nothing here has been published.
 
 ### T0.2a: drafts normalised; gate inputs ready (agent)
 

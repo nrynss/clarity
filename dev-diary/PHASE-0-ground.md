@@ -39,7 +39,7 @@ requires:   []
 fixture-ok: yes
 size:       S · light
 owns:       AGENTS.md, tools/check.sh, tools/env.sh, .github/, rust-toolchain.toml, rustfmt.toml, Cargo.toml, .gitignore
-status:     in-review
+status:     done
 ```
 Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add the rest. No licence for now, by the user's decision: T8.6 adds it before the repository goes public.
 
@@ -57,7 +57,7 @@ Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add 
 
 `rust-toolchain.toml` pins 1.99.1 with rustfmt and clippy; `Cargo.toml` gains `rust-version = "1.99.1"` in `[workspace.package]` and nothing else. Members pick that up only when their own `Cargo.toml` adds `rust-version.workspace = true`, which is T1.1's (`core/`) and T2.1's (`lab/`) to do; the toolchain pin already enforces the version for the whole workspace. `rustfmt.toml` sets only `edition = "2024"`, which is what rustfmt already inferred: `cargo fmt --check` exits 0 with the file present and no file is reformatted. `.gitignore` keeps every secret pattern and `lab/out/`; only a comment was added, recording that the Android paths are draft guesses for T5.1 to confirm.
 
-The gate passes here and in a fresh clone of the branch. CI cannot be green yet: the repository has no remote, so the workflow in `.github/workflows/ci.yml` (checkout, then `./tools/check.sh`, with no gate command repeated) has never run. It is not pushed and no remote was created.
+The gate passes here and in a fresh clone of the branch. CI is proven too: on the first push to the new private remote the workflow ran the gate green — formatting, lints, all 52 tests and the secret scan — so `.github/workflows/ci.yml` is exercised, not just valid.
 
 ---
 
@@ -143,7 +143,7 @@ On the user's personal Google account (it must outlive judging): a Firebase proj
 
 ## Exit criteria
 
-- [ ] The gate and CI run on every change (T0.2).
+- [x] The gate and CI run on every change (T0.2).
 - [ ] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
 - [ ] Every product.md open question has an answer or a named owner (T0.4).
 - [ ] The Firebase project exists and the app can be built against it (T0.5).
