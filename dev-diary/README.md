@@ -166,7 +166,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
-| T1.1b Tripwire gaps Carbon found | not-started |
+| T1.1b Tripwire gaps Carbon found | claimed:glm@zcode |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
