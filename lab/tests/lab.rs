@@ -224,10 +224,11 @@ fn request_shape_matches_the_recording_and_asks_for_the_agreed_settings() {
 
     let keys = |v: &Value| -> Vec<String> { v.as_object().unwrap().keys().cloned().collect() };
     assert_eq!(keys(&body), keys(rec_body));
-    assert_eq!(
-        keys(&body["generationConfig"]),
-        keys(&rec_body["generationConfig"])
-    );
+    // T2.1d: the recording predates `thinkingConfig`, the one key the body
+    // now carries beyond it (asserted below).
+    let mut body_config_keys = keys(&body["generationConfig"]);
+    body_config_keys.retain(|k| k != "thinkingConfig");
+    assert_eq!(body_config_keys, keys(&rec_body["generationConfig"]));
     assert_eq!(body["contents"][0]["role"], rec_body["contents"][0]["role"]);
     assert_eq!(
         body["generationConfig"]["responseMimeType"],
@@ -235,7 +236,11 @@ fn request_shape_matches_the_recording_and_asks_for_the_agreed_settings() {
     );
     // T2.1a: the streaming ceiling, no longer the non-streaming 32,768.
     assert_eq!(body["generationConfig"]["maxOutputTokens"], 65536);
-    assert!(body["generationConfig"].get("thinkingConfig").is_none());
+    // T2.1d (user decision): LOW thinking, no budget.
+    assert_eq!(
+        body["generationConfig"]["thinkingConfig"],
+        json!({"thinkingLevel": "LOW"})
+    );
     assert!(body["generationConfig"]["responseJsonSchema"]["properties"]["families"].is_object());
     assert!(body["generationConfig"].get("responseSchema").is_none());
     assert!(
@@ -483,6 +488,11 @@ fn repair_sends_the_failures_back_once_and_writes_definitions_when_it_passes() {
     }
 
     let sent: Value = serde_json::from_slice(&http.last_body()).unwrap();
+    // T2.1d: the repair body carries LOW thinking too.
+    assert_eq!(
+        sent["generationConfig"]["thinkingConfig"],
+        json!({"thinkingLevel": "LOW"})
+    );
     let turns = sent["contents"].as_array().unwrap();
     assert_eq!(turns.len(), 3);
     assert_eq!(turns[1]["role"], "model");
@@ -887,7 +897,11 @@ fn the_request_goes_to_the_streaming_url_with_the_65536_cap() {
     );
     let body: Value = serde_json::from_slice(&seen[0].2).unwrap();
     assert_eq!(body["generationConfig"]["maxOutputTokens"], 65536);
-    assert!(body["generationConfig"].get("thinkingConfig").is_none());
+    // T2.1d (user decision): the distill body carries LOW thinking.
+    assert_eq!(
+        body["generationConfig"]["thinkingConfig"],
+        json!({"thinkingLevel": "LOW"})
+    );
     assert_eq!(DEFAULT_MAX_OUTPUT_TOKENS, 65_536);
 }
 
@@ -1631,6 +1645,52 @@ fn send_saves_its_files_and_refuses_a_used_directory() {
         "{err}"
     );
     assert_eq!(http.requests(), 1);
+}
+
+#[test]
+fn a_repair_body_gets_the_thinking_level_even_from_an_older_request() {
+    // T2.1d: a saved request from before the change has no thinkingConfig;
+    // the repair body built from it carries LOW, and the level is one named
+    // constant.
+    assert_eq!(request::THINKING_LEVEL, "LOW");
+    let original = json!({
+        "contents": [{"role": "user", "parts": [{"text": "q"}]}],
+        "generationConfig": {"maxOutputTokens": 65536}
+    });
+    let bytes = request::render_repair_body(&original, "a", &["f".to_string()]).unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body["generationConfig"]["thinkingConfig"],
+        json!({"thinkingLevel": "LOW"})
+    );
+    assert_eq!(body["generationConfig"]["maxOutputTokens"], 65536);
+}
+
+#[test]
+fn send_sends_a_prepared_body_unchanged_and_adds_no_thinking_level() {
+    // T2.1d: `send` never adds thinkingConfig; a prepared body without one
+    // (the probes) goes out byte for byte.
+    let root = tempfile::tempdir().unwrap();
+    let body = probes::render(&real_prompts(), &probe_dir()).unwrap()[0]
+        .1
+        .clone();
+    let sent_value: Value = serde_json::from_slice(&body).unwrap();
+    assert!(
+        sent_value["generationConfig"]
+            .get("thinkingConfig")
+            .is_none()
+    );
+    let body_path = root.path().join("p1.json");
+    std::fs::write(&body_path, &body).unwrap();
+    let http = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    let sopts = distill::SendOptions {
+        body_path,
+        out_dir: root.path().join("runs").join("p1"),
+        max_usd: 5.0,
+        project: PROJECT.to_string(),
+    };
+    distill::send(&sopts, &http, &FixedToken::new()).unwrap();
+    assert_eq!(http.last_body(), body);
 }
 
 #[test]

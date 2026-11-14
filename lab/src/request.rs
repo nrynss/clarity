@@ -28,6 +28,13 @@ pub const HOST: &str = "aiplatform.googleapis.com";
 /// non-streaming one stops at 32,768). Thinking counts against it, and the
 /// cost guard's worst case assumes all of it is used.
 pub const DEFAULT_MAX_OUTPUT_TOKENS: u32 = 65_536;
+/// The thinking level of a distill or repair body, sent as
+/// `generationConfig.thinkingConfig.thinkingLevel` (T2.1d). The levels are
+/// `LOW`, `MEDIUM` and `HIGH`; a token budget or `MINIMAL` is a 400
+/// (research/carbon.md, question 4). Default `MEDIUM` thinking spent 32,467
+/// tokens on T2.3's second attempt and then closed with an empty answer.
+/// `send` sends prepared bodies unchanged and never adds this.
+pub const THINKING_LEVEL: &str = "LOW";
 
 pub const PROMPT_FILE: &str = "distill.md";
 pub const SCHEMA_FILE: &str = "families.schema.json";
@@ -65,13 +72,43 @@ pub fn load_prompt_files(dir: &Path) -> Result<PromptFiles> {
     })
 }
 
-/// The exact bytes `distill` sends and `prompt` prints.
+/// Set `generationConfig.thinkingConfig.thinkingLevel` to [`THINKING_LEVEL`].
+fn set_thinking(body: &mut Value) {
+    body["generationConfig"]["thinkingConfig"] = json!({"thinkingLevel": THINKING_LEVEL});
+}
+
+/// The exact bytes `distill` sends and `prompt` prints: the plain body plus
+/// the thinking level.
 pub fn render_body(
     files: &PromptFiles,
     version: u32,
     previous: Option<&Value>,
     max_output_tokens: u32,
 ) -> Result<Vec<u8>> {
+    let mut body = build_body(files, version, previous, max_output_tokens)?;
+    set_thinking(&mut body);
+    Ok(serde_json::to_vec_pretty(&body)?)
+}
+
+/// The body without any thinking setting, as the v1-400 probes were sent
+/// (T2.1b, T2.1c): those files are history and the renderer must keep
+/// reproducing them byte for byte.
+pub fn render_body_plain(
+    files: &PromptFiles,
+    version: u32,
+    previous: Option<&Value>,
+    max_output_tokens: u32,
+) -> Result<Vec<u8>> {
+    let body = build_body(files, version, previous, max_output_tokens)?;
+    Ok(serde_json::to_vec_pretty(&body)?)
+}
+
+fn build_body(
+    files: &PromptFiles,
+    version: u32,
+    previous: Option<&Value>,
+    max_output_tokens: u32,
+) -> Result<Value> {
     let mut user = files
         .user_template
         .replace("{{version}}", &version.to_string());
@@ -97,10 +134,11 @@ pub fn render_body(
     if let Some(sys) = &files.system {
         body["systemInstruction"] = json!({"parts": [{"text": sys}]});
     }
-    Ok(serde_json::to_vec_pretty(&body)?)
+    Ok(body)
 }
 
-/// The body of the single repair call: the original request, the model's own
+/// The body of the single repair call: the original request (with the
+/// thinking level set, T2.1d), the model's own
 /// answer as its turn, and the gate's failures as the next user turn.
 pub fn render_repair_body(
     original: &Value,
@@ -121,6 +159,7 @@ pub fn render_repair_body(
         msg.push_str(f);
     }
     contents.push(json!({"role": "user", "parts": [{"text": msg}]}));
+    set_thinking(&mut body);
     Ok(serde_json::to_vec_pretty(&body)?)
 }
 

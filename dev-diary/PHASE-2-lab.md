@@ -148,7 +148,7 @@ requires:   [T2.3]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/tests/prompts.rs, lab/prompts/families.schema.json
-status:     claimed:claude-sonnet-t2.1d@opus-a
+status:     in-review
 ```
 **User decision (after T2.3's empty answer):** T2.3's second attempt was accepted but answered `{"families": []}` after 32,467 thought tokens. Default `MEDIUM` thinking appears to stop near 32k, and the bound-free schema let Carbon close with an empty array. The v1 body changes in two ways:
 - `generationConfig.thinkingConfig` with level `LOW` (research/carbon.md, question 4: `LOW`, `MEDIUM`, `HIGH`; a budget or `MINIMAL` is a 400). It goes on distill and repair bodies; `send` sends prepared bodies unchanged.
@@ -161,6 +161,8 @@ Everything else in the body stays byte-identical. The probe files in `lab/probes
 - The tests that asserted "no `thinkingConfig`" and "no families bounds" now assert the new contract. These are user-decided contract changes, not weakened tests.
 - The probe files and their hashes are unchanged.
 - The gate passes. No live call.
+
+**Notes.** All offline, nothing sent. `request::THINKING_LEVEL` (`"LOW"`, doc comment citing T2.1d and research/carbon.md question 4) is set as `generationConfig.thinkingConfig.thinkingLevel` by `render_body` (distill, `prompt`) and by `render_repair_body` (so a repair of an older saved request gets it too); `send` sends prepared bodies unchanged and adds nothing. `families.schema.json` gained `"minItems": 1` on the `families` array and nothing else. **New body: sha256 `c9b57dd828d7b07847370ca3d62c19329655d09a1495cabbbc2cb501b4ee2bdd`, 112,152 bytes** (T2.3's `5c189cdc…7f61` was 112,067; the 85 bytes are exactly the two additions). A structural diff of the two rendered bodies shows only `generationConfig.thinkingConfig = {"thinkingLevel": "LOW"}` and `responseJsonSchema.properties.families.minItems = 1`. Guard worst case **US$1.5350 at list** (56,076 input tokens at the two-bytes-per-token floor plus the 65,536 output cap), so `--max-usd` of at least 1.54 still stands. **Probes:** the probe renderer already sets each probe's families bounds itself, so the live `minItems` does not reach it; but `render_body` now adds the thinking level, so the renderer calls a new `render_body_plain` (same body, no thinking level) instead. Pinning a schema copy was not needed, and `lab/probes/` and `lab/runs/` are byte-identical to the base (`git diff --stat` empty). **Tests (user-decided contract changes, not weakened):** the two `no thinkingConfig` assertions in `lab/tests/lab.rs` now assert `{"thinkingLevel": "LOW"}`; the recording key-set comparison there ignores `thinkingConfig`, the one key beyond T0.3's recording; `the_families_array_carries_no_count_bounds` became `the_families_array_is_at_least_one_with_no_upper_bound` (minItems 1, no maxItems, in the file and in the sent body). New: repair body carries LOW (also from an older request), `send` sends a probe body byte for byte with no thinking level, and `the_body_differs_from_the_t2_3_body_only_by_thinking_low_and_min_items_1` removes the two additions from the rendered body and requires `5c189cdc…` and 112,067 bytes. The prompts.rs cost bound (< 2.0) is untouched.
 
 ---
 

@@ -28,7 +28,7 @@ use anyhow::{Context, Result};
 use serde_json::{Map, Value, json};
 
 use crate::cost::{Estimate, estimate};
-use crate::request::{PromptFiles, load_prompt_files, render_body, sha256_hex};
+use crate::request::{PromptFiles, load_prompt_files, render_body_plain, sha256_hex};
 
 /// The probe user turn, relative to the probe directory.
 pub const PROBE_TURN_FILE: &str = "probe.md";
@@ -170,10 +170,11 @@ pub fn render(prompts_dir: &Path, probe_dir: &Path) -> Result<Vec<(String, Vec<u
             user_template: turn.clone(),
             schema,
         };
-        // Version 1: `render_body` only substitutes `{{version}}`, which the
+        // Version 1, no thinking level (the probes predate T2.1d):
+        // `render_body_plain` only substitutes `{{version}}`, which the
         // probe turn does not carry; the body's shape stays exactly
         // `distill`'s.
-        let body = render_body(&probe_files, 1, None, spec.cap)?;
+        let body = render_body_plain(&probe_files, 1, None, spec.cap)?;
         out.push((format!("{}.json", spec.name), body));
     }
     Ok(out)

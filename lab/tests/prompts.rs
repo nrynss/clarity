@@ -446,10 +446,11 @@ fn the_schema_limits_sit_inside_the_core_limits() {
     let s = schema();
     let p = &s["properties"]["families"]["items"]["properties"];
     let n = |v: &Value| v.as_u64().unwrap() as usize;
-    // No families count line here: the array carries no minItems/maxItems
-    // since T2.2a removed them (the verified cause of the v1 400). What
-    // bounds the answer's count now is the prompt's prose demand and the
-    // streamed output cap, pinned by `the_families_array_carries_no_count_bounds`;
+    // No families count upper bound here: the array carries `minItems` 1 and
+    // no `maxItems` (T2.2a removed the bounds, the verified cause of the v1
+    // 400; T2.1d put back `minItems` 1, which p1 proved accepted). What
+    // bounds the answer's size is the prompt's prose demand and the streamed
+    // output cap, pinned by `the_families_array_is_at_least_one_with_no_upper_bound`;
     // the core's gate still rejects a wrong count offline.
     assert!(n(&p["id"]["maxLength"]) <= limits::MAX_ID_CHARS);
     assert!(n(&p["name"]["properties"]["en"]["maxLength"]) <= limits::MAX_NAME_CHARS);
@@ -476,26 +477,30 @@ fn the_schema_limits_sit_inside_the_core_limits() {
 }
 
 #[test]
-fn the_families_array_carries_no_count_bounds() {
-    // T2.2a: the bounds values were the verified cause of the v1 400 — the
-    // ladder sent p1 (families bounds 1/2, accepted) and p9 (v1's 22/42,
-    // rejected) — so the array carries neither keyword at all. The count
-    // rests on the prompt's prose demand and the streamed output cap; the
-    // core's gate still enforces the count offline. The item's own
-    // `asks_for` bounds stay: accepted p1 carried them.
+fn the_families_array_is_at_least_one_with_no_upper_bound() {
+    // T2.2a: the bounds values 22/42 were the verified cause of the v1 400 —
+    // the ladder sent p1 (families bounds 1/2, accepted) and p9 (v1's 22/42,
+    // rejected). T2.1d (user decision, after T2.3's empty answer): the array
+    // carries `minItems` 1, which p1 proved accepted, so Carbon cannot close
+    // with `[]`, and still no `maxItems`. The count beyond one rests on the
+    // prompt's prose demand and the streamed output cap; the core's gate
+    // still enforces the count offline. The item's own `asks_for` bounds
+    // stay: accepted p1 carried them.
     let s = schema();
     let fams = &s["properties"]["families"];
+    assert_eq!(fams.get("minItems"), Some(&json!(1)), "{fams}");
     assert!(
-        fams.get("minItems").is_none() && fams.get("maxItems").is_none(),
-        "the families array carries a count bound again: {fams}"
+        fams.get("maxItems").is_none(),
+        "the families array has an upper bound again: {fams}"
     );
     let sent = body()
         .pointer("/generationConfig/responseJsonSchema/properties/families")
         .unwrap()
         .clone();
+    assert_eq!(sent.get("minItems"), Some(&json!(1)), "{sent}");
     assert!(
-        sent.get("minItems").is_none() && sent.get("maxItems").is_none(),
-        "the sent schema bounds the families array again: {sent}"
+        sent.get("maxItems").is_none(),
+        "the sent schema has an upper bound on the families array again: {sent}"
     );
     assert!(
         prompt_text(&body()).contains("Write between 36 and 42 families"),
@@ -652,4 +657,31 @@ fn the_prompt_carries_evidence_and_requires_every_corpus_family() {
     let families: BTreeSet<&str> = families.iter().map(String::as_str).collect();
     assert_eq!(required, families);
     assert_eq!(families, REQUIRED.into_iter().collect());
+}
+
+/// The v1 body of 5c189cdc (the second T2.3 attempt): the body this one must
+/// equal once T2.1d's two additions are taken out.
+const T2_3_BODY_SHA256: &str = "5c189cdcd11815f11e7ebace7b3f72985890699ce9fec15f27d89f3d20257f61";
+const T2_3_BODY_BYTES: usize = 112_067;
+
+#[test]
+fn the_body_differs_from_the_t2_3_body_only_by_thinking_low_and_min_items_1() {
+    // T2.1d: two user-decided additions, nothing else. Take them out of the
+    // rendered body and what is left must be the bytes T2.3's second attempt
+    // sent (same pretty-printing, same key order).
+    let mut v = body();
+    let config = v["generationConfig"].as_object_mut().unwrap();
+    assert_eq!(
+        config.remove("thinkingConfig"),
+        Some(json!({"thinkingLevel": "LOW"}))
+    );
+    let families = v
+        .pointer_mut("/generationConfig/responseJsonSchema/properties/families")
+        .unwrap()
+        .as_object_mut()
+        .unwrap();
+    assert_eq!(families.remove("minItems"), Some(json!(1)));
+    let old = serde_json::to_vec_pretty(&v).unwrap();
+    assert_eq!(old.len(), T2_3_BODY_BYTES);
+    assert_eq!(sha256_hex(&old), T2_3_BODY_SHA256);
 }
