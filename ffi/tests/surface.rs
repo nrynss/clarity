@@ -1,0 +1,251 @@
+//! Round-trip tests for the exposed surface: the functions uniffi exports are
+//! plain Rust functions, so these call exactly what the Kotlin (and the JVM
+//! smoke test) call, through the FFI-layer types, and pin the verdicts the
+//! core tests expect on real test-set cases.
+
+use clarity_ffi::{
+    Allowlist, Assessment, ClarityFfiError, CompiledDefinitions, Reason, SenderKey, Severity,
+    Stage, Verdict, assess, redact,
+};
+
+fn repo_root(relative: &str) -> String {
+    format!("{}/{relative}", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn defs() -> CompiledDefinitions {
+    CompiledDefinitions::load(repo_root("../core/tests/fixtures/defs_small.json"))
+        .expect("fixture definitions load")
+}
+
+fn defs_from_json() -> CompiledDefinitions {
+    let json = std::fs::read_to_string(repo_root("../core/tests/fixtures/defs_small.json"))
+        .expect("fixture json readable");
+    CompiledDefinitions::from_json(json).expect("fixture definitions parse")
+}
+
+fn allowlist() -> Allowlist {
+    let json = std::fs::read_to_string(repo_root("../testset/allowlist.json"))
+        .expect("allowlist readable");
+    Allowlist::from_json(json).expect("allowlist parses")
+}
+
+fn run(a: &Assessment) -> (Verdict, Stage, Reason) {
+    (a.floor(), a.stage(), a.reason())
+}
+
+#[test]
+fn definitions_load_from_file_and_json_reject_the_same_things() {
+    let _ = defs();
+    let _ = defs_from_json();
+
+    assert!(matches!(
+        CompiledDefinitions::load(repo_root("no-such-file.json")),
+        Err(ClarityFfiError::Io { .. })
+    ));
+    assert!(matches!(
+        CompiledDefinitions::from_json("{ not json".to_string()),
+        Err(ClarityFfiError::Json { .. })
+    ));
+    // Schema 0 is rejected by validation, with the issues carried over.
+    let bad = r#"{
+        "schema": 0, "version": 1, "generated_by": "x", "generated_at": "2026-01-01",
+        "families": []
+    }"#;
+    match CompiledDefinitions::from_json(bad.to_string()) {
+        Err(ClarityFfiError::Invalid { issues }) => {
+            assert!(issues.iter().any(|i| i.contains("schema")), "{issues:?}");
+        }
+        Ok(_) => panic!("expected Invalid, got Ok"),
+        Err(e) => panic!("expected Invalid, got another error: {e}"),
+    }
+}
+
+#[test]
+fn allowlist_from_json_parses_and_rejects_unknown_fields() {
+    let _ = allowlist();
+    assert!(matches!(
+        Allowlist::from_json(r#"{"names":["Mom"]}"#.to_string()),
+        Err(ClarityFfiError::Json { .. })
+    ));
+}
+
+/// en-015: FAKE by a high-severity family hit (the look-alike sender's low
+/// family also matches; the strongest wins and sorts first), settled, and the
+/// model can never rescue it — the safety invariant through the FFI types.
+#[test]
+fn en_015_kyc_block_is_fake_settled_and_the_model_cannot_lower_it() {
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        "Dear customer, your Zephyr Bank account will be blocked today. Update your KYC immediately at http://zephyr-kyc.example/upd".to_string(),
+        Some("AX-ZEPHBNK".to_string()),
+    );
+    assert_eq!(
+        run(&a),
+        (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch)
+    );
+    assert_eq!(a.finalize(None), Verdict::Fake);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Fake);
+
+    let hits = a.hits();
+    assert_eq!(hits[0].family, "kyc-account-block");
+    assert_eq!(hits[0].severity, Severity::High);
+    assert!(!hits[0].evidence.is_empty());
+    // The look-alike-sender family matched too (min_hits 2: "dear customer"
+    // plus the sender pattern) and sorts behind the stronger one.
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[1].family, "lookalike-bank-sender");
+    assert_eq!(hits[1].severity, Severity::Low);
+    // The sender is a look-alike, not the allowlisted header.
+    assert!(a.allowlisted().is_none());
+}
+
+/// en-016: FAKE by a medium-severity family hit; the phone-number sender is
+/// not a contact, and finalize keeps FAKE whatever the model says.
+#[test]
+fn en_016_redelivery_fee_is_fake_settled() {
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        "Your parcel could not be delivered due to incomplete address. Pay Rs 25 redelivery fee within 12 hours: http://parcel-redeliver.example".to_string(),
+        Some("+91 01999 00123".to_string()),
+    );
+    assert_eq!(
+        run(&a),
+        (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch)
+    );
+    assert_eq!(a.hits()[0].family, "fee-to-receive");
+    assert_eq!(a.hits()[0].severity, Severity::Medium);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Fake);
+    assert_eq!(a.finalize(None), Verdict::Fake);
+    assert!(a.allowlisted().is_none());
+}
+
+/// en-045: a genuine, allowlisted sender asking for money is ASK (row 3:
+/// a risk signal beats the allowlist) and needs the model.
+#[test]
+fn en_045_bill_from_allowlisted_sender_is_ask_over_risk_signals() {
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        "Your electricity bill of Rs 1,140 for October is due on 20-Nov. Pay via the Periyar Power app. Ignore if already paid.".to_string(),
+        Some("AX-PRNPWR".to_string()),
+    );
+    assert_eq!(
+        run(&a),
+        (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals)
+    );
+    assert!(a.signals().money);
+    assert_eq!(a.finalize(None), Verdict::Ask);
+    // The model cannot lower it back to REAL with a money signal present.
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask);
+}
+
+/// en-047: a real contact asking for money — allowlisted as a phone key, but
+/// the risk signal wins; the invariant keeps ASK against a REAL model answer.
+#[test]
+fn en_047_contact_asking_for_money_is_ask_and_stays_ask() {
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        "Hey, can you send me 3000 till Monday? Stuck at the hospital, will return.".to_string(),
+        Some("+91 01234 56702".to_string()),
+    );
+    assert_eq!(
+        run(&a),
+        (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals)
+    );
+    assert_eq!(
+        a.allowlisted(),
+        Some(SenderKey::Phone {
+            key: "0123456702".to_string()
+        })
+    );
+    assert_eq!(a.finalize(None), Verdict::Ask);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask);
+}
+
+/// en-001: a genuine OTP delivery from the allowlisted bank sender — floor
+/// REAL, settled, and it stays REAL with no model answer.
+#[test]
+fn en_001_genuine_otp_from_bank_is_real_settled() {
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        "482913 is your OTP to log in to Zephyr Bank net banking. Valid for 5 mins. Do not share it with anyone. Bank never asks for OTP.".to_string(),
+        Some("AX-ZEPHBK".to_string()),
+    );
+    assert_eq!(
+        run(&a),
+        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+    );
+    assert_eq!(
+        a.allowlisted(),
+        Some(SenderKey::Header {
+            key: "ZEPHBK".to_string()
+        })
+    );
+    assert_eq!(a.finalize(None), Verdict::Real);
+    assert!(a.hits().is_empty());
+}
+
+/// en-012: unknown benign sender — floor REAL but the model must clear it:
+/// no answer means ASK; a REAL answer means REAL.
+#[test]
+fn en_012_benign_unknown_needs_the_model_to_be_real() {
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        "Hi, this is the class teacher. The parent meeting is moved to Friday 4 PM. Thank you."
+            .to_string(),
+        None,
+    );
+    assert_eq!(run(&a), (Verdict::Real, Stage::NeedsModel, Reason::Benign));
+    assert_eq!(a.finalize(None), Verdict::Ask);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real);
+}
+
+#[test]
+fn no_definitions_still_routes_signals_and_the_allowlist() {
+    // The risk-signal row does not need definitions at all.
+    let a = assess(
+        None,
+        allowlist().into(),
+        "Share the OTP you just received".to_string(),
+        None,
+    );
+    assert_eq!(
+        run(&a),
+        (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals)
+    );
+    assert!(a.signals().otp);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask);
+
+    // And the allowlist row neither.
+    let b = assess(
+        None,
+        allowlist().into(),
+        "Rs 500 debited from A/c XX4521.".to_string(),
+        Some("VM-ZEPHBK-T".to_string()),
+    );
+    assert_eq!(
+        run(&b),
+        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+    );
+}
+
+/// Redaction through the FFI types: URLs lose their path, digit runs become
+/// codes, and redacting twice changes nothing.
+#[test]
+fn redact_through_the_ffi_is_idempotent_and_strips_paths_and_codes() {
+    let original = "Dear customer, update your KYC at http://zephyr-kyc.example/upd?token=482913 — code 482913, call +91 01234 56789";
+    let once = redact(original.to_string());
+    assert_eq!(redact(once.clone()), once, "redaction must be idempotent");
+    assert!(
+        once.contains("http://zephyr-kyc.example/[PATH]"),
+        "path and query dropped: {once}"
+    );
+    assert!(!once.contains("token="), "query dropped: {once}");
+    assert!(!once.contains("482913"), "the OTP digits are gone: {once}");
+    assert!(once.contains("[CODE]"), "digit runs become codes: {once}");
+}

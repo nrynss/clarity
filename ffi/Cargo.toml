@@ -1,0 +1,19 @@
+[package]
+name = "clarity-ffi"
+description = "uniffi bindings over clarity-core for the Android app (Kotlin via JNA)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "clarity_ffi"
+
+[dependencies]
+clarity-core = { path = "../core" }
+serde_json.workspace = true
+# Pinned exactly: the generated Kotlin checks a contract checksum against the
+# library, so the bindgen binary (the `cli` feature) must be the same version
+# as the runtime. See dev-diary/research/firebase.md, section 8.
+uniffi = { version = "=0.32.2", features = ["cli"] }
