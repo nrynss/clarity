@@ -279,7 +279,7 @@ requires:   [T1.5, T1.2a]
 fixture-ok: yes
 size:       XS · light
 owns:       testset/
-status:     not-started
+status:     claimed:glm@zcode
 ```
 T1.2a tuned the lexicon against four held-out cases: FAKE `en-h-024`, `en-h-031`, `en-h-037` and ASK `en-h-058` (the orchestrator's T1.2a brief said "the full set" without excluding the slice). By the rule in `testset/README.md`, move each into the tunable `en-NNN` range (new ids, same text and label) and hand-write a fresh held-out case in its place: same label, same family or kind, different wording, not seen by any tuning step. Keep the slice at 20/20/20.
 

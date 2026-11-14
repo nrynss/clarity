@@ -166,7 +166,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
-| T1.5a Replace held-out cases the lexicon was tuned on | not-started |
+| T1.5a Replace held-out cases the lexicon was tuned on | claimed:glm@zcode |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
