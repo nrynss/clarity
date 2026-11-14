@@ -1,0 +1,27 @@
+{
+  "family": "job_deposit",
+  "description": "a job offer (abroad, at a big company, or in government) says the recipient is selected and must pay a security deposit, training, visa, medical or uniform fee.",
+  "seed": 3701,
+  "url_words": [
+    "jobs",
+    "career",
+    "hiring",
+    "offer",
+    "visa",
+    "placement"
+  ],
+  "orgs": [
+    "Orion Infotech",
+    "Skyline Gulf Recruiters",
+    "Navbharat Placements",
+    "Bluewave Technologies",
+    "Ganga Overseas Manpower",
+    "Shrestha HR Solutions"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

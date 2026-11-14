@@ -1,0 +1,30 @@
+{
+  "family": "courier_fee",
+  "description": "the sender says a parcel could not be delivered or is on hold, and asks for a small redelivery, address-update, weight or handling fee by a link or UPI.",
+  "seed": 1801,
+  "url_words": [
+    "parcel",
+    "track",
+    "delivery",
+    "courier",
+    "redeliver",
+    "shipment"
+  ],
+  "orgs": [
+    "SwiftKart Logistics",
+    "Dakshin Express",
+    "Parcelwala",
+    "Hawa Cargo",
+    "Vayu Parcel",
+    "ShipSetu",
+    "Doorstep Dak",
+    "Tez Courier Services",
+    "Lakshya Logistics"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

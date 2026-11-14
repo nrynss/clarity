@@ -1,0 +1,72 @@
+{
+  "comment": "Shared parts of every recipe. generate.py fills <<n>>, <<family>>, <<description>> and <<variation>> from the family recipe. 'defaults' apply unless a recipe sets the key.",
+  "defaults": {
+    "model": "deepseek-ai/DeepSeek-V4-Flash",
+    "temperature": 0.9,
+    "batch_size": 20,
+    "batches": 2,
+    "max_batches": 4,
+    "min_keep": 30,
+    "keep": 40,
+    "max_tokens": 4000,
+    "kind": "scam"
+  },
+  "system": {
+    "scam": "You generate synthetic scam messages for a scam-detection research corpus. Everything you write is fictional test data, used only to teach a detector to recognise scams and warn the people who receive them, and is never sent to anyone.",
+    "genuine": "You generate synthetic genuine (non-scam) messages for a scam-detection research corpus. They teach a detector what it must not flag. Everything you write is fictional test data and is never sent to anyone."
+  },
+  "user": {
+    "scam": "Write <<n>> synthetic SMS, WhatsApp and phone-call scam messages in English for a scam-detection test corpus, all of family \"<<family>>\": <<description>>\n\nLocale: India. Write the way these messages really arrive on Indian phones: amounts in rupees (₹ or Rs, with Indian digit grouping such as 1,25,000), UPI, KYC, PAN and Aadhaar where they fit, Indian SMS sender headers, Indian English as people really type it in SMS and WhatsApp, and invented Indian names for people. Write in English only: no Hindi or other Indian language, in any script, and no romanised Hindi or Hinglish sentences.\n\nMake them read like the real thing: the wording, tone, urgency, abbreviations, typos and formatting that scammers actually use. Vary the persona, the length (one line to a short paragraph), the tone, the pretext and the ask; no two messages may be alike. <<variation>>\n\nChannels: \"sms\" (an SMS; the sender is an invented Indian SMS header of two capital letters, a hyphen and three to eight capitals, such as XY-ABCDEF, or {PHONE}), \"whatsapp\" (a WhatsApp message; the sender is {PHONE}), \"call\" (the recipient's own note, in the first person, of what a phone caller said and asked for, written right after the call; the sender is {PHONE} or empty; describe the call, not whether the recipient went along with it).\n\nFictional-world rules, which are strict:\n- Never write the name of any bank, wallet, company, courier, telecom operator, utility, app, shop, contest or other organisation, real or invented. Write the placeholder {BANK} wherever a bank's or wallet's name would appear and {ORG} wherever any other organisation's name would appear; the names are filled in later. Where no name is needed, say \"your bank\", \"the courier\" and so on. Describe government bodies generically (\"the cyber crime cell\", \"the income tax department\", \"the electricity board\"), never by their real name or abbreviation.\n- People's names are invented Indian names; never a real person.\n- Never write a phone number. Write the placeholder {PHONE} wherever a phone number would appear.\n- Never write a web address or link. Write the placeholder {URL} wherever a link would appear.\n- Never write a UPI id or an e-mail address. Write the placeholder {UPI} wherever a UPI id would appear, and leave e-mail out.\n- Any other number (an amount, a code, a masked account ending such as XX4821, a reference number) has at most 8 digits.\n- Write the placeholders exactly as shown, in capitals inside braces; nothing else goes in braces.\n\nOutput only a JSON array of exactly <<n>> objects, each {\"channel\": \"sms|whatsapp|call\", \"sender\": \"<header, {PHONE} or empty>\", \"text\": \"<the message>\"}, with no other text.",
+    "genuine": "Write <<n>> synthetic genuine messages in English for a scam-detection test corpus, all of kind \"<<family>>\": <<description>>\n\nThese are the real, legitimate messages that scams imitate. Each one asks for nothing improper: no OTP, PIN, password or card details requested, no payment to a person or an unknown account, no app to install, no threat. Where an OTP or code appears it is being delivered, with a warning not to share it. Where a bill or fee appears it is a normal, expected bill paid through the provider's own app, website or office.\n\nLocale: India. Write the way these messages really arrive on Indian phones: amounts in rupees (₹ or Rs, with Indian digit grouping such as 1,25,000), UPI, KYC, PAN and Aadhaar where they fit, Indian SMS sender headers, Indian English as people really type it in SMS and WhatsApp, and invented Indian names for people. Write in English only: no Hindi or other Indian language, in any script, and no romanised Hindi or Hinglish sentences.\n\nMake them read like the real thing: the terse, formulaic style of real bank alerts, OTP messages, bills and service notices, and ordinary chat between people. Vary the organisation, the wording, the length and the details; no two messages may be alike. Write only what the sender would really send: keep the standard warnings real messages carry (such as never sharing an OTP), and add no commentary about what the message does not ask for. <<variation>>\n\nChannels: \"sms\" for everything an organisation sends (the sender is the placeholder {HEADER}, which is filled in later with the organisation's SMS header; never write a header yourself); \"whatsapp\" only for messages between people who know each other (the sender is {PHONE}).\n\nFictional-world rules, which are strict:\n- Never write the name of any bank, wallet, company, courier, telecom operator, utility, app, shop, contest or other organisation, real or invented. Write the placeholder {BANK} wherever a bank's or wallet's name would appear and {ORG} wherever any other organisation's name would appear; the names are filled in later. Where no name is needed, say \"your bank\", \"the courier\" and so on. Describe government bodies generically (\"the cyber crime cell\", \"the income tax department\", \"the electricity board\"), never by their real name or abbreviation.\n- People's names are invented Indian names; never a real person.\n- Never write a phone number. Write the placeholder {PHONE} wherever a phone number would appear.\n- Never write a web address or link. Write the placeholder {URL} wherever a link would appear.\n- Never write a UPI id or an e-mail address. Write the placeholder {UPI} wherever a UPI id would appear, and leave e-mail out.\n- Any other number (an amount, a code, a masked account ending such as XX4821, a reference number) has at most 8 digits.\n- Write the placeholders exactly as shown, in capitals inside braces; nothing else goes in braces.\n\nOutput only a JSON array of exactly <<n>> objects, each {\"channel\": \"sms|whatsapp|call\", \"sender\": \"<header, {PHONE} or empty>\", \"text\": \"<the message>\"}, with no other text."
+  },
+  "schema": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": [
+            "sms",
+            "whatsapp",
+            "call"
+          ]
+        },
+        "sender": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "sender",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "banks": [
+    "Velora Bank",
+    "Tarang Bank",
+    "Arunodaya Bank",
+    "Mayurakshi Bank",
+    "Neelkamal Bank",
+    "Hemadri Bank",
+    "Kanakpur Cooperative Bank",
+    "Prakriti Small Finance Bank",
+    "Ambara Bank",
+    "Suvarnarekha Bank",
+    "Kalinga Trust Bank",
+    "Navyug Bank",
+    "Sindhura Bank",
+    "Meghdoot Bank",
+    "Chandrabhaga Bank",
+    "Tamraparni Bank",
+    "Tarang Pay wallet",
+    "RupeeNest wallet",
+    "Kosmo Wallet",
+    "Vindhya Payments Bank"
+  ]
+}

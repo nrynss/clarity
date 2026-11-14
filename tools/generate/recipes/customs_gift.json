@@ -1,0 +1,25 @@
+{
+  "family": "customs_gift",
+  "description": "a friend or contact abroad has sent a gift or parcel (jewellery, phone, cash, perfume) that is held at customs or the airport, and a clearance fee, duty or fine must be paid to release it.",
+  "seed": 3301,
+  "url_words": [
+    "customs",
+    "parcel",
+    "clearance",
+    "airport",
+    "gift",
+    "release"
+  ],
+  "orgs": [
+    "SkyBridge International Couriers",
+    "Vayu Air Cargo",
+    "Dakshin Express",
+    "GlobeSetu Logistics"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

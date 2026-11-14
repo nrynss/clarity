@@ -1,0 +1,23 @@
+{
+  "recipe": "otp_hijack",
+  "family": "otp_hijack",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2401,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "bad_sender": 5,
+    "extra_mark": 1
+  },
+  "drop_rate": 0.15,
+  "passed": 34,
+  "written": 34,
+  "seconds": 26.7,
+  "cost_usd": 0.001065
+}

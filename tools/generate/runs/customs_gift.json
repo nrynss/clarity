@@ -1,0 +1,22 @@
+{
+  "recipe": "customs_gift",
+  "family": "customs_gift",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 3301,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "extra_mark": 4
+  },
+  "drop_rate": 0.1,
+  "passed": 36,
+  "written": 36,
+  "seconds": 29.7,
+  "cost_usd": 0.001059
+}

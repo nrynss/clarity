@@ -1,0 +1,27 @@
+{
+  "family": "kyc_block",
+  "description": "the sender says the recipient's bank account, wallet or card will be blocked, frozen or suspended unless KYC (PAN or Aadhaar details) is updated now, by a link, a call or by sharing details.",
+  "seed": 1701,
+  "url_words": [
+    "kyc",
+    "update",
+    "verify",
+    "account",
+    "bank",
+    "ekyc"
+  ],
+  "orgs": [
+    "Tarang Pay",
+    "RupeeNest",
+    "Kosmo Wallet",
+    "Vindhya Payments",
+    "Chirag Finserve",
+    "Meghna Wallet"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

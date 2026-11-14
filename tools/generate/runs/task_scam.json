@@ -1,0 +1,23 @@
+{
+  "recipe": "task_scam",
+  "family": "task_scam",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2101,
+  "batch_size": 20,
+  "batches_sent": 3,
+  "batches_ok": 3,
+  "finish_reasons": {
+    "stop": 3
+  },
+  "generated": 60,
+  "dropped": {
+    "bad_sender": 2,
+    "brand": 17
+  },
+  "drop_rate": 0.317,
+  "passed": 41,
+  "written": 40,
+  "seconds": 68.4,
+  "cost_usd": 0.001492
+}

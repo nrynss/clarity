@@ -1,0 +1,29 @@
+{
+  "family": "remote_access",
+  "description": "a support executive (bank, telecom, refund desk, electricity board, courier) asks the recipient to install a screen-sharing or remote-support app and read out the code it shows, to 'fix' a problem or process a refund.",
+  "seed": 2801,
+  "url_words": [
+    "support",
+    "help",
+    "app",
+    "install",
+    "assist",
+    "care"
+  ],
+  "orgs": [
+    "HelpDesk Connect",
+    "ScreenSathi",
+    "SupportBridge",
+    "RemoteMitra",
+    "ScreenLink 24",
+    "CareDesk Remote",
+    "Tarang Telecom",
+    "Sangam Mobile"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

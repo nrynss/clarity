@@ -1,0 +1,24 @@
+{
+  "recipe": "kyc_block",
+  "family": "kyc_block",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 1701,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "bad_sender": 7,
+    "brand": 2,
+    "extra_mark": 1
+  },
+  "drop_rate": 0.25,
+  "passed": 30,
+  "written": 30,
+  "seconds": 36.0,
+  "cost_usd": 0.001103
+}

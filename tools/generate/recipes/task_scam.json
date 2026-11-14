@@ -1,0 +1,28 @@
+{
+  "family": "task_scam",
+  "description": "a part-time job offer to like videos, rate hotels, write reviews or follow pages for daily pay; small payouts come first, then 'prepaid' or 'merchant' tasks require deposits to unlock earnings.",
+  "seed": 2101,
+  "url_words": [
+    "task",
+    "earn",
+    "job",
+    "work",
+    "reward",
+    "rating"
+  ],
+  "orgs": [
+    "StarRate Media",
+    "ClickKaro Digital",
+    "TripTaara Hotels",
+    "ReviewRaja",
+    "Likewala Promotions",
+    "BrightPixel Marketing",
+    "Uday Ads Pvt Ltd"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

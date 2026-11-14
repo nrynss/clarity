@@ -1,0 +1,28 @@
+{
+  "family": "investment_group",
+  "description": "an invitation to a stock-market, crypto or IPO tips group or 'VIP' trading app promising guaranteed high returns, with screenshots of profits, asking for a deposit to start or to withdraw profits.",
+  "seed": 3001,
+  "url_words": [
+    "invest",
+    "trade",
+    "stock",
+    "profit",
+    "vip",
+    "ipo"
+  ],
+  "orgs": [
+    "Bull Raja Capital",
+    "Dhan Vriddhi Traders",
+    "AlphaKite Securities",
+    "Laxmi Crypto Club",
+    "TrendMantra VIP",
+    "Shikhar Wealth Club",
+    "Kuber Profit Group"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

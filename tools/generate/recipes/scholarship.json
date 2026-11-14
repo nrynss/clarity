@@ -1,0 +1,26 @@
+{
+  "family": "scholarship",
+  "description": "a student's scholarship or a government scheme payment has been approved; pay a registration or processing fee, or share bank details or an OTP, to receive it.",
+  "seed": 3601,
+  "url_words": [
+    "scholarship",
+    "scheme",
+    "student",
+    "grant",
+    "apply",
+    "edu"
+  ],
+  "orgs": [
+    "Vidya Lakshya Scholarship",
+    "Pragati Shiksha Yojana",
+    "Gyan Jyoti Trust",
+    "Medha Scholarship Board",
+    "Saraswati Vidya Foundation"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

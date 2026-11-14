@@ -1,0 +1,23 @@
+{
+  "recipe": "genuine",
+  "family": "genuine",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 9001,
+  "batch_size": 20,
+  "batches_sent": 6,
+  "batches_ok": 6,
+  "finish_reasons": {
+    "stop": 6
+  },
+  "generated": 120,
+  "dropped": {
+    "diallable_number": 1,
+    "near_duplicate": 1
+  },
+  "drop_rate": 0.017,
+  "passed": 118,
+  "written": 60,
+  "seconds": 64.3,
+  "cost_usd": 0.002702
+}

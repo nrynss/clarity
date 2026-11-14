@@ -1,0 +1,27 @@
+{
+  "family": "otp_hijack",
+  "description": "someone asks the recipient to share an OTP or code that was just sent to them, posing as the bank, a delivery agent, a friend who 'sent it by mistake', a support desk or a verification step.",
+  "seed": 2401,
+  "url_words": [
+    "verify",
+    "otp",
+    "secure",
+    "account",
+    "confirm",
+    "code"
+  ],
+  "orgs": [
+    "Tarang Pay",
+    "Dakshin Express",
+    "Kosmo Wallet",
+    "Bazaarwala",
+    "ShopSetu",
+    "Sangam Mobile"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

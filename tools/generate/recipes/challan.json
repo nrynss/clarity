@@ -1,0 +1,25 @@
+{
+  "family": "challan",
+  "description": "a traffic e-challan or fine for the recipient's vehicle is pending and must be paid by a link today, or the licence or registration will be suspended or a court case filed.",
+  "seed": 3401,
+  "url_words": [
+    "challan",
+    "traffic",
+    "echallan",
+    "fine",
+    "vehicle",
+    "rto-pay"
+  ],
+  "orgs": [
+    "eChallan Seva",
+    "Sadak Suraksha Cell",
+    "Marg Suraksha Cell",
+    "RoadSafe Payment Desk"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

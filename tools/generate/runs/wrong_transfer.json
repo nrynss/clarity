@@ -1,0 +1,22 @@
+{
+  "recipe": "wrong_transfer",
+  "family": "wrong_transfer",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2501,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "bad_sender": 2
+  },
+  "drop_rate": 0.05,
+  "passed": 38,
+  "written": 38,
+  "seconds": 28.5,
+  "cost_usd": 0.001006
+}

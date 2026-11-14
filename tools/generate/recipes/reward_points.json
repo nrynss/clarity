@@ -1,0 +1,26 @@
+{
+  "family": "reward_points",
+  "description": "the recipient's bank or credit-card reward points are expiring today and can be redeemed for cash by a link that asks for card details or an OTP.",
+  "seed": 2601,
+  "url_words": [
+    "reward",
+    "points",
+    "redeem",
+    "card",
+    "bonus",
+    "cashback"
+  ],
+  "orgs": [
+    "Velora Card",
+    "Tarang Rewards",
+    "Neelkamal Credit Card",
+    "Sindhura Platinum Card",
+    "PointsPlus Club"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

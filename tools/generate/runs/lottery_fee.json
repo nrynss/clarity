@@ -1,0 +1,22 @@
+{
+  "recipe": "lottery_fee",
+  "family": "lottery_fee",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2201,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 41,
+  "dropped": {
+    "hinglish": 7
+  },
+  "drop_rate": 0.171,
+  "passed": 34,
+  "written": 34,
+  "seconds": 32.6,
+  "cost_usd": 0.0011
+}

@@ -1,0 +1,25 @@
+{
+  "family": "tax_refund",
+  "description": "an income tax refund has been approved and the recipient must verify bank account details, PAN or an OTP by a link or call to receive it.",
+  "seed": 2701,
+  "url_words": [
+    "tax",
+    "refund",
+    "itr",
+    "return",
+    "efiling",
+    "taxrefund"
+  ],
+  "orgs": [
+    "TaxSetu Filing",
+    "RefundMitra",
+    "Kar Sahayak Services",
+    "TaxEase Desk"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

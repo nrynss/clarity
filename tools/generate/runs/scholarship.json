@@ -1,0 +1,23 @@
+{
+  "recipe": "scholarship",
+  "family": "scholarship",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 3601,
+  "batch_size": 20,
+  "batches_sent": 3,
+  "batches_ok": 3,
+  "finish_reasons": {
+    "stop": 3
+  },
+  "generated": 60,
+  "dropped": {
+    "bad_sender": 12,
+    "brand": 1
+  },
+  "drop_rate": 0.217,
+  "passed": 47,
+  "written": 40,
+  "seconds": 48.0,
+  "cost_usd": 0.001559
+}

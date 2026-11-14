@@ -1,0 +1,23 @@
+{
+  "recipe": "sim_deactivation",
+  "family": "sim_deactivation",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 3101,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "bad_sender": 4,
+    "extra_mark": 2
+  },
+  "drop_rate": 0.15,
+  "passed": 34,
+  "written": 34,
+  "seconds": 74.3,
+  "cost_usd": 0.000976
+}

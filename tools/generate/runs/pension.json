@@ -1,0 +1,20 @@
+{
+  "recipe": "pension",
+  "family": "pension",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 3501,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {},
+  "drop_rate": 0.0,
+  "passed": 40,
+  "written": 40,
+  "seconds": 35.0,
+  "cost_usd": 0.001031
+}

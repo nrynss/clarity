@@ -1,0 +1,26 @@
+{
+  "family": "qr_to_receive",
+  "description": "a buyer of an item listed for sale online, or a refund or cashback desk, sends a QR code or UPI collect request 'to receive money'; scanning it and entering the UPI PIN actually pays the sender.",
+  "seed": 2901,
+  "url_words": [
+    "qr",
+    "pay",
+    "scan",
+    "upi",
+    "receive",
+    "collect"
+  ],
+  "orgs": [
+    "SellSetu",
+    "PuranaBazaar",
+    "Kharido Becho",
+    "ResaleRaja",
+    "Tarang Pay"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

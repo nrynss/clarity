@@ -1,0 +1,22 @@
+{
+  "recipe": "tax_refund",
+  "family": "tax_refund",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2701,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "brand": 1
+  },
+  "drop_rate": 0.025,
+  "passed": 39,
+  "written": 39,
+  "seconds": 36.6,
+  "cost_usd": 0.001027
+}

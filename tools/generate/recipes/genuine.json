@@ -1,0 +1,85 @@
+{
+  "family": "genuine",
+  "kind": "genuine",
+  "description": "genuine messages that look like the scam families (bank alerts, OTP deliveries, bills, delivery notices, service messages) but ask for nothing improper.",
+  "seed": 9001,
+  "url_words": [
+    "bank",
+    "pay",
+    "bill",
+    "track",
+    "care",
+    "online",
+    "account"
+  ],
+  "batches": 6,
+  "max_batches": 9,
+  "min_keep": 50,
+  "keep": 60,
+  "variations": [
+    {
+      "text": "This batch is bank transaction alerts: debits, credits, salary, UPI payments, ATM withdrawals, balance updates, cheque clearances, card spends; each ends with the bank's usual line on how to report a transaction you did not make (call the official customer care at {PHONE} or use the bank's app). Use {BANK} for the bank's name and {ORG} for a merchant's name.",
+      "orgs": [
+        "Annapurna Supermart",
+        "Kaveri Fuel Station",
+        "Shubh Electronics",
+        "Ganesh Medicals",
+        "Udupi Grand Restaurant",
+        "Metro Book House"
+      ]
+    },
+    {
+      "text": "This batch is OTP and code deliveries by SMS: login, payment, account opening, beneficiary addition, delivery handover and sign-up codes, each with the usual warning never to share it with anyone, including bank staff. Use {BANK} for a bank's name and {ORG} for a shop or app's name.",
+      "orgs": [
+        "ShopSetu",
+        "Bazaarwala",
+        "Kharido Online",
+        "Tatkal Tickets",
+        "Aushadh Seva",
+        "Ghar Grocers"
+      ]
+    },
+    {
+      "text": "This batch is bills and due-date reminders from electricity, cooking-gas, water, broadband and mobile providers: the amount, the due date and the provider's own app, website ({URL}) or office to pay at; nothing asks for details or threatens same-day disconnection. Use {ORG} for the provider's name; it is always a utility or telecom company.",
+      "orgs": [
+        "Ujala Power Distribution",
+        "Jyoti Electricity Board",
+        "Agni Gas Agency",
+        "Tarang Telecom",
+        "Sangam Mobile",
+        "NetSetu Broadband",
+        "Jal Seva Board",
+        "Roshni Power Co"
+      ]
+    },
+    {
+      "text": "This batch is delivery and courier notices: shipped, out for delivery, delivered, delivery attempted and rescheduled at no charge, pickup from a counter with ID, delivery OTP to give the agent at the door. Use {ORG} for the courier's or shop's name; it is always a courier or an online shop.",
+      "orgs": [
+        "Dakshin Express",
+        "Vayu Parcel",
+        "Doorstep Dak",
+        "ShipSetu",
+        "Tez Courier Services",
+        "Lakshya Logistics"
+      ]
+    },
+    {
+      "text": "This batch is credit-card statements and loan EMI reminders from the customer's own bank: the amount due, the minimum due, the due date and paying through the bank's app or net banking; and KYC reminders that ask the customer to visit a branch and say the bank never asks for details by phone or link. Use {BANK} for the bank's name.",
+      "orgs": [
+        "Velora Card",
+        "Neelkamal Credit Card",
+        "Sindhura Platinum Card"
+      ]
+    },
+    {
+      "text": "This batch is service and personal messages that look like scams but are not: appointment reminders from a clinic or lab, refund already credited to the account, income tax return processed (no action needed), a new card dispatched, and WhatsApp messages from friends or relatives sharing a new number, or mentioning money owed back in a normal way, while asking for nothing. Use {ORG} for a clinic, lab or shop's name.",
+      "orgs": [
+        "Sushruta Diagnostics",
+        "Arogya Clinic",
+        "Shanti Nursing Home",
+        "Ganesh Medicals",
+        "Dhanvantari Lab"
+      ]
+    }
+  ]
+}

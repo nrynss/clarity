@@ -1,0 +1,23 @@
+{
+  "recipe": "power_disconnection",
+  "family": "power_disconnection",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 1901,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "bad_sender": 8,
+    "brand": 2
+  },
+  "drop_rate": 0.25,
+  "passed": 30,
+  "written": 30,
+  "seconds": 39.1,
+  "cost_usd": 0.001078
+}

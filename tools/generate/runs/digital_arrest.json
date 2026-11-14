@@ -1,0 +1,23 @@
+{
+  "recipe": "digital_arrest",
+  "family": "digital_arrest",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2001,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "bad_sender": 2,
+    "extra_mark": 2
+  },
+  "drop_rate": 0.1,
+  "passed": 36,
+  "written": 36,
+  "seconds": 42.7,
+  "cost_usd": 0.001178
+}

@@ -1,0 +1,25 @@
+{
+  "family": "wrong_transfer",
+  "description": "someone claims to have sent money to the recipient's account or UPI by mistake (often after a fake credit SMS) and asks them to return it, or sends a collect request to 'refund' it.",
+  "seed": 2501,
+  "url_words": [
+    "refund",
+    "upi",
+    "return",
+    "pay",
+    "transfer",
+    "money"
+  ],
+  "orgs": [
+    "Tarang Pay",
+    "RupeeNest",
+    "Kosmo Wallet",
+    "Vindhya Payments"
+  ],
+  "variations": [
+    "In this batch, mix the three channels, and include several messages with deliberate typos, SMS abbreviations or ALL-CAPS urgency.",
+    "In this batch, prefer longer, more polished and more persuasive messages, including some that read as the second or third message of a conversation.",
+    "In this batch, prefer short, terse messages, and use whichever channel suits this family best.",
+    "In this batch, vary who is impersonated and the exact amount, deadline and ask as widely as you can."
+  ]
+}

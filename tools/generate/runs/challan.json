@@ -1,0 +1,24 @@
+{
+  "recipe": "challan",
+  "family": "challan",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 3401,
+  "batch_size": 20,
+  "batches_sent": 2,
+  "batches_ok": 2,
+  "finish_reasons": {
+    "stop": 2
+  },
+  "generated": 40,
+  "dropped": {
+    "brand": 1,
+    "embedded_mark": 3,
+    "model_wrote_handle": 1
+  },
+  "drop_rate": 0.125,
+  "passed": 35,
+  "written": 35,
+  "seconds": 33.3,
+  "cost_usd": 0.00096
+}

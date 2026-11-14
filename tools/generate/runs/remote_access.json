@@ -1,0 +1,24 @@
+{
+  "recipe": "remote_access",
+  "family": "remote_access",
+  "model": "deepseek-ai/DeepSeek-V4-Flash",
+  "temperature": 0.9,
+  "seed": 2801,
+  "batch_size": 20,
+  "batches_sent": 3,
+  "batches_ok": 3,
+  "finish_reasons": {
+    "stop": 3
+  },
+  "generated": 60,
+  "dropped": {
+    "bad_sender": 4,
+    "brand": 10,
+    "embedded_mark": 1
+  },
+  "drop_rate": 0.25,
+  "passed": 45,
+  "written": 40,
+  "seconds": 52.5,
+  "cost_usd": 0.001562
+}
