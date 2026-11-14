@@ -174,9 +174,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1b Keep the error, lock reruns, render probes | done |
 | T2.1c p9 through the renderer; stream errors; rerun binding | landed (in-review; next review pass) |
 | T2.2 Distillation prompt and schema | done |
-| T2.2a Remove the families bounds from the schema | claimed:glm@zcode |
-| T2.3a Probe ladder for the 400 ★ | done (p9 send remains, user-approved) |
-| T2.3 Live v1 run ★ | blocked (cause found: the families bounds; T2.2a renders the fix, then the user approves the new hash) |
+| T2.2a Remove the families bounds from the schema | landed (in-review; next review pass) |
+| T2.3a Probe ladder for the 400 ★ | done |
+| T2.3 Live v1 run ★ | blocked (new body 5c189cdc… rendered; awaiting the user's approval) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -186,6 +186,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### p9 answered: the families bounds are the 400's cause; T2.2a renders the fixed body (orchestrator `zcode`)
+
+The resumed T2.3a agent sent p9 (hash verified against the approved `0d9cae40…`) before its session was interrupted; the run files and the research-note addendum are landed (a013d30, a4d9ae9, 8189144). **p9 — byte-identical to the v1 request's schema and generationConfig, bounds `minItems: 22, maxItems: 42` — was rejected with the same `INVALID_ARGUMENT`; p1 (bounds 1/2) was accepted. One variable, so the families bounds values are the cause of the v1 400**; the keyword set, the 65,536 cap and streaming are exonerated. The saved error carries no `fieldViolations` (Google's front end rejected before generation). Cost: $0.00 for the call; project total unchanged, US$0.11526 list / US$0.05763 net. T2.2a landed the fix (validated, gate green; new body differs from the rejected one in exactly the two deleted bound lines, independently re-rendered and hashed): **new body sha256 `5c189cdcd11815f11e7ebace7b3f72985890699ce9fec15f27d89f3d20257f61`, 112,067 bytes, guard worst case US$1.5349 at list — `--max-usd` of at least 1.54 for T2.3.** T2.3 is unblocked the moment the user approves this hash. T2.1c, the p9 send and T2.2a await the next review pass before their close.
 
 ### T2.1c landed; p9 cleared to send (orchestrator `zcode`)
 
