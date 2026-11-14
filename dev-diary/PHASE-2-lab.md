@@ -16,7 +16,7 @@ requires:   [T0.3]
 fixture-ok: yes
 size:       M · mid
 owns:       lab/src/, lab/Cargo.toml, lab/tests/
-status:     claimed:claude-sonnet-t2.1
+status:     in-review
 ```
 A Rust CLI on the current core:
 
@@ -30,6 +30,8 @@ Request shape and response parsing are tested offline against T0.3's recordings.
 
 **Done when:** `prompt` prints a body byte-identical to what `distill` sends (test); `distill` against a recorded response writes a valid `definitions/vN.json` and the raw run files (test, offline); a recorded response with a bad family makes `distill` stop with the gate report (test); no code path prints a token; nothing hard-codes a project id.
 
+
+**Notes.** Built as `clarity-lab` (lib plus thin CLI); every network touch sits behind an `Http` trait and a `TokenSource` trait, so the 33 tests in `lab/tests/lab.rs` replay `testdata/carbon/` and make no network call. Auth is the `authorized_user` refresh exchange only; `service_account` is refused with a plain message (it needs RSA signing). Credential fields are read by name, wrapped in a `Secret` whose `Debug` is redacted, and remote error text is scrubbed of the token, the credential values and the project id before it reaches a message or a file. Request: `responseJsonSchema`, `maxOutputTokens` 32768, HTTP timeout 20 minutes, endpoint at `global`, `x-goog-user-project` sent. Choices beyond the brief: `--max-usd` is required on `distill` and `repair` (AGENTS.md rule 5: never without a budget); the guard runs before any token is fetched, counts the whole body at 2 bytes per token plus the full output cap at list price, and the actual cost (list and net of the promotion) is printed and saved from `usageMetadata`. One `distill` call per version (a saved response blocks a second); `repair` needs `--user-approved`, a failed gate on disk, and runs at most once. Run files under `lab/runs/vN/`: `request.json` (the exact body, plus `request.sha256` for the approval record), `response.json`, `usage.json`, `gate.json`, and `repair.*` equivalents. The C and D recordings fail the core (English-only, snake_case ids), which the tests use as the negative case. The prompt directory is `--prompts`, default `<root>/lab/prompts`. Handoff to T2.2: see the handoff-log text in the report.
 ---
 
 ### T2.2: Distillation prompt and response schema

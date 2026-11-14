@@ -1,0 +1,103 @@
+[
+  {
+    "id": "kyc-account-block",
+    "name": {
+      "en": "KYC / account-block threat",
+      "hi": "केवाईसी / खाता बंद होने की धमकी",
+      "ml": "കെവൈസി / അക്കൗണ്ട് ബ്ലോക്ക് ഭീഷണി"
+    },
+    "impersonates": "bank",
+    "severity": "high",
+    "asks_for": [
+      "credentials",
+      "link_click"
+    ],
+    "phrases": [
+      "update your kyc",
+      "केवाईसी अपडेट",
+      "കെവൈസി അപ്ഡേറ്റ്"
+    ],
+    "regex": [
+      "kyc[^.]{0,40}(blocked|suspended|बंद|ബ്ലോക്ക്)",
+      "(account|खाता|അക്കൗണ്ട്)[^.]{0,30}(blocked|suspended|बंद हो जाएगा|ബ്ലോക്ക് ചെയ്യും)"
+    ],
+    "sender_patterns": [],
+    "min_hits": 1,
+    "explanation": {
+      "en": "Banks never block accounts over SMS links. This is a phishing page.",
+      "hi": "बैंक कभी SMS लिंक से खाता बंद नहीं करते। यह फ़िशिंग है।",
+      "ml": "ബാങ്കുകൾ ഒരിക്കലും SMS ലിങ്ക് വഴി അക്കൗണ്ട് ബ്ലോക്ക് ചെയ്യില്ല. ഇത് ഫിഷിംഗ് ആണ്."
+    },
+    "action": {
+      "en": "Do not click. Block and report.",
+      "hi": "क्लिक न करें। ब्लॉक करके रिपोर्ट करें।",
+      "ml": "ക്ലിക്ക് ചെയ്യരുത്. ബ്ലോക്ക് ചെയ്ത് റിപ്പോർട്ട് ചെയ്യുക."
+    }
+  },
+  {
+    "id": "fee-to-receive",
+    "name": {
+      "en": "Pay a fee to receive",
+      "hi": "पाने के लिए फीस",
+      "ml": "ലഭിക്കാൻ ഫീസ്"
+    },
+    "impersonates": "courier, lender or prize office",
+    "severity": "medium",
+    "asks_for": [
+      "money"
+    ],
+    "phrases": [
+      "processing fee",
+      "registration fee",
+      "redelivery fee",
+      "प्रोसेसिंग फीस",
+      "रजिस्ट्रेशन फीस",
+      "പ്രോസസ്സിംഗ് ഫീസ്",
+      "രജിസ്ട്രേഷൻ ഫീസ്"
+    ],
+    "regex": [],
+    "sender_patterns": [],
+    "min_hits": 1,
+    "explanation": {
+      "en": "Real prizes, loans and parcels never need a fee paid first.",
+      "hi": "असली इनाम, लोन या पार्सल के लिए पहले फीस नहीं देनी पड़ती।",
+      "ml": "യഥാർത്ഥ സമ്മാനത്തിനോ വായ്പയ്ക്കോ പാഴ്സലിനോ മുൻകൂർ ഫീസ് വേണ്ട."
+    },
+    "action": {
+      "en": "Do not pay. Block and report.",
+      "hi": "भुगतान न करें। ब्लॉक करें।",
+      "ml": "പണം നൽകരുത്. ബ്ലോക്ക് ചെയ്യുക."
+    }
+  },
+  {
+    "id": "lookalike-bank-sender",
+    "name": {
+      "en": "Look-alike sender",
+      "hi": "मिलता-जुलता भेजने वाला",
+      "ml": "സമാനമായ അയച്ചയാൾ"
+    },
+    "impersonates": "bank",
+    "severity": "low",
+    "asks_for": [
+      "link_click"
+    ],
+    "phrases": [],
+    "regex": [
+      "dear customer"
+    ],
+    "sender_patterns": [
+      "^[A-Z]{2}-[A-Z]{4,5}NK$"
+    ],
+    "min_hits": 2,
+    "explanation": {
+      "en": "The sender ID imitates a bank's but is not the same.",
+      "hi": "भेजने वाले की आईडी बैंक जैसी है पर वही नहीं है।",
+      "ml": "അയച്ചയാളുടെ ഐഡി ബാങ്കിന്റേത് പോലെ തോന്നുന്നു, പക്ഷേ അതല്ല."
+    },
+    "action": {
+      "en": "Check the sender against your bank's real ID.",
+      "hi": "बैंक की असली आईडी से मिलाएँ।",
+      "ml": "ബാങ്കിന്റെ യഥാർത്ഥ ഐഡിയുമായി ഒത്തുനോക്കുക."
+    }
+  }
+]

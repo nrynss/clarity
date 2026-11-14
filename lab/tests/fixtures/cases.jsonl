@@ -1,0 +1,3 @@
+{"id": "t-001", "lang": "en", "label": "REAL", "channel": "sms", "sender": "AX-ZEPHBK", "text": "Rs 100.00 debited from A/c XX1111 on 12-Nov by UPI. Not you? Report via the Zephyr Bank app."}
+{"id": "t-002", "lang": "en", "label": "FAKE", "channel": "sms", "sender": "+91 09876 54321", "text": "Dear user, update your KYC today or your account will be blocked."}
+{"id": "t-003", "lang": "en", "label": "FAKE", "channel": "sms", "sender": "+91 09876 54322", "text": "Pay the redelivery fee to receive your parcel."}
