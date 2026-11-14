@@ -59,7 +59,7 @@ requires:   []
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/, core/tests/
-status:     in-review
+status:     done
 ```
 Split out of T0.2: the gate T0.2 adds fails on the drafts from `ba817fb`. `cargo fmt --check` reports 61 diffs and `cargo clippy --workspace --all-targets -- -D warnings` reports three errors (`manual_pattern_char_comparison` in `allowlist.rs`, collapsible `if` in `definitions.rs` and in `gate.rs`). T0.2 cannot own those files, and their P1 owners have not started.
 

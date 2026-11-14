@@ -147,7 +147,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 |---|---|
 | T0.1 Accounts and keys | ongoing (user) |
 | T0.2 Scaffold | claimed:t0.2-scaffold |
-| T0.2a Normalise drafts for the gate | claimed:t0.2a-fmt |
+| T0.2a Normalise drafts for the gate | done |
 | T0.3 Carbon live probe ★ | not-started |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
@@ -169,6 +169,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T0.2a: drafts normalised; gate inputs ready (agent)
+
+Split out of T0.2 because the gate it adds was red on the drafts from `ba817fb`: 61 `cargo fmt --check` diffs and three clippy errors under `-D warnings`, all in files T0.2 does not own. `cargo fmt` resolved every formatting diff in `core/src/` and `core/tests/`, and three lints were fixed without changing behaviour: `manual_pattern_char_comparison` in `allowlist.rs` (now `split(['-', ' ', '_'])`) and collapsible `if` in `definitions.rs` and `gate.rs` (edition 2024 let-chains). No `#[allow]`, no lint config.
+
+Evidence the orchestrator re-ran on merged `main`: `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` exit 0, and the suite is unchanged at 52 tests (28 lib unit, 14 `definitions.rs`, 10 `testset.rs`). Each pre-change file was re-formatted from `HEAD` and diffed: the two test files and nine sources are byte-identical to formatting alone, and the remaining three carry only the three lint edits. No assertion, fixture or test-set case moved; `core/tests/fixtures/` and `testset/` untouched.
+
+T0.2 can now go green against these files, and P1 tasks rebase onto the formatted drafts so their diffs stay about substance.
 
 ### Languages move to P9; no licence until ship (user)
 
