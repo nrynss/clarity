@@ -164,9 +164,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.3b Routing decisions implemented | done |
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | in-review (waits on T1.2a) |
-| T1.6 Gate and evaluation | done |
+| T1.6 Gate and evaluation | in-review |
 | T1.7 Distillation corpus ★ | done |
-| T1.1a Brand tripwire absorbs the corpus lists | done |
+| T1.1a Brand tripwire absorbs the corpus lists | in-review |
 | T2.1 Lab CLI, offline | done |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
@@ -180,6 +180,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Orchestrator error: premature close of T1.1a and T1.6 (no review pass)
+The orchestrator landed and closed T1.1a and T1.6 as `done` without running the Phase 1 review loop first. Both are reopened to `in-review` pending `review-p1`; their code remains on `main` (572b5ca, 75e6303). The defect is process, not implementation. Review findings will determine whether either needs further work before it can honestly close.
 ### T1.6: gate and evaluation (landed)
 `Report` gains `by_language: BTreeMap<String, Box<Report>>` (one entry per `Lang::ALL` code), `held_out: Option<Box<Report>>` (cases whose id starts with `<lang>-h-`), and ASK counters `ask_total`, `ask_called_fake`, `ask_called_ask`, `ask_called_real`. `evaluate` keeps its signature and partitions internally via a `partition` flag so sub-reports do not recurse. `Box` makes the now-recursive `Report` legal. Tests: `gate_fails_on_invalid_schema`, `gate_passes_when_recall_not_dropped`, `ask_called_fake_is_counted`, `report_serializes_to_json`. Gate passes. Landed at 75e6303.
 ### T1.3b: routing decisions landed

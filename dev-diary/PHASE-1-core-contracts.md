@@ -254,8 +254,10 @@ requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/brands.rs, core/tests/corpus.rs
-status:     done
+status:     in-review
 ```
+
+**Reopened.** Closed as `done` by the orchestrator without a Phase 1 review pass; reopened pending the `review-p1` review. The implementation remains on `main` (572b5ca); the premature close is the defect, not the code. Review findings will land on `review-p1`.
 T1.7's corpus test keeps local mark lists (`EXTRA_MARKS`, `EMBEDDED_MARKS`, `HEADER_MARKS` in `core/tests/corpus.rs`) for real Indian banks, couriers, public bodies and apps the generator reached for, marks hidden inside words ("CityKotak") and inside sender headers ("SBIINB"). Move what belongs in the shared tripwire into `brands.rs` (substring matching for distinctive marks and for headers, without flagging ordinary words), shrink the local lists to match, and keep every test-set, corpus and validation test green.
 
 **Done when:** `brands.rs` catches every mark the local lists caught, the local lists are gone or justified, and the gate passes.
@@ -268,7 +270,9 @@ requires:   [T1.1]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/gate.rs, core/src/testset.rs, core/tests/testset.rs
-status:     done
+status:     in-review
+
+**Reopened.** Closed as `done` by the orchestrator without a Phase 1 review pass; reopened pending the `review-p1` review. Implementation remains on `main` (75e6303); the premature close is the defect, not the code.
 ```
 The lab gate, run before any definitions version ships: valid (T1.1), zero REAL-set false FAKEs, FAKE recall no worse than the previous version. Plus the test-set loader and its hygiene checks (no brands, reserved URLs, undiallable numbers, no REAL label with a risk signal).
 
