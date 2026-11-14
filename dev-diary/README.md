@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 and T2.3b are done: v1 is 34 Carbon-written families (four that named public bodies dropped by the user's decision). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed; T1.1b and T1.2b are open follow-ups. P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is an open follow-up, and vN+1 is P6's. P4's T4.1 is done. Ready on the critical path: T3.1 and T5.1, plus T6.2. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
