@@ -6,7 +6,8 @@
 # It selects one gcloud configuration directory and exports what the lab and
 # any live tool need:
 #
-#   CLARITY_GCP                    lab | personal (exported back, default lab)
+#   CLARITY_GCP                    lab | personal, for the configuration directory
+#                                  actually selected (absent for a custom directory)
 #   CLOUDSDK_CONFIG                the selected configuration directory
 #   GOOGLE_APPLICATION_CREDENTIALS $CLOUDSDK_CONFIG/application_default_credentials.json
 #   CLARITY_GCP_PROJECT            [core] project of that configuration's active config
@@ -62,24 +63,38 @@ case "$_clarity_gcp" in
         return 1
         ;;
 esac
-export CLARITY_GCP=$_clarity_gcp
 
-# An already-set CLOUDSDK_CONFIG wins; the project and ADC file then come from
-# that configuration, so the selection stays coherent.
+# An already-set CLOUDSDK_CONFIG wins; the project, the ADC file and the label
+# then come from that configuration, so the selection stays coherent.
 if [ -n "${CLOUDSDK_CONFIG:-}" ]; then
     _clarity_config=$CLOUDSDK_CONFIG
 else
     _clarity_config=$_clarity_default_config
 fi
-unset _clarity_gcp _clarity_home _clarity_default_config
+unset _clarity_gcp _clarity_default_config
 
 if [ ! -d "$_clarity_config" ]; then
     printf 'tools/env.sh: CLOUDSDK_CONFIG is missing: %s is not a directory\n' \
         "$_clarity_config" >&2
-    unset _clarity_config
+    unset _clarity_config _clarity_home
     return 1
 fi
 export CLOUDSDK_CONFIG=$_clarity_config
+
+# CLARITY_GCP describes the configuration in use, never the selector that was
+# asked for: with CLOUDSDK_CONFIG already pointing at the personal directory,
+# the label must say personal even though the selector defaulted to lab. A
+# directory that is neither known one is legitimate and unnamed: leave the
+# caller's CLARITY_GCP exactly as it was, unset included.
+_clarity_label=
+case "${_clarity_config%/}" in
+    "$_clarity_home/.config/gcloud-clarity") _clarity_label=lab ;;
+    "$_clarity_home/.config/gcloud") _clarity_label=personal ;;
+esac
+if [ -n "$_clarity_label" ]; then
+    export CLARITY_GCP=$_clarity_label
+fi
+unset _clarity_label _clarity_home
 
 # --- project id from the active configuration --------------------------------
 
