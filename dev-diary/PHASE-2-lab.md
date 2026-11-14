@@ -252,6 +252,6 @@ Record in the task notes: tokens in and out, the cost, the gate report on the En
 
 ## Exit criteria
 
-- [ ] Definitions v1 is committed and passes the gate (T2.3).
-- [ ] The lab can write vN+1 from the same commands on a later account (P6).
-- [ ] Every Carbon call made in this phase was approved and its spend recorded.
+- [x] Definitions v1 is committed and passes the gate (T2.3). Review p2c: `clarity-lab gate definitions/v1.json` exits 0, zero REAL false FAKEs, the report byte-identical to `repair.gate.json`; `lab/tests/lab.rs` now runs the gate on the shipped file.
+- [ ] The lab can write vN+1 from the same commands on a later account (P6). Offline only so far: `prompt --version 2 --previous definitions/v1.json` renders; no later account has been used.
+- [x] Every Carbon call made in this phase was approved and its spend recorded. Review p2c: six calls (T2.3's four, T2.3a's p1 and p9), each approval on the handoff log, by hash, in a commit before the one that records its send; each cost recomputed from its `usageMetadata` at `cost.rs`'s rates (totals in `research/carbon.md`).
