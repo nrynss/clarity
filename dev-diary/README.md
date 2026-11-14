@@ -165,7 +165,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | in-review (waits on T1.2a) |
 | T1.6 Gate and evaluation | not-started (draft) |
-| T1.7 Distillation corpus ★ | claimed:claude-opus-t1.7 |
+| T1.7 Distillation corpus ★ | done |
+| T1.1a Brand tripwire absorbs the corpus lists | not-started |
 | T2.1 Lab CLI, offline | done |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
@@ -178,6 +179,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.7: distillation corpus landed (orchestrator, agent)
+
+`deepseek-ai/DeepSeek-V4-Flash` on Featherless wrote 871 lines: 22 scam families of 30 to 40 lines each plus 60 genuine look-alikes (313 SMS, 330 WhatsApp, 228 call notes), English, set in India. The model writes placeholders (`{PHONE}`, `{URL}`, `{UPI}`, `{BANK}`, `{ORG}`, `{HEADER}`) and the client fills them from invented pools: with the Indian locale, DeepSeek otherwise names real Indian banks and real bank sender codes. 164 of 1,121 generated lines dropped (14.6%), none edited; no family refused or softened, so the CyberStrike fallback was not used. `core/tests/corpus.rs` enforces hygiene and rejects any line within word-trigram Jaccard 0.4 of a test case. Spend: 121 requests, US$0.0614, about 20 minutes active, against 600 / US$2 / 3 hours. **Running Featherless spend: about US$0.10.**
+
+Orchestrator validation: diff inside T1.7's paths; the key appears in no file and no commit; rebased onto `main` with T1.1's larger brand list and the gate passed; the corpus tests also pass against T1.5's full 307-case test set (not yet landed); a sample of lines reads as realistic and carries only invented names, organisations and `.example` links. Landed at `474e95b`.
+
+Left as generated (no hand edits): a few call notes end with the recipient's reaction, a few `{ORG}` fills sit oddly ("Jal Seva Board broadband"). New task **T1.1a** moves the corpus test's local mark lists into `brands.rs`.
 
 ### T1.1: definitions schema landed (orchestrator, agent)
 

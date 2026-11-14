@@ -212,7 +212,7 @@ requires:   [T0.6]
 fixture-ok: no
 size:       L · frontier · b
 owns:       corpus/, tools/generate/, core/tests/corpus.rs
-status:     in-review
+status:     done
 ```
 The evidence Carbon distils from (T2.2): synthetic messages, generated on Featherless with T0.6's recommended model and settings, labelled by scam family. product.md has Carbon distil "scam reports"; real reports carry PII, so this corpus stands in for them.
 
@@ -233,6 +233,20 @@ The evidence Carbon distils from (T2.2): synthetic messages, generated on Feathe
 - **Near-duplicate rule:** the dedup key is `normalize` with every URL replaced by `url`, every digit run by `0`, and all punctuation removed. Two texts are near duplicates when their keys are equal or the Jaccard similarity of their word 3-gram sets is **at least 0.4**. Against the current test set (60 English cases), the closest corpus line scores 0.26, six lines score 0.2 or more, and the median is 0.04. A test checks that the rule catches copies with changed amounts, links and numbers.
 - **Hygiene beyond `brands.rs`:** `core/tests/corpus.rs` keeps three local lists until T1.1 extends `brands.rs`. `EXTRA_MARKS` holds whole words: the brief's payment marks plus Monzo, more Indian banks, couriers, public bodies (RBI, CBI, TRAI, UIDAI and others), apps and device marks. `EMBEDDED_MARKS` matches inside a word ("CityKotak"), and `HEADER_MARKS` matches inside sender headers (`SBIINB`). The generator reads these lists and the threshold from the test file, so the two cannot drift. The corpus is also checked to be English only: no Devanagari or Malayalam script, and Hinglish is dropped by the generator. Every line names an existing recipe.
 - **Known weaknesses, left unedited:** call notes sometimes end with the recipient's reaction ("I refused"); a few `{ORG}` fills sit oddly in context ("Jal Seva Board broadband"); and one genuine gas bill says to pay "via UPI … on our app". Lines are regenerated or dropped, never hand-edited, so these stay as written.
+
+---
+
+### T1.1a: Brand tripwire absorbs the corpus lists
+```yaml
+requires:   [T1.1, T1.7]
+fixture-ok: yes
+size:       XS · light
+owns:       core/src/brands.rs, core/tests/corpus.rs
+status:     not-started
+```
+T1.7's corpus test keeps local mark lists (`EXTRA_MARKS`, `EMBEDDED_MARKS`, `HEADER_MARKS` in `core/tests/corpus.rs`) for real Indian banks, couriers, public bodies and apps the generator reached for, marks hidden inside words ("CityKotak") and inside sender headers ("SBIINB"). Move what belongs in the shared tripwire into `brands.rs` (substring matching for distinctive marks and for headers, without flagging ordinary words), shrink the local lists to match, and keep every test-set, corpus and validation test green.
+
+**Done when:** `brands.rs` catches every mark the local lists caught, the local lists are gone or justified, and the gate passes.
 
 ---
 
