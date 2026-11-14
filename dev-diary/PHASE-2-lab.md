@@ -170,14 +170,16 @@ Everything else in the body stays byte-identical. The probe files in `lab/probes
 ```yaml
 requires:   [T2.3]
 fixture-ok: no
-size:       XS · user
-owns:       definitions/, lab/runs/
-status:     not-started
+size:       XS · light
+owns:       definitions/, lab/runs/v1/ (a new removal record only), lab/tests/lab.rs (the v1 pin tests only)
+status:     claimed:claude-sonnet-t2.3b@opus-a
 ```
 review-p2c found five names in v1 that the tripwire misses but guideline 6 and the prompt forbid: `irda` (`insurance-bonus`), `cisf` and `crpf` (`army-buyer-advance`), `mudra` (`govt-scheme-fee`) and `usdt` (`crypto-doubling`). None of those four families fires on the test set. **The user decides** between:
 - a recorded edit of those strings, to a generic category, re-gated and committed with the edit noted in the run record;
 - dropping the four families;
 - leaving v1 as is until vN+1 (P6).
+
+**User decision: drop the four families.** Carbon's other 34 families stay byte-identical, and the removal is recorded beside the run.
 
 **Done when:** the user's decision is recorded and, if v1 changes, the new file passes the gate and the v1 pin tests are updated in the same commit.
 

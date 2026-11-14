@@ -181,7 +181,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
 | T2.3 Live v1 run ★ | done |
-| T2.3b Public-body and mark names in v1 | not-started (user decision) |
+| T2.3b Public-body and mark names in v1 | claimed:claude-sonnet-t2.3b@opus-a |
 | T2.1e The lab checks the answer's ids | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -204,6 +204,10 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T2.3b: drop the four families (user, orchestrator `opus-a`)
+
+The user chose to drop `army-buyer-advance`, `insurance-bonus`, `govt-scheme-fee` and `crypto-doubling` from v1, the four families that carry `cisf`/`crpf`, `irda`, `mudra` and `usdt`. None of them fires on the test set. The other 34 of Carbon's families stay byte-identical. The removal is recorded in `lab/runs/v1/`, and the v1 pin tests change to match in the same commit. Claimed for Sonnet (XS · light). No model call.
 
 ### review-p2c: T2.3 and T2.1d closed; T2.3b and T2.1e opened (orchestrator `opus-a`)
 
