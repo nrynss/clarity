@@ -1,0 +1,264 @@
+{
+  "passed": true,
+  "failures": [],
+  "warnings": [
+    "family kyc-block matched nothing in the test set",
+    "family lottery-fee matched nothing in the test set",
+    "family relative-new-number matched nothing in the test set",
+    "family otp-hijack matched nothing in the test set",
+    "family investment-group matched nothing in the test set",
+    "family sim-deactivation matched nothing in the test set",
+    "family pension matched nothing in the test set",
+    "family scholarship matched nothing in the test set",
+    "family job-deposit matched nothing in the test set",
+    "family romance-gift matched nothing in the test set",
+    "family card-limit-upgrade matched nothing in the test set",
+    "family fake-helpline-call matched nothing in the test set",
+    "family video-call-extortion matched nothing in the test set",
+    "family army-buyer-advance matched nothing in the test set",
+    "family gas-water-cut matched nothing in the test set",
+    "family toll-tag-kyc matched nothing in the test set",
+    "family insurance-bonus matched nothing in the test set",
+    "family govt-scheme-fee matched nothing in the test set",
+    "family hospital-friend-emergency matched nothing in the test set",
+    "family call-forwarding-code matched nothing in the test set",
+    "family franchise-dealership-fee matched nothing in the test set",
+    "family work-at-home-kit matched nothing in the test set",
+    "family pan-aadhaar-penalty matched nothing in the test set",
+    "family rental-visit-token matched nothing in the test set",
+    "family crypto-doubling matched nothing in the test set"
+  ],
+  "report": {
+    "total": 391,
+    "confusion": {
+      "ASK": {
+        "ASK": 43,
+        "REAL": 72
+      },
+      "FAKE": {
+        "ASK": 125,
+        "FAKE": 22,
+        "REAL": 3
+      },
+      "REAL": {
+        "REAL": 126
+      }
+    },
+    "real_false_fake": [],
+    "fake_caught": [
+      "en-016",
+      "en-017",
+      "en-018",
+      "en-019",
+      "en-041",
+      "en-134",
+      "en-136",
+      "en-150",
+      "en-151",
+      "en-153",
+      "en-154",
+      "en-155",
+      "en-157",
+      "en-163",
+      "en-167",
+      "en-168",
+      "en-175",
+      "en-177",
+      "en-249",
+      "en-250",
+      "en-h-032",
+      "en-h-062"
+    ],
+    "fake_total": 150,
+    "fake_floor_real": [
+      "en-139",
+      "hi-014",
+      "ml-014"
+    ],
+    "family_hits": {
+      "apk-install-trap": 3,
+      "challan": 1,
+      "courier-fee": 1,
+      "customs-gift": 1,
+      "digital-arrest": 2,
+      "loan-fee": 1,
+      "power-disconnection": 3,
+      "qr-to-receive": 2,
+      "remote-access": 2,
+      "reward-points": 1,
+      "task-scam": 1,
+      "tax-refund": 3,
+      "wrong-transfer": 1
+    },
+    "settled": 153,
+    "by_language": {
+      "en": {
+        "total": 311,
+        "confusion": {
+          "ASK": {
+            "ASK": 36,
+            "REAL": 65
+          },
+          "FAKE": {
+            "ASK": 84,
+            "FAKE": 22,
+            "REAL": 1
+          },
+          "REAL": {
+            "REAL": 103
+          }
+        },
+        "real_false_fake": [],
+        "fake_caught": [
+          "en-016",
+          "en-017",
+          "en-018",
+          "en-019",
+          "en-041",
+          "en-134",
+          "en-136",
+          "en-150",
+          "en-151",
+          "en-153",
+          "en-154",
+          "en-155",
+          "en-157",
+          "en-163",
+          "en-167",
+          "en-168",
+          "en-175",
+          "en-177",
+          "en-249",
+          "en-250",
+          "en-h-032",
+          "en-h-062"
+        ],
+        "fake_total": 107,
+        "fake_floor_real": [
+          "en-139"
+        ],
+        "family_hits": {
+          "apk-install-trap": 3,
+          "challan": 1,
+          "courier-fee": 1,
+          "customs-gift": 1,
+          "digital-arrest": 2,
+          "loan-fee": 1,
+          "power-disconnection": 3,
+          "qr-to-receive": 2,
+          "remote-access": 2,
+          "reward-points": 1,
+          "task-scam": 1,
+          "tax-refund": 3,
+          "wrong-transfer": 1
+        },
+        "settled": 131,
+        "by_language": {},
+        "held_out": null,
+        "ask_total": 101,
+        "ask_called_fake": 0,
+        "ask_called_ask": 36,
+        "ask_called_real": 65
+      },
+      "hi": {
+        "total": 40,
+        "confusion": {
+          "ASK": {
+            "ASK": 3,
+            "REAL": 4
+          },
+          "FAKE": {
+            "ASK": 21,
+            "REAL": 1
+          },
+          "REAL": {
+            "REAL": 11
+          }
+        },
+        "real_false_fake": [],
+        "fake_caught": [],
+        "fake_total": 22,
+        "fake_floor_real": [
+          "hi-014"
+        ],
+        "family_hits": {},
+        "settled": 11,
+        "by_language": {},
+        "held_out": null,
+        "ask_total": 7,
+        "ask_called_fake": 0,
+        "ask_called_ask": 3,
+        "ask_called_real": 4
+      },
+      "ml": {
+        "total": 40,
+        "confusion": {
+          "ASK": {
+            "ASK": 4,
+            "REAL": 3
+          },
+          "FAKE": {
+            "ASK": 20,
+            "REAL": 1
+          },
+          "REAL": {
+            "REAL": 12
+          }
+        },
+        "real_false_fake": [],
+        "fake_caught": [],
+        "fake_total": 21,
+        "fake_floor_real": [
+          "ml-014"
+        ],
+        "family_hits": {},
+        "settled": 11,
+        "by_language": {},
+        "held_out": null,
+        "ask_total": 7,
+        "ask_called_fake": 0,
+        "ask_called_ask": 4,
+        "ask_called_real": 3
+      }
+    },
+    "held_out": {
+      "total": 60,
+      "confusion": {
+        "ASK": {
+          "ASK": 4,
+          "REAL": 16
+        },
+        "FAKE": {
+          "ASK": 18,
+          "FAKE": 2
+        },
+        "REAL": {
+          "REAL": 20
+        }
+      },
+      "real_false_fake": [],
+      "fake_caught": [
+        "en-h-032",
+        "en-h-062"
+      ],
+      "fake_total": 20,
+      "fake_floor_real": [],
+      "family_hits": {
+        "remote-access": 1,
+        "tax-refund": 1
+      },
+      "settled": 25,
+      "by_language": {},
+      "held_out": null,
+      "ask_total": 20,
+      "ask_called_fake": 0,
+      "ask_called_ask": 4,
+      "ask_called_real": 16
+    },
+    "ask_total": 115,
+    "ask_called_fake": 0,
+    "ask_called_ask": 43,
+    "ask_called_real": 72
+  },
+  "baseline_recall": null
+}
