@@ -159,9 +159,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | done |
 | T1.2 Signal lexicon and safety invariant ★ | done |
-| T1.2a Lexicon recall on the full English set | not-started |
+| T1.2a Lexicon recall on the full English set | claimed:zcode-t1.2a |
 | T1.3 Allowlist and engine routing | done |
-| T1.3b Routing decisions implemented | not-started |
+| T1.3b Routing decisions implemented | claimed:zcode-t1.3b |
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | in-review (waits on T1.2a) |
 | T1.6 Gate and evaluation | not-started (draft) |

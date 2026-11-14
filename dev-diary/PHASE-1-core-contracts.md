@@ -71,7 +71,7 @@ requires:   [T1.2]
 fixture-ok: yes
 size:       S · frontier
 owns:       core/src/signals.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
-status:     not-started
+status:     claimed:zcode-t1.2a
 ```
 T1.2's regression floor (English FAKE signal recall at least 0.97) was measured on the 34 English FAKE cases then in the set. T1.5's 104 FAKE cases score 94/104 (0.904) on T1.2's lexicon, so T1.5 cannot land. Starting from T1.5's branch content (its `testset/messages.jsonl`), close the misses T1.5 reported where a pattern can do it soundly (inflected verbs such as "shares the OTP", "move funds", "paid a duty", "needed Rs"; "recharge Rs"; "will be cut"; OCR digit-for-letter swaps such as "acc0unt", "t0day", "BL0CKED", handled in normalization only if it cannot damage numbers), keep the benign false-positive rate at 0, and re-baseline the floor on the full set at the measured value, saying which cases remain for the definitions (as en-019 is). Also answer T1.5's false-positive list where it shows a lexicon bug.
 
@@ -123,7 +123,7 @@ requires:   [T1.3]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
-status:     not-started
+status:     claimed:zcode-t1.3b
 ```
 Split from T1.3, which landed the routing and allowlist tests and recorded three product questions with options and recommendations (see T1.3's notes): an allowlisted sender with a link or phone number; WhatsApp shares that carry a contact name, not a number (and contacts also matching as headers); and a benign unknown message that stays REAL when the model gives no answer. **The user's decisions:**
 1. **Allowlisted sender with a link or phone number:** the floor stays REAL, but the stage is `NeedsModel`, so the model can only raise it; a model failure leaves REAL. Without a link or number, allowlisted and clean stays REAL and settled.
