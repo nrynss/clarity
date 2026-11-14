@@ -342,3 +342,74 @@ Any change to the v1 body is a new hash and needs the user's approval before
 T2.3 runs, as before. The T2.3a task is complete: every suspect on the
 approved ladder is excluded with p1's answer as evidence, and the remaining
 cause space is named above.
+
+**p9, the one-difference probe (user-approved continuation).** p1's answer
+left two suspects — the families bounds values and the v1 user turn /
+112 KB body — and the closing note above named `p9` as the one probe that
+separates them. The user approved p9 at T2.3a's close: the approval is
+recorded on the handoff log at 404d65b ("record the p9 approval"), and
+7688b6d cleared p9 to send once T2.1c had rendered it through the renderer,
+so `lab/probes/v1-400/p9.json` is a renderer product like the other eight
+and its README row carries the approved hash in full.
+
+**p9's approval record.** p9 = p1 with the families array bounds set to v1's
+values, `minItems: 22` / `maxItems: 42`, and nothing else — one variable
+against p1's accepted baseline:
+
+| file | sha256 | bytes | guard worst case |
+|---|---|---|---|
+| `p9.json` | `0d9cae400e78e7063dcfd7f59b687d9d2475703e62bee640909f1ddd8c6bd524` | 8,539 | US$1.3278 |
+
+The sent body's hash, saved with the run as `runs/p9/request.sha256`,
+re-computes to exactly this value.
+
+**The send.** One send, as every send in this ladder: `clarity-lab send`
+with `--max-usd 1.40` (the guard's worst case on the full 65,536 output
+cap), no retries. The task's actual-spend stop stayed US$0.25.
+
+**The answer: rejected, verbatim.** Carbon returned `HTTP 400
+INVALID_ARGUMENT` before any generation. The whole error body
+(`lab/probes/v1-400/runs/p9/error.json`) is:
+
+```json
+{
+  "error": {
+    "code": 400,
+    "message": "Request contains an invalid argument.",
+    "status": "INVALID_ARGUMENT"
+  }
+}
+```
+
+No `details` and no `fieldViolations` came with it: Google's front end
+rejected the request before the model ran, so there was no stream, no usage
+metadata and no answer to save. The run directory therefore holds exactly
+three files — `request.json`, `request.sha256`, `error.json` — and that
+saved body is the whole evidence, saved correctly.
+
+**Isolation.** Diffing `runs/p1/request.json` against `runs/p9/request.json`
+shows exactly two changed lines, the families bounds (`maxItems` 2 → 42,
+`minItems` 1 → 22 — v1's values); everything else is byte-identical. p1 was
+accepted, p9 was rejected: one variable changed, the outcome flipped, so the
+families bounds values `minItems: 22` / `maxItems: 42` are the cause of the
+v1 400. Nothing else remains a candidate: the keyword set, the 65,536 cap
+and the streaming path were excluded by p1; `systemInstruction` and the rest
+of `generationConfig` are byte-identical throughout; and the v1 user turn /
+112 KB body no longer needs invoking, because v1 and p9 carry byte-identical
+`responseJsonSchema`, `systemInstruction` and `generationConfig` and differ
+only in the user turn (106,448 against 3,592 bytes) — the small probe turn
+reproduces the rejection once the bounds sit at the v1 values.
+
+**Cost.** Rejected before generation: **US$0.00**. Running Carbon spend is
+unchanged: T0.3 US$0.0616 (US$0.0308) + T2.3's rejected call US$0.00 +
+T2.3a p1 US$0.05366 (US$0.02683) + T2.3a p9 US$0.00 = **US$0.11526 total
+(US$0.05763 net)**. Spent under T2.3a stays US$0.05366, inside the US$0.25
+actual-spend stop.
+
+**Final recommendation.** Remove the families array bounds
+(`minItems`/`maxItems`) from `lab/prompts/families.schema.json` — T2.2's
+area, opened as **T2.2a**. The bounds are redundant: the prompt already
+demands at least 22 families, and the core's gate enforces the count
+offline. The keyword set and the 65,536 cap stay as they are (p1 proved them
+fine). Then re-render the v1 body, and the user approves the new v1 hash for
+T2.3, as before.
