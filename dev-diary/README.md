@@ -184,6 +184,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | not-started |
 | T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
+| T3.2 Verdict prompt tuning ★ | claimed:claude-opus-t3.2@opus-a |
 | T5.1 App scaffold, App Check, Remote Config | claimed:claude-sonnet-t5.1@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -206,6 +207,16 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T3.2 claimed; standing spend authorization (user, orchestrator `opus-a`)
+
+The user said to dispatch T3.2 and authorized "any recommended spending". The orchestrator records that as a standing authorization for spend it recommends, each budget stated in the brief and the handoff log. It does not cover Carbon, whose every prompt still needs the user's approval (AGENTS.md rule 5); T3.2 never calls Carbon.
+- **Budget:** US$5.00 of actual spend in total for T3.2, enforced by a `--max-usd` guard on every run. The guard counts the full output cap as its worst case.
+- **Account:** the personal configuration (`CLARITY_GCP=personal`), with `CLARITY_GCP_PROJECT` set to the Clarity Firebase project.
+- **API:** T3.2 may enable `aiplatform.googleapis.com` on that project if its stand-in model needs Vertex. Nothing else on the project changes.
+- **Scope:** `owns` is extended to the tune wiring in `lab/src/main.rs` and `lib.rs`, and to the instruction text in `core/src/prompt.rs`. The task says the final prompt lives in T3.1's code, and T3.1 is in review.
+
+Opus, frontier.
 
 ### T3.1 landed: the verdict prompt and contract (orchestrator `opus-a`)
 

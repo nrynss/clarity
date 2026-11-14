@@ -39,8 +39,8 @@ status:     in-review
 requires:   [T3.1, T1.5]
 fixture-ok: no
 size:       M · frontier · b
-owns:       lab/src/tune.rs, lab/runs/tune/, dev-diary/research/tuning.md
-status:     not-started
+owns:       lab/src/tune.rs, lab/src/main.rs and lab/src/lib.rs (the tune wiring only), lab/tests/tune.rs, lab/runs/tune/, dev-diary/research/tuning.md, core/src/prompt.rs (the instruction text only) and core/tests/model_stage.rs (only where it pins that text)
+status:     claimed:claude-opus-t3.2@opus-a
 ```
 A `clarity-lab tune` command that runs the verdict prompt over the test set on a cheap cloud model (the closest available stand-in for Nano 4; record which and why), and reports the final verdict after `finalize` against the labels. Iterate on the prompt and schema at volume here, so on the phone they are only checked, not developed. Never Carbon. The held-out slice (T1.5) is scored only once, at the end.
 
