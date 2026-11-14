@@ -166,7 +166,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.5 Test set ★ | in-review (waits on T1.2a) |
 | T1.6 Gate and evaluation | not-started (draft) |
 | T1.7 Distillation corpus ★ | done |
-| T1.1a Brand tripwire absorbs the corpus lists | not-started |
+| T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
@@ -180,6 +180,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T1.1a: brand tripwire absorbs the corpus lists (landed)
+Moved the corpus's local mark lists into `brands.rs`: all whole-word marks from `EXTRA_MARKS` joined `BLOCKED` (minus spaced variants that are ordinary phrases: "phone pe", "pay tm", "g pay", which false-positived on hi-029), plus `BLOCKED_EMBEDDED`/`find_embedded` and `BLOCKED_HEADER`/`find_header` for distinctive substring marks and sender-header codes. The three local lists are now empty; `extra_marks()` returns a never-matching regex when empty. `corpus.rs` hygiene consults the new brands functions; generator updated to read the new constants and handle empty lists. Gate passes. Landed at 572b5ca.
 ### T1.7: distillation corpus landed (orchestrator, agent)
 
 `deepseek-ai/DeepSeek-V4-Flash` on Featherless wrote 871 lines: 22 scam families of 30 to 40 lines each plus 60 genuine look-alikes (313 SMS, 330 WhatsApp, 228 call notes), English, set in India. The model writes placeholders (`{PHONE}`, `{URL}`, `{UPI}`, `{BANK}`, `{ORG}`, `{HEADER}`) and the client fills them from invented pools: with the Indian locale, DeepSeek otherwise names real Indian banks and real bank sender codes. 164 of 1,121 generated lines dropped (14.6%), none edited; no family refused or softened, so the CyberStrike fallback was not used. `core/tests/corpus.rs` enforces hygiene and rejects any line within word-trigram Jaccard 0.4 of a test case. Spend: 121 requests, US$0.0614, about 20 minutes active, against 600 / US$2 / 3 hours. **Running Featherless spend: about US$0.10.**

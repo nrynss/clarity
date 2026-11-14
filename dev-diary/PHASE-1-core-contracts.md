@@ -242,7 +242,7 @@ requires:   [T1.1, T1.7]
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/brands.rs, core/tests/corpus.rs
-status:     in-review
+status:     done
 ```
 T1.7's corpus test keeps local mark lists (`EXTRA_MARKS`, `EMBEDDED_MARKS`, `HEADER_MARKS` in `core/tests/corpus.rs`) for real Indian banks, couriers, public bodies and apps the generator reached for, marks hidden inside words ("CityKotak") and inside sender headers ("SBIINB"). Move what belongs in the shared tripwire into `brands.rs` (substring matching for distinctive marks and for headers, without flagging ordinary words), shrink the local lists to match, and keep every test-set, corpus and validation test green.
 
