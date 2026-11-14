@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 awaits the P2 review pass. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 is done after review-p2c, with T2.3b (five public-body and mark names in v1, the user's decision) open. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -180,7 +180,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | in-review (v1 landed; awaiting the P2 review pass) |
+| T2.3 Live v1 run ★ | done |
+| T2.3b Public-body and mark names in v1 | not-started (user decision) |
+| T2.1e The lab checks the answer's ids | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -203,6 +205,27 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
 
+### review-p2c: T2.3 and T2.1d closed; T2.3b and T2.1e opened (orchestrator `opus-a`)
+
+The review re-verified T2.3 and T2.1d with its own evidence, and the orchestrator landed it after a rebase onto zcode's T4.1 work (gate exit 0).
+- **Hashes:** all four request hashes, recomputed, match their records and approvals. `prompt --version 1` reproduces `c9b57dd8…`. The repair body re-renders to `6e5be5cc…`.
+- **v1:** `definitions/v1.json` is Carbon's repair answer, wrapped by the lab byte for byte. It gates with zero REAL false FAKEs: English FAKE recall 22 of 107, held-out 2 of 20, projection 1,821 of 2,000 tokens.
+- **Spend:** recomputed at US$1.647408 list / US$0.823704 net. Every call's approval commit precedes its send, and the leak scans are clean.
+- **Landed from the review:**
+  - tests pinning v1 to the gate and to its run record;
+  - a test that `minItems: 1` rejects the recorded empty answer;
+  - doc fixes: the core enforces only 1 to 48 families; T2.3's measurements are now in research/carbon.md; the brand rule's category list.
+- **Exit criteria:** "v1 committed and passes the gate" and "every Carbon call approved and its spend recorded" are ticked. vN+1 stays open for P6.
+
+**Findings:**
+- **MEDIUM:** v1 names `irda`, `cisf`, `crpf`, `mudra` and `usdt`, which brands.rs misses. The orchestrator confirmed them in four families (`army-buyer-advance`, `insurance-bonus`, `govt-scheme-fee`, `crypto-doubling`); none of the four fires on the test set. Owner: **T2.3b** (the user's decision).
+- **T1.1b** now requires T2.3b and must add those names. Adding them first would fail the new v1 pin test.
+- **LOW:** the lab never checks the required ids. Owner: **T2.1e**.
+- **LOW:** `fake-helpline-call` is `low` severity, and recall from definitions alone is low. Owner: T3 and T6.6.
+- **Small fixes, done by the orchestrator:** the date in the T2.3a approval entry is removed, and the project total is corrected.
+
+**T2.1d and T2.3 are `done`.**
+
 ### review-p2c dispatched (user, orchestrator `opus-a`)
 
 The user asked for the Phase 2 review pass that closes T2.3. Scope: T2.3 (all four attempts and the repair), T2.1d (closed by `opus-a` without a review pass, a process slip recorded here; the review covers it), and the phase's exit criteria. Branch `opus-a/review-p2c`, worktree `.claude/worktrees/opus-a-review-p2c`, from 914d16b. Opus. No live call.
@@ -213,7 +236,7 @@ The user registered the Android app `app.clarity.android` on the new Firebase pr
 
 ### T2.3 repair: definitions v1 passes the gate and is on main (orchestrator `opus-a`)
 
-The approved repair body `6e5be5cc…aeac` (152,131 bytes) was pinned with `--rerun-approved` and sent once with `--max-usd 1.70` (guard worst case US$1.614984): HTTP 200 `STOP`, 44,065 prompt and 11,081 answer tokens, no thought tokens, 122 s. **Spend US$0.39788 list / US$0.19894 net; project total US$1.647384 list / US$0.823692 net.** Carbon returned the same 38 families with only three strings changed (`online form`, `social media`, `complaint registered online`; it fixed the unlisted twitter phrase unasked). `definitions/v1.json` is exactly Carbon's answer, not hand-edited. The orchestrator re-verified on the branch and on main: the repair request hash, the definitions equal to the response, no social or shop brand names, leak scans clean, the gate exit 0, and `clarity-lab gate definitions/v1.json` exit 0. **v1 on the English cases:** zero REAL false FAKEs; FAKE recall 22 of 107, held-out 2 of 20; no ASK called FAKE; one FAKE at the REAL floor (en-139, a lexicon gap); 25 of 38 families never fire on the test set; projection about 1,821 of 2,000 tokens. Precision is clean and recall from definitions alone is low (families are tight to the corpus wording): T3's model stage and vN+1 carry recall. T2.3 is `in-review` until the P2 review pass. New task T1.1b adds the tripwire marks Carbon showed missing (twitter and the like). The orchestrator pauses here at the user's instruction.
+The approved repair body `6e5be5cc…aeac` (152,131 bytes) was pinned with `--rerun-approved` and sent once with `--max-usd 1.70` (guard worst case US$1.614984): HTTP 200 `STOP`, 44,065 prompt and 11,081 answer tokens, no thought tokens, 122 s. **Spend US$0.39788 list / US$0.19894 net; project total US$1.647408 list / US$0.823704 net (review-p2c's exact recomputation; earlier entries round T0.3).** Carbon returned the same 38 families with only three strings changed (`online form`, `social media`, `complaint registered online`; it fixed the unlisted twitter phrase unasked). `definitions/v1.json` is exactly Carbon's answer, not hand-edited. The orchestrator re-verified on the branch and on main: the repair request hash, the definitions equal to the response, no social or shop brand names, leak scans clean, the gate exit 0, and `clarity-lab gate definitions/v1.json` exit 0. **v1 on the English cases:** zero REAL false FAKEs; FAKE recall 22 of 107, held-out 2 of 20; no ASK called FAKE; one FAKE at the REAL floor (en-139, a lexicon gap); 25 of 38 families never fire on the test set; projection about 1,821 of 2,000 tokens. Precision is clean and recall from definitions alone is low (families are tight to the corpus wording): T3's model stage and vN+1 carry recall. T2.3 is `in-review` until the P2 review pass. New task T1.1b adds the tripwire marks Carbon showed missing (twitter and the like). The orchestrator pauses here at the user's instruction.
 
 ### User approved the v1 repair call (user, orchestrator `opus-a`)
 
@@ -291,7 +314,7 @@ Validated and landed at 72c36d8. One send: **p1 accepted (HTTP 200, `finishReaso
 
 ### T2.3a probe approval (user, recorded by orchestrator `zcode`)
 
-The user approved all eight probe bodies (`p1`–`p8`) for sending, by file and hash as listed in `lab/probes/v1-400/README.md`, on 2026-11-14. The ladder order, the per-call guard (`--max-usd 1.40`) and the US$0.25 actual-spend stop stand as written in the task. T2.3a is dispatched.
+The user approved all eight probe bodies (`p1`–`p8`) for sending, by file and hash as listed in `lab/probes/v1-400/README.md`. The ladder order, the per-call guard (`--max-usd 1.40`) and the US$0.25 actual-spend stop stand as written in the task. T2.3a is dispatched.
 
 ### T2.1b landed: error keeping, rerun lock, send, and the eight probe bodies (orchestrator `zcode`)
 

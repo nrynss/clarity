@@ -46,13 +46,13 @@ Known gaps in the draft:
 
 ### T1.1b: Tripwire gaps Carbon found
 ```yaml
-requires:   [T2.3]
+requires:   [T2.3, T2.3b]
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/brands.rs, core/tests/definitions.rs
 status:     not-started
 ```
-T2.3's third attempt used three social and app names in definitions. The tripwire caught "google" and "youtube" but not "twitter", which `brands.rs` does not list. Add the common social, messaging, video-call and remote-access app names the prompt forbids by category that are still missing, such as twitter. Before adding each one, check it against ordinary English, the corpus and the test set. Add a test that each new mark is flagged in a phrase and in a regex alternation.
+T2.3's third attempt used three social and app names in definitions. The tripwire caught "google" and "youtube" but not "twitter", which `brands.rs` does not list. Add the common social, messaging, video-call and remote-access app names the prompt forbids by category that are still missing, such as twitter, plus the names review-p2c found in v1: `irda`, `cisf`, `crpf`, `mudra`, `usdt`. Before adding each one, check it against ordinary English, the corpus and the test set. Add a test that each new mark is flagged in a phrase and in a regex alternation.
 
 **Done when:** each added mark is rejected in a definitions phrase and a regex; `definitions/v1.json`, the corpus and the test set still pass; the gate passes.
 

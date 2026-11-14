@@ -166,6 +166,37 @@ Everything else in the body stays byte-identical. The probe files in `lab/probes
 
 ---
 
+### T2.3b: Public-body and mark names in v1
+```yaml
+requires:   [T2.3]
+fixture-ok: no
+size:       XS · user
+owns:       definitions/, lab/runs/
+status:     not-started
+```
+review-p2c found five names in v1 that the tripwire misses but guideline 6 and the prompt forbid: `irda` (`insurance-bonus`), `cisf` and `crpf` (`army-buyer-advance`), `mudra` (`govt-scheme-fee`) and `usdt` (`crypto-doubling`). None of those four families fires on the test set. **The user decides** between:
+- a recorded edit of those strings, to a generic category, re-gated and committed with the edit noted in the run record;
+- dropping the four families;
+- leaving v1 as is until vN+1 (P6).
+
+**Done when:** the user's decision is recorded and, if v1 changes, the new file passes the gate and the v1 pin tests are updated in the same commit.
+
+---
+
+### T2.1e: The lab checks the answer's ids
+```yaml
+requires:   [T2.3]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/src/, lab/tests/lab.rs
+status:     not-started
+```
+From review-p2c: the core enforces only 1 to 48 families, not the prompt's 36 to 42 or its 22 required ids. The lab's gate step should also fail an answer that misses a required id, and for vN+1 one that drops a vN id unless the removal is recorded.
+
+**Done when:** an offline test fails an answer that is missing a required id or drops a previous id; v1 still passes; the gate passes.
+
+---
+
 ### T2.2: Distillation prompt and response schema
 ```yaml
 requires:   [T1.1, T1.7]
@@ -226,7 +257,7 @@ requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.1b, T2.2,
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/, lab/tests/lab.rs (the p9 record path only)
-status:     in-review
+status:     done
 ```
 **The gate on the whole product.** On a live lab account, with the approved request body and a budget the user sets in the brief:
 
