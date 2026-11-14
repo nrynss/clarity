@@ -33,3 +33,33 @@ pub fn scrub(text: &str, secrets: &[&str]) -> String {
     }
     out
 }
+
+/// Scrub text that came back from the network: every secret value is
+/// replaced, and so is a project number in the only form it is ever known to
+/// the client — `projects/123456789…`, the way Google's error messages echo
+/// it. The number itself is not in the environment (only the project id is),
+/// so it cannot be scrubbed by value.
+pub fn scrub_remote(text: &str, secrets: &[&str]) -> String {
+    redact_project_numbers(&scrub(text, secrets))
+}
+
+/// `projects/<digits>` becomes `projects/[redacted]` (no regex dependency
+/// here; the lab's dependencies stay as they are).
+fn redact_project_numbers(text: &str) -> String {
+    const KEY: &str = "projects/";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(pos) = rest.find(KEY) {
+        let after = pos + KEY.len();
+        out.push_str(&rest[..after]);
+        let digits = rest[after..]
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len() - after);
+        if digits > 0 {
+            out.push_str("[redacted]");
+        }
+        rest = &rest[after + digits..];
+    }
+    out.push_str(rest);
+    out
+}

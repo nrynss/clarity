@@ -108,6 +108,16 @@ impl TokenSource for FixedToken {
         self.calls.set(self.calls.get() + 1);
         Ok(Secret::new(TOKEN))
     }
+
+    /// The credential values a real source holds and a remote error could
+    /// echo; the scrub list must carry them (the ADC fixture's fields).
+    fn scrub_values(&self) -> Vec<String> {
+        vec![
+            CLIENT_ID.to_string(),
+            CLIENT_SECRET.to_string(),
+            LONG_LIVED.to_string(),
+        ]
+    }
 }
 
 fn opts(root: &Path) -> RunOptions {
@@ -124,6 +134,7 @@ fn opts(root: &Path) -> RunOptions {
         allowlist: fixtures().join("allowlist.json"),
         project: PROJECT.to_string(),
         generated_at: "2000-01-02".to_string(),
+        rerun_approved: None,
     }
 }
 
@@ -375,7 +386,12 @@ fn a_recorded_api_error_is_an_error_not_a_run() {
     let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
     let msg = format!("{err:#}");
     assert!(msg.contains("404") && msg.contains("NOT_FOUND"), "{msg}");
-    assert!(!run_dir(root.path(), 1).join("response.json").exists());
+    // T2.1b: the error body is kept, scrubbed, before the error returns.
+    let dir = run_dir(root.path(), 1);
+    let kept = std::fs::read_to_string(dir.join("error.json")).unwrap();
+    assert!(kept.contains("NOT_FOUND"), "{kept}");
+    assert!(msg.contains("error.json"), "{msg}");
+    assert!(!dir.join("response.json").exists());
     assert!(!definitions_path(root.path(), 1).exists());
 }
 
@@ -400,6 +416,7 @@ fn one_distill_call_per_version() {
     distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap();
     let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
     assert!(format!("{err}").contains("one distill call per version"));
+    assert!(format!("{err}").contains("--rerun-approved"));
     assert_eq!(http.requests(), 1);
 }
 
@@ -498,7 +515,9 @@ fn repair_is_at_most_one_call_and_needs_a_failed_distill() {
     let again = distill::repair(&opts(root.path()), &http, &tokens).unwrap();
     assert!(!again.passed, "D's answer is still bad");
     let err = distill::repair(&opts(root.path()), &http, &tokens).unwrap_err();
-    assert!(format!("{err}").contains("at most one repair call"));
+    // T2.1b: the same rerun lock as distill.
+    assert!(format!("{err}").contains("one repair call per version"));
+    assert!(format!("{err}").contains("--rerun-approved"));
     assert_eq!(http.requests(), 2);
 }
 
@@ -755,13 +774,13 @@ fn form_bodies_are_percent_encoded() {
 
 // --- nothing hard-codes a project id --------------------------------------------------
 
-#[test]
-fn no_source_file_hard_codes_a_project_id() {
-    // A project id looks like `some-name-12345` or `name26abc-2304`.
-    let re = regex::Regex::new(r#"["'][a-z][a-z0-9]*(-[a-z0-9]+)*-[0-9]{3,}["']"#).unwrap();
-    let mut checked = 0;
-    for e in std::fs::read_dir(lab_dir().join("src")).unwrap() {
+fn check_no_project_id(dir: &Path, re: &regex::Regex, checked: &mut usize) {
+    for e in std::fs::read_dir(dir).unwrap() {
         let p = e.unwrap().path();
+        if p.is_dir() {
+            check_no_project_id(&p, re, checked);
+            continue;
+        }
         let text = std::fs::read_to_string(&p).unwrap();
         assert!(
             !re.is_match(&text),
@@ -773,8 +792,16 @@ fn no_source_file_hard_codes_a_project_id() {
             "{} names a credential path",
             p.display()
         );
-        checked += 1;
+        *checked += 1;
     }
+}
+
+#[test]
+fn no_source_file_hard_codes_a_project_id() {
+    // A project id looks like `some-name-12345` or `name26abc-2304`.
+    let re = regex::Regex::new(r#"["'][a-z][a-z0-9]*(-[a-z0-9]+)*-[0-9]{3,}["']"#).unwrap();
+    let mut checked = 0;
+    check_no_project_id(&lab_dir().join("src"), &re, &mut checked);
     assert!(checked >= 7);
     // The project reaches the URL only through the argument.
     assert!(endpoint("p-1").contains("/projects/p-1/"));
@@ -826,14 +853,14 @@ fn output_parsing_accepts_object_or_array_and_rejects_incomplete_answers() {
 }
 
 #[test]
-fn help_lists_the_four_commands() {
+fn help_lists_the_five_commands() {
     let out = Command::new(env!("CARGO_BIN_EXE_clarity-lab"))
         .arg("--help")
         .output()
         .unwrap();
     assert!(out.status.success());
     let text = String::from_utf8(out.stdout).unwrap();
-    for c in ["prompt", "distill", "repair", "gate"] {
+    for c in ["prompt", "distill", "repair", "gate", "send"] {
         assert!(text.contains(c), "--help lacks {c}");
     }
 }
@@ -1008,7 +1035,7 @@ fn a_saved_stream_blocks_a_second_distill_and_a_second_repair() {
     let dir = run_dir(root.path(), 1);
     std::fs::write(dir.join("repair.response.sse"), "data: {}\n\n").unwrap();
     let err = distill::repair(&opts(root.path()), &http, &tokens).unwrap_err();
-    assert!(format!("{err}").contains("at most one repair call"));
+    assert!(format!("{err}").contains("one repair call per version"));
     assert_eq!(http.requests(), 1);
 }
 
@@ -1045,7 +1072,7 @@ fn an_error_array_from_the_server_is_an_error_without_a_saved_stream() {
         "message": format!("no access for {PROJECT}")}}])
     .to_string();
     let root = tempfile::tempdir().unwrap();
-    let http = FakeHttp::with(vec![(403, body)]);
+    let http = FakeHttp::with(vec![(403, body.clone())]);
     let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
     let msg = format!("{err:#}");
     assert!(
@@ -1053,4 +1080,428 @@ fn an_error_array_from_the_server_is_an_error_without_a_saved_stream() {
         "{msg}"
     );
     assert!(!run_dir(root.path(), 1).join("response.sse").exists());
+    // The array body is kept whole, scrubbed, as error.json.
+    let kept = std::fs::read_to_string(run_dir(root.path(), 1).join("error.json")).unwrap();
+    assert!(
+        kept.contains("PERMISSION_DENIED") && !kept.contains(PROJECT),
+        "{kept}"
+    );
+}
+
+// --- T2.1b: keep the error -------------------------------------------------------
+
+const PROJECT_NUMBER: &str = "123456789012";
+
+/// A 400 shaped like Google's `INVALID_ARGUMENT`: a long message, two
+/// `details[].fieldViolations`, and everything a leak could echo.
+fn invalid_argument_body() -> String {
+    let long = |filler: &str| {
+        format!(
+            "{filler} {} projects/{}/locations/global with token {} secret {} grant {} id {} {filler}",
+            PROJECT, PROJECT_NUMBER, TOKEN, CLIENT_SECRET, LONG_LIVED, CLIENT_ID
+        )
+    };
+    let message = format!(
+        "Request contains an invalid argument. {}",
+        long(&"x".repeat(400))
+    );
+    json!({
+        "error": {
+            "code": 400,
+            "message": message,
+            "status": "INVALID_ARGUMENT",
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.rpc.BadRequest",
+                    "fieldViolations": [
+                        {
+                            "field": "generationConfig.responseJsonSchema.properties.families",
+                            "description": format!("unsupported keyword {}", long(&"y".repeat(400))),
+                        },
+                        {"field": "generationConfig.maxOutputTokens", "description": "must be at most 65536"}
+                    ]
+                },
+                {
+                    "@type": "type.googleapis.com/google.rpc.BadRequest",
+                    "fieldViolations": [
+                        {"field": "contents[0].parts[0].text", "description": "must be non-empty"}
+                    ]
+                }
+            ]
+        }
+    })
+    .to_string()
+}
+
+#[test]
+fn a_400_with_fieldviolations_saves_a_scrubbed_error_json_and_prints_the_violations() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(400, invalid_argument_body())]);
+    let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+    let msg = format!("{err:#} {err:?}");
+    assert!(
+        msg.contains("400") && msg.contains("INVALID_ARGUMENT"),
+        "{msg}"
+    );
+    // The message is printed in full, not cut to 300 characters: the tail of
+    // a 400+-character message is there.
+    assert!(
+        msg.contains("xxxxxxxxxxxxxxxxxx"),
+        "the message was cut: {msg}"
+    );
+    assert!(
+        msg.contains("yyyyyyyyyyyyyyyyyy"),
+        "a description was cut: {msg}"
+    );
+    // Every fieldViolation, field and description, in full.
+    for expect in [
+        "generationConfig.responseJsonSchema.properties.families",
+        "generationConfig.maxOutputTokens",
+        "contents[0].parts[0].text",
+        "must be at most 65536",
+        "must be non-empty",
+        "unsupported keyword",
+    ] {
+        assert!(
+            msg.contains(expect),
+            "missing violation detail {expect}: {msg}"
+        );
+    }
+    assert_no_secret(&msg);
+    assert!(
+        !msg.contains(PROJECT) && !msg.contains(PROJECT_NUMBER),
+        "{msg}"
+    );
+
+    // The body is saved scrubbed before the error returns.
+    let dir = run_dir(root.path(), 1);
+    let kept = std::fs::read_to_string(dir.join("error.json")).unwrap();
+    assert!(kept.contains("INVALID_ARGUMENT"), "{kept}");
+    assert!(kept.contains("fieldViolations"), "{kept}");
+    assert_no_secret(&kept);
+    assert!(
+        !kept.contains(PROJECT) && !kept.contains(PROJECT_NUMBER),
+        "{kept}"
+    );
+    assert!(!dir.join("response.sse").exists());
+    assert!(!definitions_path(root.path(), 1).exists());
+}
+
+#[test]
+fn remote_text_is_scrubbed_of_values_and_project_numbers() {
+    use clarity_lab::secret::scrub_remote;
+    let scrubbed = scrub_remote(
+        &format!(
+            "token {TOKEN} id {PROJECT} path projects/{PROJECT_NUMBER}/models and plain projects/ text",
+        ),
+        &[TOKEN, PROJECT],
+    );
+    assert_eq!(
+        scrubbed,
+        "token [redacted] id [redacted] path projects/[redacted]/models and plain projects/ text"
+    );
+}
+
+// --- T2.1b: the rerun lock -------------------------------------------------------
+
+#[test]
+fn a_second_distill_is_refused_with_any_earlier_attempt_on_disk() {
+    // Each of the four markers alone is an earlier attempt — including a
+    // request.json with no answer (T2.3's situation) and a kept error.json.
+    for marker in [
+        "request.json",
+        "error.json",
+        "response.sse",
+        "response.json",
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let http = FakeHttp::default();
+        let dir = run_dir(root.path(), 1);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(marker), "earlier attempt").unwrap();
+        let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
+        let msg = format!("{err}");
+        assert!(
+            msg.contains("one distill call per version") && msg.contains("--rerun-approved"),
+            "{marker}: {msg}"
+        );
+        assert_eq!(http.requests(), 0, "{marker}: something was sent");
+    }
+}
+
+/// A run directory that holds a rejected attempt: a request and its error.
+fn rejected_attempt(root: &Path) -> (PathBuf, Vec<u8>) {
+    let dir = run_dir(root, 1);
+    std::fs::create_dir_all(&dir).unwrap();
+    let old_request = b"{\"old\": \"attempt one\"}".to_vec();
+    std::fs::write(dir.join("request.json"), &old_request).unwrap();
+    std::fs::write(dir.join("request.sha256"), "00old\n").unwrap();
+    std::fs::write(dir.join("error.json"), "{\"error\":{\"code\":400}}").unwrap();
+    (dir, old_request)
+}
+
+#[test]
+fn rerun_approved_with_a_wrong_hash_sends_and_archives_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let (dir, old_request) = rejected_attempt(root.path());
+    let http = FakeHttp::default();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some("deadbeef".to_string());
+    let err = distill::distill(&o, &http, &FixedToken::new()).unwrap_err();
+    let msg = format!("{err}");
+    assert!(
+        msg.contains("deadbeef") && msg.contains("nothing was sent"),
+        "{msg}"
+    );
+    assert_eq!(http.requests(), 0);
+    // The earlier attempt was not moved.
+    assert_eq!(
+        std::fs::read(dir.join("request.json")).unwrap(),
+        old_request,
+        "the earlier attempt was archived by a wrong hash"
+    );
+    assert!(!dir.join("attempt-1").exists());
+}
+
+#[test]
+fn rerun_approved_with_the_right_hash_archives_the_earlier_attempt_and_sends() {
+    let root = tempfile::tempdir().unwrap();
+    let (dir, old_request) = rejected_attempt(root.path());
+    let rendered = render_request(&opts(root.path()).spec).unwrap();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&rendered));
+    let http = FakeHttp::with(vec![(200, fixture_text("ok_response.json"))]);
+    let out = distill::distill(&o, &http, &FixedToken::new()).unwrap();
+    assert!(out.passed, "{:?}", out.gate.failures);
+    assert_eq!(http.requests(), 1);
+
+    // The rejected attempt is archived whole, not overwritten.
+    let attempt = dir.join("attempt-1");
+    assert_eq!(
+        std::fs::read(attempt.join("request.json")).unwrap(),
+        old_request
+    );
+    assert!(attempt.join("request.sha256").exists());
+    assert!(attempt.join("error.json").exists());
+    // The new attempt's record sits at the top.
+    assert_eq!(std::fs::read(dir.join("request.json")).unwrap(), rendered);
+    assert!(dir.join("response.json").exists() && dir.join("gate.json").exists());
+    assert!(definitions_path(root.path(), 1).exists());
+}
+
+#[test]
+fn a_distill_rerun_archives_the_rounds_repair_files_too() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, recorded_raw("d_response_json_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    assert!(
+        !distill::distill(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+    assert!(
+        !distill::repair(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+    let dir = run_dir(root.path(), 1);
+    assert!(dir.join("repair.request.json").exists());
+
+    // The approved distill rerun moves the distill record and the repair
+    // that followed it into attempt-1/, together.
+    let rendered = render_request(&opts(root.path()).spec).unwrap();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&rendered));
+    let out = distill::distill(&o, &http, &tokens).unwrap();
+    assert!(out.passed, "{:?}", out.gate.failures);
+    let attempt = dir.join("attempt-1");
+    assert!(attempt.join("request.json").exists());
+    assert!(attempt.join("gate.json").exists());
+    assert!(attempt.join("repair.request.json").exists());
+    assert!(attempt.join("repair.gate.json").exists());
+    assert!(!dir.join("repair.request.json").exists());
+    assert_eq!(std::fs::read(dir.join("request.json")).unwrap(), rendered);
+}
+
+#[test]
+fn repair_has_the_same_rerun_lock() {
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, recorded_raw("d_response_json_schema.response.json")),
+        (200, recorded_raw("d_response_json_schema.response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    assert!(
+        !distill::distill(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+    let repair_body = {
+        // The same inputs render the same repair body twice.
+        assert!(
+            !distill::repair(&opts(root.path()), &http, &tokens)
+                .unwrap()
+                .passed
+        );
+        http.last_body()
+    };
+    let dir = run_dir(root.path(), 1);
+
+    // A wrong hash: nothing sent, nothing archived.
+    let mut o = opts(root.path());
+    o.rerun_approved = Some("deadbeef".to_string());
+    let err = distill::repair(&o, &http, &tokens).unwrap_err();
+    assert!(format!("{err}").contains("deadbeef"), "{err}");
+    assert_eq!(http.requests(), 2);
+    assert!(!dir.join("attempt-1").exists());
+
+    // The right hash: the earlier repair is archived, the new one is sent.
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&repair_body));
+    let out = distill::repair(&o, &http, &tokens).unwrap();
+    assert!(!out.passed, "D's answer is still bad");
+    assert_eq!(http.requests(), 3);
+    let attempt = dir.join("attempt-1");
+    assert!(attempt.join("repair.request.json").exists());
+    assert!(attempt.join("repair.response.json").exists());
+    // The distill attempt's files stay: they are the repair's inputs.
+    assert!(dir.join("request.json").exists());
+    assert!(dir.join("gate.json").exists());
+    assert_eq!(
+        std::fs::read(dir.join("repair.request.json")).unwrap(),
+        repair_body
+    );
+}
+
+// --- T2.1b: send -----------------------------------------------------------------
+
+#[test]
+fn send_saves_its_files_and_refuses_a_used_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let body_path = root.path().join("probe.json");
+    let body = render_request(&opts(root.path()).spec).unwrap();
+    std::fs::write(&body_path, &body).unwrap();
+    let out_dir = root.path().join("runs").join("probe");
+    let sopts = |out_dir: PathBuf, max_usd: f64| distill::SendOptions {
+        body_path: body_path.clone(),
+        out_dir,
+        max_usd,
+        project: PROJECT.to_string(),
+    };
+
+    // The guard runs before anything is fetched or sent.
+    let http = FakeHttp::default();
+    let tokens = FixedToken::new();
+    let err = distill::send(&sopts(out_dir.clone(), 0.10), &http, &tokens).unwrap_err();
+    assert!(format!("{err}").contains("refusing to send"), "{err}");
+    assert_eq!(http.requests(), 0);
+    assert_eq!(tokens.calls.get(), 0);
+
+    // A clean send saves the request and the stream files, and no gate runs.
+    let http = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    let out = distill::send(&sopts(out_dir.clone(), 5.0), &http, &FixedToken::new()).unwrap();
+    assert_eq!(out.request_sha256, request::sha256_hex(&body));
+    for f in [
+        "request.json",
+        "request.sha256",
+        "response.sse",
+        "response.json",
+        "usage.json",
+    ] {
+        assert!(out_dir.join(f).exists(), "missing {f}");
+    }
+    assert!(!out_dir.join("gate.json").exists(), "send runs no gate");
+    assert_eq!(std::fs::read(out_dir.join("request.json")).unwrap(), body);
+    let usage: Value =
+        serde_json::from_slice(&std::fs::read(out_dir.join("usage.json")).unwrap()).unwrap();
+    assert!(usage["actual"]["cost_usd_list"].as_f64().unwrap() > 0.0);
+
+    // The same directory is refused: one request per directory.
+    let err = distill::send(&sopts(out_dir.clone(), 5.0), &http, &FixedToken::new()).unwrap_err();
+    assert!(
+        format!("{err}").contains("already holds a request"),
+        "{err}"
+    );
+    assert_eq!(http.requests(), 1);
+
+    // A directory holding only the hash of a request is refused too.
+    let half_used = root.path().join("runs").join("half");
+    std::fs::create_dir_all(&half_used).unwrap();
+    std::fs::write(half_used.join("request.sha256"), "00\n").unwrap();
+    let err = distill::send(&sopts(half_used, 5.0), &http, &FixedToken::new()).unwrap_err();
+    assert!(
+        format!("{err}").contains("already holds a request"),
+        "{err}"
+    );
+    assert_eq!(http.requests(), 1);
+}
+
+#[test]
+fn send_uses_the_same_endpoint_token_and_scrubbing_as_distill() {
+    let root = tempfile::tempdir().unwrap();
+    let body_path = root.path().join("probe.json");
+    std::fs::write(&body_path, render_request(&opts(root.path()).spec).unwrap()).unwrap();
+    let leaky = stream_fixture("ok.sse").replacen(
+        "Plan the families",
+        &format!("{TOKEN} {PROJECT} projects/{PROJECT_NUMBER} plan the families"),
+        1,
+    );
+    let out_dir = root.path().join("runs").join("probe");
+    let http = FakeHttp::with(vec![(200, leaky)]);
+    let sopts = distill::SendOptions {
+        body_path,
+        out_dir: out_dir.clone(),
+        max_usd: 5.0,
+        project: PROJECT.to_string(),
+    };
+    distill::send(&sopts, &http, &FixedToken::new()).unwrap();
+    let seen = http.seen.borrow();
+    let (url, headers, _) = &seen[0];
+    assert_eq!(url, &endpoint(PROJECT));
+    let h = |name: &str| {
+        headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    };
+    assert_eq!(h("authorization"), Some(format!("Bearer {TOKEN}").as_str()));
+    assert_eq!(h("x-goog-user-project"), Some(PROJECT));
+    drop(seen);
+    let files = tree_text(&out_dir);
+    assert_no_secret(&files);
+    assert!(
+        !files.contains(PROJECT) && !files.contains(PROJECT_NUMBER),
+        "{files}"
+    );
+}
+
+#[test]
+fn send_keeps_a_non_200_answer_as_error_json() {
+    let root = tempfile::tempdir().unwrap();
+    let body_path = root.path().join("probe.json");
+    std::fs::write(&body_path, render_request(&opts(root.path()).spec).unwrap()).unwrap();
+    let out_dir = root.path().join("runs").join("probe");
+    let http = FakeHttp::with(vec![(400, invalid_argument_body())]);
+    let sopts = distill::SendOptions {
+        body_path,
+        out_dir: out_dir.clone(),
+        max_usd: 5.0,
+        project: PROJECT.to_string(),
+    };
+    let err = distill::send(&sopts, &http, &FixedToken::new()).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(msg.contains("INVALID_ARGUMENT"), "{msg}");
+    assert!(msg.contains("generationConfig.maxOutputTokens"), "{msg}");
+    let kept = std::fs::read_to_string(out_dir.join("error.json")).unwrap();
+    assert_no_secret(&kept);
+    assert!(
+        !kept.contains(PROJECT) && !kept.contains(PROJECT_NUMBER),
+        "{kept}"
+    );
+    assert!(out_dir.join("request.json").exists());
+    assert!(!out_dir.join("response.sse").exists());
 }

@@ -1,12 +1,13 @@
-//! `prompt`, `distill`, `repair` and `gate`: the lab's commands, as functions
-//! over an [`Http`] and a [`TokenSource`] so tests replay recordings and never
-//! touch the network.
+//! `prompt`, `distill`, `repair`, `send` and `gate`: the lab's commands, as
+//! functions over an [`Http`] and a [`TokenSource`] so tests replay recordings
+//! and never touch the network.
 //!
 //! Layout under `--root` (the repository root by default):
 //!
 //! ```text
 //! lab/runs/vN/request.json        the exact body that was sent
 //! lab/runs/vN/request.sha256      its hash, for the user's approval record
+//! lab/runs/vN/error.json          a non-200 answer, scrubbed, kept in full
 //! lab/runs/vN/response.sse        the raw event stream (project id replaced),
 //!                                 saved before anything is parsed
 //! lab/runs/vN/response.json       the stream merged into one generateContent
@@ -14,6 +15,8 @@
 //! lab/runs/vN/usage.json          usageMetadata, estimate and the actual cost
 //! lab/runs/vN/gate.json           the gate report
 //! lab/runs/vN/repair.*            the same files for the one repair call
+//! lab/runs/vN/attempt-k/…         earlier attempts, archived (not overwritten)
+//!                                 when a rerun the user approved is sent
 //! definitions/vN.json             written only when the gate passes
 //! ```
 
@@ -33,7 +36,7 @@ use crate::request::{
     MODEL, endpoint, extract_output, load_prompt_files, parse_families, render_body,
     render_repair_body, sha256_hex,
 };
-use crate::secret::scrub;
+use crate::secret::scrub_remote;
 use crate::stream::merge_stream;
 
 /// What goes into the request body.
@@ -55,6 +58,19 @@ pub struct RunOptions {
     pub project: String,
     /// ISO date written into `generated_at`.
     pub generated_at: String,
+    /// The rerun lock (T2.1b): when the version's run directory already holds
+    /// an earlier attempt, the only way to send again is this sha256 of the
+    /// newly rendered body, recorded from the user's approval.
+    pub rerun_approved: Option<String>,
+}
+
+/// The `send` command's inputs: one prepared body, one output directory.
+#[derive(Debug, Clone)]
+pub struct SendOptions {
+    pub body_path: PathBuf,
+    pub out_dir: PathBuf,
+    pub max_usd: f64,
+    pub project: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -67,6 +83,14 @@ pub struct Outcome {
     pub estimate: Estimate,
     pub usage: Usage,
     pub gate: GateResult,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SendOutcome {
+    pub run_dir: PathBuf,
+    pub request_sha256: String,
+    pub estimate: Estimate,
+    pub usage: Usage,
 }
 
 pub fn definitions_path(root: &Path, version: u32) -> PathBuf {
@@ -151,16 +175,25 @@ pub fn gate_file(
     gate_text(&text, previous, testset, allowlist)
 }
 
-/// One `streamGenerateContent` call. Returns the raw response text with the project
-/// id replaced; the caller saves it before parsing anything.
+/// One `streamGenerateContent` call. On success the raw response text comes
+/// back scrubbed; the caller saves it before parsing anything. On a non-200
+/// answer the scrubbed body is saved as `{prefix}error.json` under `dir`
+/// **before** the error is returned, and the error carries `error.status`,
+/// the message and every `details[].fieldViolations` (field and description)
+/// in full — T2.3's 400 was diagnosable from none of these because nothing
+/// was kept and the message was cut to 300 characters.
 fn call_carbon(
     http: &dyn Http,
     tokens: &dyn TokenSource,
     project: &str,
     body: &[u8],
+    dir: &Path,
+    prefix: &str,
 ) -> Result<String> {
     let token = tokens.token()?;
-    let secrets = [token.expose(), project];
+    let mut secrets: Vec<&str> = vec![token.expose(), project];
+    let credential_values = tokens.scrub_values();
+    secrets.extend(credential_values.iter().map(String::as_str));
     let resp = http
         .post(&HttpRequest {
             url: endpoint(project),
@@ -174,28 +207,178 @@ fn call_carbon(
             ],
             body: body.to_vec(),
         })
-        .map_err(|e| anyhow::anyhow!("{}", scrub(&e.to_string(), &secrets)))?;
+        .map_err(|e| anyhow::anyhow!("{}", scrub_remote(&e.to_string(), &secrets)))?;
     let text = String::from_utf8_lossy(&resp.body).into_owned();
     if resp.status != 200 {
-        // An error can also arrive as an array of chunks.
-        let parsed: Option<Value> = match serde_json::from_str::<Value>(&text).ok() {
-            Some(Value::Array(a)) => a.into_iter().find(|v| v.get("error").is_some()),
-            other => other,
+        let scrubbed = scrub_remote(&text, &secrets);
+        let name = format!("{prefix}error.json");
+        write(dir, &name, scrubbed.as_bytes())?;
+        let parsed = error_value(&scrubbed);
+        let error = |pointer: &str| {
+            parsed
+                .as_ref()
+                .and_then(|j| j.pointer(pointer))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
         };
-        let status = parsed
-            .as_ref()
-            .and_then(|j| j.pointer("/error/status"))
-            .and_then(Value::as_str)
-            .unwrap_or("no status");
-        let message = parsed
-            .as_ref()
-            .and_then(|j| j.pointer("/error/message"))
-            .and_then(Value::as_str)
-            .map(|m| scrub(m, &secrets).chars().take(300).collect::<String>())
-            .unwrap_or_default();
-        bail!("Carbon answered HTTP {} ({status}): {message}", resp.status);
+        let status = error("/error/status");
+        let mut msg = format!(
+            "Carbon answered HTTP {} ({status}): {}",
+            resp.status,
+            error("/error/message")
+        );
+        for (field, description) in field_violations(parsed.as_ref()) {
+            msg.push_str(&format!("\n  {field}: {description}"));
+        }
+        msg.push_str(&format!(
+            "\n(the whole scrubbed answer is kept as {})",
+            dir.join(&name).display()
+        ));
+        bail!("{msg}");
     }
-    Ok(scrub(&text, &[project]).replace(token.expose(), "[redacted]"))
+    Ok(scrub_remote(&text, &secrets))
+}
+
+/// The `error` object of a non-200 body, which may also arrive as an array of
+/// chunks.
+fn error_value(text: &str) -> Option<Value> {
+    match serde_json::from_str::<Value>(text).ok() {
+        Some(Value::Array(a)) => a.into_iter().find(|v| v.get("error").is_some()),
+        other => other,
+    }
+}
+
+/// Every `details[].fieldViolations` pair (field, description) of an error
+/// body, in order. Google's `INVALID_ARGUMENT` names the rejected field here.
+fn field_violations(error: Option<&Value>) -> Vec<(&str, &str)> {
+    let mut out = Vec::new();
+    let Some(details) = error
+        .and_then(|j| j.pointer("/error/details"))
+        .and_then(Value::as_array)
+    else {
+        return out;
+    };
+    for detail in details {
+        let Some(violations) = detail.get("fieldViolations").and_then(Value::as_array) else {
+            continue;
+        };
+        for v in violations {
+            out.push((
+                v.get("field").and_then(Value::as_str).unwrap_or(""),
+                v.get("description").and_then(Value::as_str).unwrap_or(""),
+            ));
+        }
+    }
+    out
+}
+
+/// The files one distill round can leave at the top of its run directory: the
+/// distill attempt's own record, and the one repair call that may follow it.
+const ROUND_FILES: [&str; 14] = [
+    "request.json",
+    "request.sha256",
+    "error.json",
+    "response.sse",
+    "response.json",
+    "usage.json",
+    "gate.json",
+    "repair.request.json",
+    "repair.request.sha256",
+    "repair.error.json",
+    "repair.response.sse",
+    "repair.response.json",
+    "repair.usage.json",
+    "repair.gate.json",
+];
+/// The repair half of [`ROUND_FILES`].
+const REPAIR_FILES: [&str; 7] = [
+    "repair.request.json",
+    "repair.request.sha256",
+    "repair.error.json",
+    "repair.response.sse",
+    "repair.response.json",
+    "repair.usage.json",
+    "repair.gate.json",
+];
+/// Any of these on disk means an earlier attempt of the prefixed call exists,
+/// which is what locks the version against a rerun. `request.json` and
+/// `error.json` count (T2.1b): a rejected call is an attempt too.
+const ATTEMPT_MARKERS: [&str; 4] = [
+    "request.json",
+    "error.json",
+    "response.sse",
+    "response.json",
+];
+
+fn attempt_marker(dir: &Path, prefix: &str) -> Option<String> {
+    ATTEMPT_MARKERS
+        .iter()
+        .map(|m| format!("{prefix}{m}"))
+        .find(|name| dir.join(name).exists())
+}
+
+/// Move an earlier attempt's files into `attempt-<k>/`, so a rerun the user
+/// approved overwrites no record. A distill rerun archives the whole round
+/// (its repair included); a repair rerun archives only the repair files, which
+/// are not the inputs it reads.
+fn archive_attempt(dir: &Path, prefix: &str) -> Result<PathBuf> {
+    let files: &[&str] = if prefix.is_empty() {
+        &ROUND_FILES
+    } else {
+        &REPAIR_FILES
+    };
+    let mut k = 1usize;
+    while dir.join(format!("attempt-{k}")).exists() {
+        k += 1;
+    }
+    let archive = dir.join(format!("attempt-{k}"));
+    std::fs::create_dir_all(&archive)
+        .with_context(|| format!("cannot create {}", archive.display()))?;
+    for name in files {
+        let from = dir.join(name);
+        if from.exists() {
+            std::fs::rename(&from, archive.join(name)).with_context(|| {
+                format!("cannot move {} into {}", from.display(), archive.display())
+            })?;
+        }
+    }
+    Ok(archive)
+}
+
+/// The T2.1b rerun lock. `dir` holding any earlier attempt of this call means
+/// one was already sent: refuse unless the sha256 of the newly rendered body
+/// is the one the user approved with `--rerun-approved`. A wrong hash sends
+/// nothing and archives nothing; the right hash archives the earlier attempt
+/// first, so no record is overwritten.
+fn lock_rerun(
+    dir: &Path,
+    prefix: &str,
+    body: &[u8],
+    approved: Option<&str>,
+    what: &str,
+) -> Result<()> {
+    if let Some(marker) = attempt_marker(dir, prefix) {
+        let Some(approved) = approved else {
+            bail!(
+                "{} already holds an earlier {} attempt ({}): one {} call per \
+                 version; rerun only with --rerun-approved <sha256>",
+                dir.display(),
+                what,
+                marker,
+                what
+            );
+        };
+        let sha = sha256_hex(body);
+        if !sha.eq_ignore_ascii_case(approved.trim()) {
+            bail!(
+                "refusing to rerun: the rendered body's sha256 is {sha}, not the \
+                 approved {}; nothing was sent and nothing was archived",
+                approved.trim()
+            );
+        }
+        archive_attempt(dir, prefix)?;
+    }
+    Ok(())
 }
 
 fn preflight(opts: &RunOptions) -> Result<(PathBuf, PathBuf)> {
@@ -207,12 +390,6 @@ fn preflight(opts: &RunOptions) -> Result<(PathBuf, PathBuf)> {
     let dir = run_dir(&opts.root, v);
     if defs.exists() {
         bail!("{} already exists; not overwriting", defs.display());
-    }
-    if dir.join("response.sse").exists() || dir.join("response.json").exists() {
-        bail!(
-            "{} already holds a response: one distill call per version",
-            dir.display()
-        );
     }
     Ok((defs, dir))
 }
@@ -254,17 +431,20 @@ fn finish(
     Ok((result, written))
 }
 
-/// Send one body, save the run files under `prefix`, gate the answer.
-fn run_call(
-    opts: &RunOptions,
+/// Guard, record the request, send it, and save the stream files under
+/// `prefix`: everything `distill`, `repair` and `send` share. A non-200
+/// answer saves `{prefix}error.json` (in [`call_carbon`]) and is an error.
+fn transmit(
+    project: &str,
+    max_usd: f64,
     http: &dyn Http,
     tokens: &dyn TokenSource,
     body: &[u8],
     dir: &Path,
     prefix: &str,
-) -> Result<Outcome> {
+) -> Result<(Estimate, String, Value, Usage)> {
     let est = estimate(body.len(), max_output_tokens_of(body)?);
-    guard(&est, opts.max_usd)?;
+    guard(&est, max_usd)?;
     let sha = sha256_hex(body);
     write(dir, &format!("{prefix}request.json"), body)?;
     write(
@@ -273,7 +453,7 @@ fn run_call(
         format!("{sha}\n").as_bytes(),
     )?;
 
-    let raw = call_carbon(http, tokens, &opts.project, body)?;
+    let raw = call_carbon(http, tokens, project, body, dir, prefix)?;
     // The raw stream first: whatever happens next, the billed answer is kept.
     write(dir, &format!("{prefix}response.sse"), raw.as_bytes())?;
     let response = merge_stream(&raw)
@@ -289,7 +469,20 @@ fn run_call(
             "actual": usage,
         }),
     )?;
+    Ok((est, sha, response, usage))
+}
 
+/// Send one body, save the run files under `prefix`, gate the answer.
+fn run_call(
+    opts: &RunOptions,
+    http: &dyn Http,
+    tokens: &dyn TokenSource,
+    body: &[u8],
+    dir: &Path,
+    prefix: &str,
+) -> Result<Outcome> {
+    let (est, sha, response, usage) =
+        transmit(&opts.project, opts.max_usd, http, tokens, body, dir, prefix)?;
     let text = extract_output(&response)?;
     let families = parse_families(&text)?;
     let (result, written) = finish(opts, families, dir, prefix)?;
@@ -314,15 +507,17 @@ fn max_output_tokens_of(body: &[u8]) -> Result<u32> {
 }
 
 /// The `distill` command: one call, the gate, and `definitions/vN.json` only
-/// on a pass.
+/// on a pass. A second call needs `--rerun-approved <sha256>` (the rerun
+/// lock) and archives the earlier attempt first.
 pub fn distill(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight(opts)?;
     let body = render_request(&opts.spec)?;
+    lock_rerun(&dir, "", &body, opts.rerun_approved.as_deref(), "distill")?;
     run_call(opts, http, tokens, &body, &dir, "")
 }
 
 /// The `repair` command: at most one follow-up call per version, sending the
-/// gate's failures back with the previous output.
+/// gate's failures back with the previous output — with the same rerun lock.
 pub fn repair(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight_repair(opts)?;
     let original = read_json(&dir.join("request.json"))?;
@@ -343,6 +538,13 @@ pub fn repair(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> R
         })
         .unwrap_or_default();
     let body = render_repair_body(&original, &output, &failures)?;
+    lock_rerun(
+        &dir,
+        "repair.",
+        &body,
+        opts.rerun_approved.as_deref(),
+        "repair",
+    )?;
     run_call(opts, http, tokens, &body, &dir, "repair.")
 }
 
@@ -353,18 +555,46 @@ fn preflight_repair(opts: &RunOptions) -> Result<(PathBuf, PathBuf)> {
     if defs.exists() {
         bail!("{} already exists; nothing to repair", defs.display());
     }
-    if dir.join("repair.response.sse").exists() || dir.join("repair.response.json").exists() {
-        bail!(
-            "{} already holds a repair response: at most one repair call",
-            dir.display()
-        );
-    }
     for need in ["request.json", "response.json", "gate.json"] {
         if !dir.join(need).exists() {
             bail!("{} is missing {need}: run `distill` first", dir.display());
         }
     }
     Ok((defs, dir))
+}
+
+/// The `send` command (T2.1b): stream one prepared body — a probe — to the
+/// same endpoint with the same guard, token handling and scrubbing as
+/// `distill`, and save the run files. No gate runs, and a directory that
+/// already holds a request is refused, so each probe answer keeps its own
+/// record.
+pub fn send(opts: &SendOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<SendOutcome> {
+    let body = std::fs::read(&opts.body_path)
+        .with_context(|| format!("cannot read {}", opts.body_path.display()))?;
+    for name in ["request.json", "request.sha256"] {
+        if opts.out_dir.join(name).exists() {
+            bail!(
+                "{} already holds a request ({name}); choose an empty output \
+                 directory for each probe",
+                opts.out_dir.display()
+            );
+        }
+    }
+    let (est, sha, _response, usage) = transmit(
+        &opts.project,
+        opts.max_usd,
+        http,
+        tokens,
+        &body,
+        &opts.out_dir,
+        "",
+    )?;
+    Ok(SendOutcome {
+        run_dir: opts.out_dir.clone(),
+        request_sha256: sha,
+        estimate: est,
+        usage,
+    })
 }
 
 /// Today's UTC date as `YYYY-MM-DD`.

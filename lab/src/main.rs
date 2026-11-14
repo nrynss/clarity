@@ -66,6 +66,12 @@ enum Command {
         /// Refuse to send if the worst-case cost estimate exceeds this (USD).
         #[arg(long)]
         max_usd: f64,
+        /// The rerun lock: when an earlier attempt exists under lab/runs/vN/,
+        /// send again only if the newly rendered body's sha256 equals this
+        /// (the user's approval). The earlier attempt is archived, not
+        /// overwritten.
+        #[arg(long)]
+        rerun_approved: Option<String>,
         #[command(flatten)]
         gate: GateInputs,
     },
@@ -81,8 +87,26 @@ enum Command {
         /// Required: the user has said to spend on a repair call.
         #[arg(long)]
         user_approved: bool,
+        /// The same rerun lock as distill, for the one repair call.
+        #[arg(long)]
+        rerun_approved: Option<String>,
         #[command(flatten)]
         gate: GateInputs,
+    },
+    /// Stream one prepared body (a probe) to the same endpoint: same guard,
+    /// token handling and scrubbing as distill, run files under --out, no
+    /// gate.
+    Send {
+        /// A prepared request body file.
+        #[arg(long)]
+        body: PathBuf,
+        /// Directory to save request.json, request.sha256 and the answer
+        /// into. Must not already hold a request.
+        #[arg(long)]
+        out: PathBuf,
+        /// Refuse to send if the worst-case cost estimate exceeds this (USD).
+        #[arg(long)]
+        max_usd: f64,
     },
     /// The gate alone: a JSON report on stdout; exit 1 if it fails.
     Gate {
@@ -135,6 +159,7 @@ fn run() -> Result<ExitCode> {
         Command::Distill {
             request,
             max_usd,
+            rerun_approved,
             gate,
         } => {
             let opts = RunOptions {
@@ -145,6 +170,7 @@ fn run() -> Result<ExitCode> {
                 allowlist: allowlist_of(&gate),
                 project: project()?,
                 generated_at: today_utc(),
+                rerun_approved,
             };
             let http = ReqwestHttp::new()?;
             let tokens = AdcTokens {
@@ -158,6 +184,7 @@ fn run() -> Result<ExitCode> {
             previous,
             max_usd,
             user_approved,
+            rerun_approved,
             gate,
         } => {
             if !user_approved {
@@ -178,6 +205,7 @@ fn run() -> Result<ExitCode> {
                 allowlist: allowlist_of(&gate),
                 project: project()?,
                 generated_at: today_utc(),
+                rerun_approved,
             };
             let http = ReqwestHttp::new()?;
             let tokens = AdcTokens {
@@ -185,6 +213,26 @@ fn run() -> Result<ExitCode> {
                 creds: Credentials::from_env()?,
             };
             report(distill::repair(&opts, &http, &tokens)?)
+        }
+        Command::Send { body, out, max_usd } => {
+            let opts = distill::SendOptions {
+                body_path: body,
+                out_dir: out,
+                max_usd,
+                project: project()?,
+            };
+            let http = ReqwestHttp::new()?;
+            let tokens = AdcTokens {
+                http: &http,
+                creds: Credentials::from_env()?,
+            };
+            let outcome = distill::send(&opts, &http, &tokens)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&outcome).context("cannot render the outcome")?
+            );
+            eprintln!("saved the run files under {}", outcome.run_dir.display());
+            Ok(ExitCode::SUCCESS)
         }
         Command::Gate {
             file,

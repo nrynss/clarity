@@ -86,6 +86,14 @@ impl Credentials {
 /// credential; tests supply a fixed one.
 pub trait TokenSource {
     fn token(&self) -> Result<Secret>;
+
+    /// The long-lived credential values behind this source, which a remote
+    /// error could echo back and which must therefore be scrubbed from
+    /// anything saved or printed. The short-lived access token is added by
+    /// the caller, which holds it. The default is nothing.
+    fn scrub_values(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// The exchange against [`TOKEN_ENDPOINT`].
@@ -136,6 +144,14 @@ impl TokenSource for AdcTokens<'_> {
             Some(t) if !t.is_empty() => Ok(Secret::new(t)),
             _ => bail!("token exchange answered without an access token"),
         }
+    }
+
+    fn scrub_values(&self) -> Vec<String> {
+        self.creds
+            .secrets()
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect()
     }
 }
 
