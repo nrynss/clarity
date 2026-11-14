@@ -183,7 +183,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | not-started |
-| T3.1 Verdict prompt and verdict contract ★ | claimed:claude-opus-t3.1@opus-a |
+| T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
 | T5.1 App scaffold, App Check, Remote Config | claimed:claude-sonnet-t5.1@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -206,6 +206,20 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T3.1 landed: the verdict prompt and contract (orchestrator `opus-a`)
+
+Landed ff-only after a rebase (gate exit 0 on the branch and on main; 20 tests in `core/tests/model_stage.rs`, all on the real v1 and the real test set). The orchestrator checked: `invariant.rs` and `engine.rs` are untouched; `lib.rs` changed only by the granted `pub mod` and re-export lines; every model answer reaches the verdict through `Assessment::finalize` (a rejection is `finalize(None)`); no new dependency.
+- **Contract** (`docs/verdict.md`, pinned to `model_verdict::JSON_SCHEMA` by a test): four required fields (`verdict`, `family` as an id or `"none"`, a one-line `reason` of at most 160 characters, `lang` matching the prompt), nothing else, and no code fences.
+- **Budget:** prompt 3,400 of Nano 4's 4,000 (256 output, 150 for the SDK's schema instructions, 194 headroom). v1's projection is about 1,624; the largest English test-set prompt is about 2,189, and none is truncated. Long messages are cut head and tail, and the prompt says so; the floor and signals are computed from the whole message first.
+- **Injection:** text inside the message stays inside its delimiters, and a model that obeys an injected REAL still gets ASK on a risky message.
+
+**Handoffs:**
+- **T4.2:** expose `prompt::assemble`, `model_verdict::finalize` and `JSON_SCHEMA`.
+- **T3.2:** tune the instruction but keep the field contract, and treat code fences as a finding, not a looser `parse`.
+- **T5.3:** any mode that can reach the cloud (`PREFER_*`) must build the prompt with `InferencePath::Cloud`, which redacts; `OnDevice` only with `ONLY_ON_DEVICE`. Also measure the SDK's schema cost against the 150 reserved.
+
+The margin with a full 2,000-token projection is tight (about 806 tokens for the message, against a minimum of 800). T3.1 stays `in-review` for the P3 review pass. T3.2 and T4.2 are ready.
 
 ### T3.1 and T5.1 claimed and dispatched (user, orchestrator `opus-a`)
 
