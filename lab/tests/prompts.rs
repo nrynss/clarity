@@ -444,10 +444,13 @@ fn the_schema_enums_are_exactly_the_core_enums() {
 #[test]
 fn the_schema_limits_sit_inside_the_core_limits() {
     let s = schema();
-    let fams = &s["properties"]["families"];
-    let p = &fams["items"]["properties"];
+    let p = &s["properties"]["families"]["items"]["properties"];
     let n = |v: &Value| v.as_u64().unwrap() as usize;
-    assert!(n(&fams["maxItems"]) <= limits::MAX_FAMILIES);
+    // No families count line here: the array carries no minItems/maxItems
+    // since T2.2a removed them (the verified cause of the v1 400). What
+    // bounds the answer's count now is the prompt's prose demand and the
+    // streamed output cap, pinned by `the_families_array_carries_no_count_bounds`;
+    // the core's gate still rejects a wrong count offline.
     assert!(n(&p["id"]["maxLength"]) <= limits::MAX_ID_CHARS);
     assert!(n(&p["name"]["properties"]["en"]["maxLength"]) <= limits::MAX_NAME_CHARS);
     assert!(n(&p["impersonates"]["maxLength"]) <= limits::MAX_IMPERSONATES_CHARS);
@@ -470,6 +473,39 @@ fn the_schema_limits_sit_inside_the_core_limits() {
     for bad in ["fam_kyc_01", "Kyc-Block", "kyc--block", "-kyc", "kyc-", ""] {
         assert!(!id.is_match(bad), "{bad}");
     }
+}
+
+#[test]
+fn the_families_array_carries_no_count_bounds() {
+    // T2.2a: the bounds values were the verified cause of the v1 400 — the
+    // ladder sent p1 (families bounds 1/2, accepted) and p9 (v1's 22/42,
+    // rejected) — so the array carries neither keyword at all. The count
+    // rests on the prompt's prose demand and the streamed output cap; the
+    // core's gate still enforces the count offline. The item's own
+    // `asks_for` bounds stay: accepted p1 carried them.
+    let s = schema();
+    let fams = &s["properties"]["families"];
+    assert!(
+        fams.get("minItems").is_none() && fams.get("maxItems").is_none(),
+        "the families array carries a count bound again: {fams}"
+    );
+    let sent = body()
+        .pointer("/generationConfig/responseJsonSchema/properties/families")
+        .unwrap()
+        .clone();
+    assert!(
+        sent.get("minItems").is_none() && sent.get("maxItems").is_none(),
+        "the sent schema bounds the families array again: {sent}"
+    );
+    assert!(
+        prompt_text(&body()).contains("Write between 36 and 42 families"),
+        "the prompt's prose demand for the count is gone"
+    );
+    assert_eq!(
+        body().pointer("/generationConfig/maxOutputTokens"),
+        Some(&json!(DEFAULT_MAX_OUTPUT_TOKENS)),
+        "the streamed output cap is not what bounds the answer's size"
+    );
 }
 
 // --- (c) no test-set text -----------------------------------------------------

@@ -6,8 +6,6 @@
     "families": {
       "type": "array",
       "description": "About 40 scam families, every required id included.",
-      "minItems": 22,
-      "maxItems": 42,
       "items": {
         "type": "object",
         "additionalProperties": false,

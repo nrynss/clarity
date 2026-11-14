@@ -1793,17 +1793,25 @@ fn every_probe_schema_carries_its_specified_families_bounds() {
 }
 
 #[test]
-fn p9s_schema_is_v1s_schema_and_its_bounds_are_v1s_bounds() {
+fn p9s_schema_is_the_rejected_v1s_schema() {
     // The point of p9 (T2.1c): p1's acceptance excluded the keyword set and
     // the 65,536 cap, and the v1 and p1 bodies differ, outside the user turn,
-    // in exactly the families bounds values — so p9 carries v1's schema as is.
-    let v1_schema: Value = serde_json::from_str(
-        &std::fs::read_to_string(real_prompts().join("families.schema.json")).unwrap(),
+    // in exactly the families bounds values — so p9 carried v1's schema as
+    // is. p9 was rejected, and T2.2a then removed the bounds from the live
+    // schema, so the comparison runs against the schema inside the recorded
+    // v1 request (`lab/runs/v1/request.json`, the historical record of the
+    // rejected body), not the live prompts file.
+    let recorded: Value = serde_json::from_str(
+        &std::fs::read_to_string(lab_dir().join("runs").join("v1").join("request.json")).unwrap(),
     )
     .unwrap();
+    let v1_schema = recorded["generationConfig"]["responseJsonSchema"].clone();
     let p9 = probe_json("p9.json");
     let p9_schema = p9["generationConfig"]["responseJsonSchema"].clone();
-    assert_eq!(p9_schema, v1_schema, "p9's schema is not the v1 schema");
+    assert_eq!(
+        p9_schema, v1_schema,
+        "p9's schema is not the rejected v1 schema"
+    );
     let v1_fam = v1_schema.pointer("/properties/families").unwrap();
     assert_eq!(
         p9_schema["properties"]["families"]["minItems"],
