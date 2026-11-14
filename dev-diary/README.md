@@ -48,7 +48,7 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
   T0.1 accounts (ongoing) ─┬─▶ T0.3 Carbon probe ─────────────────────────────┐
   T0.2 scaffold ───────────┤                                                   │
                            └─▶ T0.4 Firebase research ─▶ T0.5 Firebase project ┼─▶ P5 Android ─┐
-  T0.6 local generator ─▶ T1.7 corpus (local, uncensored) ─▶ T2.2 detection-framed prompt     │
+  T0.6 Featherless probe ─▶ T1.7 corpus (uncensored, Featherless) ─▶ T2.2 detection prompt   │
   drafts (ba817fb) ─▶ T1.1 … T1.6 core contracts ─┬─▶ T2.3 live v1 ◀─ T2.1, T2.2┘              │
                                                   ├─▶ P4 FFI ─────────────────────────────────┤
                                                   └─▶ P3 model stage ◀─ T2.3 ─────────────────┤
@@ -58,7 +58,7 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
 
 T2.3 is the gate on the whole product: definitions v1 must be written by Carbon on a lab account while one is live, validated and regressed by clarity-core, and committed here. Everything Carbon produces lives in this repository, never only in an account that expires.
 
-**Two models, two jobs.** A local uncensored model generates the synthetic scam messages (the corpus, T1.7), the request a cloud model is most likely to refuse. Carbon, given a sample of that corpus and a detection framing, writes the definitions (T2.2, T2.3). The corpus is what the lab learns from; the test set is what the gate scores; they never mix.
+**Two models, two jobs.** An uncensored open model on Featherless generates the synthetic scam messages (the corpus, T1.7), the request a cloud model is most likely to refuse. Carbon, given a sample of that corpus and a detection framing, writes the definitions (T2.2, T2.3). The corpus is what the lab learns from; the test set is what the gate scores; they never mix.
 
 ---
 
@@ -68,8 +68,8 @@ T2.3 is the gate on the whole product: definitions v1 must be written by Carbon 
 |---|---|---|---|---|
 | **A: Core** | P1 | No | T1.1 | Six tasks with disjoint `owns`; all start from drafts |
 | **B: Lab** | P2 | T2.3 only | T2.1 | Offline against T0.3's recording until T2.3 |
-| **C: Ground** | P0 | Yes | T0.3 | T0.3 is a live Carbon call; T0.4 is reading; T0.6 is local and free |
-| **F: Corpus** | P0, P1 | No (local GPU) | T0.6 | T0.6 then T1.7; feeds T2.2 |
+| **C: Ground** | P0 | Yes | T0.4 | T0.4 is reading; T0.6 is a Featherless call (flat-rate) |
+| **F: Corpus** | P0, P1 | Yes (Featherless) | T0.6 | T0.6 then T1.7; feeds T2.2; local models are the fallback |
 | **D: Model stage** | P3 | T3.2 only | T3.1 | After T2.3 |
 | **E: Android** | P4, P5 | AI Logic calls only | T4.1 | After P1 freezes |
 
@@ -81,7 +81,7 @@ If capacity is short: track A and B first. Definitions v1 depends on both and is
 
 ```
 T0.1 lab ADC live + T0.3 Carbon probe
-  -> local generator (T0.6) -> corpus (T1.7)
+  -> Featherless generator (T0.6) -> corpus (T1.7)
   -> core contracts (T1.1, T1.2, T1.5, T1.6) -> lab CLI (T2.1) -> distillation prompt approved (T2.2)
   -> live v1 run (T2.3) -> verdict prompt + schema (T3.1) -> FFI (T4.1)
   -> AI Logic hybrid call (T5.3) -> verdict screen (T5.4) -> learning loop (T6.3)
@@ -156,7 +156,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.3 Carbon live probe ★ | done |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
-| T0.6 Local generator probe | not-started |
+| T0.6 Corpus generator probe (Featherless) | not-started |
 | T1.1 Definitions schema and validation ★ | not-started (draft) |
 | T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
 | T1.3 Allowlist and engine routing | not-started (draft) |
@@ -176,6 +176,12 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### The corpus runs on Featherless (user)
+
+The user chose Featherless over the local `llama-server` path for generating the corpus. T0.6 is now a Featherless probe (`b`: flat-rate, so its guard is a request cap and wall time, not dollars): account limits, the user's pick `huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated` against a stock model and `DeepSeek-V4-Flash`, structured output, throughput, and a hygiene-checked quality sample. T1.7's generator client calls Featherless. The local models stay recorded in T0.6 as the fallback, used only with the reason logged.
+
+The key goes in the keyring as `service featherless account clarity` (the user stores their existing key under that name; T0.1), and T0.6 adds `FEATHERLESS_API_KEY` to `tools/env.sh` and its lookup line to AGENTS.md. Only synthetic prompts go to Featherless.
 
 ### T0.3: Carbon live probe done (orchestrator, agent)
 

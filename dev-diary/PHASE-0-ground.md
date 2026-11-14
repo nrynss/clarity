@@ -27,7 +27,7 @@ Because the project id changes with every refresh, no code or doc may hard-code 
 
 **Cutover.** When the lab accounts stop, the work moves to the user's personal Google account: its own gcloud configuration, its own ADC, and the Firebase project from T0.5. At cutover, the user records which models the personal account can call (Carbon may not be available there; product.md keeps Carbon to the lab accounts), and the orchestrator re-runs T0.3 against it. This task closes when the cutover is recorded.
 
-Keyring entries (`service <x> account clarity`), created when the task that needs them starts: `firebase-appcheck-debug` (T5.1), `android-keystore` (T8.2).
+Keyring entries (`service <x> account clarity`), created when the task that needs them starts: `featherless` (T0.6: the user stores their existing Featherless key under this name), `firebase-appcheck-debug` (T5.1), `android-keystore` (T8.2).
 
 **Done when:** the cutover to the personal account is recorded in the handoff log, `tools/env.sh` selects it, and T0.3 has been replayed against it. Until then: each refresh is logged, every live project has a budget alert, and no expired project carries billing.
 
@@ -143,30 +143,30 @@ On the user's personal Google account (it must outlive judging): a Firebase proj
 
 ---
 
-### T0.6: Local generator probe
+### T0.6: Corpus generator probe (Featherless)
 ```yaml
-requires:   []
+requires:   [T0.1]
 fixture-ok: no
-size:       S · frontier
-owns:       dev-diary/research/local-llm.md, testdata/local-llm/
+size:       S · frontier · b
+owns:       dev-diary/research/corpus-generator.md, testdata/featherless/, tools/env.sh (the Featherless entry only), AGENTS.md (the Featherless lookup line only)
 status:     not-started
 ```
-**Why:** Carbon writes the definitions from a detection framing (T2.2). The raw material, realistic synthetic scam messages at volume, is the request a cloud model is most likely to refuse, so it comes from a local model (T1.7). This task proves the local path before T1.7 depends on it.
+**Why:** Carbon writes the definitions from a detection framing (T2.2). The raw material, realistic synthetic scam messages at volume, is the request a cloud model is most likely to refuse, so it comes from an uncensored open model (T1.7). **By the user's decision, that model runs on Featherless**: the user's flat-rate account with an OpenAI-compatible API (`https://api.featherless.ai/v1`) serving Hugging Face open models, uncensored ones included. This task proves that path before T1.7 depends on it.
 
-On this workstation, with `llama-server` (llama.cpp, already installed) and models already on disk (no downloads):
-- the uncensored Qwen3.6-35B-A3B (IQ4_XS, in the Hugging Face cache), with MoE expert weights on the CPU (`--n-cpu-moe`) and the rest on the GPU;
-- the stock Qwen3.6-35B-A3B (Q4_K_XL, in `~/models`), for comparison: with a detection framing it may not refuse at all;
-- optionally the uncensored Ornith-1.5-9B (Q6_K), which fits on the GPU, as a fast second generator.
+Credentials: the key is in the keyring as `service featherless account clarity` (T0.1). Add it to `tools/env.sh` as `FEATHERLESS_API_KEY` (same rules as every entry: a set variable is left alone, a missing one is named, nothing is printed) and its `secret-tool lookup` line to AGENTS.md. The key is never printed, logged or written.
 
 Establish and record:
-1. The launch command for each that fits the GPU (12 GB, part of it in use by other work) and system RAM, and the server's OpenAI-compatible endpoint on `127.0.0.1` only.
-2. Schema-constrained output (`response_format` with a JSON schema, or `--json-schema`) for a batch of messages shaped like a corpus line (T1.7).
-3. Throughput (tokens per second) and wall time for 20 messages, per model.
-4. Quality on a small sample from three families on T1.5's list: does each model comply, do the messages read like real scams, how often do they carry a real brand, a diallable number or a real URL (run `brands::find` and the test-set hygiene rules over them), and how varied are they.
+1. The account's limits as the API reports them or the plan states: concurrent requests, context length, rate limits, and which models the plan can call. Flat-rate means no per-token cost; the guard is a cap on request count and wall time, set in the brief.
+2. Candidate generators. **The user's pick for the uncensored generator is `huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated`**: confirm the plan can call it and record its exact id, context length and any limits. Compare it against one stock instruction model of similar size and `DeepSeek-V4-Flash` (used on this account before), so the recommendation is measured, not assumed. If the pick is unavailable on the plan, stop and report; do not substitute another uncensored model without the user's say-so.
+3. Structured output: whether `response_format` with a JSON schema is honoured per model, or whether output must be parsed and validated after.
+4. Throughput and wall time for 20 messages, per model.
+5. Quality on a small sample from three families on T1.5's list: does each model comply, do the messages read like real scams, how often do they carry a real brand, a diallable number or a real URL (run `brands::find` and the test-set hygiene rules over them), and how varied are they.
 
-Every server is started bounded so it cannot outlive the task: `timeout <seconds> llama-server …`, never a backgrounded process cleaned up with a trailing `kill`. No model output goes into `testset/`.
+Send only synthetic prompts: no personal data, no test-set case, nothing from the repository beyond the family list. No model output goes into `testset/`.
 
-**Done when:** `research/local-llm.md` holds each item's command and result, per model, with a recommendation for T1.7's generator; a sample of 20 messages per model is in `testdata/local-llm/` after hygiene filtering; no server is left running.
+**Fallback.** If Featherless cannot do the job (limits, refusals, quality), the models already on the workstation (uncensored and stock Qwen3.6-35B-A3B, Ornith-1.5-9B, served by `llama-server`, each server started under `timeout`) are the fallback. Record the reason before using them.
+
+**Done when:** `research/corpus-generator.md` holds each item's call and result per model, with a recommended generator and settings for T1.7; a hygiene-filtered sample of 20 messages per model is in `testdata/featherless/`; `tools/env.sh` exports `FEATHERLESS_API_KEY` from the keyring without printing it; the request count and wall time are recorded.
 
 ---
 
@@ -176,5 +176,5 @@ Every server is started bounded so it cannot outlive the task: `timeout <seconds
 - [x] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
 - [ ] Every product.md open question has an answer or a named owner (T0.4).
 - [ ] The Firebase project exists and the app can be built against it (T0.5).
-- [ ] A local generator runs with schema-constrained output and a recorded quality sample (T0.6).
+- [ ] A corpus generator is proven on Featherless with a recorded quality sample (T0.6).
 - [ ] T0.1 stays `ongoing` until cutover; that does not block P0's exit.

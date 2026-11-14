@@ -127,13 +127,13 @@ The set is not shown to Carbon in T2.2's prompt, so the gate measures generalisa
 ```yaml
 requires:   [T0.6]
 fixture-ok: no
-size:       L · frontier
+size:       L · frontier · b
 owns:       corpus/, tools/generate/, core/tests/corpus.rs
 status:     not-started
 ```
-The evidence Carbon distils from (T2.2): synthetic messages, generated locally with T0.6's recommended generator, labelled by scam family. product.md has Carbon distil "scam reports"; real reports carry PII, so this corpus stands in for them.
+The evidence Carbon distils from (T2.2): synthetic messages, generated on Featherless with T0.6's recommended model and settings, labelled by scam family. product.md has Carbon distil "scam reports"; real reports carry PII, so this corpus stands in for them.
 
-- `tools/generate/`: the generator client (against `llama-server`'s OpenAI-compatible endpoint), the per-family recipes (prompt, model, settings, seed), and a README. Re-running a recipe regenerates its file.
+- `tools/generate/`: the generator client (Featherless's OpenAI-compatible API, key from `FEATHERLESS_API_KEY` via `tools/env.sh`, never printed), the per-family recipes (prompt, model id, settings, seed), and a README. Re-running a recipe regenerates its file. The client caps concurrency at the plan's limit and stops at the brief's request cap.
 - `corpus/`: one JSONL file per family (`family`, `channel`, optional `sender`, `text`, `recipe`), covering every family on T1.5's list, at least 30 messages each, plus genuine look-alikes (real bank alerts, OTP deliveries, bills) labelled `genuine` so Carbon learns what a family must not match.
 - `core/tests/corpus.rs`: every corpus line passes the test-set hygiene rules (no brand via `brands::find`, `.example` URLs only, undiallable numbers), and **no corpus line duplicates or nearly duplicates a test-set case** (normalized-text match plus a word n-gram overlap threshold; state the threshold). Failing generations are regenerated or dropped, never hand-edited to pass silently; the recipe records the drop rate.
 
