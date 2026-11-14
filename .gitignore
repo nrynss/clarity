@@ -1,0 +1,34 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Secrets — never committed (keyring via secret-tool instead)
+google-services.json
+GoogleService-Info.plist
+*.keystore
+*.jks
+*.p12
+*.pem
+application_default_credentials.json
+*adc*.json
+*credentials*.json
+*appcheck*debug*
+*debug-token*
+.env
+.env.*
+local.properties
+
+# Lab scratch (raw model output before validation)
+lab/out/
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
