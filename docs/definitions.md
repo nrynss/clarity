@@ -160,7 +160,7 @@ Every string a human or the model reads, and every pattern, is checked:
 
 | Rule | Rejects | Applies to |
 |---|---|---|
-| `brand` | A third-party mark from `core/src/brands.rs` (banks, wallets, payment and remittance services, telecoms, couriers, apps), as a whole word, any case. | id, impersonates, phrases, regexes, sender patterns, every language of name, explanation and action |
+| `brand` | A third-party mark from `core/src/brands.rs` (banks, lenders, wallets, payment and remittance services, crypto exchanges, telecoms and utilities, couriers, shops and apps, public bodies and named government schemes, insurers, employers, devices and luxury goods), as a whole word, any case. | id, impersonates, phrases, regexes, sender patterns, every language of name, explanation and action |
 | `long_number` | A run of 5 or more digits: a phone, account or reference number is PII. Use regex classes (`[0-9]{6}`) instead of literal numbers. | the same |
 | `email` | An e-mail address. | the same |
 | `url` | A URL (`http://`, `https://`, `www.`) whose host is not reserved, and, outside regexes, a bare domain such as `kyc-update.in`. Reserved: `.example`, `.test`, `.invalid`, `.localhost`, and `example.com`, `example.net`, `example.org`. | the same (bare domains: not regexes or sender patterns) |

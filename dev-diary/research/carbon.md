@@ -230,7 +230,7 @@ the schema keywords T0.3 never sent (`pattern`, `minLength`/`maxLength`,
 65,536 streamed output cap. This section records the ladder as run.
 
 **Approval record (user, recorded by the orchestrator on the handoff log).**
-All eight probe bodies were approved by file and hash on 2026-11-14, as listed
+All eight probe bodies were approved by file and hash before any was sent, as listed
 in `lab/probes/v1-400/README.md`:
 
 | file | sha256 |
@@ -334,8 +334,9 @@ approval (it is outside the approved eight):
   only change. If p9 is rejected, the bounds values are the cause and the
   fix is a schema change (T2.2's area): remove the families
   `minItems`/`maxItems` bounds from `lab/prompts/families.schema.json` — the
-  prompt already demands at least 22 families and the core's gate enforces
-  the count offline, so the schema bound is redundant. If p9 is accepted,
+  prompt already demands at least 22 families and the core rejects an empty
+  file offline, so the schema bound is redundant. (Review p2c: the core
+  checks only 1 to 48 families, not the 22.) If p9 is accepted,
   the cause is in the user turn or the body size (T2.2's area for the text;
   the two travel together in v1, and bisecting the turn separates them).
 
@@ -410,7 +411,42 @@ actual-spend stop.
 **Final recommendation.** Remove the families array bounds
 (`minItems`/`maxItems`) from `lab/prompts/families.schema.json` — T2.2's
 area, opened as **T2.2a**. The bounds are redundant: the prompt already
-demands at least 22 families, and the core's gate enforces the count
-offline. The keyword set and the 65,536 cap stay as they are (p1 proved them
+demands at least 22 families, and the core rejects an empty file offline
+(review p2c: the core checks 1 to 48 families only, not the prompt's count
+or its 22 required ids; T2.1d later put `minItems: 1` back). The keyword set and the 65,536 cap stay as they are (p1 proved them
 fine). Then re-render the v1 body, and the user approves the new v1 hash for
 T2.3, as before.
+
+## T2.3: what the live v1 run measured
+
+Recorded by review-p2c from the committed run files (`lab/runs/v1/`); T2.3's
+notes in `../PHASE-2-lab.md` have the full account. This answers what
+question 4 left open: a large structured answer, and thinking at length.
+
+- **Default `MEDIUM` thinking on the full prompt** (second attempt,
+  `5c189cdc…`, no `minItems`): 32,841 prompt, 32,467 thought and 26 answer
+  tokens, about 7.5 minutes, `finishReason: STOP` with `{"families": []}`.
+  Thought plus answer stopped just under 32,768 although the streamed cap was
+  65,536; the thought text is not returned, so the reading that `MEDIUM` has
+  its own ceiling near 32k is inferred, not confirmed. US$0.781224 list.
+- **`thinkingLevel: LOW`** (third attempt, `c9b57dd8…`, `minItems: 1`):
+  32,850 prompt and 11,081 answer tokens for 38 families (about 290 answer
+  tokens a family, inside the 300 to 500 estimated above for three languages,
+  here English only), 147 s for the command, 392 stream events.
+  `usageMetadata` carries no `thoughtsTokenCount` at all under `LOW`; the
+  stream has one opaque `thoughtSignature`. US$0.35302 list.
+- **Repair** (`6e5be5cc…`, the third attempt's request plus its answer and
+  the gate's failures): 44,065 prompt and 11,081 answer tokens, 122 s, again
+  no thought count. US$0.39788 list. Carbon changed only what the failures
+  named, plus one unlisted mark of the same kind.
+- **The guard's two-bytes-a-token floor** held with room: 56,076 estimated
+  against 32,850 real input tokens (1.71x), and 76,066 against 44,065 for the
+  repair (1.73x).
+- **Schema keywords** accepted on the full prompt: everything p1 carried, with
+  `minItems: 1` and no `maxItems` on the families array.
+
+Carbon spend to date, list (net): T0.3 US$0.061624 (US$0.030812), p1
+US$0.05366, second attempt US$0.781224, third US$0.35302, repair
+US$0.39788; the rejected calls (the first attempt and p9) cost nothing.
+Total **US$1.647408 (US$0.823704 net)**; the handoff log's US$1.647384
+(US$0.823692) carries T0.3 rounded to US$0.0616.
