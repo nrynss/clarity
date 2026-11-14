@@ -10,7 +10,9 @@
 #   1. cargo fmt --check
 #   2. cargo clippy --workspace --all-targets -- -D warnings
 #   3. cargo test --workspace
-#   4. secret scan over the working tree (tracked or not)
+#   4. the Android debug build and unit tests (skipped, with a line saying why,
+#      when the JDK, the SDK or the core library is not there; see android_section)
+#   5. secret scan over the working tree (tracked or not)
 #
 # The secret scan prints file names and a category only. It never prints the
 # contents or any value found in a file. It walks the working tree rather than
@@ -94,6 +96,100 @@ scan_secrets() {
     return "$found"
 }
 
+# --- android -----------------------------------------------------------------
+
+# Builds the debug app and runs its unit tests (android/, T5.1). It needs a JDK 21
+# and the Android SDK, which a fresh clone may not have, and it must never make the
+# gate fail for a missing toolchain: every missing prerequisite prints one
+# "android: skipped (...)" line and the section passes. Set CLARITY_ANDROID=required
+# (CI on a machine that has the SDK) to turn each skip into a failure, or
+# CLARITY_ANDROID=skip to skip on purpose.
+#
+# Where things are looked for, first match wins:
+#   JDK 21   $JAVA_HOME, then $HOME/.local/opt/jdk-temurin-21
+#   SDK      $ANDROID_HOME, $ANDROID_SDK_ROOT, then $HOME/Android/Sdk (needs platforms/android-36)
+#   core .so ffi/dist/android/jniLibs/arm64-v8a/ ; built with tools/build-android-lib.sh when
+#            absent and cargo-ndk and the NDK are there, else the section skips
+#   Gradle   android/gradlew, the pinned wrapper. It runs with --offline first, so a warm
+#            Gradle cache (the wrapper distribution and the dependencies in
+#            ~/.gradle) needs no network. If that fails because something is not
+#            cached, it retries online when the network is reachable and skips when it is
+#            not; any other failure is a real failure.
+android_skip() {
+    if [ "${CLARITY_ANDROID:-}" = required ]; then
+        fail "android: required but unavailable ($1)"
+    fi
+    note "android: skipped ($1)"
+}
+
+android_section() {
+    local jdk="" sdk="" d out rc major so
+    so=ffi/dist/android/jniLibs/arm64-v8a/libclarity_ffi.so
+
+    if [ "${CLARITY_ANDROID:-}" = skip ]; then
+        note "android: skipped (CLARITY_ANDROID=skip)"
+        return 0
+    fi
+
+    for d in "${JAVA_HOME:-}" "$HOME/.local/opt/jdk-temurin-21"; do
+        if [ -n "$d" ] && [ -x "$d/bin/java" ]; then
+            jdk=$d
+            break
+        fi
+    done
+    [ -n "$jdk" ] || { android_skip "no SDK: no JDK found, set JAVA_HOME to a JDK 21"; return 0; }
+    major=$("$jdk/bin/java" -version 2>&1 | sed -n '1s/.*version "\([0-9]*\).*/\1/p')
+    if [ -z "$major" ] || [ "$major" -lt 21 ]; then
+        android_skip "no SDK: the JDK at JAVA_HOME is not 21 or newer"
+        return 0
+    fi
+
+    for d in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Android/Sdk"; do
+        if [ -n "$d" ] && [ -d "$d/platforms/android-36" ] && [ -d "$d/build-tools" ]; then
+            sdk=$d
+            break
+        fi
+    done
+    [ -n "$sdk" ] || { android_skip "no SDK: set ANDROID_HOME to an SDK with platforms/android-36"; return 0; }
+
+    if [ ! -f "$so" ]; then
+        if command -v cargo >/dev/null 2>&1 && cargo ndk --version >/dev/null 2>&1 &&
+            { [ -d "${ANDROID_NDK_HOME:-}" ] || ls -d "$sdk"/ndk/*/ >/dev/null 2>&1; }; then
+            note "building the core library for arm64 (tools/build-android-lib.sh)"
+            ANDROID_HOME=$sdk tools/build-android-lib.sh ||
+                fail "tools/build-android-lib.sh failed; the Android build needs its output"
+        else
+            android_skip "no core library: ffi/dist/android is absent and cargo-ndk or the NDK is missing"
+            return 0
+        fi
+    fi
+
+    export JAVA_HOME=$jdk ANDROID_HOME=$sdk
+    out=$(mktemp)
+    note "gradle: assembleDebug and testDebugUnitTest (offline first)"
+    (cd android && ./gradlew --console=plain --offline :app:assembleDebug :app:testDebugUnitTest) >"$out" 2>&1
+    rc=$?
+    if [ "$rc" -ne 0 ] && grep -q -E 'offline mode|No cached version|No cached resource' "$out"; then
+        if command -v curl >/dev/null 2>&1 && curl -sfI --max-time 8 https://dl.google.com >/dev/null 2>&1; then
+            note "gradle: cache not warm; retrying online"
+            (cd android && ./gradlew --console=plain :app:assembleDebug :app:testDebugUnitTest) >"$out" 2>&1
+            rc=$?
+        else
+            rm -f "$out"
+            android_skip "Gradle cache not warm and no network"
+            return 0
+        fi
+    fi
+    if [ "$rc" -ne 0 ]; then
+        tail -n 60 "$out"
+        rm -f "$out"
+        fail "the Android debug build or its unit tests failed (output above; run android/gradlew by hand for more)"
+    fi
+    tail -n 3 "$out"
+    rm -f "$out"
+    note "android: debug build and unit tests passed"
+}
+
 # --- gate --------------------------------------------------------------------
 
 printf 'Clarity gate in %s\n' "$repo_root"
@@ -107,6 +203,9 @@ cargo clippy --workspace --all-targets -- -D warnings ||
 
 step "cargo test --workspace"
 cargo test --workspace || fail "'cargo test --workspace' failed"
+
+step "android debug build and unit tests"
+android_section
 
 step "secret scan"
 scan_secrets ||
