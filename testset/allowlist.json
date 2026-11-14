@@ -1,4 +1,12 @@
 {
-  "senders": ["ZEPHBK", "PRNPWR", "KVRGAS", "NLGTEL", "MDHCLN"],
-  "contacts": ["+91 01234 56789", "+91 01234 56701", "+91 01234 56702"]
+  "senders": ["ZEPHBK", "PRNPWR", "KVRGAS", "NLGTEL", "MDHCLN", "KNKCOR", "TMRMRT", "SHKINS", "GULSCH"],
+  "contacts": [
+    "+91 01234 56789",
+    "+91 01234 56701",
+    "+91 01234 56702",
+    "+91 01234 56703",
+    "+91 01234 56704",
+    "+91 01234 56705",
+    "+91 01234 56706"
+  ]
 }
