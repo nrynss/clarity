@@ -1,0 +1,22 @@
+{
+  "removed": [
+    {
+      "id": "army-buyer-advance",
+      "reason": "names cisf/crpf, a public body/mark the tripwire misses (review-p2c)"
+    },
+    {
+      "id": "insurance-bonus",
+      "reason": "names irda, a public body/mark the tripwire misses (review-p2c)"
+    },
+    {
+      "id": "govt-scheme-fee",
+      "reason": "names mudra, a public body/mark the tripwire misses (review-p2c)"
+    },
+    {
+      "id": "crypto-doubling",
+      "reason": "names usdt, a public body/mark the tripwire misses (review-p2c)"
+    }
+  ],
+  "decided_by": "user",
+  "task": "T2.3b"
+}

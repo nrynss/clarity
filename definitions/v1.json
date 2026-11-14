@@ -883,39 +883,6 @@
     },
     {
       "action": {
-        "en": "Do not scan QRs or send test payments. Take payment only on in-person pickup."
-      },
-      "asks_for": [
-        "money",
-        "credentials"
-      ],
-      "explanation": {
-        "en": "Scammers pose as uniformed buyers and use fake verification rules to take money."
-      },
-      "id": "army-buyer-advance",
-      "impersonates": "online buyer",
-      "min_hits": 2,
-      "name": {
-        "en": "Fake buyer advance or ID trick"
-      },
-      "phrases": [
-        "canteen card",
-        "army officer posted",
-        "cisf officer",
-        "send rs 1 to verify",
-        "send 1 rupee to confirm",
-        "army payment rule",
-        "merchant qr scan"
-      ],
-      "regex": [
-        "\\b(army|military|cisf|crpf)[^.]{0,40}\\b(buying|interested in your|pickup|advance|qr)\\b",
-        "\\bsend (rs\\.?|₹)? ?[1-9] ?(rupees?)?[^.]{0,30}\\b(receive|remaining|balance)\\b"
-      ],
-      "sender_patterns": [],
-      "severity": "medium"
-    },
-    {
-      "action": {
         "en": "Do not call the number or click links. Check your account in the utility app."
       },
       "asks_for": [
@@ -973,68 +940,6 @@
       ],
       "regex": [
         "\\b(toll tag|vehicle tag)[^.]{0,35}\\b(blacklisted|deactivated|blocked)[^.]{0,35}\\b(kyc|https?://)\\b"
-      ],
-      "sender_patterns": [],
-      "severity": "medium"
-    },
-    {
-      "action": {
-        "en": "Do not pay fees. Contact your insurer directly using the number on your policy."
-      },
-      "asks_for": [
-        "money",
-        "personal_info"
-      ],
-      "explanation": {
-        "en": "Insurers and regulators never call to release bonuses for an upfront UPI fee."
-      },
-      "id": "insurance-bonus",
-      "impersonates": "insurer",
-      "min_hits": 2,
-      "name": {
-        "en": "Fake insurance bonus or lapse"
-      },
-      "phrases": [
-        "unclaimed insurance bonus",
-        "lapsed policy maturity",
-        "irda grievance cell",
-        "insurance ombudsman release",
-        "noc charge for policy",
-        "gst to release maturity"
-      ],
-      "regex": [
-        "\\b(policy|insurance) (bonus|maturity|fund)[^.]{0,45}\\b(pay|gst|noc|processing fee|upi)\\b"
-      ],
-      "sender_patterns": [],
-      "severity": "medium"
-    },
-    {
-      "action": {
-        "en": "Do not pay or share OTPs. Verify schemes at a local service centre."
-      },
-      "asks_for": [
-        "money",
-        "link_click",
-        "otp"
-      ],
-      "explanation": {
-        "en": "Government welfare schemes do not collect registration fees via UPI or chat."
-      },
-      "id": "govt-scheme-fee",
-      "impersonates": "welfare office",
-      "min_hits": 2,
-      "name": {
-        "en": "Fake government subsidy fee"
-      },
-      "phrases": [
-        "solar rooftop subsidy approved",
-        "pm yojana grant",
-        "free laptop scheme registration",
-        "housing subsidy sanctioned",
-        "mudra grant approved"
-      ],
-      "regex": [
-        "\\b(subsidy|yojana|govt grant)[^.]{0,40}\\b(approved|sanctioned)[^.]{0,40}\\b(registration fee|processing fee|upi|otp)\\b"
       ],
       "sender_patterns": [],
       "severity": "medium"
@@ -1214,37 +1119,6 @@
       ],
       "regex": [
         "\\b(gate pass|visit(ing)? (pass|card|token))[^.]{0,40}\\b(pay|rs\\.?|inr|₹|refundable)\\b"
-      ],
-      "sender_patterns": [],
-      "severity": "medium"
-    },
-    {
-      "action": {
-        "en": "Never share your recovery phrase or send coins to doubling addresses."
-      },
-      "asks_for": [
-        "money",
-        "credentials"
-      ],
-      "explanation": {
-        "en": "No giveaway doubles coins, and anyone asking for your recovery phrase steals all."
-      },
-      "id": "crypto-doubling",
-      "impersonates": "crypto promoter",
-      "min_hits": 1,
-      "name": {
-        "en": "Crypto giveaway or doubling"
-      },
-      "phrases": [
-        "double your crypto",
-        "usdt doubling pool",
-        "connect wallet to claim airdrop",
-        "enter seed phrase",
-        "enter 12-word recovery phrase"
-      ],
-      "regex": [
-        "\\b(seed phrase|recovery phrase)[^.]{0,35}\\b(verify|restore|claim|unlock|sync)\\b",
-        "\\bsend [0-9.]+ (btc|eth|usdt)[^.]{0,30}(get|receive) [0-9.]+\\b"
       ],
       "sender_patterns": [],
       "severity": "medium"

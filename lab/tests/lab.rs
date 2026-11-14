@@ -2019,17 +2019,52 @@ fn the_shipped_v1_definitions_pass_the_gate_with_no_real_false_fake() {
 }
 
 #[test]
-fn definitions_v1_is_the_repair_answer_wrapped_without_edits() {
-    // T2.3: v1 is Carbon's repair answer as the lab wrapped it, not a hand
-    // edit. A deliberate change to v1 has to change this test with it.
+fn definitions_v1_is_the_repair_answer_minus_the_removed_families_wrapped_byte_for_byte() {
+    // T2.3b: v1 is Carbon's repair answer minus exactly the families listed in
+    // `lab/runs/v1/removed.json`, wrapped and serialised as the lab's `finish`
+    // does (pretty print, trailing newline). A deliberate change to v1 has to
+    // change this test with it.
     let text = std::fs::read_to_string(repo_root().join("definitions").join("v1.json")).unwrap();
     let defs: Value = serde_json::from_str(&text).unwrap();
     let answer = request::extract_output(&v1_run_json("repair.response.json")).unwrap();
     let families = request::parse_families(&answer).unwrap();
-    assert_eq!(defs["families"], Value::Array(families));
+    let record = v1_run_json("removed.json");
+    let removed: Vec<&str> = record["removed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(removed.len(), 4);
+    for id in &removed {
+        assert!(
+            families.iter().any(|f| f["id"] == json!(id)),
+            "removed id {id} is not in the repair answer"
+        );
+    }
+    let kept: Vec<Value> = families
+        .into_iter()
+        .filter(|f| !removed.contains(&f["id"].as_str().unwrap()))
+        .collect();
+    assert_eq!(defs["families"], Value::Array(kept.clone()));
     assert_eq!(defs["schema"], json!(clarity_core::definitions::SCHEMA));
     assert_eq!(defs["version"], json!(1));
     assert_eq!(defs["generated_by"], json!(request::MODEL));
+    let wrapped = json!({
+        "schema": defs["schema"],
+        "version": defs["version"],
+        "generated_by": defs["generated_by"],
+        "generated_at": defs["generated_at"],
+        "families": kept,
+    });
+    let mut expected = serde_json::to_string_pretty(&wrapped).unwrap();
+    expected.push('\n');
+    assert_eq!(text, expected);
+    // The public bodies and marks review-p2c found are gone from the file.
+    let lower = text.to_lowercase();
+    for name in ["irda", "cisf", "crpf", "mudra", "usdt"] {
+        assert!(!lower.contains(name), "v1 still names {name}");
+    }
 }
 
 #[test]

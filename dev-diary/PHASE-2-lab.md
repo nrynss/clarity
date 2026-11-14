@@ -172,7 +172,7 @@ requires:   [T2.3]
 fixture-ok: no
 size:       XS · light
 owns:       definitions/, lab/runs/v1/ (a new removal record only), lab/tests/lab.rs (the v1 pin tests only)
-status:     claimed:claude-sonnet-t2.3b@opus-a
+status:     in-review
 ```
 review-p2c found five names in v1 that the tripwire misses but guideline 6 and the prompt forbid: `irda` (`insurance-bonus`), `cisf` and `crpf` (`army-buyer-advance`), `mudra` (`govt-scheme-fee`) and `usdt` (`crypto-doubling`). None of those four families fires on the test set. **The user decides** between:
 - a recorded edit of those strings, to a generic category, re-gated and committed with the edit noted in the run record;
@@ -182,6 +182,8 @@ review-p2c found five names in v1 that the tripwire misses but guideline 6 and t
 **User decision: drop the four families.** Carbon's other 34 families stay byte-identical, and the removal is recorded beside the run.
 
 **Done when:** the user's decision is recorded and, if v1 changes, the new file passes the gate and the v1 pin tests are updated in the same commit.
+
+**Notes.** `army-buyer-advance`, `insurance-bonus`, `govt-scheme-fee` and `crypto-doubling` are removed from `definitions/v1.json`; the file is Carbon's repair answer minus those four, wrapped and serialised as the lab's `finish` does (checked first: wrapping the whole answer reproduces the old file byte for byte), so the other 34 families, their order and the wrapper fields are unchanged. The record is `lab/runs/v1/removed.json`; nothing else under `lab/runs/` changed. The pin test now derives the expected file from the repair answer and that record, compares it byte for byte, and asserts `irda`, `cisf`, `crpf`, `mudra` and `usdt` appear nowhere in v1; the gate test is unchanged. The gate report is identical before and after (0 REAL false FAKE, English FAKE 22/107, held-out 2/20, 0 ASK called FAKE); the 22 required ids are all present.
 
 ---
 
