@@ -23,14 +23,47 @@ pub fn prep(s: &str) -> String {
         .collect()
 }
 
+/// OCR noise from screenshots and deliberate obfuscation write digits
+/// inside words ("acc0unt", "t0day", "BL0CKED", "cred1ted"). A digit that
+/// sits between two ASCII letters is read as the letter it stands for. A
+/// digit at a word edge or next to another digit or punctuation is a real
+/// digit, so amounts, phone numbers, masked accounts and OTP codes are
+/// never rewritten.
+fn digit_as_letter(prev: char, digit: char, next: char) -> Option<char> {
+    if !prev.is_ascii_alphabetic() || !next.is_ascii_alphabetic() {
+        return None;
+    }
+    Some(match digit {
+        '0' => 'o',
+        '1' => 'i',
+        '3' => 'e',
+        '4' => 'a',
+        '5' => 's',
+        '7' => 't',
+        '8' => 'b',
+        _ => return None,
+    })
+}
+
 /// Canonical form of message text for matching: [`prep`], lowercase,
-/// whitespace collapsed to single spaces.
+/// digits inside words read as the letters they stand for, whitespace
+/// collapsed to single spaces.
 pub fn normalize(s: &str) -> String {
-    prep(s)
-        .to_lowercase()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    let lowered = prep(s).to_lowercase();
+    let chars: Vec<char> = lowered.chars().collect();
+    let mut mapped = String::with_capacity(lowered.len());
+    for (i, &c) in chars.iter().enumerate() {
+        if c.is_ascii_digit() && i > 0 {
+            let prev = chars[i - 1];
+            let next = chars.get(i + 1).copied().unwrap_or(' ');
+            if let Some(letter) = digit_as_letter(prev, c, next) {
+                mapped.push(letter);
+                continue;
+            }
+        }
+        mapped.push(c);
+    }
+    mapped.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
@@ -55,5 +88,31 @@ mod tests {
     #[test]
     fn curly_quotes_become_ascii() {
         assert_eq!(normalize("Don\u{2019}t"), "don't");
+    }
+
+    #[test]
+    fn reads_digits_inside_words_as_letters() {
+        assert_eq!(normalize("acc0unt"), "account");
+        assert_eq!(normalize("BL0CKED"), "blocked");
+        assert_eq!(normalize("t0day"), "today");
+        assert_eq!(normalize("Y0ur p0ints w0rth"), "your points worth");
+        assert_eq!(normalize("cred1ted"), "credited");
+        assert_eq!(normalize("s3curity"), "security");
+    }
+
+    #[test]
+    fn real_digits_are_never_rewritten() {
+        // A digit needs a letter on both sides; anything else stays.
+        assert_eq!(normalize("Rs 3,250"), "rs 3,250");
+        assert_eq!(normalize("482913 is your OTP"), "482913 is your otp");
+        assert_eq!(normalize("A/c XX4521"), "a/c xx4521");
+        assert_eq!(normalize("call 01234 567890"), "call 01234 567890");
+        assert_eq!(normalize("2nd floor"), "2nd floor");
+        assert_eq!(normalize("match at 7 pm"), "match at 7 pm");
+        // OCR noise in a genuine alert: only the digit inside a word moves.
+        assert_eq!(
+            normalize("Rs 3,600.00 cred1ted to A/c XX452l"),
+            "rs 3,600.00 credited to a/c xx452l"
+        );
     }
 }
