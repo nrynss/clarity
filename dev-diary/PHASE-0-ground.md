@@ -149,14 +149,14 @@ requires:   [T0.1]
 fixture-ok: no
 size:       S · frontier · b
 owns:       dev-diary/research/corpus-generator.md, testdata/featherless/, tools/env.sh (the Featherless entry only), AGENTS.md (the Featherless lookup line only)
-status:     in-review
+status:     done
 ```
-**Why:** Carbon writes the definitions from a detection framing (T2.2). The raw material, realistic synthetic scam messages at volume, is the request a cloud model is most likely to refuse, so it comes from an uncensored open model (T1.7). **By the user's decision, that model runs on Featherless**: the user's flat-rate account with an OpenAI-compatible API (`https://api.featherless.ai/v1`) serving Hugging Face open models, uncensored ones included. This task proves that path before T1.7 depends on it.
+**Why:** Carbon writes the definitions from a detection framing (T2.2). The raw material, realistic synthetic scam messages at volume, is the request a cloud model is most likely to refuse, so it comes from an uncensored open model (T1.7). **By the user's decision, that model runs on Featherless**: the user's account (request-priced with a credit balance, as T0.6 found; not flat-rate) with an OpenAI-compatible API (`https://api.featherless.ai/v1`) serving Hugging Face open models, uncensored ones included. This task proves that path before T1.7 depends on it.
 
 Credentials: the key is in the keyring as `service featherless account clarity` (T0.1). Add it to `tools/env.sh` as `FEATHERLESS_API_KEY` (same rules as every entry: a set variable is left alone, a missing one is named, nothing is printed) and its `secret-tool lookup` line to AGENTS.md. The key is never printed, logged or written.
 
 Establish and record:
-1. The account's limits as the API reports them or the plan states: concurrent requests, context length, rate limits, and which models the plan can call. Flat-rate means no per-token cost; the guard is a cap on request count and wall time, set in the brief.
+1. The account's limits as the API reports them or the plan states: concurrent requests, context length, rate limits, and which models the plan can call. Calls draw on a credit balance (each response reports its `cost`); the guard is a cap on request count and wall time, set in the brief.
 2. Candidate generators. **The user's pick for the uncensored generator is `huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated`**: confirm the plan can call it and record its exact id, context length and any limits. Compare it against one stock instruction model of similar size and `DeepSeek-V4-Flash` (used on this account before), so the recommendation is measured, not assumed. If the pick is unavailable on the plan, stop and report; do not substitute another uncensored model without the user's say-so.
 3. Structured output: whether `response_format` with a JSON schema is honoured per model, or whether output must be parsed and validated after.
 4. Throughput and wall time for 20 messages, per model.
@@ -178,5 +178,5 @@ Send only synthetic prompts: no personal data, no test-set case, nothing from th
 - [x] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
 - [ ] Every product.md open question has an answer or a named owner (T0.4).
 - [ ] The Firebase project exists and the app can be built against it (T0.5).
-- [ ] A corpus generator is proven on Featherless with a recorded quality sample (T0.6).
+- [x] A corpus generator is proven on Featherless with a recorded quality sample (T0.6).
 - [ ] T0.1 stays `ongoing` until cutover; that does not block P0's exit.

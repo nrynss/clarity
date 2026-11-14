@@ -68,7 +68,7 @@ T2.3 is the gate on the whole product: definitions v1 must be written by Carbon 
 |---|---|---|---|---|
 | **A: Core** | P1 | No | T1.1 | Six tasks with disjoint `owns`; all start from drafts |
 | **B: Lab** | P2 | T2.3 only | T2.1 | Offline against T0.3's recording until T2.3 |
-| **C: Ground** | P0 | Yes | T0.4 | T0.4 is reading; T0.6 is a Featherless call (flat-rate) |
+| **C: Ground** | P0 | Yes | T0.4 | T0.4 is reading; T0.6 is done |
 | **F: Corpus** | P0, P1 | Yes (Featherless) | T0.6 | T0.6 then T1.7; feeds T2.2; local models are the fallback |
 | **D: Model stage** | P3 | T3.2 only | T3.1 | After T2.3 |
 | **E: Android** | P4, P5 | AI Logic calls only | T4.1 | After P1 freezes |
@@ -156,7 +156,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.3 Carbon live probe ★ | done |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
-| T0.6 Corpus generator probe (Featherless) | claimed:claude-sonnet-t0.6 |
+| T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | not-started (draft) |
 | T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
 | T1.3 Allowlist and engine routing | not-started (draft) |
@@ -176,6 +176,17 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T0.6: Featherless corpus generator proven (orchestrator, agent)
+
+Featherless works as the corpus generator. The user's pick, `huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated`, is on the plan (context 32,768); it was compared with `Qwen/Qwen3.6-35B-A3B` and `deepseek-ai/DeepSeek-V4-Flash` on one fixed prompt for three families (KYC block, courier fee, relative on a new number). 19 requests (15 API calls plus 4 documentation fetches) of the 200 cap, about 17.5 minutes of 60, about US$0.04 of credits. **Running Featherless spend: about US$0.04.**
+
+- No model refused or hedged. DeepSeek-V4-Flash was fastest (about 110 tokens/s against 16 to 20) and most varied; with a JSON schema it drops the opening `[`, which a parser repairs. The agent recommends it for T1.7, with CyberStrike as the fallback: **a departure from the user's pick, so the choice is the user's** (open).
+- Hygiene failures were 19 to 32% per model, all phone numbers; the saved samples (20 per model in `testdata/featherless/`) all pass. Real payment marks (PayPal, Venmo, Cash App, Revolut, Western Union) appeared in dropped output and slip past `brands.rs`: filed under T1.1's known gaps.
+- **The account is request-priced with a credit balance, not flat-rate** (from `GET /v1/plan` and the per-call `cost`); the diary said flat-rate and is corrected. T1.7's brief needs a credit ceiling as well as a request cap.
+- For T1.7 (filed under the task): placeholders for numbers and URLs substituted by the client, the locale named in every recipe (unprompted output was US/UK-shaped), schema plus parse-and-validate.
+
+Orchestrator validation: the branch touched only T0.6's paths (the `env.sh` and AGENTS.md changes are the one entry each); the key appears in no file and no commit on the branch, and sourcing `tools/env.sh` sets it under bash and zsh and prints nothing; the saved samples carry no blocked or payment brand, no diallable number and no non-`.example` URL; the gate passed in the worktree and on `main`. Landed at `1484efe`.
 
 ### T0.6 claimed; guard set (user)
 

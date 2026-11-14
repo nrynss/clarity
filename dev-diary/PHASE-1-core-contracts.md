@@ -26,7 +26,7 @@ Known gaps in the draft:
 - The draft requires `hi` and `ml` on every localized field (see above).
 - `estimate_tokens` is a heuristic (4 chars/token ASCII, 2 for Indic). Calibrate it against a real tokenizer count from T0.3 or T0.4, or replace the budget check with one the lab feeds real counts into.
 - Nothing stops a too-generic phrase (`"bank"`, `"dear"`); only the gate's REAL-set check catches it after the fact. Decide whether validation needs a minimum-specificity rule.
-- `brands.rs` is a short tripwire list. Review its coverage and its false positives (generic words that are also marks).
+- `brands.rs` is a short tripwire list. Review its coverage and its false positives (generic words that are also marks). T0.6's generators produced PayPal, Venmo, Cash App, Revolut and Western Union, none of which it catches: add payment and remittance marks at least.
 - `severity` semantics (low raises to ASK, medium and high are FAKE) live in `engine.rs`; document them on the type.
 - The engine tests also live in `core/tests/definitions.rs`; T1.3 adds `core/tests/engine.rs`. Keep both, or move the engine tests here into T1.3's file with T1.3's owner (handoff note).
 
@@ -132,6 +132,8 @@ owns:       corpus/, tools/generate/, core/tests/corpus.rs
 status:     not-started
 ```
 The evidence Carbon distils from (T2.2): synthetic messages, generated on Featherless with T0.6's recommended model and settings, labelled by scam family. product.md has Carbon distil "scam reports"; real reports carry PII, so this corpus stands in for them.
+
+**From T0.6 (`research/corpus-generator.md`):** no candidate refused the three families tried; every hygiene failure was a phone number (19 to 32% of messages), and real payment brands slipped past the tripwire. So: have the model write placeholders (`{PHONE}`, `{URL}`) and substitute undiallable numbers and `.example` URLs in the client; name the locale (India: rupees, UPI, KYC, PAN/Aadhaar) in every recipe, since unprompted output is US/UK-shaped; send a JSON schema and parse and validate after (DeepSeek drops the opening `[`). Which model generates is the user's decision (T0.6 recommends DeepSeek-V4-Flash; the user's pick is the CyberStrike abliterated model). Featherless is request-priced: the brief sets a request cap and a credit ceiling.
 
 - `tools/generate/`: the generator client (Featherless's OpenAI-compatible API, key from `FEATHERLESS_API_KEY` via `tools/env.sh`, never printed), the per-family recipes (prompt, model id, settings, seed), and a README. Re-running a recipe regenerates its file. The client caps concurrency at the plan's limit and stops at the brief's request cap.
 - `corpus/`: one JSONL file per family (`family`, `channel`, optional `sender`, `text`, `recipe`), covering every family on T1.5's list, at least 30 messages each, plus genuine look-alikes (real bank alerts, OTP deliveries, bills) labelled `genuine` so Carbon learns what a family must not match.
