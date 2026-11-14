@@ -70,7 +70,7 @@ T2.3 is the gate on the whole product: definitions v1 must be written by Carbon 
 | **B: Lab** | P2 | T2.3 only | T2.1 | Offline against T0.3's recording until T2.3 |
 | **C: Ground** | P0 | Yes | T0.4 | T0.4 is reading; T0.6 is done |
 | **F: Corpus** | P0, P1 | Yes (Featherless) | T0.6 | T0.6 then T1.7; feeds T2.2; local models are the fallback |
-| **D: Model stage** | P3 | T3.2 only | T3.1 | claimed:claude-opus-t3.1@opus-a |
+| **D: Model stage** | P3 | T3.2 only | T3.1 | After T2.3 |
 | **E: Android** | P4, P5 | AI Logic calls only | T4.1 | After P1 freezes |
 
 If capacity is short: track A and B first. Definitions v1 depends on both and is the one piece of work tied to an account's lifetime.
@@ -183,7 +183,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | not-started |
-| T5.1 | claimed:claude-sonnet-t5.1@opus-a |
+| T3.1 Verdict prompt and verdict contract ★ | claimed:claude-opus-t3.1@opus-a |
+| T5.1 App scaffold, App Check, Remote Config | claimed:claude-sonnet-t5.1@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
