@@ -40,7 +40,7 @@ requires:   []
 fixture-ok: yes
 size:       M · frontier
 owns:       core/src/signals.rs, core/src/invariant.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
-status:     in-review
+status:     done
 ```
 **The one rule that must never break:** anything asking for money, an OTP, credentials or urgency can never be REAL, whatever the model says; the model can only move a verdict towards suspicion. `invariant::enforce` is that rule. `signals::detect` is its input: a lexicon built into the core, which definitions can never weaken. This task works on the **English** lexicon; the draft's Hindi, Malayalam and romanised entries stay as they are for P9 (T9.1). Signals detect *asking*, not *mentioning*: "share your OTP" is a signal; a genuine "your OTP is …, never share it" is not.
 
@@ -52,6 +52,20 @@ Known gaps in the draft:
 **Done when:** the invariant's exhaustive tests pass and no test was weakened; every English lexicon branch has a positive and a negative test; the benign false-positive rate and the FAKE-set signal recall on the English cases are reported in the task notes; the Hindi and Malayalam entries and their tests are unchanged.
 
 **Notes.** Measured with `core/tests/signals.rs` on a 241-line synthetic benign English corpus (`core/tests/benign/en.txt`: family, friends, work, delivery and appointment notices, bank, utility and telecom alerts that ask for nothing). Benign risk-signal rate: 22/241 (9.13%) on the draft, 0/241 after. English FAKE-set signal recall (`en-*` FAKE cases with any risk signal): 32/34 (0.941) on the draft, 33/34 (0.971) after; the one miss, en-019, is a task-scam opener that asks for nothing yet and is left to the definitions. The test fails if the benign rate rises above 0 or recall falls below 0.97. Eleven corpus lines were written to probe branches that looked broad (`code`, the bare-TLD link, `paying`, `return it`, `last day`, `penalty`, `will be closed`, `within N days`, a PIN-change alert); every one fired on the draft. The biggest cost was `send`/`transfer` as bare money verbs ("send me the notes"); they now need money as their object. `\bcode\b` stays, with noun uses (`promo code`, `dress code`, ...) removed first, because en-052 needs it. Bare domains on word TLDs (`in`, `me`, `co`, ...) now need a path, a hyphen or digit, or a second label; on the corpus that took the false link count from 2 to 0, at the cost of missing a bare `kyc.in`-style host with none of those (link is caution only, so recall is unchanged). Negate-then-ask ("don't share it with anyone except me") was not caught; a negation that names an exception (`except`, `but`, `other than`, `apart from`, `only` + me/us/this number) is no longer stripped. Two gaps closed on the way: "share your PIN" was not a credential, and "bill not paid" (en-041) was not money. Across the whole test set only en-022 (loses a spurious money) and en-041 (gains money) changed signals; Hindi, Malayalam and romanised entries and their tests are untouched. `invariant.rs` and `normalize.rs` are unchanged. By design, urgency words in real work chat ("need it asap") still fire; that is the invariant's definition, not a lexicon fault, so the corpus leaves such lines out. Link positives for word TLDs use a 64-character label (over the DNS limit) so no test names a domain that could exist.
+
+---
+
+### T1.2a: Lexicon recall on the full English test set
+```yaml
+requires:   [T1.2]
+fixture-ok: yes
+size:       S · frontier
+owns:       core/src/signals.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
+status:     not-started
+```
+T1.2's regression floor (English FAKE signal recall at least 0.97) was measured on the 34 English FAKE cases then in the set. T1.5's 104 FAKE cases score 94/104 (0.904) on T1.2's lexicon, so T1.5 cannot land. Starting from T1.5's branch content (its `testset/messages.jsonl`), close the misses T1.5 reported where a pattern can do it soundly (inflected verbs such as "shares the OTP", "move funds", "paid a duty", "needed Rs"; "recharge Rs"; "will be cut"; OCR digit-for-letter swaps such as "acc0unt", "t0day", "BL0CKED", handled in normalization only if it cannot damage numbers), keep the benign false-positive rate at 0, and re-baseline the floor on the full set at the measured value, saying which cases remain for the definitions (as en-019 is). Also answer T1.5's false-positive list where it shows a lexicon bug.
+
+**Done when:** the gate passes with T1.5's test set in place; the benign rate is 0; the new recall floor and the cases left to definitions are recorded; the invariant tests are unchanged.
 
 ---
 
@@ -95,13 +109,18 @@ Known gaps in the draft:
 
 ### T1.3b: Routing decisions implemented
 ```yaml
-requires:   [T1.3, the user's three decisions]
+requires:   [T1.3]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
-status:     blocked
+status:     not-started
 ```
-Split from T1.3, which landed the routing and allowlist tests and recorded three product questions with options and recommendations (see T1.3's notes): an allowlisted sender with a link or phone number; WhatsApp shares that carry a contact name, not a number (and contacts also matching as headers); and a benign unknown message that stays REAL when the model gives no answer. **Blocked on the user's decisions.** Implement exactly what the user decides, update the routing table in T1.3 and in `engine.rs`'s docs, and update the tests that pin today's behaviour ("today" in their names).
+Split from T1.3, which landed the routing and allowlist tests and recorded three product questions with options and recommendations (see T1.3's notes): an allowlisted sender with a link or phone number; WhatsApp shares that carry a contact name, not a number (and contacts also matching as headers); and a benign unknown message that stays REAL when the model gives no answer. **The user's decisions:**
+1. **Allowlisted sender with a link or phone number:** the floor stays REAL, but the stage is `NeedsModel`, so the model can only raise it; a model failure leaves REAL. Without a link or number, allowlisted and clean stays REAL and settled.
+2. **WhatsApp shares carrying a contact name:** a name never makes a message REAL. The share flow (T5.2) asks "who is this from?" with a contact picker and passes the picked number; skipped, the message is judged on content only. In core: a `contacts` entry no longer matches as an SMS header, and display names are not matched (fixes the `Mom` hole T1.3 pinned).
+3. **Benign unknown message, model gave no answer:** `finalize(None)` returns ASK when the stage was `NeedsModel` and the floor was REAL from the benign row; REAL only when the model actually cleared it. product.md's wording follows (REAL = allowlist match or a message the model cleared): the orchestrator proposes that edit to the user.
+
+Implement exactly these, update the routing table in T1.3 and in `engine.rs`'s docs, and update the tests that pin today's behaviour ("today" in their names).
 
 **Done when:** each decision is implemented and tested; the invariant tests pass unchanged; the routing table here and in the code agree.
 
@@ -113,7 +132,7 @@ requires:   []
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/redact.rs
-status:     in-review
+status:     done
 ```
 Deterministic on-device redaction before any submission leaves the phone: OTP-like codes, account, card and Aadhaar-like numbers, phone numbers, masked accounts, e-mail and UPI ids. Currency amounts stay.
 
@@ -156,7 +175,7 @@ Tests (core/src/redact.rs): property-style checks over 10,000 seeded random mess
 
 ### T1.5: Test set ★
 ```yaml
-requires:   []
+requires:   [T1.2a]
 fixture-ok: yes
 size:       L · frontier
 owns:       testset/

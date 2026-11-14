@@ -154,18 +154,19 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.2 Scaffold | done |
 | T0.2a Normalise drafts for the gate | done |
 | T0.3 Carbon live probe ★ | done |
-| T0.4 Firebase and Nano 4 research | claimed:claude-opus-t0.4 |
+| T0.4 Firebase and Nano 4 research | done |
 | T0.5 Firebase project | not-started (user) |
 | T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | claimed:claude-opus-t1.1 |
-| T1.2 Signal lexicon and safety invariant ★ | claimed:claude-opus-t1.2 |
+| T1.2 Signal lexicon and safety invariant ★ | done |
+| T1.2a Lexicon recall on the full English set | not-started |
 | T1.3 Allowlist and engine routing | done |
-| T1.3b Routing decisions implemented | blocked (user decisions) |
-| T1.4 Redaction | claimed:claude-sonnet-t1.4 |
-| T1.5 Test set ★ | claimed:claude-opus-t1.5 |
+| T1.3b Routing decisions implemented | not-started |
+| T1.4 Redaction | done |
+| T1.5 Test set ★ | in-review (waits on T1.2a) |
 | T1.6 Gate and evaluation | not-started (draft) |
 | T1.7 Distillation corpus ★ | claimed:claude-opus-t1.7 |
-| T2.1 Lab CLI, offline | claimed:claude-sonnet-t2.1 |
+| T2.1 Lab CLI, offline | done |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
 | P3 to P6, P8 | not-started |
@@ -177,6 +178,18 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### Wave 1: T1.4, T1.2, T0.4, T2.1 landed; T1.5 waits on T1.2a; T1.1 and T1.7 paused (orchestrator)
+
+Validated and landed in order, each rebased onto the new `main` with the gate green in the worktree and on `main`: **T1.4** at `f0b3a58` (URLs cut to scheme and host with `/[PATH]`; glued and spelled-out digits caught; amounts kept only with a currency mark; seeded 10,000-message property and idempotence tests; the "removes / does not remove" list for T6.1 is in its notes. It first deleted the draft's `leaves_no_identifying_digit_runs`; sent back, restored unchanged). **T1.2** at `5590176` (241-line benign corpus: risk false positives 22/241 to 0; English FAKE signal recall 32/34 to 33/34 on the then set; negate-then-ask fixed; Hindi and Malayalam untouched; its word-TLD link tests use a 64-character label, longer than DNS allows, instead of `.example`, accepted since no such domain can exist). **T0.4** at `6fb5bdc` (`research/firebase.md`). **T2.1** at `637429e` (the lab CLI, 33 offline tests behind fake HTTP and token sources; `--max-usd` required; worst case at 32,768 output tokens is about US$0.66 plus input; handoffs to T2.2 in its notes).
+
+**T1.5 does not land yet.** Its 307 English cases pass every test-set check, but T1.2's new recall floor (0.97, measured on 34 FAKE cases) fails on its 104: 94/104 = 0.904. New task **T1.2a** brings the lexicon up to the full set; T1.5 now requires it.
+
+**The user decided T1.3's three questions** (all three recommendations; text under T1.3b, now unblocked).
+
+**T1.1 and T1.7 stopped** when the account's usage limit was reached; their work is saved in their worktrees, and they resume from where they stopped once the limit resets.
+
+**T0.4's changes to the plan, open:** the on-device request is capped at 4,000 tokens in all, so `PROMPT_TOKEN_BUDGET` should be about 2,000 and 40 families need a terser projection (T1.1, T3.1); on-device structured output needs a KSP `@Generable` Kotlin class, not a Rust JSON schema (T3.1, T5.3); the app learns which path answered only after the call, so always redact (T3.1, T5.3) and say in the README and consent text that free-tier content may be used to improve Google's products; Remote Config holds the whole pack (Firestore is a fallback only); the API-key question is closed (Developer API, Spark, no Vertex); SDK pins for T5.1; NDK and uniffi versions for T4.1. **User decisions needed:** how judges pass App Check (Play Console distribution, an unproven preset debug-token build, or the cloud path shown in the video only), and whether the recording phone needs AICore Developer Preview enrolment for Nano 4.
 
 ### T1.3: routing and allowlist tested; three decisions to the user (orchestrator, agent)
 
