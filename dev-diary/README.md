@@ -181,6 +181,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Worktree and multi-orchestrator rules (user, orchestrator `opus-a`)
+
+At the user's request, every worktree no longer needed was removed: the T0.3 worktree, held by a lock this session's own harness had left on a stopped agent, was fully merged and clean, so it was unlocked and removed. `git worktree list` now shows only the main checkout. The user also asked that worktree placement be documented, since several orchestrator sessions now share this clone. ORCHESTRATOR.md gains **Worktrees and multiple orchestrators**: where worktrees live (`.claude/worktrees/`, named per orchestrator and task), orchestrator names in claims (`claimed:<agent>@<orc>`) and handoff entries, claims as the lock, fast-forward-only landings with a rebase just before, no close before validation and review, and who may remove or unlock what. This session signs as `opus-a` from here on.
+
 ### product.md's REAL row follows T1.3b (user)
 
 The user approved review finding SF1: product.md's Verdicts table now says REAL is a personal allowlist match, or a benign-looking message the model checked and did not flag, and that no model answer means ASK. This matches T1.3b's decision 3 and `engine.rs`; the model still only moves verdicts towards suspicion (a benign floor is REAL only if the model, once asked, does not raise it).

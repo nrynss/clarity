@@ -19,6 +19,35 @@ When validation finds a problem, the same implementer gets it back with the evid
 
 ---
 
+## Worktrees and multiple orchestrators
+
+More than one orchestrator session may work on this repository at once, sharing one local clone. These rules keep them from landing, closing or deleting each other's work.
+
+**Where worktrees live.** Every task worktree is under `.claude/worktrees/` in the repository (gitignored), so `git worktree list` from any session shows all of them.
+- A Claude subagent dispatched with `isolation: worktree` gets `.claude/worktrees/agent-<id>` on branch `worktree-agent-<id>` automatically.
+- Any other worktree (another harness, a review pass) is made by hand from the claim commit: `git worktree add -b <orc>/<task> .claude/worktrees/<orc>-<task> <claim-commit>`, for example branch `opus-a/t1.6` at `.claude/worktrees/opus-a-t1.6`.
+- Never put a task worktree in `/tmp`, a session scratchpad or outside the repository. The only exception is the orchestrator's own throwaway validation checkout (a detached worktree used to run a probe), which may sit in its scratchpad and is removed in the same step that made it.
+
+**Orchestrator names.** Each orchestrator session takes a short, stable name for its whole life (for example `opus-a`, `zcode`, `beam`). It signs every handoff-log entry it writes, as "(orchestrator `<orc>`)", and every claim, as `status: claimed:<agent>@<orc>`.
+
+**Claims are the lock.**
+- Before picking, re-read `main`: `git log --oneline -5` and the task's status line. Another session may have moved since you last looked.
+- Claim on `main` and commit the claim at once, before dispatching. Two sessions must never dispatch the same task.
+- A task claimed by another orchestrator is theirs. Do not dispatch, validate, land, close or reopen it, unless the user hands it to you in chat; record the handover in the handoff log.
+
+**Landing.**
+- Fast-forward only: `git merge --ff-only`. Never a merge commit, including for review branches.
+- Rebase onto the latest `main` immediately before the fast-forward. If `main` moved while your gate ran, rebase and run the gate again.
+- Close a task only after validation and, once a wave lands, the phase's review pass. Closing first and reopening later (as happened with T1.1a and T1.6) is not allowed.
+- Pushing `main` is the user's call, every time.
+
+**Cleanup.**
+- An orchestrator removes only the worktrees and branches of tasks it claimed, and only after `git cherry main <branch>` shows no `+` lines and the worktree is clean.
+- The Claude harness locks a subagent's worktree (`claude agent <id> (pid …)`), and a stopped agent can leave the lock behind. Unlock only when that pid is your own session's process or no longer exists; otherwise ask the user.
+- At the end of each wave, run `git worktree list` and account for every entry: in flight, or removed. Nothing is left unexplained.
+
+---
+
 ## The loop
 
 ### 1. Pick
@@ -33,12 +62,12 @@ A task is **ready** when its status is `not-started`, every task in `requires` i
 ### 2. Prepare
 
 - `main` is clean, and `./tools/check.sh` passes in the main checkout (once T0.2 has landed; before that, `cargo test --workspace`).
-- Set the task to `status: claimed:<agent>` on `main` and commit.
+- Set the task to `status: claimed:<agent>@<orc>` on `main` and commit; another session reads the claim to see the task is taken.
 - The user assigns the agent and the model for each task.
 
 ### 3. Dispatch
 
-Always in the background, always in its own worktree (`isolation: worktree`). If the repository has no remote yet, or local `main` is ahead of it, tell the worker in the brief to move its new branch to the brief's commit before starting, and to stop if it can't. Use the brief template below. A worker starts cold, so the brief carries everything it needs.
+Always in the background, always in its own worktree under `.claude/worktrees/` (`isolation: worktree` for Claude subagents; see Worktrees and multiple orchestrators for anything else). If the repository has no remote yet, or local `main` is ahead of it, tell the worker in the brief to move its new branch to the brief's commit before starting, and to stop if it can't. Use the brief template below. A worker starts cold, so the brief carries everything it needs.
 
 ### 4. Validate: never trust the report
 
