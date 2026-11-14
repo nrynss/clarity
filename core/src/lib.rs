@@ -15,8 +15,10 @@
 //! 6. [`invariant::enforce`] combines the floor with the model's opinion. The
 //!    model can only move a verdict towards suspicion, never towards safe.
 //!
-//! [`redact`] strips OTPs, account and phone numbers before anything leaves
-//! the device.
+//! [`redact`] strips links' paths and queries, OTPs, account and phone
+//! numbers, e-mail and UPI ids, masked accounts and spelled-out digits before
+//! anything leaves the device. It never promises to remove names or
+//! addresses.
 
 pub mod allowlist;
 pub mod brands;
