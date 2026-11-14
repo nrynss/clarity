@@ -159,7 +159,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.6 Corpus generator probe (Featherless) | done |
 | T1.1 Definitions schema and validation ★ | claimed:claude-opus-t1.1 |
 | T1.2 Signal lexicon and safety invariant ★ | claimed:claude-opus-t1.2 |
-| T1.3 Allowlist and engine routing | claimed:claude-sonnet-t1.3 |
+| T1.3 Allowlist and engine routing | done |
+| T1.3b Routing decisions implemented | blocked (user decisions) |
 | T1.4 Redaction | claimed:claude-sonnet-t1.4 |
 | T1.5 Test set ★ | claimed:claude-opus-t1.5 |
 | T1.6 Gate and evaluation | not-started (draft) |
@@ -176,6 +177,12 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.3: routing and allowlist tested; three decisions to the user (orchestrator, agent)
+
+Tests for all six routing rows, precedence (FAKE beats the allowlist), `finalize` over every floor, signal set, stage and model answer, and allowlist edge cases (operator prefixes and suffixes, look-alike and hidden-character headers, number forms); a test pins the serialised names the contract freezes. No routing behaviour changed: `engine.rs` gained a comment only. Orchestrator validation: diff inside T1.3's paths, invariant untouched, 23 engine tests and the gate pass. Landed at `00845de`.
+
+The one unmet clause (three product decisions) is the user's: the task is split, T1.3 closes, and **T1.3b** implements the decisions once made. Tests marked "today" pin surprising current behaviour T1.3b may change: a contact entry also matches as an SMS header (a contact saved as `Mom` makes a sender calling itself `mom` REAL); display names go through the header path (`Priya S` becomes `PRIYA`); last-ten-digit matching lets `+1 012 345 6789` match `+91 01234 56789`; Devanagari digits are not counted, so such a number never matches.
 
 ### Wave 1 dispatched (user)
 

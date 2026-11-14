@@ -59,7 +59,7 @@ requires:   []
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
-status:     in-review
+status:     done
 ```
 The personal allowlist (SMS sender headers matched without operator prefix or category suffix; phone numbers on the last ten digits) and the routing table in `engine.rs`: one message in, a floor verdict and whether the model is needed.
 
@@ -88,6 +88,20 @@ Known gaps in the draft:
 *Reconciliation 2: WhatsApp shares carry a name, not a number.* Now: the name is treated as an SMS header, so it matches only if the allowlist holds the same text (see surprises 1 and 2); otherwise the sender is unknown and the message is routed by its content. Options: (a) names are never allowlisted: sender-based REAL covers SMS headers and numbers only, and a WhatsApp share is judged on content; (b) match saved display names: anyone can set a profile name to "Mom", and a name in exported chat text cannot be told from the user's saved name, so this makes a spoofable REAL; (c) a name match gives a soft trust only (floor REAL, model needed, never overrides a link or risk signal, shown as "name matches a contact; check the number"); (d) the share flow asks "who is this from?" with a contact picker, so the app passes the picked contact's number and the engine's number matching is unchanged. Recommendation: (d), with (a) as the fallback when the user skips the picker. Not (b). Before any of this, stop `contacts` entries matching as headers (surprise 1); that is a change to `allowlist.rs` that can only turn a REAL into a content-routed verdict, so it should be taken together with this decision. No API was added: a `names` field on `Allowlist` would break the struct literals in `core/tests/definitions.rs`.
 
 *Reconciliation 3: "unknown, nothing at all" is REAL with a model check.* product.md says both that REAL comes from "personal allowlist match, or benign heuristics" (Verdicts) and that an unknown message is "treated as suspicious" (Learning loop). Now: an unknown sender with no family hit, no signal, no link or number gets floor REAL and `NeedsModel`; if the model is absent or fails, `finalize(None)` returns REAL, so an opening message from a novel scam with no ask yet ("Hi Mum, this is my new number") is REAL whenever the model cannot answer. Options: (a) keep, and read the learning loop's "unknown" as "no definition matched and the model flagged it", so submission is triggered by the model's ASK or the user's own report; (b) floor ASK for every non-allowlisted message, so REAL means allowlist only and the Verdicts table loses "benign heuristics" (maximum safety, but nearly every message becomes ASK and the product stops being useful); (c) keep floor REAL, but when the model stage was needed and gave no answer, `finalize` returns ASK ("could not check"); the invariant and every existing test still hold, only `finalize(None)` on a benign row changes. Recommendation: (c), and word product.md as: REAL is an allowlist match, or a message the model cleared; an unchecked unknown message is ASK. That keeps the product usable online and on a Nano device and fails safe offline.
+
+---
+
+### T1.3b: Routing decisions implemented
+```yaml
+requires:   [T1.3, the user's three decisions]
+fixture-ok: yes
+size:       S · mid
+owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
+status:     blocked
+```
+Split from T1.3, which landed the routing and allowlist tests and recorded three product questions with options and recommendations (see T1.3's notes): an allowlisted sender with a link or phone number; WhatsApp shares that carry a contact name, not a number (and contacts also matching as headers); and a benign unknown message that stays REAL when the model gives no answer. **Blocked on the user's decisions.** Implement exactly what the user decides, update the routing table in T1.3 and in `engine.rs`'s docs, and update the tests that pin today's behaviour ("today" in their names).
+
+**Done when:** each decision is implemented and tested; the invariant tests pass unchanged; the routing table here and in the code agree.
 
 ---
 
