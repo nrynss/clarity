@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T0.5 read-only check of the personal account (orchestrator `opus-a`)
+
+At the user's request a Sonnet agent read the personal gcloud configuration (`CLARITY_GCP=personal`) and changed nothing. Findings: ADC mints; one open billing account with an account-wide budget (50/90/100% alerts, notify only); the default project already has billing, `aiplatform`, `generativelanguage` and API keys, but no Firebase, Firestore, App Check or Remote Config API; the Firebase Management API is off everywhere, so no project is a Firebase project yet; **no organization**, so no org policy can block the auto-created Android API key (answers product.md's open question, to be confirmed when AI Logic is enabled); **`gemini-4-carbon` and `gemini-4-argon` are both listed GA in the account's Vertex catalog** (callability, location and price unverified; T6.5 needs one approved tiny call). A proposed setup plan (project, budget, APIs, Firebase, Firestore `asia-south1`, Android app, AI Logic, App Check, debug token to the keyring) waits on the user: reuse the default project or create a dedicated one, and the Android package name. Small finding for T0.2's area: after `CLARITY_GCP=personal source tools/env.sh` the agent saw `CLARITY_GCP` empty although the configuration resolved; not yet reproduced.
+
 ### User approved the fixed v1 body; T2.3 re-claimed (user, orchestrator `opus-a`)
 
 The user approved the v1 request body sha256 `5c189cdcd11815f11e7ebace7b3f72985890699ce9fec15f27d89f3d20257f61` (112,067 bytes; T2.2a's schema without the families bounds), re-rendered and diffed by `opus-a` against the rejected `e20feff0…` (only `maxItems: 42`, `minItems: 22` removed), and told `opus-a` to send it. One distill call, `--max-usd 1.54` (guard worst case $1.5349, inside the $2.00 cap), `--rerun-approved` pinned to that hash, so the rejected attempt is archived to `attempt-1/`. No repair without the user's say-so. Lab ADC checked live. Opus, frontier.
