@@ -39,7 +39,10 @@ mod tests {
 
     #[test]
     fn lowercases_and_collapses_whitespace() {
-        assert_eq!(normalize("  Your  ACCOUNT\n\tis\u{00A0}blocked "), "your account is blocked");
+        assert_eq!(
+            normalize("  Your  ACCOUNT\n\tis\u{00A0}blocked "),
+            "your account is blocked"
+        );
     }
 
     #[test]

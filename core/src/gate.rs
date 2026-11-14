@@ -22,7 +22,12 @@ pub struct GateResult {
     pub baseline_recall: Option<f64>,
 }
 
-pub fn gate(defs: Definitions, previous: Option<Definitions>, allowlist: &Allowlist, cases: &[Case]) -> GateResult {
+pub fn gate(
+    defs: Definitions,
+    previous: Option<Definitions>,
+    allowlist: &Allowlist,
+    cases: &[Case],
+) -> GateResult {
     let mut failures = Vec::new();
     let mut warnings = Vec::new();
     let ids: Vec<String> = defs.families.iter().map(|f| f.id.clone()).collect();
@@ -31,11 +36,23 @@ pub fn gate(defs: Definitions, previous: Option<Definitions>, allowlist: &Allowl
         Ok(c) => c,
         Err(LoadError::Invalid(issues)) => {
             failures.extend(issues.iter().map(|i| i.to_string()));
-            return GateResult { passed: false, failures, warnings, report: None, baseline_recall: None };
+            return GateResult {
+                passed: false,
+                failures,
+                warnings,
+                report: None,
+                baseline_recall: None,
+            };
         }
         Err(e) => {
             failures.push(e.to_string());
-            return GateResult { passed: false, failures, warnings, report: None, baseline_recall: None };
+            return GateResult {
+                passed: false,
+                failures,
+                warnings,
+                report: None,
+                baseline_recall: None,
+            };
         }
     };
 
@@ -52,16 +69,22 @@ pub fn gate(defs: Definitions, previous: Option<Definitions>, allowlist: &Allowl
         Some(prev) => match prev.compile() {
             Ok(p) => Some(evaluate(Some(&p), allowlist, cases).fake_recall()),
             Err(e) => {
-                warnings.push(format!("previous version no longer loads, recall not compared: {e}"));
+                warnings.push(format!(
+                    "previous version no longer loads, recall not compared: {e}"
+                ));
                 None
             }
         },
         None => None,
     };
-    if let Some(base) = baseline_recall {
-        if report.fake_recall() + 1e-9 < base {
-            failures.push(format!("FAKE recall fell from {:.3} to {:.3}", base, report.fake_recall()));
-        }
+    if let Some(base) = baseline_recall
+        && report.fake_recall() + 1e-9 < base
+    {
+        failures.push(format!(
+            "FAKE recall fell from {:.3} to {:.3}",
+            base,
+            report.fake_recall()
+        ));
     }
 
     for id in ids {
@@ -70,5 +93,11 @@ pub fn gate(defs: Definitions, previous: Option<Definitions>, allowlist: &Allowl
         }
     }
 
-    GateResult { passed: failures.is_empty(), failures, warnings, report: Some(report), baseline_recall }
+    GateResult {
+        passed: failures.is_empty(),
+        failures,
+        warnings,
+        report: Some(report),
+        baseline_recall,
+    }
 }

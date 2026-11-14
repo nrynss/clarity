@@ -47,9 +47,15 @@ pub fn load_cases(path: impl AsRef<Path>) -> Result<Vec<Case>, String> {
         if line.is_empty() || line.starts_with("//") {
             continue;
         }
-        let c: Case = serde_json::from_str(line).map_err(|e| format!("{}:{}: {e}", path.display(), n + 1))?;
+        let c: Case =
+            serde_json::from_str(line).map_err(|e| format!("{}:{}: {e}", path.display(), n + 1))?;
         if !ids.insert(c.id.clone()) {
-            return Err(format!("{}:{}: duplicate id {}", path.display(), n + 1, c.id));
+            return Err(format!(
+                "{}:{}: duplicate id {}",
+                path.display(),
+                n + 1,
+                c.id
+            ));
         }
         cases.push(c);
     }
@@ -85,19 +91,41 @@ pub struct Report {
 
 impl Report {
     pub fn fake_recall(&self) -> f64 {
-        if self.fake_total == 0 { 0.0 } else { self.fake_caught.len() as f64 / self.fake_total as f64 }
+        if self.fake_total == 0 {
+            0.0
+        } else {
+            self.fake_caught.len() as f64 / self.fake_total as f64
+        }
     }
 }
 
 fn key(v: Verdict) -> String {
-    serde_json::to_value(v).unwrap().as_str().unwrap().to_string()
+    serde_json::to_value(v)
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_string()
 }
 
 pub fn evaluate(defs: Option<&Compiled>, allowlist: &Allowlist, cases: &[Case]) -> Report {
-    let mut r = Report { total: cases.len(), ..Default::default() };
+    let mut r = Report {
+        total: cases.len(),
+        ..Default::default()
+    };
     for c in cases {
-        let a = assess(defs, allowlist, Message { text: &c.text, sender: c.sender.as_deref() });
-        *r.confusion.entry(key(c.label)).or_default().entry(key(a.floor)).or_default() += 1;
+        let a = assess(
+            defs,
+            allowlist,
+            Message {
+                text: &c.text,
+                sender: c.sender.as_deref(),
+            },
+        );
+        *r.confusion
+            .entry(key(c.label))
+            .or_default()
+            .entry(key(a.floor))
+            .or_default() += 1;
         for h in &a.hits {
             *r.family_hits.entry(h.family.clone()).or_default() += 1;
         }

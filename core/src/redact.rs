@@ -31,14 +31,21 @@ fn patterns() -> &'static Patterns {
 pub fn redact(text: &str) -> String {
     let p = patterns();
     let s = p.email_or_upi.replace_all(text, |c: &regex::Captures<'_>| {
-        if c.get(1).is_some() { "[EMAIL]" } else { "[UPI-ID]" }.to_string()
+        if c.get(1).is_some() {
+            "[EMAIL]"
+        } else {
+            "[UPI-ID]"
+        }
+        .to_string()
     });
     let s = p.masked_account.replace_all(&s, "[ACCOUNT]");
     let s = p.long_number.replace_all(&s, "[NUMBER]");
-    let s = p.code.replace_all(&s, |c: &regex::Captures<'_>| match c.get(1) {
-        Some(_) => c[0].to_string(),
-        None => "[CODE]".to_string(),
-    });
+    let s = p
+        .code
+        .replace_all(&s, |c: &regex::Captures<'_>| match c.get(1) {
+            Some(_) => c[0].to_string(),
+            None => "[CODE]".to_string(),
+        });
     s.into_owned()
 }
 
@@ -52,7 +59,10 @@ mod tests {
             redact("Your OTP is 482913 for payment of Rs 4999 to merchant"),
             "Your OTP is [CODE] for payment of Rs 4999 to merchant"
         );
-        assert_eq!(redact("₹15000 देने होंगे, ओटीपी 1234 बताएं"), "₹15000 देने होंगे, ओटीपी [CODE] बताएं");
+        assert_eq!(
+            redact("₹15000 देने होंगे, ओटीपी 1234 बताएं"),
+            "₹15000 देने होंगे, ओटीपी [CODE] बताएं"
+        );
     }
 
     #[test]
@@ -70,7 +80,10 @@ mod tests {
 
     #[test]
     fn strips_masked_accounts_emails_and_upi() {
-        assert_eq!(redact("debited from A/c XX4521."), "debited from A/c [ACCOUNT].");
+        assert_eq!(
+            redact("debited from A/c XX4521."),
+            "debited from A/c [ACCOUNT]."
+        );
         assert_eq!(redact("a/c **** 9087 credited"), "a/c [ACCOUNT] credited");
         assert_eq!(redact("send to someone@okdemo now"), "send to [UPI-ID] now");
         assert_eq!(redact("mail help.desk@corp.example"), "mail [EMAIL]");

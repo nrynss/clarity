@@ -59,13 +59,17 @@ requires:   []
 fixture-ok: yes
 size:       XS · light
 owns:       core/src/, core/tests/
-status:     claimed:t0.2a-fmt
+status:     in-review
 ```
 Split out of T0.2: the gate T0.2 adds fails on the drafts from `ba817fb`. `cargo fmt --check` reports 61 diffs and `cargo clippy --workspace --all-targets -- -D warnings` reports three errors (`manual_pattern_char_comparison` in `allowlist.rs`, collapsible `if` in `definitions.rs` and in `gate.rs`). T0.2 cannot own those files, and their P1 owners have not started.
 
 Mechanical only: `cargo fmt`, then the three lint fixes without changing behaviour. Land it before T0.2 so the gate goes green on `main`, and before the P1 tasks so their diffs stay about substance.
 
 **Done when:** `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass; `cargo test --workspace` still passes with the same tests; no assertion, fixture or test-set case changed.
+
+**Notes (T0.2a, `t0.2a-fmt` at `05c6232`).** `cargo fmt` over the workspace touched 12 files, all under `core/src/` and `core/tests/`: both test files are formatting only, nine source files are formatting only, and three carry the lint fix as well. `allowlist.rs` uses the array-of-char `split(['-', ' ', '_'])`; `definitions.rs` and `gate.rs` use edition 2024 let-chains. Nothing else was fixed: no new `#[allow]`, no lint config, no assertion, fixture or test-set case edited, and `core/tests/fixtures/` and `testset/` are untouched. Test counts are unchanged at 28 lib unit, 14 in `definitions.rs`, 10 in `testset.rs` (52 total; `clarity-lab` has none). Both gates exit 0.
+
+To keep the formatting honest, each pre-change file was extracted from `HEAD`, run through `rustfmt --edition 2024`, and diffed against its result: the nine source files and both test files come out byte-identical to formatting alone, and the only residue in the other three is the three lint edits themselves. That is the record that no assertion moved.
 
 ---
 

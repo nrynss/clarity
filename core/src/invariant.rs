@@ -45,7 +45,10 @@ mod tests {
             for floor in ALL {
                 for proposed in ALL {
                     let v = enforce(proposed, floor, &s);
-                    assert!(v >= floor, "{proposed:?} over {floor:?} with {s:?} gave {v:?}");
+                    assert!(
+                        v >= floor,
+                        "{proposed:?} over {floor:?} with {s:?} gave {v:?}"
+                    );
                     assert!(v >= proposed, "model's suspicion was dropped");
                 }
             }
@@ -83,7 +86,11 @@ mod tests {
         assert_eq!(enforce(Real, Real, &Signals::default()), Real);
         // Link / phone alone are caution, not risk: the engine handles them
         // through the floor, not the invariant.
-        let caution = Signals { link: true, phone_number: true, ..Default::default() };
+        let caution = Signals {
+            link: true,
+            phone_number: true,
+            ..Default::default()
+        };
         assert_eq!(enforce(Real, Real, &caution), Real);
     }
 }

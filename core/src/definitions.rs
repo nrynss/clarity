@@ -208,7 +208,13 @@ fn compile_regex(src: &str) -> Result<Regex, String> {
         .case_insensitive(true)
         .size_limit(limits::REGEX_SIZE_LIMIT)
         .build()
-        .map_err(|e| e.to_string().lines().last().unwrap_or("bad regex").to_string())?;
+        .map_err(|e| {
+            e.to_string()
+                .lines()
+                .last()
+                .unwrap_or("bad regex")
+                .to_string()
+        })?;
     if re.is_match("") || re.is_match(" ") {
         return Err("matches empty text".into());
     }
@@ -218,7 +224,11 @@ fn compile_regex(src: &str) -> Result<Regex, String> {
 fn is_kebab(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= limits::MAX_ID_CHARS
-        && id.split('-').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+        && id.split('-').all(|p| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        })
 }
 
 /// Hygiene for any human-readable or literal string: no brands, no PII-like
@@ -244,7 +254,10 @@ fn hygiene(s: &str) -> Option<String> {
                 .chars()
                 .take_while(|c| c.is_alphanumeric() || *c == '.' || *c == '-')
                 .collect();
-            if !(host.ends_with(".example") || host.ends_with(".test") || host.ends_with(".invalid")) {
+            if !(host.ends_with(".example")
+                || host.ends_with(".test")
+                || host.ends_with(".invalid"))
+            {
                 return Some(format!("contains a real-looking URL host {host:?}"));
             }
         }
@@ -266,7 +279,10 @@ impl Definitions {
     /// All structural, hygiene and budget checks. Empty means valid.
     pub fn validate(&self) -> Vec<Issue> {
         let mut issues = Vec::new();
-        let top = |m: String| Issue { family: None, message: m };
+        let top = |m: String| Issue {
+            family: None,
+            message: m,
+        };
 
         if self.schema != SCHEMA {
             issues.push(top(format!("schema {} (expected {SCHEMA})", self.schema)));
@@ -278,12 +294,21 @@ impl Definitions {
             issues.push(top("no families".into()));
         }
         if self.families.len() > limits::MAX_FAMILIES {
-            issues.push(top(format!("{} families (max {})", self.families.len(), limits::MAX_FAMILIES)));
+            issues.push(top(format!(
+                "{} families (max {})",
+                self.families.len(),
+                limits::MAX_FAMILIES
+            )));
         }
 
         let mut seen = HashSet::new();
         for f in &self.families {
-            let mut bad = |m: String| issues.push(Issue { family: Some(f.id.clone()), message: m });
+            let mut bad = |m: String| {
+                issues.push(Issue {
+                    family: Some(f.id.clone()),
+                    message: m,
+                })
+            };
 
             if !is_kebab(&f.id) {
                 bad("id must be kebab-case [a-z0-9-], <= 48 chars".into());
@@ -295,13 +320,25 @@ impl Definitions {
                 bad("needs at least one phrase or regex".into());
             }
             if f.phrases.len() > limits::MAX_PHRASES {
-                bad(format!("{} phrases (max {})", f.phrases.len(), limits::MAX_PHRASES));
+                bad(format!(
+                    "{} phrases (max {})",
+                    f.phrases.len(),
+                    limits::MAX_PHRASES
+                ));
             }
             if f.regex.len() > limits::MAX_REGEX {
-                bad(format!("{} regexes (max {})", f.regex.len(), limits::MAX_REGEX));
+                bad(format!(
+                    "{} regexes (max {})",
+                    f.regex.len(),
+                    limits::MAX_REGEX
+                ));
             }
             if f.sender_patterns.len() > limits::MAX_SENDER_PATTERNS {
-                bad(format!("{} sender patterns (max {})", f.sender_patterns.len(), limits::MAX_SENDER_PATTERNS));
+                bad(format!(
+                    "{} sender patterns (max {})",
+                    f.sender_patterns.len(),
+                    limits::MAX_SENDER_PATTERNS
+                ));
             }
             let signals = f.phrases.len() + f.regex.len() + f.sender_patterns.len();
             if f.min_hits == 0 || f.min_hits as usize > signals.max(1) {
@@ -319,7 +356,10 @@ impl Definitions {
                 let n = normalize(p);
                 let len = n.chars().count();
                 if !limits::PHRASE_CHARS.contains(&len) {
-                    bad(format!("phrase {p:?} is {len} chars (allowed {:?})", limits::PHRASE_CHARS));
+                    bad(format!(
+                        "phrase {p:?} is {len} chars (allowed {:?})",
+                        limits::PHRASE_CHARS
+                    ));
                 }
                 if !phrase_set.insert(n) {
                     bad(format!("duplicate phrase {p:?}"));
@@ -357,7 +397,11 @@ impl Definitions {
                 .chain(&f.phrases)
                 .chain(&f.regex)
                 .chain(&f.sender_patterns)
-                .chain([&f.name, &f.explanation, &f.action].into_iter().flat_map(|l| [&l.en, &l.hi, &l.ml]));
+                .chain(
+                    [&f.name, &f.explanation, &f.action]
+                        .into_iter()
+                        .flat_map(|l| [&l.en, &l.hi, &l.ml]),
+                );
             for t in texts {
                 if let Some(problem) = hygiene(t) {
                     bad(format!("{problem}: {t:?}"));
@@ -392,11 +436,22 @@ impl Definitions {
                 index,
                 phrases: f.phrases.iter().map(|p| normalize(p)).collect(),
                 // Already checked by validate().
-                regex: f.regex.iter().map(|r| compile_regex(r).expect("validated")).collect(),
-                sender: f.sender_patterns.iter().map(|r| compile_regex(r).expect("validated")).collect(),
+                regex: f
+                    .regex
+                    .iter()
+                    .map(|r| compile_regex(r).expect("validated"))
+                    .collect(),
+                sender: f
+                    .sender_patterns
+                    .iter()
+                    .map(|r| compile_regex(r).expect("validated"))
+                    .collect(),
             })
             .collect();
-        Ok(Compiled { defs: self, families })
+        Ok(Compiled {
+            defs: self,
+            families,
+        })
     }
 
     /// What the on-device model sees for one language: a compact line per
@@ -421,7 +476,11 @@ impl Definitions {
 /// Conservative token estimate: ~4 chars/token for ASCII, ~2 for Indic
 /// scripts (which tokenize much worse).
 pub fn estimate_tokens(s: &str) -> usize {
-    let (ascii, other): (usize, usize) = s.chars().fold((0, 0), |(a, o), c| if c.is_ascii() { (a + 1, o) } else { (a, o + 1) });
+    let (ascii, other): (usize, usize) =
+        s.chars().fold(
+            (0, 0),
+            |(a, o), c| if c.is_ascii() { (a + 1, o) } else { (a, o + 1) },
+        );
     ascii.div_ceil(4) + other.div_ceil(2)
 }
 
@@ -451,16 +510,24 @@ impl Compiled {
                     evidence.push(m.as_str().to_string());
                 }
             }
-            if let Some(s) = sender {
-                if cf.sender.iter().any(|re| re.is_match(s.trim())) {
-                    evidence.push(format!("sender:{}", s.trim()));
-                }
+            if let Some(s) = sender
+                && cf.sender.iter().any(|re| re.is_match(s.trim()))
+            {
+                evidence.push(format!("sender:{}", s.trim()));
             }
             if evidence.len() >= fam.min_hits as usize {
-                hits.push(Hit { family: fam.id.clone(), severity: fam.severity, evidence });
+                hits.push(Hit {
+                    family: fam.id.clone(),
+                    severity: fam.severity,
+                    evidence,
+                });
             }
         }
-        hits.sort_by(|a, b| b.severity.cmp(&a.severity).then(b.evidence.len().cmp(&a.evidence.len())));
+        hits.sort_by(|a, b| {
+            b.severity
+                .cmp(&a.severity)
+                .then(b.evidence.len().cmp(&a.evidence.len()))
+        });
         hits
     }
 }

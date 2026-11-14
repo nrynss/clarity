@@ -74,7 +74,9 @@ pub fn assess(defs: Option<&Compiled>, allowlist: &Allowlist, msg: Message<'_>) 
 
     let strongest = hits.iter().map(|h| h.severity).max();
     let (floor, stage, reason) = match strongest {
-        Some(Severity::Medium | Severity::High) => (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch),
+        Some(Severity::Medium | Severity::High) => {
+            (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch)
+        }
         Some(Severity::Low) => (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch),
         None if signals.any_risk() => (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
         None if allowlisted.is_some() => (Verdict::Real, Stage::Settled, Reason::Allowlisted),
@@ -83,5 +85,12 @@ pub fn assess(defs: Option<&Compiled>, allowlist: &Allowlist, msg: Message<'_>) 
     };
     let floor = enforce(floor, floor, &signals);
 
-    Assessment { floor, stage, reason, hits, signals, allowlisted }
+    Assessment {
+        floor,
+        stage,
+        reason,
+        hits,
+        signals,
+        allowlisted,
+    }
 }

@@ -14,24 +14,96 @@ use crate::normalize::normalize;
 
 pub const BLOCKED: &[&str] = &[
     // Banks
-    "sbi", "state bank", "hdfc", "icici", "axis bank", "kotak", "yes bank", "pnb",
-    "punjab national", "bank of baroda", "canara", "union bank", "indusind", "idfc",
-    "federal bank", "south indian bank", "bandhan", "yono",
+    "sbi",
+    "state bank",
+    "hdfc",
+    "icici",
+    "axis bank",
+    "kotak",
+    "yes bank",
+    "pnb",
+    "punjab national",
+    "bank of baroda",
+    "canara",
+    "union bank",
+    "indusind",
+    "idfc",
+    "federal bank",
+    "south indian bank",
+    "bandhan",
+    "yono",
     // Payments / wallets / cards
-    "paytm", "phonepe", "google pay", "gpay", "bhim", "mobikwik", "amazon pay", "rupay",
-    "mastercard", "npci", "razorpay",
+    "paytm",
+    "phonepe",
+    "google pay",
+    "gpay",
+    "bhim",
+    "mobikwik",
+    "amazon pay",
+    "rupay",
+    "mastercard",
+    "npci",
+    "razorpay",
     // Telecom / utilities
-    "jio", "airtel", "vodafone", "vi sim", "bsnl", "kseb", "tata power", "adani",
+    "jio",
+    "airtel",
+    "vodafone",
+    "vi sim",
+    "bsnl",
+    "kseb",
+    "tata power",
+    "adani",
     // Commerce / delivery / apps
-    "amazon", "flipkart", "myntra", "meesho", "swiggy", "zomato", "olx", "blinkit",
-    "fedex", "dhl", "blue dart", "bluedart", "delhivery", "india post", "speed post",
-    "whatsapp", "telegram", "instagram", "facebook", "youtube", "netflix", "hotstar",
-    "google", "microsoft", "anydesk", "teamviewer", "quicksupport",
+    "amazon",
+    "flipkart",
+    "myntra",
+    "meesho",
+    "swiggy",
+    "zomato",
+    "olx",
+    "blinkit",
+    "fedex",
+    "dhl",
+    "blue dart",
+    "bluedart",
+    "delhivery",
+    "india post",
+    "speed post",
+    "whatsapp",
+    "telegram",
+    "instagram",
+    "facebook",
+    "youtube",
+    "netflix",
+    "hotstar",
+    "google",
+    "microsoft",
+    "anydesk",
+    "teamviewer",
+    "quicksupport",
     // Insurers / employers commonly impersonated
-    "lic", "naukri", "linkedin", "tcs", "infosys", "wipro",
+    "lic",
+    "naukri",
+    "linkedin",
+    "tcs",
+    "infosys",
+    "wipro",
     // Script variants of the most common ones
-    "एसबीआई", "पेटीएम", "फोनपे", "अमेज़न", "जियो", "एयरटेल", "व्हाट्सएप",
-    "എസ്ബിഐ", "പേടിഎം", "ഫോൺപേ", "ആമസോൺ", "ജിയോ", "എയർടെൽ", "വാട്സ്ആപ്പ്", "കെഎസ്ഇബി",
+    "एसबीआई",
+    "पेटीएम",
+    "फोनपे",
+    "अमेज़न",
+    "जियो",
+    "एयरटेल",
+    "व्हाट्सएप",
+    "എസ്ബിഐ",
+    "പേടിഎം",
+    "ഫോൺപേ",
+    "ആമസോൺ",
+    "ജിയോ",
+    "എയർടെൽ",
+    "വാട്സ്ആപ്പ്",
+    "കെഎസ്ഇബി",
 ];
 
 fn matcher() -> &'static Regex {
@@ -50,7 +122,9 @@ fn matcher() -> &'static Regex {
 
 /// The first blocked mark found in `text`, if any.
 pub fn find(text: &str) -> Option<String> {
-    matcher().find(&normalize(text)).map(|m| m.as_str().to_string())
+    matcher()
+        .find(&normalize(text))
+        .map(|m| m.as_str().to_string())
 }
 
 #[cfg(test)]
@@ -60,7 +134,10 @@ mod tests {
     #[test]
     fn finds_marks_case_insensitively() {
         assert_eq!(find("Your SBI account").as_deref(), Some("sbi"));
-        assert_eq!(find("pay via Google Pay now").as_deref(), Some("google pay"));
+        assert_eq!(
+            find("pay via Google Pay now").as_deref(),
+            Some("google pay")
+        );
         assert_eq!(find("आपका पेटीएम खाता").as_deref(), Some("पेटीएम"));
     }
 

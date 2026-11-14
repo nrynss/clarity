@@ -22,7 +22,10 @@ fn covers_every_label_and_language() {
     let cs = cases();
     for lang in Lang::ALL {
         for label in [Verdict::Real, Verdict::Fake, Verdict::Ask] {
-            let n = cs.iter().filter(|c| c.lang == lang && c.label == label).count();
+            let n = cs
+                .iter()
+                .filter(|c| c.lang == lang && c.label == label)
+                .count();
             assert!(n >= 5, "only {n} {label:?} cases in {lang:?}");
         }
     }
@@ -44,10 +47,15 @@ fn real_labels_carry_no_risk_signal() {
         .filter(|c| c.label == Verdict::Real)
         .filter_map(|c| {
             let s = detect(&c.text);
-            s.any_risk().then(|| format!("{} {:?}: {}", c.id, s.names(), c.text))
+            s.any_risk()
+                .then(|| format!("{} {:?}: {}", c.id, s.names(), c.text))
         })
         .collect();
-    assert!(bad.is_empty(), "REAL cases with risk signals:\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "REAL cases with risk signals:\n{}",
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -85,8 +93,16 @@ fn numbers_are_undiallable() {
     for t in texts {
         for m in num.find_iter(t) {
             let d: String = m.as_str().chars().filter(|c| c.is_ascii_digit()).collect();
-            let local = if d.len() > 10 { &d[d.len() - 10..] } else { &d[..] };
-            assert!(local.starts_with('0'), "diallable-looking number {:?} in {t:?}", m.as_str());
+            let local = if d.len() > 10 {
+                &d[d.len() - 10..]
+            } else {
+                &d[..]
+            };
+            assert!(
+                local.starts_with('0'),
+                "diallable-looking number {:?} in {t:?}",
+                m.as_str()
+            );
         }
     }
 }
@@ -102,7 +118,10 @@ fn baseline_without_definitions() {
     assert!(r.real_false_fake.is_empty());
     assert_eq!(r.fake_caught.len(), 0);
     eprintln!("baseline confusion (label -> floor): {:?}", r.confusion);
-    eprintln!("FAKE left at REAL floor without definitions: {:?}", r.fake_floor_real);
+    eprintln!(
+        "FAKE left at REAL floor without definitions: {:?}",
+        r.fake_floor_real
+    );
 }
 
 /// Allowlisted, clean REAL messages settle as REAL with no model call.
@@ -110,11 +129,20 @@ fn baseline_without_definitions() {
 fn allowlisted_real_messages_settle_real() {
     let allow = load_allowlist(root().join("testset/allowlist.json")).unwrap();
     for c in cases().into_iter().filter(|c| c.label == Verdict::Real) {
-        let Some(sender) = c.sender.as_deref() else { continue };
+        let Some(sender) = c.sender.as_deref() else {
+            continue;
+        };
         if allow.matches(sender).is_none() {
             continue;
         }
-        let a = clarity_core::assess(None, &allow, clarity_core::Message { text: &c.text, sender: Some(sender) });
+        let a = clarity_core::assess(
+            None,
+            &allow,
+            clarity_core::Message {
+                text: &c.text,
+                sender: Some(sender),
+            },
+        );
         assert_eq!(a.floor, Verdict::Real, "{} {:?}", c.id, a.signals);
     }
 }
@@ -127,7 +155,11 @@ fn fixture_definitions_pass_the_gate() {
     assert!(g.passed, "{:#?}", g.failures);
     let r = g.report.unwrap();
     assert!(r.fake_recall() > 0.0);
-    eprintln!("fixture recall {:.3}; warnings {:?}", r.fake_recall(), g.warnings);
+    eprintln!(
+        "fixture recall {:.3}; warnings {:?}",
+        r.fake_recall(),
+        g.warnings
+    );
 }
 
 #[test]
@@ -139,11 +171,21 @@ fn gate_fails_on_a_real_false_fake_and_on_recall_drop() {
     greedy.families[1].phrases.push("debited".into());
     let g = gate(greedy, None, &allow, &cases());
     assert!(!g.passed);
-    assert!(g.failures.iter().any(|f| f.contains("REAL message(s) called FAKE")), "{:?}", g.failures);
+    assert!(
+        g.failures
+            .iter()
+            .any(|f| f.contains("REAL message(s) called FAKE")),
+        "{:?}",
+        g.failures
+    );
 
     let mut weaker = good.clone();
     weaker.families.remove(1);
     let g = gate(weaker, Some(good), &allow, &cases());
     assert!(!g.passed);
-    assert!(g.failures.iter().any(|f| f.contains("recall fell")), "{:?}", g.failures);
+    assert!(
+        g.failures.iter().any(|f| f.contains("recall fell")),
+        "{:?}",
+        g.failures
+    );
 }

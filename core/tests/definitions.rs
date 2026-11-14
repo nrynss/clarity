@@ -30,37 +30,70 @@ fn fixture_is_valid() {
 
 #[test]
 fn rejects_unknown_fields() {
-    let bad = FIXTURE.replacen("\"min_hits\": 1,", "\"min_hits\": 1, \"trust_me\": true,", 1);
-    assert!(matches!(Definitions::from_json(&bad), Err(LoadError::Json(_))));
+    let bad = FIXTURE.replacen(
+        "\"min_hits\": 1,",
+        "\"min_hits\": 1, \"trust_me\": true,",
+        1,
+    );
+    assert!(matches!(
+        Definitions::from_json(&bad),
+        Err(LoadError::Json(_))
+    ));
 }
 
 #[test]
 fn rejects_bad_and_empty_matching_regex() {
     assert_rejects(|d| d.families[0].regex.push("(unclosed".into()), "regex");
-    assert_rejects(|d| d.families[0].regex.push("a*".into()), "matches empty text");
+    assert_rejects(
+        |d| d.families[0].regex.push("a*".into()),
+        "matches empty text",
+    );
 }
 
 #[test]
 fn rejects_duplicate_and_malformed_ids() {
-    assert_rejects(|d| d.families[1].id = d.families[0].id.clone(), "duplicate id");
+    assert_rejects(
+        |d| d.families[1].id = d.families[0].id.clone(),
+        "duplicate id",
+    );
     assert_rejects(|d| d.families[0].id = "KYC Block".into(), "kebab-case");
 }
 
 #[test]
 fn rejects_brands_pii_and_real_urls() {
-    assert_rejects(|d| d.families[0].phrases.push("your sbi account".into()), "third-party mark");
-    assert_rejects(|d| d.families[0].explanation.en = "Call 9876543210 to verify.".into(), "5+ digits");
-    assert_rejects(|d| d.families[0].action.en = "See https://bank.co.in/help".into(), "URL host");
-    assert_rejects(|d| d.families[0].action.en = "Write to help@bank.in".into(), "e-mail");
+    assert_rejects(
+        |d| d.families[0].phrases.push("your sbi account".into()),
+        "third-party mark",
+    );
+    assert_rejects(
+        |d| d.families[0].explanation.en = "Call 9876543210 to verify.".into(),
+        "5+ digits",
+    );
+    assert_rejects(
+        |d| d.families[0].action.en = "See https://bank.co.in/help".into(),
+        "URL host",
+    );
+    assert_rejects(
+        |d| d.families[0].action.en = "Write to help@bank.in".into(),
+        "e-mail",
+    );
     // Reserved TLDs are fine.
-    assert!(issues_after(|d| d.families[0].action.en = "See http://help.example".into()).is_empty());
+    assert!(
+        issues_after(|d| d.families[0].action.en = "See http://help.example".into()).is_empty()
+    );
 }
 
 #[test]
 fn rejects_wrong_script_and_empty_text() {
-    assert_rejects(|d| d.families[0].explanation.hi = "Banks never do this.".into(), "Devanagari");
+    assert_rejects(
+        |d| d.families[0].explanation.hi = "Banks never do this.".into(),
+        "Devanagari",
+    );
     assert_rejects(|d| d.families[0].name.ml = "KYC".into(), "Malayalam");
-    assert_rejects(|d| d.families[0].action.en = " ".into(), "action.en is empty");
+    assert_rejects(
+        |d| d.families[0].action.en = " ".into(),
+        "action.en is empty",
+    );
 }
 
 #[test]
@@ -119,7 +152,10 @@ fn scan_matches_phrases_regex_and_sender_across_scripts() {
     assert_eq!(hits[0].family, "fee-to-receive");
 
     // Low-severity family needs both the phrase and the look-alike sender.
-    assert!(c.scan(&normalize("dear customer, hello"), Some("AX-ZEPHBK")).is_empty());
+    assert!(
+        c.scan(&normalize("dear customer, hello"), Some("AX-ZEPHBK"))
+            .is_empty()
+    );
     let hits = c.scan(&normalize("dear customer, hello"), Some("AX-ZEPHBNK"));
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].severity, Severity::Low);
@@ -133,7 +169,10 @@ fn scan_survives_zero_width_tricks() {
 }
 
 fn allow() -> Allowlist {
-    Allowlist { senders: vec!["ZEPHBK".into()], contacts: vec!["+91 01234 56789".into()] }
+    Allowlist {
+        senders: vec!["ZEPHBK".into()],
+        contacts: vec!["+91 01234 56789".into()],
+    }
 }
 
 #[test]
@@ -141,23 +180,44 @@ fn engine_routes_each_situation() {
     let c = defs().compile().unwrap();
     let a = |text: &str, sender: Option<&str>| assess(Some(&c), &allow(), Message { text, sender });
 
-    let x = a("Your account will be blocked. Update your KYC.", Some("AX-ZEPHBNK"));
-    assert_eq!((x.floor, x.stage, x.reason), (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch));
+    let x = a(
+        "Your account will be blocked. Update your KYC.",
+        Some("AX-ZEPHBNK"),
+    );
+    assert_eq!(
+        (x.floor, x.stage, x.reason),
+        (Verdict::Fake, Stage::Settled, Reason::DefinitionMatch)
+    );
 
     let x = a("Dear customer, hello", Some("AX-ZEPHBNK"));
-    assert_eq!((x.floor, x.stage, x.reason), (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch));
+    assert_eq!(
+        (x.floor, x.stage, x.reason),
+        (Verdict::Ask, Stage::NeedsModel, Reason::WeakDefinitionMatch)
+    );
 
     let x = a("Please send 2000 till Monday", Some("+91 01234 56789"));
-    assert_eq!((x.floor, x.stage, x.reason), (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals));
+    assert_eq!(
+        (x.floor, x.stage, x.reason),
+        (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals)
+    );
 
     let x = a("Rs 500 debited from A/c XX4521.", Some("VM-ZEPHBK-T"));
-    assert_eq!((x.floor, x.stage, x.reason), (Verdict::Real, Stage::Settled, Reason::Allowlisted));
+    assert_eq!(
+        (x.floor, x.stage, x.reason),
+        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+    );
 
     let x = a("Mega sale! http://sale.example", Some("VK-OFFERS"));
-    assert_eq!((x.floor, x.stage, x.reason), (Verdict::Ask, Stage::NeedsModel, Reason::Caution));
+    assert_eq!(
+        (x.floor, x.stage, x.reason),
+        (Verdict::Ask, Stage::NeedsModel, Reason::Caution)
+    );
 
     let x = a("See you at the meeting on Friday", None);
-    assert_eq!((x.floor, x.stage, x.reason), (Verdict::Real, Stage::NeedsModel, Reason::Benign));
+    assert_eq!(
+        (x.floor, x.stage, x.reason),
+        (Verdict::Real, Stage::NeedsModel, Reason::Benign)
+    );
 }
 
 #[test]
@@ -166,7 +226,10 @@ fn fake_hit_beats_allowlist() {
     let x = assess(
         Some(&c),
         &allow(),
-        Message { text: "Pay the processing fee to get your prize", sender: Some("+91 01234 56789") },
+        Message {
+            text: "Pay the processing fee to get your prize",
+            sender: Some("+91 01234 56789"),
+        },
     );
     assert_eq!(x.floor, Verdict::Fake);
     assert!(x.allowlisted.is_some());
@@ -174,7 +237,14 @@ fn fake_hit_beats_allowlist() {
 
 #[test]
 fn model_cannot_rescue_a_risky_message() {
-    let x = assess(None, &allow(), Message { text: "Share the OTP you received, urgent", sender: Some("+91 01234 56789") });
+    let x = assess(
+        None,
+        &allow(),
+        Message {
+            text: "Share the OTP you received, urgent",
+            sender: Some("+91 01234 56789"),
+        },
+    );
     assert_eq!(x.finalize(Some(Verdict::Real)), Verdict::Ask);
     assert_eq!(x.finalize(None), Verdict::Ask);
     assert_eq!(x.finalize(Some(Verdict::Fake)), Verdict::Fake);
@@ -182,7 +252,14 @@ fn model_cannot_rescue_a_risky_message() {
 
 #[test]
 fn model_can_flag_a_benign_looking_message() {
-    let x = assess(None, &Allowlist::default(), Message { text: "Hi, is this Priya?", sender: None });
+    let x = assess(
+        None,
+        &Allowlist::default(),
+        Message {
+            text: "Hi, is this Priya?",
+            sender: None,
+        },
+    );
     assert_eq!(x.floor, Verdict::Real);
     assert_eq!(x.finalize(Some(Verdict::Ask)), Verdict::Ask);
 }

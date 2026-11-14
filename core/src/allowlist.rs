@@ -49,10 +49,11 @@ pub fn sender_key(raw: &str) -> Option<SenderKey> {
 
     let upper = s.to_uppercase();
     let mut parts: Vec<&str> = upper
-        .split(|c: char| c == '-' || c == ' ' || c == '_')
+        .split(['-', ' ', '_'])
         .filter(|p| !p.is_empty())
         .collect();
-    if parts.len() >= 2 && parts[0].len() == 2 && parts[0].chars().all(|c| c.is_ascii_alphabetic()) {
+    if parts.len() >= 2 && parts[0].len() == 2 && parts[0].chars().all(|c| c.is_ascii_alphabetic())
+    {
         parts.remove(0);
     }
     if parts.len() >= 2 && matches!(*parts.last().unwrap(), "S" | "T" | "P" | "G") {
@@ -90,7 +91,11 @@ mod tests {
     fn header_matches_across_operator_prefixes_and_suffixes() {
         let a = list();
         for s in ["AX-ZEPHBK", "VM-ZEPHBK-T", "zephbk", "JD-ZEPHBK-S"] {
-            assert_eq!(a.matches(s), Some(SenderKey::Header("ZEPHBK".into())), "{s}");
+            assert_eq!(
+                a.matches(s),
+                Some(SenderKey::Header("ZEPHBK".into())),
+                "{s}"
+            );
         }
         assert!(a.matches("AD-PRNPWR").is_some());
     }
@@ -106,7 +111,12 @@ mod tests {
     #[test]
     fn phone_formats_agree() {
         let a = list();
-        for s in ["0123456789", "+910123456789", "91-01234-56789", "(012) 3456 789"] {
+        for s in [
+            "0123456789",
+            "+910123456789",
+            "91-01234-56789",
+            "(012) 3456 789",
+        ] {
             assert!(a.matches(s).is_some(), "{s}");
         }
         assert!(a.matches("+91 01234 56788").is_none());

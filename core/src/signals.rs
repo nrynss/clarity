@@ -186,9 +186,10 @@ fn lexicon() -> &'static Lexicon {
 }
 
 fn has_phone(text: &str) -> bool {
-    lexicon().phone.find_iter(text).any(|m| {
-        m.as_str().chars().filter(|c| c.is_numeric()).count() >= 10
-    })
+    lexicon()
+        .phone
+        .find_iter(text)
+        .any(|m| m.as_str().chars().filter(|c| c.is_numeric()).count() >= 10)
 }
 
 /// Detect risk signals in raw (un-normalized) message text.
@@ -237,7 +238,9 @@ mod tests {
 
     #[test]
     fn debit_alert_is_not_a_money_request() {
-        let s = detect("Rs 1,250.00 debited from A/c XX4521 on 12-Nov by UPI transfer. Avl bal Rs 8,400.");
+        let s = detect(
+            "Rs 1,250.00 debited from A/c XX4521 on 12-Nov by UPI transfer. Avl bal Rs 8,400.",
+        );
         assert!(!s.money, "{s:?}");
     }
 
@@ -249,7 +252,9 @@ mod tests {
         assert!(risky("कृपया 500 रुपये भेजें"));
         assert!(risky("ബിൽ തുക ഇന്ന് അടയ്ക്കുക"));
         assert!(risky("bas 2000 rupees bhej do"));
-        assert!(risky("I sent it by mistake, please return it to this number"));
+        assert!(risky(
+            "I sent it by mistake, please return it to this number"
+        ));
         assert!(risky("I will pay by QR code, just scan it to receive"));
         assert!(risky("माँ, अभी ₹15,000 भेज दो"));
         assert!(risky("कृपया इस नंबर पर वापस भेज दें"));
@@ -289,6 +294,11 @@ mod tests {
     #[test]
     fn negation_does_not_hide_a_later_request() {
         // The warning is stripped only to the end of its sentence.
-        assert!(detect("Never share your OTP with strangers. But share it with me, I am from the bank.").otp);
+        assert!(
+            detect(
+                "Never share your OTP with strangers. But share it with me, I am from the bank."
+            )
+            .otp
+        );
     }
 }
