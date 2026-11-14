@@ -173,7 +173,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | landed (in-review; review-p2 pending) |
 | T2.2 Distillation prompt and schema | done |
-| T2.3a Probe ladder for the 400 ★ | claimed:glm@zcode (waits on T2.1b and the user's probe approval) |
+| T2.3a Probe ladder for the 400 ★ | claimed:glm@zcode (running) |
 | T2.3 Live v1 run ★ | blocked (HTTP 400; awaiting the user) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -184,6 +184,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.3a probe approval (user, recorded by orchestrator `zcode`)
+
+The user approved all eight probe bodies (`p1`–`p8`) for sending, by file and hash as listed in `lab/probes/v1-400/README.md`, on 2026-11-14. The ladder order, the per-call guard (`--max-usd 1.40`) and the US$0.25 actual-spend stop stand as written in the task. T2.3a is dispatched.
 
 ### T2.1b landed: error keeping, rerun lock, send, and the eight probe bodies (orchestrator `zcode`)
 
