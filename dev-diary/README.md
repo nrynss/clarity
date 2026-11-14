@@ -170,6 +170,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
+| T2.1a Streamed distill call, 65k cap | claimed:claude-sonnet-t2.1a@opus-a |
 | T2.2 Distillation prompt and schema | in-review (landed 69f25f1; awaiting the user's approval) |
 | T2.3 Live v1 run ★ | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
@@ -181,6 +182,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1a opened and claimed: stream with a 65k cap (user, orchestrator `opus-a`)
+
+The user chose streaming with a 65,536-token cap over `thinkingConfig` LOW or approving the T2.2 hash as is, to avoid a paid `MAX_TOKENS` failure without cutting Carbon's thinking. The change is in `lab/src/` (T2.1's area, closed), so it is a new task, T2.1a, on Sonnet (mid). It changes the request body, so the T2.2 hash `477d1dd7…` is superseded; the user approves the hash T2.1a prints. Worst case under the guard rises to about US$1.54 at list.
 
 ### T2.2 landed, awaiting approval (orchestrator `opus-a`)
 

@@ -34,6 +34,26 @@ Request shape and response parsing are tested offline against T0.3's recordings.
 **Notes.** Built as `clarity-lab` (lib plus thin CLI); every network touch sits behind an `Http` trait and a `TokenSource` trait, so the 33 tests in `lab/tests/lab.rs` replay `testdata/carbon/` and make no network call. Auth is the `authorized_user` refresh exchange only; `service_account` is refused with a plain message (it needs RSA signing). Credential fields are read by name, wrapped in a `Secret` whose `Debug` is redacted, and remote error text is scrubbed of the token, the credential values and the project id before it reaches a message or a file. Request: `responseJsonSchema`, `maxOutputTokens` 32768, HTTP timeout 20 minutes, endpoint at `global`, `x-goog-user-project` sent. Choices beyond the brief: `--max-usd` is required on `distill` and `repair` (AGENTS.md rule 5: never without a budget); the guard runs before any token is fetched, counts the whole body at 2 bytes per token plus the full output cap at list price, and the actual cost (list and net of the promotion) is printed and saved from `usageMetadata`. One `distill` call per version (a saved response blocks a second); `repair` needs `--user-approved`, a failed gate on disk, and runs at most once. Run files under `lab/runs/vN/`: `request.json` (the exact body, plus `request.sha256` for the approval record), `response.json`, `usage.json`, `gate.json`, and `repair.*` equivalents. The C and D recordings fail the core (English-only, snake_case ids), which the tests use as the negative case. The prompt directory is `--prompts`, default `<root>/lab/prompts`. Handoff to T2.2: see the handoff-log text in the report.
 ---
 
+### T2.1a: Streamed distill call, 65,536-token cap
+```yaml
+requires:   [T2.1, T2.2]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/src/, lab/tests/lab.rs, testdata/carbon/stream/
+status:     claimed:claude-sonnet-t2.1a@opus-a
+```
+**User decision (after T2.2):** stream the distill and repair calls with a 65,536-token output cap. T0.3 measured Carbon's default (`MEDIUM`) thinking at about three times the visible answer, so ~40 families could overrun the 32,768 non-streaming ceiling and end in `MAX_TOKENS`; streaming doubles the ceiling (research/carbon.md, question 4) without lowering thinking. No `thinkingConfig` is sent.
+
+- Endpoint `…/models/gemini-4-carbon:streamGenerateContent?alt=sse` at `global`; `DEFAULT_MAX_OUTPUT_TOKENS` becomes 65,536 (the guard's worst case follows from it).
+- The raw event stream is saved as `response.sse` (project id and token scrubbed) **before** anything is parsed, as `response.json` is today. It is then merged into one `generateContent`-shaped `response.json`: non-thought text parts concatenated in order, `finishReason` and `usageMetadata` from the last chunk that carries them, `promptFeedback` kept. Everything after that (extract, parse, gate, usage) is unchanged.
+- A stream that ends without `finishReason: STOP`, with a malformed event, or with an error event is an error with the raw stream already on disk. A saved `response.sse` or `response.json` blocks a second distill call for the version.
+- The HTTP timeout covers a full 65,536-token generation: at least 60 minutes in total.
+- `repair` uses the same path.
+
+**Done when:** offline tests replay a synthetic SSE fixture in `testdata/carbon/stream/` (several chunks, thought parts, usage on the last chunk) to the same families and gate result as the equivalent non-streamed answer; a truncated stream and a `MAX_TOKENS` stream each fail with `response.sse` saved and no definitions written; the request goes to the streaming URL with `maxOutputTokens` 65,536; `clarity-lab prompt --version 1` prints the new hash; the gate passes. No live call.
+
+---
+
 ### T2.2: Distillation prompt and response schema
 ```yaml
 requires:   [T1.1, T1.7]
