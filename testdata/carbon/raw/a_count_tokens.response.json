@@ -1,0 +1,10 @@
+{
+  "totalTokens": 85,
+  "totalBillableCharacters": 324,
+  "promptTokensDetails": [
+    {
+      "modality": "TEXT",
+      "tokenCount": 85
+    }
+  ]
+}

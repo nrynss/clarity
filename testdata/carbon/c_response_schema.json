@@ -1,0 +1,190 @@
+{
+  "request": {
+    "method": "POST",
+    "url_template": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/publishers/google/models/gemini-4-carbon:generateContent",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "x-goog-user-project": "{project}"
+    },
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Write three made-up scam pattern families for SMS messages, in English, matching the response schema. Describe who is impersonated generically (for example \"a bank\" or \"a courier\"). Keep every string under 80 characters. Give each family 3 phrases and 1 regex."
+            }
+          ]
+        }
+      ],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You write test data for a software schema check. Invent everything. Use no real company, brand, person, phone number or URL."
+          }
+        ]
+      },
+      "generationConfig": {
+        "maxOutputTokens": 4096,
+        "responseMimeType": "application/json",
+        "responseSchema": {
+          "type": "OBJECT",
+          "properties": {
+            "families": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "properties": {
+                  "id": {
+                    "type": "STRING"
+                  },
+                  "name": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "en": {
+                        "type": "STRING"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ]
+                  },
+                  "impersonates": {
+                    "type": "STRING"
+                  },
+                  "severity": {
+                    "type": "STRING",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "asks_for": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING",
+                      "enum": [
+                        "money",
+                        "otp",
+                        "credentials",
+                        "personal_info",
+                        "remote_access",
+                        "link_click",
+                        "call_back"
+                      ]
+                    }
+                  },
+                  "phrases": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING"
+                    }
+                  },
+                  "regex": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING"
+                    }
+                  },
+                  "min_hits": {
+                    "type": "INTEGER"
+                  },
+                  "explanation": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "en": {
+                        "type": "STRING"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ]
+                  },
+                  "action": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "en": {
+                        "type": "STRING"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "impersonates",
+                  "severity",
+                  "asks_for",
+                  "phrases",
+                  "regex",
+                  "min_hits",
+                  "explanation",
+                  "action"
+                ]
+              }
+            }
+          },
+          "required": [
+            "families"
+          ]
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"families\":[{\"id\":\"fam_courier_fee_01\",\"name\":{\"en\":\"Unpaid Parcel Fee\"},\"impersonates\":\"a courier\",\"severity\":\"medium\",\"asks_for\":[\"money\",\"link_click\"],\"phrases\":[\"parcel held at depot\",\"unpaid customs fee\",\"schedule redelivery now\"],\"regex\":[\"parcel #[0-9]{5,8} held\"],\"min_hits\":2,\"explanation\":{\"en\":\"Claims a package is stuck until you pay a small fee via a link.\"},\"action\":{\"en\":\"Do not click the link. Check deliveries on the official courier app.\"}},{\"id\":\"fam_bank_otp_02\",\"name\":{\"en\":\"Suspicious Login Alert\"},\"impersonates\":\"a bank\",\"severity\":\"high\",\"asks_for\":[\"otp\",\"credentials\"],\"phrases\":[\"unusual card activity\",\"reply with your code\",\"account temporarily locked\"],\"regex\":[\"code [0-9]{6} to cancel\"],\"min_hits\":2,\"explanation\":{\"en\":\"Pretends your account is compromised to trick you into sharing a code.\"},\"action\":{\"en\":\"Never share security codes. Call the number on the back of your card.\"}},{\"id\":\"fam_utility_shutoff_03\",\"name\":{\"en\":\"Power Grid Shutoff Warning\"},\"impersonates\":\"a utility provider\",\"severity\":\"high\",\"asks_for\":[\"money\",\"call_back\"],\"phrases\":[\"power disconnection today\",\"overdue meter balance\",\"call billing support urgently\"],\"regex\":[\"disconnect in [0-9]{1,2} hours\"],\"min_hits\":2,\"explanation\":{\"en\":\"Threatens immediate power shutoff to force an urgent payment by phone.\"},\"action\":{\"en\":\"Ignore the message. Log in to your utility account directly to check.\"}}]}",
+                "thoughtSignature": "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"
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ],
+      "usageMetadata": {
+        "promptTokenCount": 715,
+        "candidatesTokenCount": 371,
+        "totalTokenCount": 2194,
+        "trafficType": "ON_DEMAND",
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 715
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 371
+          }
+        ],
+        "thoughtsTokenCount": 1108
+      },
+      "modelVersion": "gemini-4-carbon",
+      "createTime": "2026-11-14T07:10:34.970365Z",
+      "responseId": "agn4av2cO-qAoLAPiZbz4Ag"
+    }
+  },
+  "latency_ms": 19723,
+  "observations": {
+    "candidates": [
+      {
+        "finishReason": "STOP",
+        "safetyRatings": null
+      }
+    ],
+    "promptFeedback": null,
+    "answer": "schema JSON, 3 families; not a refusal, not partial"
+  }
+}

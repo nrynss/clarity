@@ -87,7 +87,7 @@ requires:   [T0.1]
 fixture-ok: no
 size:       S · frontier · b
 owns:       dev-diary/research/carbon.md, testdata/carbon/
-status:     claimed:claude-opus-t0.3
+status:     in-review
 ```
 **The gate on the lab.** Against the live lab project, with the smallest call that answers each question, establish and record:
 
@@ -102,6 +102,8 @@ The probe prompt is a few lines and asks for one made-up family; the user approv
 Record each request and response in `testdata/carbon/` with tokens and the account removed, for T2.1 to replay offline.
 
 **Done when:** `research/carbon.md` holds each question's call and answer and the spend; the recordings are in `testdata/carbon/` and contain no token, e-mail or project number.
+
+**Notes (T0.3, `claude-opus-t0.3`).** Six calls, no retries, all recorded in `testdata/carbon/` with a README; findings in `research/carbon.md`. Carbon answers `generateContent` at `location=global` through `authorized_user` ADC with `x-goog-user-project`; `us-central1` returns 404 `NOT_FOUND`. The project-scoped model `GET` is a front-end 404 on both `v1` and `v1beta1`, so token limits come from the model page: one 1,048,576-token budget for input plus output, at most 32,768 output tokens (thinking included) per non-streaming segment. Both `responseSchema` (C) and `responseJsonSchema` (D) work: each answer parsed, had three complete families, respected the `severity` enum and the enum inside the `asks_for` array, honoured nested objects and `required`, and every regex compiled under the Rust `regex` crate; no URL, number or brand. Neither answer was filtered or refused: `finishReason` `STOP`, no `promptFeedback`, no `safetyRatings` field at all. Ids came back snake case with a counter (`fam_bank_otp_02`), not kebab-case, which T2.2 must ask for. The schema costs about 630 prompt tokens (85 by `countTokens` without it, 715 with it). Thinking is reported as `thoughtsTokenCount`, counted in `totalTokenCount` and billed at the output rate; it was about three times the visible answer. Explicit context caching is not supported for Carbon (implicit only, 4,096-token minimum), so it does nothing for T2.3's single run. Spend: C $0.0324, D $0.0292, everything else $0; total $0.0616 at list price, $0.0308 after the page's promotional 50% credit, against a US$2 budget. Two things stay open: D took 819 s against C's 20 s for the same size of answer, and no large structured response was measured (the approved prompt asked for three families), so T2.3 should record its own latency and set a long HTTP timeout.
 
 ---
 

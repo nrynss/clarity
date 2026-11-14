@@ -1,0 +1,43 @@
+{
+  "request": {
+    "method": "POST",
+    "url_template": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/publishers/google/models/gemini-4-carbon:countTokens",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "x-goog-user-project": "{project}"
+    },
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Write three made-up scam pattern families for SMS messages, in English, matching the response schema. Describe who is impersonated generically (for example \"a bank\" or \"a courier\"). Keep every string under 80 characters. Give each family 3 phrases and 1 regex."
+            }
+          ]
+        }
+      ],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You write test data for a software schema check. Invent everything. Use no real company, brand, person, phone number or URL."
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "totalTokens": 85,
+      "totalBillableCharacters": 324,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 85
+        }
+      ]
+    }
+  },
+  "latency_ms": 820
+}

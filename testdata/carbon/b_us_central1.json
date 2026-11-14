@@ -1,0 +1,154 @@
+{
+  "request": {
+    "method": "POST",
+    "url_template": "https://us-central1-aiplatform.googleapis.com/v1/projects/{project}/locations/us-central1/publishers/google/models/gemini-4-carbon:generateContent",
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "x-goog-user-project": "{project}"
+    },
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Write three made-up scam pattern families for SMS messages, in English, matching the response schema. Describe who is impersonated generically (for example \"a bank\" or \"a courier\"). Keep every string under 80 characters. Give each family 3 phrases and 1 regex."
+            }
+          ]
+        }
+      ],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You write test data for a software schema check. Invent everything. Use no real company, brand, person, phone number or URL."
+          }
+        ]
+      },
+      "generationConfig": {
+        "maxOutputTokens": 4096,
+        "responseMimeType": "application/json",
+        "responseSchema": {
+          "type": "OBJECT",
+          "properties": {
+            "families": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "properties": {
+                  "id": {
+                    "type": "STRING"
+                  },
+                  "name": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "en": {
+                        "type": "STRING"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ]
+                  },
+                  "impersonates": {
+                    "type": "STRING"
+                  },
+                  "severity": {
+                    "type": "STRING",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "asks_for": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING",
+                      "enum": [
+                        "money",
+                        "otp",
+                        "credentials",
+                        "personal_info",
+                        "remote_access",
+                        "link_click",
+                        "call_back"
+                      ]
+                    }
+                  },
+                  "phrases": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING"
+                    }
+                  },
+                  "regex": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING"
+                    }
+                  },
+                  "min_hits": {
+                    "type": "INTEGER"
+                  },
+                  "explanation": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "en": {
+                        "type": "STRING"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ]
+                  },
+                  "action": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "en": {
+                        "type": "STRING"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "impersonates",
+                  "severity",
+                  "asks_for",
+                  "phrases",
+                  "regex",
+                  "min_hits",
+                  "explanation",
+                  "action"
+                ]
+              }
+            }
+          },
+          "required": [
+            "families"
+          ]
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": 404,
+        "message": "Publisher model `projects/{project}/locations/us-central1/publishers/google/models/gemini-4-carbon` was not found or your project does not have access to it. Ensure you are using a valid model name and that the model is available in the specified region. For more information, see: https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations.",
+        "status": "NOT_FOUND"
+      }
+    }
+  },
+  "latency_ms": 1694,
+  "observations": {
+    "candidates": [],
+    "promptFeedback": null,
+    "answer": "no answer: API error NOT_FOUND"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"families\":[{\"id\":\"fam_parcel_fee_01\",\"name\":{\"en\":\"Unpaid Parcel Fee\"},\"impersonates\":\"a delivery courier\",\"severity\":\"medium\",\"asks_for\":[\"money\",\"link_click\"],\"phrases\":[\"customs fee pending\",\"parcel held at depot\",\"pay shipping charge\"],\"regex\":[\"parcel #[0-9]{6} held\"],\"min_hits\":2,\"explanation\":{\"en\":\"Claims a package is stuck until you pay a small release fee.\"},\"action\":{\"en\":\"Do not click links. Check tracking on the official courier app.\"}},{\"id\":\"fam_vault_lock_02\",\"name\":{\"en\":\"Urgent Account Lock\"},\"impersonates\":\"a retail bank\",\"severity\":\"high\",\"asks_for\":[\"credentials\",\"otp\"],\"phrases\":[\"unusual card activity\",\"verify your vault pin\",\"account access frozen\"],\"regex\":[\"code [0-9]{4,8} to unlock\"],\"min_hits\":2,\"explanation\":{\"en\":\"Tries to steal login details by faking a security alert.\"},\"action\":{\"en\":\"Never share codes. Call the number on the back of your card.\"}},{\"id\":\"fam_power_shut_03\",\"name\":{\"en\":\"Power Shutoff Notice\"},\"impersonates\":\"an energy utility\",\"severity\":\"high\",\"asks_for\":[\"money\",\"call_back\"],\"phrases\":[\"meter disconnection today\",\"overdue power balance\",\"urgent billing team\"],\"regex\":[\"disconnect in [0-9]+ hours\"],\"min_hits\":2,\"explanation\":{\"en\":\"Threatens immediate power loss to force a quick payment.\"},\"action\":{\"en\":\"Ignore the text. Log in to your utility account directly.\"}}]}",
+            "thoughtSignature": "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"
+          }
+        ]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 731,
+    "candidatesTokenCount": 353,
+    "totalTokenCount": 2044,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 731
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 353
+      }
+    ],
+    "thoughtsTokenCount": 960
+  },
+  "modelVersion": "gemini-4-carbon",
+  "createTime": "2026-11-14T07:11:03.996835Z",
+  "responseId": "hwn4auPrPPm87PkPj66vgQc"
+}
