@@ -129,6 +129,9 @@ enum Command {
         /// Calls in flight at once.
         #[arg(long, default_value_t = 4)]
         concurrency: usize,
+        /// Thinking level sent in generationConfig.thinkingConfig.
+        #[arg(long, default_value = tune::THINKING_LEVEL)]
+        thinking: String,
         /// Definitions. Default: <root>/definitions/v1.json.
         #[arg(long)]
         definitions: Option<PathBuf>,
@@ -270,6 +273,7 @@ fn run() -> Result<ExitCode> {
             max_usd,
             budget_usd,
             concurrency,
+            thinking,
             definitions,
             dry_run,
             gate,
@@ -285,6 +289,7 @@ fn run() -> Result<ExitCode> {
                 max_usd: max_usd.unwrap_or(0.0),
                 budget_usd,
                 concurrency,
+                thinking_level: thinking,
                 project: String::new(),
                 max_retries: 5,
                 retry_base: std::time::Duration::from_secs(2),

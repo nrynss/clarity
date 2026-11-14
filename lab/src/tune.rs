@@ -98,22 +98,32 @@ pub fn endpoint(project: &str) -> String {
     )
 }
 
-/// `generationConfig` of every tune request.
+/// `generationConfig` of a tune request at the default thinking level.
 pub fn generation_config() -> Value {
+    generation_config_with(THINKING_LEVEL)
+}
+
+/// `generationConfig` at a given thinking level (`MINIMAL`, `LOW`, `MEDIUM`
+/// or `HIGH` for this model).
+pub fn generation_config_with(thinking_level: &str) -> Value {
     let schema: Value = serde_json::from_str(JSON_SCHEMA).expect("JSON_SCHEMA is JSON");
     json!({
         "maxOutputTokens": MAX_OUTPUT_TOKENS,
         "responseMimeType": "application/json",
         "responseJsonSchema": schema,
-        "thinkingConfig": {"thinkingLevel": THINKING_LEVEL},
+        "thinkingConfig": {"thinkingLevel": thinking_level},
     })
 }
 
 /// The request body for one assembled prompt: one user turn, nothing else.
 pub fn render_body(prompt_text: &str) -> Vec<u8> {
+    render_body_with(prompt_text, THINKING_LEVEL)
+}
+
+pub fn render_body_with(prompt_text: &str, thinking_level: &str) -> Vec<u8> {
     let body = json!({
         "contents": [{"role": "user", "parts": [{"text": prompt_text}]}],
-        "generationConfig": generation_config(),
+        "generationConfig": generation_config_with(thinking_level),
     });
     serde_json::to_vec(&body).expect("a JSON value serializes")
 }
@@ -132,7 +142,12 @@ pub fn instruction_text(prompt_text: &str) -> Result<String> {
 
 /// sha256 of the instruction text, the model id and the generation config.
 pub fn prompt_hash(instruction: &str) -> String {
-    let config = serde_json::to_string(&generation_config()).expect("serializes");
+    prompt_hash_with(instruction, THINKING_LEVEL)
+}
+
+pub fn prompt_hash_with(instruction: &str, thinking_level: &str) -> String {
+    let config =
+        serde_json::to_string(&generation_config_with(thinking_level)).expect("serializes");
     sha256_hex(format!("{instruction}\n{MODEL}\n{config}").as_bytes())
 }
 
@@ -212,6 +227,7 @@ pub fn plan(
     allow: &Allowlist,
     cases: &[Case],
     slice: Slice,
+    thinking_level: &str,
 ) -> Result<(Vec<Planned>, Option<String>)> {
     let mut out = Vec::new();
     let mut instruction: Option<String> = None;
@@ -237,7 +253,7 @@ pub fn plan(
                 Some(_) => {}
                 None => instruction = Some(ins),
             }
-            (Some(render_body(&p.text)), p.lang)
+            (Some(render_body_with(&p.text, thinking_level)), p.lang)
         } else {
             (None, prompt::PROMPT_LANG)
         };
@@ -483,6 +499,9 @@ pub struct TuneOptions {
     /// would pass this.
     pub budget_usd: f64,
     pub concurrency: usize,
+    /// `generationConfig.thinkingConfig.thinkingLevel`; [`THINKING_LEVEL`]
+    /// unless an iteration tries another.
+    pub thinking_level: String,
     pub project: String,
     pub max_retries: u32,
     pub retry_base: Duration,
@@ -704,14 +723,16 @@ pub struct DryRun {
 
 pub fn dry_run(opts: &TuneOptions) -> Result<DryRun> {
     let (defs, allow, cases) = load(opts)?;
-    let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice)?;
+    let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice, &opts.thinking_level)?;
     let records: Vec<CaseRecord> = planned.iter().map(|p| record(p, None, &defs)).collect();
     let bodies: Vec<usize> = planned
         .iter()
         .filter_map(|p| p.body.as_ref().map(Vec::len))
         .collect();
     Ok(DryRun {
-        prompt_hash: instruction.as_deref().map(prompt_hash),
+        prompt_hash: instruction
+            .as_deref()
+            .map(|i| prompt_hash_with(i, &opts.thinking_level)),
         cases: planned.len(),
         to_send: bodies.len(),
         worst_case_usd: bodies.iter().map(|&b| worst_case_usd(b)).sum(),
@@ -751,7 +772,7 @@ pub fn run(
         );
     }
     let (defs, allow, cases) = load(opts)?;
-    let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice)?;
+    let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice, &opts.thinking_level)?;
     let instruction = instruction.context("no case in the slice goes to the model")?;
     let worst: f64 = planned
         .iter()
@@ -871,8 +892,8 @@ pub fn run(
         slice: opts.slice,
         model: MODEL.to_string(),
         location: LOCATION.to_string(),
-        generation_config: generation_config(),
-        prompt_hash: prompt_hash(&instruction),
+        generation_config: generation_config_with(&opts.thinking_level),
+        prompt_hash: prompt_hash_with(&instruction, &opts.thinking_level),
         definitions: opts
             .definitions
             .file_name()

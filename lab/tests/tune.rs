@@ -120,6 +120,7 @@ fn opts(root: &Path, run_id: &str, slice: Slice) -> TuneOptions {
         max_usd: 1.0,
         budget_usd: 10.0,
         concurrency: 4,
+        thinking_level: tune::THINKING_LEVEL.to_string(),
         project: PROJECT.to_string(),
         max_retries: 2,
         retry_base: Duration::ZERO,
@@ -225,7 +226,7 @@ fn the_tuning_slice_holds_no_held_out_hindi_or_malayalam_case() {
     let defs = Definitions::load(repo().join("definitions/v1.json")).unwrap();
     let allow = load_allowlist(repo().join("testset/allowlist.json")).unwrap();
     let cases = load_cases(repo().join("testset/messages.jsonl")).unwrap();
-    let (planned, ins) = plan(&defs, &allow, &cases, Slice::Tune).unwrap();
+    let (planned, ins) = plan(&defs, &allow, &cases, Slice::Tune, tune::THINKING_LEVEL).unwrap();
     assert!(ins.is_some());
     assert!(!planned.is_empty());
     for p in &planned {
@@ -234,10 +235,10 @@ fn the_tuning_slice_holds_no_held_out_hindi_or_malayalam_case() {
         assert_eq!(p.part, Part::Tune);
         assert_eq!(p.body.is_some(), p.assessment.stage == Stage::NeedsModel);
     }
-    let (held, _) = plan(&defs, &allow, &cases, Slice::HeldOut).unwrap();
+    let (held, _) = plan(&defs, &allow, &cases, Slice::HeldOut, tune::THINKING_LEVEL).unwrap();
     assert!(!held.is_empty());
     assert!(held.iter().all(|p| p.case.id.starts_with("en-h-")));
-    let (all, _) = plan(&defs, &allow, &cases, Slice::All).unwrap();
+    let (all, _) = plan(&defs, &allow, &cases, Slice::All, tune::THINKING_LEVEL).unwrap();
     assert_eq!(all.len(), planned.len() + held.len());
     assert!(all.iter().all(|p| p.case.lang == Lang::En));
 }
@@ -247,7 +248,7 @@ fn the_bodies_are_the_cloud_path_prompts_and_redacted() {
     let defs = Definitions::load(repo().join("definitions/v1.json")).unwrap();
     let allow = load_allowlist(repo().join("testset/allowlist.json")).unwrap();
     let cases = load_cases(repo().join("testset/messages.jsonl")).unwrap();
-    let (planned, _) = plan(&defs, &allow, &cases, Slice::Tune).unwrap();
+    let (planned, _) = plan(&defs, &allow, &cases, Slice::Tune, tune::THINKING_LEVEL).unwrap();
     let mut redacted_differs = 0;
     for p in planned.iter().filter(|p| p.body.is_some()) {
         let cloud = prompt::assemble(
@@ -627,4 +628,24 @@ fn a_dry_run_sends_nothing_and_matches_the_engine() {
         d.reports.overall.confusion_engine_only
     );
     assert!(!tune::tune_dir(dir.path()).exists());
+}
+
+#[test]
+fn another_thinking_level_reaches_the_body_the_hash_and_the_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let http = FakeHttp::new(|_, _| ok(&verdict("ASK")));
+    let mut o = opts(dir.path(), "t", Slice::Tune);
+    o.thinking_level = "LOW".into();
+    let s = tune::run(&o, &http, &tokens()).unwrap();
+    let seen = http.seen.lock().unwrap();
+    let body: Value = serde_json::from_slice(&seen[0].2).unwrap();
+    assert_eq!(
+        body["generationConfig"]["thinkingConfig"],
+        json!({"thinkingLevel": "LOW"})
+    );
+    assert_eq!(s.generation_config, tune::generation_config_with("LOW"));
+    let ins =
+        std::fs::read_to_string(tune::tune_dir(dir.path()).join("t/instruction.txt")).unwrap();
+    assert_eq!(s.prompt_hash, tune::prompt_hash_with(&ins, "LOW"));
+    assert_ne!(s.prompt_hash, prompt_hash(&ins));
 }
