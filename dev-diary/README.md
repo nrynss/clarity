@@ -177,7 +177,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a |
+| T2.3 Live v1 run ★ | blocked (38 families, two brand words; awaiting the user) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -187,6 +187,12 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.3 third attempt: 38 families, gate failed on two brand words (orchestrator `opus-a`)
+
+Landed at 563fdb9 after validation (rebased, gate exit 0 in the worktree and on main, leak scans clean). The approved body `c9b57dd8…` (hash re-checked) was sent once with `--max-usd 1.54`; the second attempt is archived in `attempt-2/`. HTTP 200 `STOP`, 38 families (28 medium, 7 high, 3 low; 267 phrases, 67 regexes), 32,850 prompt and 11,081 answer tokens, no thought tokens reported under LOW, 147 s. **Spend US$0.35302 list / US$0.17651 net; project total US$1.249504 list / US$0.624752 net.** The gate stopped before scoring on two tripwire hits: `google form` in `fake-helpline-call`'s regex and `youtube` in `video-call-extortion`'s regex; everything else validates (projection about 1,821 of 2,000 tokens). Carbon also wrote the phrase `complaint registered on twitter`, which `brands.rs` does not list (a tripwire gap, T1.1's area).
+
+**Orchestrator preview, not a release:** a scratch copy with only those three words swapped (`online form`, `social media`, `complaint registered online`) passes the gate: zero REAL false FAKEs; English FAKE caught 22 of 107, held-out 2 of 20; every other FAKE is ASK except one at the REAL floor (en-139, a lexicon gap); no ASK called FAKE. Precision is clean; recall from definitions alone is low (the families are tight to the corpus wording). Next is the user's: a repair call (needs a budget above the guard's ~US$1.6 worst case), or a recorded hand-edit of the three words.
 
 ### User approved the c9b57dd8 body; T2.3 third attempt claimed (user, orchestrator `opus-a`)
 
