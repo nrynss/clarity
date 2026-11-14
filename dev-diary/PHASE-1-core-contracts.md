@@ -4,6 +4,8 @@ clarity-core: the pure, deterministic Rust engine shared by the lab, the phone a
 
 Read first: [`../product.md`](../product.md) (Verdicts, Definitions, Personal allowlist, Learning loop, Test set); `core/src/lib.rs` for the pipeline.
 
+**English only.** Hindi and Malayalam are P9. The drafts' Hindi and Malayalam lexicon entries and test cases stay where they are, untouched: P9 owns them. Nothing here may delete them or make them fail.
+
 **Every task here starts from a draft** landed at `ba817fb`. Read the draft, check it against the Done-when, and fill the gaps. The draft's known gaps are listed under each task; they are a starting list, not the whole list. 52 tests passed on the draft.
 
 ---
@@ -16,9 +18,12 @@ size:       M · frontier
 owns:       core/src/definitions.rs, core/src/brands.rs, core/src/verdict.rs, core/src/lib.rs, core/Cargo.toml, core/tests/definitions.rs, core/tests/fixtures/, docs/definitions.md
 status:     not-started
 ```
-The definitions file: one object per scam family (`id`, localized `name`, `impersonates`, `severity`, `asks_for`, `phrases`, `regex`, `sender_patterns`, `min_hits`, localized `explanation` and `action`), wrapped with `schema`, `version`, `generated_by`, `generated_at`. Validation before compile: structure, limits, every regex compiles and matches no empty text, scripts (`hi` in Devanagari, `ml` in Malayalam), hygiene (no brands, no 5+ digit literals, no real URLs or e-mail), and the per-language prompt-projection budget. The same checks run in the lab and on the phone.
+The definitions file: one object per scam family (`id`, localized `name`, `impersonates`, `severity`, `asks_for`, `phrases`, `regex`, `sender_patterns`, `min_hits`, localized `explanation` and `action`), wrapped with `schema`, `version`, `generated_by`, `generated_at`. Validation before compile: structure, limits, every regex compiles and matches no empty text, hygiene (no brands, no 5+ digit literals, no real URLs or e-mail), and the prompt-projection budget. The same checks run in the lab and on the phone.
+
+**Localized text is English-required, Hindi and Malayalam optional** until P9. The draft requires all three and checks their scripts. Change it so `en` is required, `hi` and `ml` may be absent, and the script checks run only when they are present. Design the type so P9 can make them required with a schema version bump, not a rewrite.
 
 Known gaps in the draft:
+- The draft requires `hi` and `ml` on every localized field (see above).
 - `estimate_tokens` is a heuristic (4 chars/token ASCII, 2 for Indic). Calibrate it against a real tokenizer count from T0.3 or T0.4, or replace the budget check with one the lab feeds real counts into.
 - Nothing stops a too-generic phrase (`"bank"`, `"dear"`); only the gate's REAL-set check catches it after the fact. Decide whether validation needs a minimum-specificity rule.
 - `brands.rs` is a short tripwire list. Review its coverage and its false positives (generic words that are also marks).
@@ -37,30 +42,14 @@ size:       M · frontier
 owns:       core/src/signals.rs, core/src/invariant.rs, core/src/normalize.rs
 status:     not-started
 ```
-**The one rule that must never break:** anything asking for money, an OTP, credentials or urgency can never be REAL, whatever the model says; the model can only move a verdict towards suspicion. `invariant::enforce` is that rule. `signals::detect` is its input: a lexicon built into the core (English, Hindi, Malayalam, and romanised Hindi and Malayalam), which definitions can never weaken. Signals detect *asking*, not *mentioning*: "share your OTP" is a signal; a genuine "your OTP is …, never share it" is not.
+**The one rule that must never break:** anything asking for money, an OTP, credentials or urgency can never be REAL, whatever the model says; the model can only move a verdict towards suspicion. `invariant::enforce` is that rule. `signals::detect` is its input: a lexicon built into the core, which definitions can never weaken. This task works on the **English** lexicon; the draft's Hindi, Malayalam and romanised entries stay as they are for P9 (T9.1). Signals detect *asking*, not *mentioning*: "share your OTP" is a signal; a genuine "your OTP is …, never share it" is not.
 
 Known gaps in the draft:
-- Romanised Malayalam (Manglish) request and money words are thin: `ml-031` is caught only by its "urgent".
 - No measured false-positive rate on benign chat. Build a benign corpus (in `core/tests/`, not `testset/`) and report how often a risk signal fires on it. A false positive costs a REAL; a false negative costs safety only when no definition matches.
 - `\bcode\b` as an OTP term and the link regex's bare-TLD branch (`home.in`) are broad. Measure before narrowing.
 - Negation stripping runs to the sentence end. A scam that negates and then asks in the same sentence ("don't share with anyone except me") is not tested.
-- The lexicon's Hindi and Malayalam entries were written without native review: T1.2u.
 
-**Done when:** the invariant's exhaustive tests pass and no test was weakened; every lexicon branch has a positive and a negative test; the benign false-positive rate and the FAKE-set signal recall are reported in the task notes; T1.2u's corrections are in.
-
----
-
-### T1.2u: Hindi and Malayalam lexicon review
-```yaml
-requires:   [T1.2]
-fixture-ok: yes
-size:       S · user
-owns:       none (review notes go to T1.2's owner)
-status:     not-started
-```
-The user (or a reviewer the user names) reads the Hindi and Malayalam lexicon entries in `signals.rs` and marks wrong spellings, missing common forms and words that fire on ordinary chat.
-
-**Done when:** the review notes are in T1.2's task notes and each is fixed or answered.
+**Done when:** the invariant's exhaustive tests pass and no test was weakened; every English lexicon branch has a positive and a negative test; the benign false-positive rate and the FAKE-set signal recall on the English cases are reported in the task notes; the Hindi and Malayalam entries and their tests are unchanged.
 
 ---
 
@@ -119,30 +108,16 @@ size:       L · frontier
 owns:       testset/
 status:     not-started
 ```
-"A few hundred synthetic messages, labelled REAL / FAKE / ASK, in English, Hindi and Malayalam" (product.md). The draft has 140 (60 en, 40 hi, 40 ml) and a fictional world in `testset/README.md`.
+"A few hundred synthetic messages, labelled REAL / FAKE / ASK" (product.md). The draft has 140 (60 English, 40 Hindi, 40 Malayalam) and a fictional world in `testset/README.md`. This task grows the **English** cases; the Hindi and Malayalam cases are P9's (T9.3) and stay untouched.
 
-Grow it to at least 300, balanced across the three languages and three labels, with:
+Grow the English cases to at least 250, balanced across the three labels, with:
 - every family product.md and the brief name (KYC block, courier fee, power disconnection, digital arrest, task scams, lottery fee, relative on a new number, OTP hijack, wrong transfer, reward points, tax refund, remote access, QR-to-receive, investment groups, SIM deactivation, loan fee, customs gift, challan, pension, scholarship, job deposit, romance gift);
-- hard cases: look-alike sender headers, mixed script, Hinglish and Manglish, OCR noise from screenshots, a genuine message that mentions an OTP or a fee, and a real contact whose account is hijacked;
+- hard cases: look-alike sender headers, OCR noise from screenshots, a genuine message that mentions an OTP or a fee, and a real contact whose account is hijacked;
 - a written label rubric in `testset/README.md` (what makes ASK rather than FAKE).
 
 The set is not shown to Carbon in T2.2's prompt, so the gate measures generalisation. Keep a held-out slice the lab never tunes against (mark it in the case, e.g. an `id` prefix or a `split` field agreed with T1.6).
 
-**Done when:** at least 300 cases pass `core/tests/testset.rs`; the rubric is written; T1.5u's corrections are in.
-
----
-
-### T1.5u: Native-speaker label check
-```yaml
-requires:   [T1.5]
-fixture-ok: yes
-size:       S · user
-owns:       none (review notes go to T1.5's owner)
-status:     not-started
-```
-The user (or a reviewer the user names) reads the Hindi and Malayalam cases for naturalness and label correctness.
-
-**Done when:** the notes are in T1.5's task notes and each is fixed or answered.
+**Done when:** at least 250 English cases pass `core/tests/testset.rs`; the rubric is written; the Hindi and Malayalam cases are unchanged.
 
 ---
 
@@ -157,7 +132,7 @@ status:     not-started
 The lab gate, run before any definitions version ships: valid (T1.1), zero REAL-set false FAKEs, FAKE recall no worse than the previous version. Plus the test-set loader and its hygiene checks (no brands, reserved URLs, undiallable numbers, no REAL label with a risk signal).
 
 Known gaps in the draft:
-- Recall is overall only. Report per language and per family, and on the held-out slice separately (T1.5).
+- Recall is overall only. Report per language (so English can be gated alone until P9) and per family, and on the held-out slice separately (T1.5).
 - No machine-readable report. The lab (T2.1) needs the gate result as JSON.
 - ASK-labelled cases are not measured (an ASK called FAKE is not a failure, but count it).
 - A family that never fires is a warning only. Keep that, but list them in the report.
@@ -168,6 +143,6 @@ Known gaps in the draft:
 
 ## Exit criteria
 
-- [ ] T1.1 to T1.6 done; T1.2u and T1.5u answered.
+- [ ] T1.1 to T1.6 done.
 - [ ] The contracts freeze: `Definitions`, `Family`, `Verdict`, `Signals`, `Assessment`, `Hit`, the routing table and the test-set case format. A later change is the orchestrator's call and updates fixtures in the same commit.
 - [ ] The invariant tests are exhaustive and pass; no task weakened one.

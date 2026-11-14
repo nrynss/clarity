@@ -38,10 +38,10 @@ Keyring entries (`service <x> account clarity`), created when the task that need
 requires:   []
 fixture-ok: yes
 size:       S · light
-owns:       AGENTS.md, tools/check.sh, tools/env.sh, .github/, rust-toolchain.toml, rustfmt.toml, Cargo.toml, .gitignore, LICENSE
+owns:       AGENTS.md, tools/check.sh, tools/env.sh, .github/, rust-toolchain.toml, rustfmt.toml, Cargo.toml, .gitignore
 status:     not-started
 ```
-Drafts exist for `Cargo.toml`, `.gitignore` and `LICENSE` (Apache-2.0, at `ba817fb`). Review them; add the rest.
+Drafts exist for `Cargo.toml` and `.gitignore` (at `ba817fb`). Review them; add the rest. No licence for now, by the user's decision: T8.6 adds it before the repository goes public.
 
 - `tools/check.sh`, the gate: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a secret scan that fails if a tracked file looks like an ADC file, a `google-services.json`, a keystore or an App Check debug token. Android checks join it in T5.1. CI runs it.
 - `tools/env.sh`, sourced before any live run: `CLARITY_GCP=lab` (default) or `CLARITY_GCP=personal` selects the gcloud configuration directory; it exports `CLOUDSDK_CONFIG` and `GOOGLE_APPLICATION_CREDENTIALS` and reads `CLARITY_GCP_PROJECT` from that configuration's active project. It also exports keyring values (none yet) by name. It leaves a variable already set alone, names a missing one, holds no value and prints none. Works under bash and zsh, from any worktree.

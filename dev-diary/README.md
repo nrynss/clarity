@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 and P1 are open. T0.1 is `ongoing`. Draft code written before this diary landed at `ba817fb` (workspace, clarity-core, the first test set): the P1 tasks that own those files review them for gaps rather than start from nothing. Nothing is dispatched yet.
+**Current status:** P0 and P1 are open. T0.1 is `ongoing`. Phases P0 to P8 are **English only**; Hindi and Malayalam are P9, a standalone later phase. Draft code written before this diary landed at `ba817fb` (workspace, clarity-core, the first test set): the P1 tasks that own those files review them for gaps rather than start from nothing. Nothing is dispatched yet.
 
 ---
 
@@ -41,7 +41,8 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
 | **P5** Android app | [PHASE-5-android.md](PHASE-5-android.md) | T0.4, T0.5, P4; T3.1 for the verdict call | P6 | P8 |
 | **P6** Learning loop | [PHASE-6-learning-loop.md](PHASE-6-learning-loop.md) | T1.4, T2.3, T5.1 | P5 | P8 |
 | **P7** Chrome extension | [PHASE-7-chrome.md](PHASE-7-chrome.md) | user decision | P5, P6 | none (`held`) |
-| **P8** Ship | [PHASE-8-ship.md](PHASE-8-ship.md) | P5, P6 | none | submission |
+| **P8** Ship | [PHASE-8-ship.md](PHASE-8-ship.md) | P5, P6; soft P9 | none | submission |
+| **P9** Local languages | [PHASE-9-local-languages.md](PHASE-9-local-languages.md) | P1 frozen, T2.3, T3.1, T5.4 | P5, P6 | none (P8 soft) |
 
 ```text
   T0.1 accounts (ongoing) ─┬─▶ T0.3 Carbon probe ─────────────────────────────┐
@@ -51,6 +52,7 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
                                                   ├─▶ P4 FFI ─────────────────────────────────┤
                                                   └─▶ P3 model stage ◀─ T2.3 ─────────────────┤
                                                       P6 learning loop ◀─ T2.3, T5.1 ─────────┴─▶ P8 ship
+  P1 + T2.3 + T3.1 + T5.4 ─▶ P9 local languages (Hindi, Malayalam) ─ ─ ─ (soft) ─ ─ ─▶ P8
 ```
 
 T2.3 is the gate on the whole product: definitions v1 must be written by Carbon on a lab account while one is live, validated and regressed by clarity-core, and committed here. Everything Carbon produces lives in this repository, never only in an account that expires.
@@ -81,7 +83,7 @@ T0.1 lab ADC live + T0.3 Carbon probe
   -> video (T8.3) -> submission (T8.5)
 ```
 
-The demo rests on one story: a scam shared from a chat gets a FAKE verdict on the phone, offline, named and explained in the user's language; an unfamiliar one gets ASK SOMEONE and one tap to a trusted contact; a genuine bank message gets REAL because it is the user's own bank's sender. The safety invariant holds under all three. Protect everything that moment depends on before anything else.
+The demo rests on one story: a scam shared from a chat gets a FAKE verdict on the phone, offline, named and explained (in English until P9 adds Hindi and Malayalam); an unfamiliar one gets ASK SOMEONE and one tap to a trusted contact; a genuine bank message gets REAL because it is the user's own bank's sender. The safety invariant holds under all three. Protect everything that moment depends on before anything else.
 
 ---
 
@@ -107,7 +109,7 @@ status:     not-started
 | **frontier** | A decision others build on. Prompt and judgement work verified by measurement. A spec that needs interpreting. |
 | **mid** | Well specified implementation, or a spec precise enough to follow literally. |
 | **light** | Mechanical, low ambiguity work that its own test verifies. |
-| **user** | Only the user can do it: an account, a key, a review in Hindi or Malayalam, a recording, a submission, a decision. |
+| **user** | Only the user can do it: an account, a key, a native-speaker review, a recording, a submission, a decision. |
 
 A star (★) marks a task on the critical demo path.
 
@@ -135,6 +137,8 @@ In: the Rust core and lab, the Android app with share-sheet intake, OCR, Firebas
 
 Out: SMS-read permission, live call audio (CallScreening is dialer-only), web crawling for scam reports, iOS. The Chrome extension is `held` until the user decides.
 
+**Languages.** P0 to P8 build and measure in English. Hindi and Malayalam (lexicon, test cases, definitions text, verdict prompt, app strings, native-speaker reviews) are P9. The Hindi and Malayalam content already in the drafts stays where it is, untouched by P1 to P8, as P9's starting input. product.md's three-language wording describes the finished product; this split is the user's ordering of the work.
+
 ---
 
 ## Status Board
@@ -148,23 +152,30 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.5 Firebase project | not-started (user) |
 | T1.1 Definitions schema and validation ★ | not-started (draft) |
 | T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
-| T1.2u Hindi and Malayalam lexicon review | not-started (user) |
 | T1.3 Allowlist and engine routing | not-started (draft) |
 | T1.4 Redaction | not-started (draft) |
-| T1.5 Test set ★ | not-started (draft, 140 cases) |
-| T1.5u Native-speaker label check | not-started (user) |
+| T1.5 Test set ★ | not-started (draft, 60 English cases) |
 | T1.6 Gate and evaluation | not-started (draft) |
 | T2.1 Lab CLI, offline | not-started |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
 | P3 to P6, P8 | not-started |
 | P7 Chrome extension | held |
+| P9 Local languages | not-started |
 
 ---
 
 ## Handoff Log
 
 Newest first.
+
+### Languages move to P9; no licence until ship (user)
+
+The user moved all Hindi and Malayalam work into a standalone later phase, P9. P0 to P8 are English only: definitions v1 is written in English, the gate measures the English test cases, and the app ships English strings first. The draft's Hindi and Malayalam lexicon entries and its 80 Hindi and Malayalam test cases stay in place as P9's input; P1 tasks do not edit them. T1.2u and T1.5u moved to P9 as T9.2 and T9.4.
+
+The user also ruled no licence for now. `LICENSE` and the Cargo `license` fields were removed. The rules require an open-source licence shown in the public repository's About section, so T8.6 adds Apache-2.0 back before T8.4 makes the repository public.
+
+Consequence to watch: P9's Hindi and Malayalam definitions text needs a model. If it is Carbon, it needs a live lab account (T0.1); after the cutover, P9 uses whatever the personal account can call. T9.5 records the choice.
 
 ### Dev-diary opened; drafts landed (orchestrator)
 

@@ -3,7 +3,6 @@ name = "clarity-core"
 description = "Clarity's deterministic engine: definitions, signature scan, allowlist, safety invariant, redaction."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
 publish.workspace = true
 
 [dependencies]

@@ -2,6 +2,8 @@
 
 `clarity-lab`, the desktop CLI that calls Carbon on Vertex through ADC, asks for families against a response schema, validates and regresses the result with clarity-core, and writes `definitions/vN.json`. Then the one live run that writes v1.
 
+**English only:** v1's families carry English text and English phrases; Hindi and Malayalam come in P9 (T9.3).
+
 Read first: [`../product.md`](../product.md) (Definitions; Carbon: cost discipline; Accounts); `research/carbon.md` (T0.3); `core/src/definitions.rs`, `core/src/gate.rs`.
 
 **Why this phase is pressed:** Carbon is reached only through a lab account, and each lab account lasts about four days (T0.1). T2.3 must run while one is live. Everything it produces is committed here.
@@ -44,7 +46,7 @@ The prompt carries:
 - the job: ruthless compression of the current Indian scam landscape (from public reports and news it was trained on; no claim of live crawling) into a stable instruction set a small on-device model can apply;
 - the family shape, field by field, from `docs/definitions.md` (T1.1), and every validation rule the core will apply (limits, scripts, hygiene, the projection budget), so the first answer can pass;
 - the required coverage (the families T1.5 lists) and freedom to add others;
-- the rules: no brand or institution names in phrases (describe the impersonated party generically), no real numbers, URLs only on `.example`; phrases are the words scammers actually use, in all three languages and their romanised forms; precision over recall (a REAL message called FAKE fails the gate);
+- the rules: no brand or institution names in phrases (describe the impersonated party generically), no real numbers, URLs only on `.example`; phrases are the words scammers actually use, in English; precision over recall (a REAL message called FAKE fails the gate);
 - the built-in risk signals (T1.2), so families add knowledge rather than repeat the lexicon.
 
 It does **not** carry the test set: the gate must measure generalisation.
@@ -69,7 +71,7 @@ status:     not-started
 2. If the gate fails, report to the orchestrator; a `repair` call only on the user's say-so, within the remaining budget.
 3. Commit `definitions/v1.json`, the raw response, `usageMetadata` and the gate report.
 
-Record in the task notes: tokens in and out, the cost, the gate report (REAL false FAKEs, FAKE recall overall, per language and on the held-out slice), families that never fired, and anything Carbon refused or ignored.
+Record in the task notes: tokens in and out, the cost, the gate report on the English cases (REAL false FAKEs, FAKE recall overall and on the held-out slice), families that never fired, and anything Carbon refused or ignored.
 
 **Done when:** `definitions/v1.json` passes `clarity-lab gate` with zero REAL false FAKEs; the raw run is committed under `lab/runs/v1/` with no token, e-mail or project number; the spend is in the handoff log.
 

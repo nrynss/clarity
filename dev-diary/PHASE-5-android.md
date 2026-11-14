@@ -56,9 +56,9 @@ size:       M · frontier
 owns:       android/app/src/main/java/**/verdict/, android/app/src/main/res/
 status:     not-started
 ```
-Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason in the user's language; one action: FAKE → block and report; ASK → one tap forwards to a trusted contact; REAL → why (your bank's actual sender). Shows whether the verdict came from the signature scan, the device model or the cloud.
+Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English until P9); one action: FAKE → block and report; ASK → one tap forwards to a trusted contact; REAL → why (your bank's actual sender). Shows whether the verdict came from the signature scan, the device model or the cloud.
 
-**Done when:** each verdict renders in English, Hindi and Malayalam; the forward opens the chosen contact with the message; the source of the verdict is shown.
+**Done when:** each verdict renders in English, with strings in resources so P9 only adds translations; the forward opens the chosen contact with the message; the source of the verdict is shown.
 
 ---
 

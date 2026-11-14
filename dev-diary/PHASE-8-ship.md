@@ -50,7 +50,7 @@ At most three minutes, English, public on YouTube, showing the app on Android: t
 
 ### T8.4: Public repository
 ```yaml
-requires:   [T8.1]
+requires:   [T8.1, T8.6]
 fixture-ok: yes
 size:       S · user
 owns:       none
@@ -73,3 +73,17 @@ status:     not-started
 The Devpost submission, platform Android. The user's action.
 
 **Done when:** submitted, and the repository, video, APK and debug token are confirmed working through the end of judging.
+
+---
+
+### T8.6: Licence
+```yaml
+requires:   []
+fixture-ok: yes
+size:       XS · light
+owns:       LICENSE, Cargo.toml, core/Cargo.toml, lab/Cargo.toml, ffi/Cargo.toml
+status:     not-started
+```
+No licence until now, by the user's decision. The rules require an open-source licence file detected and shown in the repository's About section; Apache-2.0 is preferred. Add the Apache-2.0 `LICENSE` text and `license = "Apache-2.0"` to the workspace package and each crate.
+
+**Done when:** `LICENSE` holds the unmodified Apache-2.0 text; every crate's manifest names it; the gate passes.
