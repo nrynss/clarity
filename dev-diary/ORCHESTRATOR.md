@@ -83,6 +83,14 @@ When the implementer reports, the orchestrator checks for itself:
 
 Short of the task, it goes back to the same implementer, or the task is split (`T1.5a`) and recorded. It is never landed as done.
 
+### 4a. Agents stopped by a usage limit
+
+An agent that stops because of a usage or rate limit is resumed, the same agent with its context intact (SendMessage for a Claude subagent), as soon as the limit resets. The orchestrator does this without waiting for the user (user instruction).
+- Record the stop in the handoff log: the task, the agent, and the point where it stopped.
+- The resume message is "continue from where you stopped", plus anything that changed on `main` in the meantime.
+- A live (`b`) task resumes only from a safe point. Before any model call, the agent checks its run files. A call whose request or response is already on disk is never sent again; a resend needs a new approval.
+
+
 ### 5. Land
 
 In the task's worktree:
