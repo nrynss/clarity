@@ -5,6 +5,15 @@
 //! than by name. This list is a tripwire, not an exhaustive register: it
 //! catches the names a model is most likely to reach for in Indian scam
 //! examples. Matching is whole-word, case-insensitive, after normalization.
+//!
+//! False positives are tolerated where the mark is the likelier reading: a
+//! hit only rejects a definition or a test case, which can be reworded, while
+//! a miss puts a mark in a shipped file. Known ambiguous entries: `tcs` (also
+//! "tax collected at source"), `bhim` (also a given name), `lic`, `telegram`,
+//! `amazon` and `google`. Words that are mainly ordinary English (`wise`,
+//! `visa`, `apple`, `square`, `chase`) are not listed; a mark that is also an
+//! everyday word is caught only through an unambiguous variant
+//! (`transferwise`).
 
 use std::sync::OnceLock;
 
@@ -44,6 +53,25 @@ pub const BLOCKED: &[&str] = &[
     "mastercard",
     "npci",
     "razorpay",
+    // International payment and remittance marks (T0.6 found generators
+    // writing these unprompted). Bare "wise" is left out on purpose: it is an
+    // everyday English word, and matching is whole-word; its old name is in.
+    "paypal",
+    "venmo",
+    "cash app",
+    "cashapp",
+    "zelle",
+    "revolut",
+    "monzo",
+    "western union",
+    "moneygram",
+    "transferwise",
+    "skrill",
+    "payoneer",
+    // Crypto exchanges (investment-group scams)
+    "binance",
+    "coinbase",
+    "wazirx",
     // Telecom / utilities
     "jio",
     "airtel",
@@ -81,6 +109,8 @@ pub const BLOCKED: &[&str] = &[
     "anydesk",
     "teamviewer",
     "quicksupport",
+    "truecaller",
+    "irctc",
     // Insurers / employers commonly impersonated
     "lic",
     "naukri",
@@ -139,6 +169,41 @@ mod tests {
             Some("google pay")
         );
         assert_eq!(find("आपका पेटीएम खाता").as_deref(), Some("पेटीएम"));
+    }
+
+    #[test]
+    fn finds_payment_and_remittance_marks() {
+        for (text, mark) in [
+            ("Send it by PayPal today", "paypal"),
+            ("my venmo is open", "venmo"),
+            ("pay me on Cash App", "cash app"),
+            ("CashApp only", "cashapp"),
+            ("use Zelle", "zelle"),
+            ("a Revolut card", "revolut"),
+            ("collect at Western Union", "western union"),
+            ("via MoneyGram", "moneygram"),
+            ("my Monzo account", "monzo"),
+            ("TransferWise fee", "transferwise"),
+            ("deposit to Binance", "binance"),
+        ] {
+            assert_eq!(find(text).as_deref(), Some(mark), "{text}");
+        }
+    }
+
+    #[test]
+    fn everyday_words_that_are_also_marks_are_not_flagged() {
+        for text in [
+            "a wise choice",
+            "be wise, check first",
+            "otherwise it will expire",
+            "likewise for the second parcel",
+            "your visa interview",
+            "union of two accounts",
+            "western region office",
+            "cash application form",
+        ] {
+            assert_eq!(find(text), None, "{text}");
+        }
     }
 
     #[test]
