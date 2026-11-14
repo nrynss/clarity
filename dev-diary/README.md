@@ -161,7 +161,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.2 Signal lexicon and safety invariant ★ | done |
 | T1.2a Lexicon recall on the full English set | claimed:zcode-t1.2a |
 | T1.3 Allowlist and engine routing | done |
-| T1.3b Routing decisions implemented | claimed:zcode-t1.3b |
+| T1.3b Routing decisions implemented | done |
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | in-review (waits on T1.2a) |
 | T1.6 Gate and evaluation | not-started (draft) |
@@ -179,6 +179,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.3b: routing decisions landed
+
+The user's three routing decisions are implemented and landed: an allowlisted sender's link or phone number keeps floor REAL but asks the model (no answer leaves REAL; the model can only raise); a `contacts` entry is a number, never an SMS header, and display names never make a message REAL (T1.3's `Mom` hole closed; T5.2's share flow passes the picked contact's number); and `finalize(None)` on the benign row is ASK — REAL now means allowlist match or a message the model cleared. Invariant untouched, exhaustive finalize sweep extended over reasons, gate green before and after landing. Handoffs: product.md's REAL wording is the orchestrator's to propose to the user; T5.2 passes the picked number, no core API change.
 
 ### T1.1a: brand tripwire absorbs the corpus lists (landed)
 Moved the corpus's local mark lists into `brands.rs`: all whole-word marks from `EXTRA_MARKS` joined `BLOCKED` (minus spaced variants that are ordinary phrases: "phone pe", "pay tm", "g pay", which false-positived on hi-029), plus `BLOCKED_EMBEDDED`/`find_embedded` and `BLOCKED_HEADER`/`find_header` for distinctive substring marks and sender-header codes. The three local lists are now empty; `extra_marks()` returns a never-matching regex when empty. `corpus.rs` hygiene consults the new brands functions; generator updated to read the new constants and handle empty lists. Gate passes. Landed at 572b5ca.

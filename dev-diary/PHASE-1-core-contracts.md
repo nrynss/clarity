@@ -126,7 +126,7 @@ requires:   [T1.3]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/allowlist.rs, core/src/engine.rs, core/tests/engine.rs
-status:     in-review
+status:     done
 ```
 Split from T1.3, which landed the routing and allowlist tests and recorded three product questions with options and recommendations (see T1.3's notes): an allowlisted sender with a link or phone number; WhatsApp shares that carry a contact name, not a number (and contacts also matching as headers); and a benign unknown message that stays REAL when the model gives no answer. **The user's decisions:**
 1. **Allowlisted sender with a link or phone number:** the floor stays REAL, but the stage is `NeedsModel`, so the model can only raise it; a model failure leaves REAL. Without a link or number, allowlisted and clean stays REAL and settled.
