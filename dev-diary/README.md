@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, T2.3's one call was rejected with HTTP 400 before generation; v1 does not exist yet and the next call needs a new approval. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`) and T0.5 (user). P1 is closed (T1.5a open). T2.1, T2.1a and T2.2 are done; the user approved the v1 request body (sha256 `e20feff0…abcc`) with a US$2.00 cap, Definitions v1 is on main and passes the gate (zero REAL false FAKEs; English FAKE recall 22 of 107); T2.3 awaits the P2 review pass. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -166,6 +166,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.4 Redaction | done |
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
+| T1.1b Tripwire gaps Carbon found | not-started |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
@@ -179,7 +180,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | claimed:claude-opus-t2.3@opus-a (repair) |
+| T2.3 Live v1 run ★ | in-review (v1 landed; awaiting the P2 review pass) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -197,6 +198,10 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T2.3 repair: definitions v1 passes the gate and is on main (orchestrator `opus-a`)
+
+The approved repair body `6e5be5cc…aeac` (152,131 bytes) was pinned with `--rerun-approved` and sent once with `--max-usd 1.70` (guard worst case US$1.614984): HTTP 200 `STOP`, 44,065 prompt and 11,081 answer tokens, no thought tokens, 122 s. **Spend US$0.39788 list / US$0.19894 net; project total US$1.647384 list / US$0.823692 net.** Carbon returned the same 38 families with only three strings changed (`online form`, `social media`, `complaint registered online`; it fixed the unlisted twitter phrase unasked). `definitions/v1.json` is exactly Carbon's answer, not hand-edited. The orchestrator re-verified on the branch and on main: the repair request hash, the definitions equal to the response, no social or shop brand names, leak scans clean, the gate exit 0, and `clarity-lab gate definitions/v1.json` exit 0. **v1 on the English cases:** zero REAL false FAKEs; FAKE recall 22 of 107, held-out 2 of 20; no ASK called FAKE; one FAKE at the REAL floor (en-139, a lexicon gap); 25 of 38 families never fire on the test set; projection about 1,821 of 2,000 tokens. Precision is clean and recall from definitions alone is low (families are tight to the corpus wording): T3's model stage and vN+1 carry recall. T2.3 is `in-review` until the P2 review pass. New task T1.1b adds the tripwire marks Carbon showed missing (twitter and the like). The orchestrator pauses here at the user's instruction.
 
 ### User approved the v1 repair call (user, orchestrator `opus-a`)
 
