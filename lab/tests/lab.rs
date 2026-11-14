@@ -1028,12 +1028,18 @@ fn a_mid_stream_error_chunk_prints_its_full_message_and_violations() {
     let err = distill::distill(&opts(root.path()), &http, &FixedToken::new()).unwrap_err();
     let msg = format!("{err:#}");
     assert!(msg.contains("INVALID_ARGUMENT"), "{msg}");
+    // The full 400-character runs: a 300-character cut of the message or of a
+    // violation description would still leave an 18-character run, so only
+    // the whole run proves the text printed in full.
     assert!(
-        msg.contains("xxxxxxxxxxxxxxxxxx"),
+        msg.contains(&format!(
+            "Request contains an invalid argument. {}",
+            "x".repeat(400)
+        )),
         "the message was cut: {msg}"
     );
     assert!(
-        msg.contains("yyyyyyyyyyyyyyyyyy"),
+        msg.contains(&format!("unsupported keyword {}", "y".repeat(400))),
         "a description was cut: {msg}"
     );
     for expect in [
