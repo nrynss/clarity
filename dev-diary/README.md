@@ -173,11 +173,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1a Streamed distill call, 65k cap | done |
 | T2.1b Keep the error, lock reruns, render probes | done |
 | T2.1c p9 through the renderer; stream errors; rerun binding | done |
-| T2.1d LOW thinking and at least one family | claimed:claude-sonnet-t2.1d@opus-a |
+| T2.1d LOW thinking and at least one family | done |
 | T2.2 Distillation prompt and schema | done |
 | T2.2a Remove the families bounds from the schema | done |
 | T2.3a Probe ladder for the 400 ★ | done |
-| T2.3 Live v1 run ★ | blocked (accepted but empty; next body awaits the user) |
+| T2.3 Live v1 run ★ | blocked (new body c9b57dd8… awaiting the user's approval) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -187,6 +187,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1d done: the v1 body asks for LOW thinking and at least one family (orchestrator `opus-a`)
+
+Landed ff-only (Sonnet), gate green after rebase. Distill and repair bodies carry `generationConfig.thinkingConfig {"thinkingLevel": "LOW"}`; `families.schema.json`'s families array has `minItems: 1` and no `maxItems`; `send` and the probe renderer are unchanged (`render_body_plain`), so the probe files and run records are byte-identical. Tests that asserted the old contract now assert the new one (user decision), plus a pin that the body minus the two additions is `5c189cdc…`. The orchestrator re-rendered and diffed independently: **new v1 body sha256 `c9b57dd828d7b07847370ca3d62c19329655d09a1495cabbbc2cb501b4ee2bdd`, 112,152 bytes, guard worst case US$1.5350; `--max-usd 1.54`.** T2.3 waits on the user's approval of this hash.
 
 ### T2.1d opened and claimed: LOW thinking, minItems 1 (user, orchestrator `opus-a`)
 

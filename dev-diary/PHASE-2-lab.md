@@ -148,7 +148,7 @@ requires:   [T2.3]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, lab/tests/prompts.rs, lab/prompts/families.schema.json
-status:     in-review
+status:     done
 ```
 **User decision (after T2.3's empty answer):** T2.3's second attempt was accepted but answered `{"families": []}` after 32,467 thought tokens. Default `MEDIUM` thinking appears to stop near 32k, and the bound-free schema let Carbon close with an empty array. The v1 body changes in two ways:
 - `generationConfig.thinkingConfig` with level `LOW` (research/carbon.md, question 4: `LOW`, `MEDIUM`, `HIGH`; a budget or `MINIMAL` is a 400). It goes on distill and repair bodies; `send` sends prepared bodies unchanged.
@@ -226,7 +226,7 @@ requires:   [T0.1, T0.3, T1.1, T1.2, T1.5, T1.6, T1.7, T2.1, T2.1a, T2.1b, T2.2,
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/, lab/tests/lab.rs (the p9 record path only)
-status:     blocked (second attempt accepted but empty; the next body is the user's call)
+status:     blocked (new body c9b57dd8… rendered; awaiting the user's approval)
 ```
 **The gate on the whole product.** On a live lab account, with the approved request body and a budget the user sets in the brief:
 
