@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the Clarity FFI JVM smoke test (ffi/smoke/Smoke.java) against the
-# host-built libclarity_ffi.so.
+# host-built libclarity_ffi.so, after two checks on the committed Kotlin.
 #
 # What it needs, and where it comes from:
 #   * JAVA_HOME — a JDK (11 or later; the smoke test is a single-file source
@@ -11,6 +11,12 @@
 #   * network access to Maven Central the first time, to fetch the JNA jar
 #     (net.java.dev.jna:jna:5.17.0, pinned by sha256; uniffi needs >= 5.12.0).
 #     It lands in ffi/dist/jvm/, which is build output and never committed.
+#   * a Kotlin 2.4.21 compiler, to compile the committed bindings
+#     (ffi/kotlin/app/clarity/ffi/clarity_ffi.kt) so a defect like a field
+#     clashing with Throwable.message fails here, not in the app. No network:
+#     the seven jars are taken from a Gradle cache (or from the directory in
+#     CLARITY_KOTLIN_JARS), each matched by sha256 below, and copied into
+#     ffi/dist/kotlinc/ (build output, never committed).
 #
 # Usage: ffi/smoke/run-smoke.sh   (from anywhere; it finds the repo root)
 
@@ -53,6 +59,78 @@ if [ ! -f "$JNA_JAR" ] || ! printf '%s  %s\n' "$JNA_SHA256" "$JNA_JAR" | sha256s
 fi
 printf '%s  %s\n' "$JNA_SHA256" "$JNA_JAR" | sha256sum -c --quiet ||
     fail "sha256 mismatch on $JNA_JAR; delete it and re-run"
+
+# --- the committed Kotlin is current -----------------------------------------------
+
+# The same check build-android-lib.sh makes: regenerate from this library and
+# require the committed tree to match byte for byte.
+BINDGEN_DIR="ffi/dist/bindgen-check"
+rm -rf "$BINDGEN_DIR"
+mkdir -p "$BINDGEN_DIR"
+cargo run --release -p clarity-ffi --bin uniffi-bindgen -- \
+    generate --library --language kotlin --no-format \
+    --out-dir "$BINDGEN_DIR" "$SO" >/dev/null ||
+    fail "uniffi-bindgen failed to regenerate the Kotlin bindings"
+diff -ru ffi/kotlin "$BINDGEN_DIR" ||
+    fail "ffi/kotlin/ is stale: regenerate (see ffi/README.md) and commit the result"
+printf 'committed Kotlin bindings match the regenerated output\n'
+rm -rf "$BINDGEN_DIR"
+
+# --- kotlinc: the committed bindings compile ----------------------------------------
+
+KOTLIN_VERSION=2.4.21
+KOTLINC_DIR="ffi/dist/kotlinc"
+# name sha256, in classpath order. The sha256 pins the jars Gradle downloaded
+# from Maven Central; a copy with any other hash is never used.
+KOTLIN_JARS=(
+    "kotlin-compiler-embeddable-$KOTLIN_VERSION.jar ef19419c765e7ac8404465fa026ca8fc4dbb8a822de0fc79aa53c8dce29f1d02"
+    "kotlin-stdlib-$KOTLIN_VERSION.jar bd8250210584cb659847dce9cda660f8e9906e5def7fbebcea93dc6dcb6a88a3"
+    "kotlin-script-runtime-$KOTLIN_VERSION.jar a658cf5902a1525a06c264a5e42b437e97a6679ddeef8ca641246f270cf6a013"
+    "kotlin-reflect-$KOTLIN_VERSION.jar 7c9e8bda3cafa85b65692065acd22578b2843292b4e4baa8361bdc9175746e88"
+    "kotlin-daemon-embeddable-$KOTLIN_VERSION.jar 7b3ef24674e5bcffcadfc4e43202ea314194939ecbcdd90a4770b2f1b04e0d07"
+    "kotlinx-coroutines-core-jvm-1.8.0.jar 9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5"
+    "annotations-23.0.0.jar 7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05"
+)
+KOTLIN_SEARCH="${CLARITY_KOTLIN_JARS:-$HOME/.gradle/caches/modules-2/files-2.1}"
+
+mkdir -p "$KOTLINC_DIR"
+kt_cp=""
+kt_stdlib=""
+kt_annotations=""
+for entry in "${KOTLIN_JARS[@]}"; do
+    name=${entry% *}
+    want=${entry#* }
+    dest="$KOTLINC_DIR/$name"
+    if ! printf '%s  %s\n' "$want" "$dest" | sha256sum -c --quiet >/dev/null 2>&1; then
+        found=""
+        while IFS= read -r candidate; do
+            if printf '%s  %s\n' "$want" "$candidate" | sha256sum -c --quiet >/dev/null 2>&1; then
+                found="$candidate"
+                break
+            fi
+        done < <(find "$KOTLIN_SEARCH" -name "$name" -type f 2>/dev/null)
+        [ -n "$found" ] ||
+            fail "no $name with sha256 $want under $KOTLIN_SEARCH; set CLARITY_KOTLIN_JARS to a directory holding the pinned Kotlin $KOTLIN_VERSION jars"
+        cp "$found" "$dest"
+    fi
+    printf '%s  %s\n' "$want" "$dest" | sha256sum -c --quiet ||
+        fail "sha256 mismatch on $dest"
+    kt_cp="$kt_cp:$dest"
+    case "$name" in
+        kotlin-stdlib-*) kt_stdlib="$dest" ;;
+        annotations-*) kt_annotations="$dest" ;;
+    esac
+done
+kt_cp=${kt_cp#:}
+
+KT_OUT="$KOTLINC_DIR/out"
+rm -rf "$KT_OUT"
+"$JAVA" -cp "$kt_cp" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+    -no-reflect -no-stdlib \
+    -classpath "$kt_stdlib:$kt_annotations:$JNA_JAR" \
+    -d "$KT_OUT" ffi/kotlin/app/clarity/ffi/clarity_ffi.kt ||
+    fail "kotlinc could not compile ffi/kotlin/app/clarity/ffi/clarity_ffi.kt"
+printf 'committed Kotlin bindings compile under kotlinc %s\n\n' "$KOTLIN_VERSION"
 
 # --- the smoke test --------------------------------------------------------------
 

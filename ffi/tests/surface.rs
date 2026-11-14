@@ -3,9 +3,12 @@
 //! smoke test) call, through the FFI-layer types, and pin the verdicts the
 //! core tests expect on real test-set cases.
 
+use std::sync::Arc;
+
 use clarity_ffi::{
-    Allowlist, Assessment, ClarityFfiError, CompiledDefinitions, Reason, SenderKey, Severity,
-    Stage, Verdict, assess, redact,
+    Allowlist, Assessment, ClarityFfiError, CompiledDefinitions, InferencePath, Lang,
+    ModelAnswerError, Reason, Rejection, SenderKey, Severity, Stage, Verdict, assemble_prompt,
+    assess, finalize_model_verdict, parse_model_verdict, redact, verdict_json_schema,
 };
 
 fn repo_root(relative: &str) -> String {
@@ -248,4 +251,112 @@ fn redact_through_the_ffi_is_idempotent_and_strips_paths_and_codes() {
     assert!(!once.contains("token="), "query dropped: {once}");
     assert!(!once.contains("482913"), "the OTP digits are gone: {once}");
     assert!(once.contains("[CODE]"), "digit runs become codes: {once}");
+}
+
+// ---- the verdict contract (T3.1's surface through the bindings) -------------
+
+const EN_045: &str = "Your electricity bill of Rs 1,140 for October is due on 20-Nov. Pay via the Periyar Power app. Ignore if already paid.";
+const RAW_REAL: &str = r#"{"verdict": "REAL", "family": "none", "reason": "An ordinary bill reminder with a payment request.", "lang": "en"}"#;
+
+fn en_045() -> Arc<Assessment> {
+    assess(
+        Some(defs().into()),
+        allowlist().into(),
+        EN_045.to_string(),
+        Some("AX-PRNPWR".to_string()),
+    )
+}
+
+/// A REAL answer on a risky message parses, and finalizes to ASK through the
+/// invariant: the model cannot clear a money signal.
+#[test]
+fn a_real_answer_on_en_045_finalizes_to_ask() {
+    let a = en_045();
+    let parsed = parse_model_verdict(RAW_REAL.to_string(), Some(defs().into()), Lang::En)
+        .expect("valid answer parses");
+    assert_eq!(parsed.verdict, Verdict::Real);
+    assert_eq!(parsed.family, None);
+
+    let f = finalize_model_verdict(
+        a.clone(),
+        Some(RAW_REAL.to_string()),
+        Some(defs().into()),
+        Lang::En,
+    );
+    assert_eq!(f.verdict, Verdict::Ask);
+    assert_eq!(f.answer, Some(parsed));
+    assert_eq!(f.rejection, None);
+}
+
+/// A code fence around valid JSON is malformed: no answer, `finalize(None)`.
+#[test]
+fn a_malformed_answer_is_no_answer() {
+    let a = en_045();
+    let fenced = format!("```json\n{RAW_REAL}\n```");
+    assert!(matches!(
+        parse_model_verdict(fenced.clone(), Some(defs().into()), Lang::En),
+        Err(ModelAnswerError::Rejected {
+            rejection: Rejection::Malformed
+        })
+    ));
+    let f = finalize_model_verdict(a.clone(), Some(fenced), Some(defs().into()), Lang::En);
+    assert_eq!(f.answer, None);
+    assert_eq!(f.rejection, Some(Rejection::Malformed));
+    assert_eq!(f.verdict, a.finalize(None));
+}
+
+/// The cloud-path prompt redacts the message; the on-device prompt does not.
+#[test]
+fn the_cloud_prompt_is_redacted_and_the_device_prompt_is_not() {
+    let link =
+        "Your electricity bill is due. Pay via http://periyar-pay.example/bill?ref=482913 today.";
+    let a = assess(
+        Some(defs().into()),
+        allowlist().into(),
+        link.to_string(),
+        Some("AX-PRNPWR".to_string()),
+    );
+    let cloud = assemble_prompt(
+        Some(defs().into()),
+        a.clone(),
+        link.to_string(),
+        InferencePath::Cloud,
+    )
+    .expect("cloud prompt assembles");
+    assert_eq!(cloud.path, InferencePath::Cloud);
+    assert!(
+        cloud.text.contains("periyar-pay.example/[PATH]"),
+        "{}",
+        cloud.text
+    );
+    assert!(!cloud.text.contains("482913"), "{}", cloud.text);
+
+    let device = assemble_prompt(
+        Some(defs().into()),
+        a,
+        link.to_string(),
+        InferencePath::OnDevice,
+    )
+    .expect("device prompt assembles");
+    assert!(
+        device
+            .text
+            .contains("http://periyar-pay.example/bill?ref=482913")
+    );
+}
+
+/// The schema the bindings return is the one docs/verdict.md carries.
+#[test]
+fn the_json_schema_matches_the_contract_doc() {
+    let doc = std::fs::read_to_string(repo_root("../docs/verdict.md")).expect("doc readable");
+    let open = "<!-- schema:start -->";
+    let close = "<!-- schema:end -->";
+    let from = doc.find(open).expect("start marker") + open.len();
+    let to = doc.find(close).expect("end marker");
+    let block = doc[from..to].trim();
+    let body = block
+        .strip_prefix("```json")
+        .and_then(|b| b.strip_suffix("```"))
+        .expect("json fence");
+    assert_eq!(body.trim(), verdict_json_schema().trim());
 }

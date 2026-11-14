@@ -9,8 +9,10 @@
 //! The surface is the T1 pipeline: load definitions (from a file or from the
 //! JSON string Remote Config delivers), load the personal allowlist, `assess`
 //! one message, `finalize` with the model's optional answer, `redact` before
-//! anything leaves the device. T4.2 adds T3.1's prompt assembly and verdict
-//! validation; nothing here should have to change for that.
+//! anything leaves the device. T4.2 adds T3.1's verdict contract: assemble the
+//! prompt (`assemble_prompt`), parse and finalize a raw answer
+//! (`parse_model_verdict`, `finalize_model_verdict`), and the answer's JSON
+//! Schema (`verdict_json_schema`). Every one of them delegates to the core.
 //!
 //! Version pins and the build steps for the Android `arm64-v8a` library are
 //! in `dev-diary/research/firebase.md` section 8 and `ffi/README.md`.
@@ -20,6 +22,11 @@ use std::sync::Arc;
 use clarity_core::allowlist::SenderKey as CoreSenderKey;
 use clarity_core::definitions::{Hit as CoreHit, LoadError, Severity as CoreSeverity};
 use clarity_core::engine::{Reason as CoreReason, Stage as CoreStage};
+use clarity_core::model_verdict::{
+    Finalized as CoreFinalized, ModelVerdict as CoreModelVerdict, Rejection as CoreRejection,
+};
+use clarity_core::prompt::{InferencePath as CoreInferencePath, Prompt as CorePrompt, PromptError};
+use clarity_core::verdict::Lang as CoreLang;
 use clarity_core::{
     Allowlist as CoreAllowlist, Assessment as CoreAssessment, Compiled as CoreCompiled,
     Definitions, Message, Signals as CoreSignals, Verdict as CoreVerdict,
@@ -94,6 +101,74 @@ pub struct Hit {
     pub family: String,
     pub severity: Severity,
     pub evidence: Vec<String>,
+}
+
+// ---- verdict contract (T3.1, mirrored for T4.2) ------------------------------
+
+/// The language a prompt is written in and an answer must carry. Mirrors
+/// `clarity_core::verdict::Lang`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Lang {
+    En,
+    Hi,
+    Ml,
+}
+
+/// Where the model call may be answered. Mirrors
+/// `clarity_core::prompt::InferencePath`. `Cloud` redacts the message;
+/// `OnDevice` sends it as received and is only for `ONLY_ON_DEVICE`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum InferencePath {
+    OnDevice,
+    Cloud,
+}
+
+/// Why a model answer was rejected. Mirrors `clarity_core::model_verdict::Rejection`.
+/// It carries no text from the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Rejection {
+    TooLong,
+    Malformed,
+    UnknownFamily,
+    WrongLang,
+    EmptyReason,
+    ReasonTooLong,
+    ReasonNotOneLine,
+    FamilyWithReal,
+}
+
+/// A model answer that passed every check. Mirrors
+/// `clarity_core::model_verdict::ModelVerdict`; `family` is `None` for
+/// `"none"`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ModelVerdict {
+    pub verdict: Verdict,
+    pub family: Option<String>,
+    pub reason: String,
+    pub lang: Lang,
+}
+
+/// An assembled prompt. Mirrors `clarity_core::prompt::Prompt`. Token counts
+/// are estimates in `estimate_tokens` units.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Prompt {
+    pub text: String,
+    pub lang: Lang,
+    pub path: InferencePath,
+    pub estimated_tokens: u64,
+    pub truncated: bool,
+    pub message_share: u64,
+}
+
+/// The result of checking a model answer. Mirrors
+/// `clarity_core::model_verdict::Finalized`. `verdict` is always the output
+/// of the safety invariant; `answer` and `rejection` are both `None` when no
+/// answer came back at all.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Finalized {
+    pub verdict: Verdict,
+    pub answer: Option<ModelVerdict>,
+    pub rejection: Option<Rejection>,
 }
 
 // ---- conversions ------------------------------------------------------------
@@ -182,14 +257,95 @@ impl From<CoreHit> for Hit {
     }
 }
 
+impl From<Lang> for CoreLang {
+    fn from(l: Lang) -> Self {
+        match l {
+            Lang::En => CoreLang::En,
+            Lang::Hi => CoreLang::Hi,
+            Lang::Ml => CoreLang::Ml,
+        }
+    }
+}
+
+impl From<CoreLang> for Lang {
+    fn from(l: CoreLang) -> Self {
+        match l {
+            CoreLang::En => Lang::En,
+            CoreLang::Hi => Lang::Hi,
+            CoreLang::Ml => Lang::Ml,
+        }
+    }
+}
+
+impl From<InferencePath> for CoreInferencePath {
+    fn from(p: InferencePath) -> Self {
+        match p {
+            InferencePath::OnDevice => CoreInferencePath::OnDevice,
+            InferencePath::Cloud => CoreInferencePath::Cloud,
+        }
+    }
+}
+
+impl From<CoreRejection> for Rejection {
+    fn from(r: CoreRejection) -> Self {
+        match r {
+            CoreRejection::TooLong => Rejection::TooLong,
+            CoreRejection::Malformed => Rejection::Malformed,
+            CoreRejection::UnknownFamily => Rejection::UnknownFamily,
+            CoreRejection::WrongLang => Rejection::WrongLang,
+            CoreRejection::EmptyReason => Rejection::EmptyReason,
+            CoreRejection::ReasonTooLong => Rejection::ReasonTooLong,
+            CoreRejection::ReasonNotOneLine => Rejection::ReasonNotOneLine,
+            CoreRejection::FamilyWithReal => Rejection::FamilyWithReal,
+        }
+    }
+}
+
+impl From<CoreModelVerdict> for ModelVerdict {
+    fn from(m: CoreModelVerdict) -> Self {
+        ModelVerdict {
+            verdict: m.verdict.into(),
+            family: m.family,
+            reason: m.reason,
+            lang: m.lang.into(),
+        }
+    }
+}
+
+impl From<CorePrompt> for Prompt {
+    fn from(p: CorePrompt) -> Self {
+        Prompt {
+            text: p.text,
+            lang: p.lang.into(),
+            path: match p.path {
+                CoreInferencePath::OnDevice => InferencePath::OnDevice,
+                CoreInferencePath::Cloud => InferencePath::Cloud,
+            },
+            estimated_tokens: p.estimated_tokens as u64,
+            truncated: p.truncated,
+            message_share: p.message_share as u64,
+        }
+    }
+}
+
+impl From<CoreFinalized> for Finalized {
+    fn from(f: CoreFinalized) -> Self {
+        Finalized {
+            verdict: f.verdict.into(),
+            answer: f.answer.map(Into::into),
+            rejection: f.rejection.map(Into::into),
+        }
+    }
+}
+
 // ---- errors -----------------------------------------------------------------
 
 /// Loading definitions or the allowlist failed. Mirrors
 /// `clarity_core::definitions::LoadError` (the allowlist reuses `Json`).
 #[derive(Debug, uniffi::Error)]
 pub enum ClarityFfiError {
-    Io { message: String },
-    Json { message: String },
+    Io { detail: String },
+    Json { detail: String },
     Invalid { issues: Vec<String> },
 }
 
@@ -197,10 +353,10 @@ impl From<LoadError> for ClarityFfiError {
     fn from(e: LoadError) -> Self {
         match e {
             LoadError::Io(e) => ClarityFfiError::Io {
-                message: e.to_string(),
+                detail: e.to_string(),
             },
             LoadError::Json(e) => ClarityFfiError::Json {
-                message: e.to_string(),
+                detail: e.to_string(),
             },
             LoadError::Invalid(issues) => ClarityFfiError::Invalid {
                 issues: issues.iter().map(|i| i.to_string()).collect(),
@@ -212,8 +368,8 @@ impl From<LoadError> for ClarityFfiError {
 impl std::fmt::Display for ClarityFfiError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ClarityFfiError::Io { message } => write!(f, "read failed: {message}"),
-            ClarityFfiError::Json { message } => write!(f, "not valid JSON: {message}"),
+            ClarityFfiError::Io { detail } => write!(f, "read failed: {detail}"),
+            ClarityFfiError::Json { detail } => write!(f, "not valid JSON: {detail}"),
             ClarityFfiError::Invalid { issues } => {
                 write!(f, "{} validation issue(s):", issues.len())?;
                 for i in issues {
@@ -221,6 +377,51 @@ impl std::fmt::Display for ClarityFfiError {
                 }
                 Ok(())
             }
+        }
+    }
+}
+
+/// The model answer was rejected by `parse_model_verdict`. Carries the kind
+/// only, never text from the answer. The kind is `Rejection`.
+#[derive(Debug, uniffi::Error)]
+pub enum ModelAnswerError {
+    Rejected { rejection: Rejection },
+}
+
+impl std::fmt::Display for ModelAnswerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ModelAnswerError::Rejected { rejection } => {
+                write!(f, "model answer rejected: {rejection:?}")
+            }
+        }
+    }
+}
+
+/// The prompt could not be built. Mirrors `clarity_core::prompt::PromptError`:
+/// when this happens the caller makes no model call and uses `finalize(None)`.
+#[derive(Debug, uniffi::Error)]
+pub enum ClarityPromptError {
+    OverBudget { fixed_tokens: u64 },
+}
+
+impl From<PromptError> for ClarityPromptError {
+    fn from(e: PromptError) -> Self {
+        match e {
+            PromptError::OverBudget { fixed_tokens } => ClarityPromptError::OverBudget {
+                fixed_tokens: fixed_tokens as u64,
+            },
+        }
+    }
+}
+
+impl std::fmt::Display for ClarityPromptError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ClarityPromptError::OverBudget { fixed_tokens } => write!(
+                f,
+                "the prompt without its message is ~{fixed_tokens} tokens; no room is left for the message"
+            ),
         }
     }
 }
@@ -271,7 +472,7 @@ impl Allowlist {
         serde_json::from_str(&json)
             .map(|inner| Allowlist { inner })
             .map_err(|e| ClarityFfiError::Json {
-                message: e.to_string(),
+                detail: e.to_string(),
             })
     }
 }
@@ -352,6 +553,73 @@ pub fn assess(
 #[uniffi::export]
 pub fn redact(text: String) -> String {
     clarity_core::redact(&text)
+}
+
+/// Build the one prompt the model is asked for a message the engine routed to
+/// the model. `text` is the message as received (the text `assess` saw);
+/// `assessment` is what `assess` returned for it, and `defs` the definitions
+/// it used. On `InferencePath::Cloud` the message is redacted first, so any
+/// call that can reach the cloud must pass `Cloud`.
+#[uniffi::export]
+pub fn assemble_prompt(
+    defs: Option<Arc<CompiledDefinitions>>,
+    assessment: Arc<Assessment>,
+    text: String,
+    path: InferencePath,
+) -> Result<Prompt, ClarityPromptError> {
+    clarity_core::prompt::assemble(
+        defs.as_deref().map(|d| &d.inner),
+        &assessment.inner,
+        &text,
+        path.into(),
+    )
+    .map(Into::into)
+    .map_err(Into::into)
+}
+
+/// Parse and check one raw model answer. `defs` are the definitions the
+/// prompt was built from (`None` when none are loaded); `lang` is the
+/// prompt's language (`Prompt.lang`). A rejection carries no text from the
+/// answer. Does not finalize: use `finalize_model_verdict` for the verdict.
+#[uniffi::export]
+pub fn parse_model_verdict(
+    raw: String,
+    defs: Option<Arc<CompiledDefinitions>>,
+    lang: Lang,
+) -> Result<ModelVerdict, ModelAnswerError> {
+    clarity_core::model_verdict::parse(&raw, defs.as_deref().map(|d| &d.inner), lang.into())
+        .map(Into::into)
+        .map_err(|r| ModelAnswerError::Rejected {
+            rejection: r.into(),
+        })
+}
+
+/// The final verdict for a message the model was asked about. `raw` is the
+/// model's answer text, or `None` when the call failed, was refused or was
+/// never made. A rejected answer is treated as no answer; an accepted one is
+/// given to the safety invariant, which always has the last word. The
+/// returned `Finalized` carries the accepted answer, or the rejection kind.
+#[uniffi::export]
+pub fn finalize_model_verdict(
+    assessment: Arc<Assessment>,
+    raw: Option<String>,
+    defs: Option<Arc<CompiledDefinitions>>,
+    lang: Lang,
+) -> Finalized {
+    clarity_core::model_verdict::finalize(
+        &assessment.inner,
+        raw.as_deref(),
+        defs.as_deref().map(|d| &d.inner),
+        lang.into(),
+    )
+    .into()
+}
+
+/// The verdict answer's JSON Schema (draft 2020-12), as `docs/verdict.md`
+/// carries it. Pass it as the structured-output schema on the cloud path.
+#[uniffi::export]
+pub fn verdict_json_schema() -> String {
+    clarity_core::model_verdict::JSON_SCHEMA.to_string()
 }
 
 uniffi::setup_scaffolding!();

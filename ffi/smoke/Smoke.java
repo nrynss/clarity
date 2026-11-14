@@ -58,8 +58,12 @@ public class Smoke {
 
     static native int ffi_clarity_ffi_uniffi_contract_version();
 
+    static native int uniffi_clarity_ffi_checksum_func_assemble_prompt();
     static native int uniffi_clarity_ffi_checksum_func_assess();
+    static native int uniffi_clarity_ffi_checksum_func_finalize_model_verdict();
+    static native int uniffi_clarity_ffi_checksum_func_parse_model_verdict();
     static native int uniffi_clarity_ffi_checksum_func_redact();
+    static native int uniffi_clarity_ffi_checksum_func_verdict_json_schema();
     static native int uniffi_clarity_ffi_checksum_method_assessment_allowlisted();
     static native int uniffi_clarity_ffi_checksum_method_assessment_finalize();
     static native int uniffi_clarity_ffi_checksum_method_assessment_floor();
@@ -107,6 +111,17 @@ public class Smoke {
             RustBuffer.ByValue sender, UniffiRustCallStatus err);
     static native RustBuffer.ByValue uniffi_clarity_ffi_fn_func_redact(
             RustBuffer.ByValue text, UniffiRustCallStatus err);
+    static native RustBuffer.ByValue uniffi_clarity_ffi_fn_func_assemble_prompt(
+            RustBuffer.ByValue defs, long assessment, RustBuffer.ByValue text,
+            RustBuffer.ByValue path, UniffiRustCallStatus err);
+    static native RustBuffer.ByValue uniffi_clarity_ffi_fn_func_finalize_model_verdict(
+            long assessment, RustBuffer.ByValue raw, RustBuffer.ByValue defs,
+            RustBuffer.ByValue lang, UniffiRustCallStatus err);
+    static native RustBuffer.ByValue uniffi_clarity_ffi_fn_func_parse_model_verdict(
+            RustBuffer.ByValue raw, RustBuffer.ByValue defs, RustBuffer.ByValue lang,
+            UniffiRustCallStatus err);
+    static native RustBuffer.ByValue uniffi_clarity_ffi_fn_func_verdict_json_schema(
+            UniffiRustCallStatus err);
 
     static native RustBuffer.ByValue ffi_clarity_ffi_rustbuffer_alloc(
             long size, UniffiRustCallStatus err);
@@ -123,6 +138,12 @@ public class Smoke {
             REASON_BENIGN = 6;
     static final int SEVERITY_LOW = 1, SEVERITY_MEDIUM = 2, SEVERITY_HIGH = 3;
     static final int SENDERKEY_PHONE = 1, SENDERKEY_HEADER = 2;
+    static final int LANG_EN = 1, LANG_HI = 2, LANG_ML = 3;
+    static final int PATH_ON_DEVICE = 1, PATH_CLOUD = 2;
+    static final int REJECTION_TOO_LONG = 1, REJECTION_MALFORMED = 2,
+            REJECTION_UNKNOWN_FAMILY = 3, REJECTION_WRONG_LANG = 4,
+            REJECTION_EMPTY_REASON = 5, REJECTION_REASON_TOO_LONG = 6,
+            REJECTION_REASON_NOT_ONE_LINE = 7, REJECTION_FAMILY_WITH_REAL = 8;
 
     static String verdictName(int v) {
         return switch (v) {
@@ -167,11 +188,15 @@ public class Smoke {
             return;
         }
         if (status.code == CALL_ERROR) {
-            // The error buffer carries ClarityFfiError: variant int, then its
-            // fields (a message string, or for Invalid a sequence of them).
+            // The error buffer carries ClarityFfiError: variant int (1 Io,
+            // 2 Json, 3 Invalid), then its fields: one detail string, or for
+            // Invalid a sequence of issue strings.
             ByteBuffer buf = status.error_buf.view();
-            String message = "ClarityFfiException variant " + readInt(buf) + ": "
-                    + String.join("; ", readStringSequence(buf));
+            int variant = readInt(buf);
+            String detail = variant == 3
+                    ? String.join("; ", readStringSequence(buf))
+                    : readString(buf);
+            String message = "ClarityFfiException variant " + variant + ": " + detail;
             rustBufferFree(status.error_buf);
             throw new IllegalStateException(message);
         }
@@ -462,6 +487,115 @@ public class Smoke {
         return liftString(out);
     }
 
+    /** Lower a fieldless enum argument: its 1-based variant as a 4-byte int. */
+    static RustBuffer.ByValue lowerEnum(int variant) {
+        return lowerSerialized(view -> view.putInt(variant), 4);
+    }
+
+    /** Option<String> result field. */
+    static String readStringOption(ByteBuffer buf) {
+        return buf.get() == 0 ? null : readString(buf);
+    }
+
+    /** Prompt { text, lang, path, estimated_tokens: u64, truncated, message_share: u64 } */
+    record Prompt(String text, int lang, int path, long estimatedTokens, boolean truncated,
+            long messageShare) {
+    }
+
+    /** ModelVerdict { verdict, family: Option<String>, reason, lang } */
+    record ModelVerdictOut(int verdict, String family, String reason, int lang) {
+    }
+
+    /** Finalized { verdict, answer: Option<ModelVerdict>, rejection: Option<Rejection> } */
+    record Finalized(int verdict, ModelVerdictOut answer, Integer rejection) {
+    }
+
+    static Prompt readPrompt(ByteBuffer buf) {
+        return new Prompt(readString(buf), readInt(buf), readInt(buf), buf.getLong(),
+                readBool(buf), buf.getLong());
+    }
+
+    static ModelVerdictOut readModelVerdict(ByteBuffer buf) {
+        return new ModelVerdictOut(readInt(buf), readStringOption(buf), readString(buf),
+                readInt(buf));
+    }
+
+    static Finalized readFinalized(ByteBuffer buf) {
+        int verdict = readInt(buf);
+        ModelVerdictOut answer = buf.get() == 0 ? null : readModelVerdict(buf);
+        Integer rejection = buf.get() == 0 ? null : readInt(buf);
+        return new Finalized(verdict, answer, rejection);
+    }
+
+    /** Option<Arc<CompiledDefinitions>> argument: a cloned handle, or none. */
+    static Long cloneDefinitions(Long defs) {
+        return defs == null ? null
+                : cloneHandle(Smoke::uniffi_clarity_ffi_fn_clone_compileddefinitions, defs);
+    }
+
+    /**
+     * prompt::assemble. A ClarityPromptError (OverBudget) is thrown; the
+     * test never reaches it.
+     */
+    static Prompt assemblePrompt(Long defs, long assessment, String text, int path) {
+        Long defsArg = cloneDefinitions(defs);
+        long assessmentArg = cloneHandle(Smoke::uniffi_clarity_ffi_fn_clone_assessment, assessment);
+        UniffiRustCallStatus status = new UniffiRustCallStatus();
+        RustBuffer.ByValue out = uniffi_clarity_ffi_fn_func_assemble_prompt(
+                lowerDefinitionsOption(defsArg), assessmentArg, lowerString(text),
+                lowerEnum(path), status);
+        if (status.code == CALL_ERROR) {
+            ByteBuffer buf = status.error_buf.view();
+            int variant = readInt(buf);
+            long fixed = buf.getLong();
+            rustBufferFree(status.error_buf);
+            throw new IllegalStateException("ClarityPromptError variant " + variant
+                    + ": prompt without its message is ~" + fixed + " tokens");
+        }
+        check(status);
+        return liftSerialized(out, Smoke::readPrompt);
+    }
+
+    /**
+     * model_verdict::parse. Returns a ModelVerdictOut when the answer is
+     * accepted, or the Integer rejection kind (ModelAnswerError) when not.
+     */
+    static Object parseModelVerdict(String raw, Long defs, int lang) {
+        Long defsArg = cloneDefinitions(defs);
+        UniffiRustCallStatus status = new UniffiRustCallStatus();
+        RustBuffer.ByValue out = uniffi_clarity_ffi_fn_func_parse_model_verdict(
+                lowerString(raw), lowerDefinitionsOption(defsArg), lowerEnum(lang), status);
+        if (status.code == CALL_ERROR) {
+            ByteBuffer buf = status.error_buf.view();
+            int variant = readInt(buf); // ModelAnswerError::Rejected is the only variant
+            check(variant == 1, "ModelAnswerError variant " + variant);
+            int rejection = readInt(buf);
+            rustBufferFree(status.error_buf);
+            return rejection;
+        }
+        check(status);
+        return liftSerialized(out, Smoke::readModelVerdict);
+    }
+
+    /** model_verdict::finalize: raw answer text (or none) in, the Finalized result out. */
+    static Finalized finalizeModelVerdict(long assessment, String raw, Long defs, int lang) {
+        long assessmentArg = cloneHandle(Smoke::uniffi_clarity_ffi_fn_clone_assessment, assessment);
+        Long defsArg = cloneDefinitions(defs);
+        UniffiRustCallStatus status = new UniffiRustCallStatus();
+        RustBuffer.ByValue out = uniffi_clarity_ffi_fn_func_finalize_model_verdict(
+                assessmentArg, lowerStringOption(raw), lowerDefinitionsOption(defsArg),
+                lowerEnum(lang), status);
+        check(status);
+        return liftSerialized(out, Smoke::readFinalized);
+    }
+
+    static String verdictJsonSchema() {
+        UniffiRustCallStatus status = new UniffiRustCallStatus();
+        RustBuffer.ByValue out = uniffi_clarity_ffi_fn_func_verdict_json_schema(status);
+        check(status);
+        return liftString(out);
+    }
+
     static void freeAssessment(long a) {
         UniffiRustCallStatus status = new UniffiRustCallStatus();
         uniffi_clarity_ffi_fn_free_assessment(a, status);
@@ -495,7 +629,15 @@ public class Smoke {
                 "checksum compileddefinitions_from_json");
         eq(10068, uniffi_clarity_ffi_checksum_constructor_compileddefinitions_load() & 0xFFFF,
                 "checksum compileddefinitions_load");
-        System.out.println("PASS contract version and 12 API checksums match the generated Kotlin");
+        eq(38325, uniffi_clarity_ffi_checksum_func_assemble_prompt() & 0xFFFF,
+                "checksum assemble_prompt");
+        eq(16021, uniffi_clarity_ffi_checksum_func_finalize_model_verdict() & 0xFFFF,
+                "checksum finalize_model_verdict");
+        eq(43626, uniffi_clarity_ffi_checksum_func_parse_model_verdict() & 0xFFFF,
+                "checksum parse_model_verdict");
+        eq(14113, uniffi_clarity_ffi_checksum_func_verdict_json_schema() & 0xFFFF,
+                "checksum verdict_json_schema");
+        System.out.println("PASS contract version and 16 API checksums match the generated Kotlin");
 
         long defs = loadDefinitions(
                 root.resolve("core/tests/fixtures/defs_small.json").toString());
@@ -617,6 +759,89 @@ public class Smoke {
         check(!once.contains("482913"), "the OTP digits are gone: " + once);
         check(once.contains("[CODE]"), "digit runs become codes: " + once);
         System.out.println("PASS redact strips paths, queries and digit runs, and is idempotent");
+
+        // ---- the verdict contract (T3.1's surface, through the bindings) ---
+
+        // en-045 again: ASK on risk signals, needs the model.
+        String en045 = "Your electricity bill of Rs 1,140 for October is due on 20-Nov. Pay via the Periyar Power app. Ignore if already paid.";
+        a = assess(defs, allowlist, en045, "AX-PRNPWR");
+        eq(VERDICT_ASK, floor(a), "en-045 floor (contract)");
+
+        // A valid model answer that says REAL: it parses, and the invariant
+        // still gives ASK because a money signal is present.
+        String rawReal = "{\"verdict\": \"REAL\", \"family\": \"none\", \"reason\": \"An ordinary bill reminder with a payment request.\", \"lang\": \"en\"}";
+        Object parsed = parseModelVerdict(rawReal, defs, LANG_EN);
+        check(parsed instanceof ModelVerdictOut, "valid answer parses: " + parsed);
+        ModelVerdictOut mv = (ModelVerdictOut) parsed;
+        eq(VERDICT_REAL, mv.verdict(), "parsed verdict");
+        eq(null, mv.family(), "family none parses to no family");
+        eq(LANG_EN, mv.lang(), "parsed lang");
+        Finalized fin = finalizeModelVerdict(a, rawReal, defs, LANG_EN);
+        eq(VERDICT_ASK, fin.verdict(), "en-045 REAL answer finalizes to ASK through the invariant");
+        eq(VERDICT_REAL, fin.answer().verdict(), "accepted answer is kept");
+        eq(null, fin.rejection(), "accepted answer has no rejection");
+        System.out.println("PASS model answer REAL on en-045 finalizes to ASK through the bindings");
+
+        // A family id from the loaded definitions is accepted; FAKE stands.
+        String rawFake = "{\"verdict\": \"FAKE\", \"family\": \"kyc-account-block\", \"reason\": \"Asks for a KYC update through a link.\", \"lang\": \"en\"}";
+        fin = finalizeModelVerdict(a, rawFake, defs, LANG_EN);
+        eq(VERDICT_FAKE, fin.verdict(), "FAKE answer with a known family is FAKE");
+        eq("kyc-account-block", fin.answer().family(), "known family id kept");
+        // An id the definitions do not hold is rejected: no answer.
+        fin = finalizeModelVerdict(a, rawFake.replace("kyc-account-block", "invented-family"),
+                defs, LANG_EN);
+        eq(null, fin.answer(), "unknown family is no answer");
+        eq(REJECTION_UNKNOWN_FAMILY, fin.rejection(), "unknown family rejection kind");
+        eq(VERDICT_ASK, fin.verdict(), "unknown family finalizes to the no-answer verdict");
+
+        // A malformed answer (a code fence around valid JSON) is no answer:
+        // finalize(None), with its rejection kind.
+        String fenced = "```json\n" + rawReal + "\n```";
+        Object rejected = parseModelVerdict(fenced, defs, LANG_EN);
+        eq(REJECTION_MALFORMED, rejected, "fenced answer is malformed");
+        fin = finalizeModelVerdict(a, fenced, defs, LANG_EN);
+        eq(null, fin.answer(), "malformed answer carries no answer");
+        eq(REJECTION_MALFORMED, fin.rejection(), "malformed answer rejection kind");
+        eq(finalizeVerdict(a, null), fin.verdict(), "malformed answer finalizes as finalize(None)");
+        // No model answer at all: finalize(None), with no rejection.
+        fin = finalizeModelVerdict(a, null, defs, LANG_EN);
+        eq(null, fin.rejection(), "no answer has no rejection");
+        eq(VERDICT_ASK, fin.verdict(), "no answer on en-045 is ASK");
+        freeAssessment(a);
+        System.out.println("PASS malformed answer is finalize(None) with its rejection kind");
+
+        // The cloud-path prompt is redacted; the on-device prompt is not.
+        String link = "Your electricity bill of Rs 1,140 for October is due on 20-Nov. Pay via http://periyar-pay.example/bill?ref=482913 . Ignore if already paid.";
+        a = assess(defs, allowlist, link, "AX-PRNPWR");
+        Prompt cloud = assemblePrompt(defs, a, link, PATH_CLOUD);
+        eq(PATH_CLOUD, cloud.path(), "cloud prompt path");
+        eq(LANG_EN, cloud.lang(), "prompt lang");
+        check(cloud.text().contains("periyar-pay.example/[PATH]"),
+                "cloud prompt redacts the link path: " + cloud.text());
+        check(!cloud.text().contains("482913") && !cloud.text().contains("ref="),
+                "cloud prompt drops the digits and the query");
+        check(cloud.text().contains("<message>") && cloud.text().contains("</message>"),
+                "cloud prompt holds the message in delimiters");
+        check(cloud.text().contains("floor: ASK"), "cloud prompt carries the checker floor");
+        check(cloud.estimatedTokens() <= 3400, "prompt within the 3,400-token budget");
+        Prompt device = assemblePrompt(defs, a, link, PATH_ON_DEVICE);
+        eq(PATH_ON_DEVICE, device.path(), "on-device prompt path");
+        check(device.text().contains("http://periyar-pay.example/bill?ref=482913"),
+                "on-device prompt sends the message as received");
+        freeAssessment(a);
+        System.out.println("PASS cloud-path prompt is redacted, on-device prompt is as received");
+
+        // The schema string is the one docs/verdict.md carries.
+        String schema = verdictJsonSchema();
+        String doc = Files.readString(root.resolve("docs/verdict.md"));
+        String open = "<!-- schema:start -->", close = "<!-- schema:end -->";
+        int from = doc.indexOf(open), to = doc.indexOf(close);
+        check(from >= 0 && to > from, "schema markers in docs/verdict.md");
+        String block = doc.substring(from + open.length(), to).trim();
+        check(block.startsWith("```json") && block.endsWith("```"), "schema block is a json fence");
+        String docSchema = block.substring("```json".length(), block.length() - 3).trim();
+        eq(docSchema, schema.trim(), "verdict JSON Schema matches docs/verdict.md");
+        System.out.println("PASS verdict JSON Schema matches docs/verdict.md");
 
         System.out.println("SMOKE TEST PASSED");
     }

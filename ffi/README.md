@@ -3,8 +3,8 @@
 uniffi 0.32.2 over clarity-core, in library mode (proc-macros, no UDL file).
 No logic lives here beyond type conversion: every function delegates to
 clarity-core, so the safety invariant stays inside the core and cannot be
-bypassed from Kotlin. The surface is the T1 pipeline; T4.2 adds T3.1's prompt
-assembly and verdict validation.
+bypassed from Kotlin. The surface is the T1 pipeline (T4.1) and T3.1's verdict
+contract (T4.2): prompt assembly, answer validation, the answer's JSON Schema.
 
 ## The surface
 
@@ -30,6 +30,41 @@ Functions (Kotlin package `app.clarity.ffi`):
   the safety invariant.
 - `redact(text)` — deterministic on-device redaction; idempotent.
 
+The verdict contract (T4.2, `core/src/prompt.rs`, `core/src/model_verdict.rs`,
+`docs/verdict.md`):
+
+- `assemble_prompt(defs?, assessment, text, path)` → `Prompt`: the one prompt
+  for a message the engine routed to the model. `path` is `InferencePath`
+  (`ON_DEVICE` or `CLOUD`); `CLOUD` redacts the message, so any call that can
+  reach the cloud (`PREFER_*`) must pass `CLOUD`. `Prompt` carries `text`,
+  `lang`, `path`, `estimatedTokens`, `truncated`, `messageShare`. The only
+  failure is `ClarityPromptError.OverBudget`: make no model call and use
+  `finalize_model_verdict(…, raw = null, …)`.
+- `parse_model_verdict(raw, defs?, lang)` → `ModelVerdict` (`verdict`,
+  `family` or `null` for `"none"`, `reason`, `lang`). A rejected answer throws
+  `ModelAnswerError.Rejected(rejection)`, with the kind as a `Rejection` enum
+  (`TOO_LONG`, `MALFORMED`, `UNKNOWN_FAMILY`, `WRONG_LANG`, `EMPTY_REASON`,
+  `REASON_TOO_LONG`, `REASON_NOT_ONE_LINE`, `FAMILY_WITH_REAL`). The text of
+  the answer is never carried.
+- `finalize_model_verdict(assessment, raw?, defs?, lang)` → `Finalized`
+  (`verdict`, `answer?`, `rejection?`). This is the one path to a final
+  verdict: a rejected or missing answer is `finalize(None)`, an accepted one
+  is `finalize(Some(verdict))`, and the invariant decides in the core. Use
+  this, not `parse_model_verdict`, to decide a message.
+- `verdict_json_schema()` → `String`: `model_verdict::JSON_SCHEMA`, the same
+  object `docs/verdict.md` carries (a test checks it). Pass it as the
+  structured-output schema on the cloud path.
+- `Lang` (`EN | HI | ML`): what the prompt asks the answer's `lang` to be
+  (`EN` until P9); pass `Prompt.lang` to `parse_model_verdict` and
+  `finalize_model_verdict`.
+
+**Contract version.** `uniffi_contract_version` is uniffi's own constant
+(30 for uniffi 0.32.2), not a number this crate bumps; it changes only with
+the uniffi pin. What changes the surface, and so the generated checksums, is
+any change to an exported function, type or error; regenerating and
+committing the Kotlin is the bump. T4.2 changed the surface and kept the
+contract version at 30.
+
 ## Pinned versions
 
 | Tool | Version |
@@ -38,6 +73,7 @@ Functions (Kotlin package `app.clarity.ffi`):
 | cargo-ndk | 4.1.2 |
 | Android NDK | r30 LTS, revision `30.0.16248370` |
 | JNA (Maven `net.java.dev.jna:jna`, `@aar` on Android) | ≥ 5.12.0; 5.17.0 pinned in the smoke script |
+| Kotlin compiler (smoke test only: compiles the committed bindings) | `kotlin-compiler-embeddable` 2.4.21 with its seven jars, pinned by sha256 in `ffi/smoke/run-smoke.sh` |
 
 The bindgen binary is a bin target of this crate (`ffi/src/bin/uniffi-bindgen.rs`)
 so the generator is always the exact `uniffi` version in the workspace graph —
@@ -92,23 +128,41 @@ NDK's `llvm-readelf`.
 `ffi/smoke/Smoke.java` is a plain-Java transcription of the generated
 bindings' JNA layer (same symbols, same structs, same serialization), so it
 needs only a JDK and the JNA jar. It asserts the uniffi contract version and
-all API checksums the Kotlin asserts, loads the fixture definitions and the
-test-set allowlist, and checks `assess`/`finalize`/`redact` on test-set cases
-against the same verdicts `ffi/tests/surface.rs` pins.
+all 16 API checksums the Kotlin asserts, loads the fixture definitions and the
+test-set allowlist, checks `assess`/`finalize`/`redact` on test-set cases
+against the same verdicts `ffi/tests/surface.rs` pins, and then checks the
+verdict contract through the bindings:
+
+- a valid model answer, REAL on en-045 (a money request), parses and
+  finalizes to ASK through the invariant; a known family id is kept, an
+  unknown one is rejected;
+- a malformed answer (a code fence around valid JSON) is no answer:
+  `finalize_model_verdict` gives `finalize(None)` with the `MALFORMED` kind;
+- the cloud-path prompt is redacted (the link's path and the digits are gone),
+  the on-device prompt is the message as received;
+- `verdict_json_schema()` equals the schema block in `docs/verdict.md`.
 
 ```sh
 JAVA_HOME=/path/to/jdk ffi/smoke/run-smoke.sh
 ```
 
 `JAVA_HOME` must point at a JDK (11+; there is no `java` on PATH on this
-machine). The script builds the host `x86-64` `.so` itself, fetches
+machine). The script builds the host `x86-64` `.so` itself and fetches
 `jna-5.17.0.jar` from Maven Central the first time (pinned by sha256, into
-`ffi/dist/jvm/`), and runs the test with `jna.library.path` pointing at
-`target/release`.
+`ffi/dist/jvm/`). Before the smoke test it checks two things about the
+committed Kotlin: that a fresh generation from this library matches
+`ffi/kotlin/` byte for byte, and that the committed file compiles under
+kotlinc 2.4.21. The compiler is not fetched: the seven pinned jars come from
+a Gradle cache (or from the directory named by `CLARITY_KOTLIN_JARS`), are
+matched by sha256 and copied into `ffi/dist/kotlinc/`. Compiling caught a
+real defect (an error field named `message` clashed with `Throwable.message`,
+now `detail`), which the Java transcription alone could not see.
 
 ## Tests
 
 `ffi/tests/surface.rs` runs in the gate: the exposed surface round-trips the
 fixture definitions and the test-set allowlist, pins verdicts for the six
 test-set cases above, the invariant through `finalize`, and redaction
-idempotence.
+idempotence. It also covers the verdict contract: a REAL answer on en-045
+finalizes to ASK, a fenced answer is no answer, the cloud prompt is redacted,
+and the schema matches `docs/verdict.md`.

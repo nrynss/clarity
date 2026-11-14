@@ -675,9 +675,17 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_clarity_ffi_checksum_func_assemble_prompt(
+    ): Int
     external fun uniffi_clarity_ffi_checksum_func_assess(
     ): Int
+    external fun uniffi_clarity_ffi_checksum_func_finalize_model_verdict(
+    ): Int
+    external fun uniffi_clarity_ffi_checksum_func_parse_model_verdict(
+    ): Int
     external fun uniffi_clarity_ffi_checksum_func_redact(
+    ): Int
+    external fun uniffi_clarity_ffi_checksum_func_verdict_json_schema(
     ): Int
     external fun uniffi_clarity_ffi_checksum_method_assessment_allowlisted(
     ): Int
@@ -751,9 +759,17 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_clarity_ffi_fn_constructor_compileddefinitions_load(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_clarity_ffi_fn_func_assemble_prompt(`defs`: RustBuffer.ByValue,`assessment`: Long,`text`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_clarity_ffi_fn_func_assess(`defs`: RustBuffer.ByValue,`allowlist`: Long,`text`: RustBuffer.ByValue,`sender`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_clarity_ffi_fn_func_finalize_model_verdict(`assessment`: Long,`raw`: RustBuffer.ByValue,`defs`: RustBuffer.ByValue,`lang`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_clarity_ffi_fn_func_parse_model_verdict(`raw`: RustBuffer.ByValue,`defs`: RustBuffer.ByValue,`lang`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_clarity_ffi_fn_func_redact(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_clarity_ffi_fn_func_verdict_json_schema(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun ffi_clarity_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -874,10 +890,22 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_clarity_ffi_checksum_func_assemble_prompt() and 0xFFFF) != 38325) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_clarity_ffi_checksum_func_assess() and 0xFFFF) != 11758) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_clarity_ffi_checksum_func_finalize_model_verdict() and 0xFFFF) != 16021) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_clarity_ffi_checksum_func_parse_model_verdict() and 0xFFFF) != 43626) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_clarity_ffi_checksum_func_redact() and 0xFFFF) != 24672) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_clarity_ffi_checksum_func_verdict_json_schema() and 0xFFFF) != 14113) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_clarity_ffi_checksum_method_assessment_allowlisted() and 0xFFFF) != 33584) {
@@ -1065,6 +1093,29 @@ private class JavaLangRefCleanable(
     val cleanable: java.lang.ref.Cleaner.Cleanable
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
+    }
 }
 
 /**
@@ -2095,6 +2146,55 @@ public object FfiConverterTypeCompiledDefinitions: FfiConverter<CompiledDefiniti
 
 
 /**
+ * The result of checking a model answer. Mirrors
+ * `clarity_core::model_verdict::Finalized`. `verdict` is always the output
+ * of the safety invariant; `answer` and `rejection` are both `None` when no
+ * answer came back at all.
+ */
+data class Finalized (
+    var `verdict`: Verdict
+    , 
+    var `answer`: ModelVerdict?
+    , 
+    var `rejection`: Rejection?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFinalized: FfiConverterRustBuffer<Finalized> {
+    override fun read(buf: ByteBuffer): Finalized {
+        return Finalized(
+            FfiConverterTypeVerdict.read(buf),
+            FfiConverterOptionalTypeModelVerdict.read(buf),
+            FfiConverterOptionalTypeRejection.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Finalized) = (
+            FfiConverterTypeVerdict.allocationSize(value.`verdict`) +
+            FfiConverterOptionalTypeModelVerdict.allocationSize(value.`answer`) +
+            FfiConverterOptionalTypeRejection.allocationSize(value.`rejection`)
+    )
+
+    override fun write(value: Finalized, buf: ByteBuffer) {
+            FfiConverterTypeVerdict.write(value.`verdict`, buf)
+            FfiConverterOptionalTypeModelVerdict.write(value.`answer`, buf)
+            FfiConverterOptionalTypeRejection.write(value.`rejection`, buf)
+    }
+}
+
+
+
+/**
  * A matched family with the evidence that matched. Mirrors
  * `clarity_core::definitions::Hit`.
  */
@@ -2136,6 +2236,121 @@ public object FfiConverterTypeHit: FfiConverterRustBuffer<Hit> {
             FfiConverterString.write(value.`family`, buf)
             FfiConverterTypeSeverity.write(value.`severity`, buf)
             FfiConverterSequenceString.write(value.`evidence`, buf)
+    }
+}
+
+
+
+/**
+ * A model answer that passed every check. Mirrors
+ * `clarity_core::model_verdict::ModelVerdict`; `family` is `None` for
+ * `"none"`.
+ */
+data class ModelVerdict (
+    var `verdict`: Verdict
+    , 
+    var `family`: kotlin.String?
+    , 
+    var `reason`: kotlin.String
+    , 
+    var `lang`: Lang
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModelVerdict: FfiConverterRustBuffer<ModelVerdict> {
+    override fun read(buf: ByteBuffer): ModelVerdict {
+        return ModelVerdict(
+            FfiConverterTypeVerdict.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeLang.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ModelVerdict) = (
+            FfiConverterTypeVerdict.allocationSize(value.`verdict`) +
+            FfiConverterOptionalString.allocationSize(value.`family`) +
+            FfiConverterString.allocationSize(value.`reason`) +
+            FfiConverterTypeLang.allocationSize(value.`lang`)
+    )
+
+    override fun write(value: ModelVerdict, buf: ByteBuffer) {
+            FfiConverterTypeVerdict.write(value.`verdict`, buf)
+            FfiConverterOptionalString.write(value.`family`, buf)
+            FfiConverterString.write(value.`reason`, buf)
+            FfiConverterTypeLang.write(value.`lang`, buf)
+    }
+}
+
+
+
+/**
+ * An assembled prompt. Mirrors `clarity_core::prompt::Prompt`. Token counts
+ * are estimates in `estimate_tokens` units.
+ */
+data class Prompt (
+    var `text`: kotlin.String
+    , 
+    var `lang`: Lang
+    , 
+    var `path`: InferencePath
+    , 
+    var `estimatedTokens`: kotlin.ULong
+    , 
+    var `truncated`: kotlin.Boolean
+    , 
+    var `messageShare`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePrompt: FfiConverterRustBuffer<Prompt> {
+    override fun read(buf: ByteBuffer): Prompt {
+        return Prompt(
+            FfiConverterString.read(buf),
+            FfiConverterTypeLang.read(buf),
+            FfiConverterTypeInferencePath.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Prompt) = (
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterTypeLang.allocationSize(value.`lang`) +
+            FfiConverterTypeInferencePath.allocationSize(value.`path`) +
+            FfiConverterULong.allocationSize(value.`estimatedTokens`) +
+            FfiConverterBoolean.allocationSize(value.`truncated`) +
+            FfiConverterULong.allocationSize(value.`messageShare`)
+    )
+
+    override fun write(value: Prompt, buf: ByteBuffer) {
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterTypeLang.write(value.`lang`, buf)
+            FfiConverterTypeInferencePath.write(value.`path`, buf)
+            FfiConverterULong.write(value.`estimatedTokens`, buf)
+            FfiConverterBoolean.write(value.`truncated`, buf)
+            FfiConverterULong.write(value.`messageShare`, buf)
     }
 }
 
@@ -2213,18 +2428,18 @@ sealed class ClarityFfiException: kotlin.Exception() {
     
     class Io(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : ClarityFfiException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
     class Json(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : ClarityFfiException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
     class Invalid(
@@ -2272,12 +2487,12 @@ public object FfiConverterTypeClarityFfiError : FfiConverterRustBuffer<ClarityFf
             is ClarityFfiException.Io -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
             is ClarityFfiException.Json -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
             is ClarityFfiException.Invalid -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -2291,17 +2506,227 @@ public object FfiConverterTypeClarityFfiError : FfiConverterRustBuffer<ClarityFf
         when(value) {
             is ClarityFfiException.Io -> {
                 buf.putInt(1)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
             is ClarityFfiException.Json -> {
                 buf.putInt(2)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
             is ClarityFfiException.Invalid -> {
                 buf.putInt(3)
                 FfiConverterSequenceString.write(value.`issues`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+
+
+/**
+ * The prompt could not be built. Mirrors `clarity_core::prompt::PromptError`:
+ * when this happens the caller makes no model call and uses `finalize(None)`.
+ */
+sealed class ClarityPromptException: kotlin.Exception() {
+    
+    class OverBudget(
+        
+        val `fixedTokens`: kotlin.ULong
+        ) : ClarityPromptException() {
+        override val message
+            get() = "fixedTokens=${ `fixedTokens` }"
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<ClarityPromptException> {
+        override fun lift(error_buf: RustBuffer.ByValue): ClarityPromptException = FfiConverterTypeClarityPromptError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeClarityPromptError : FfiConverterRustBuffer<ClarityPromptException> {
+    override fun read(buf: ByteBuffer): ClarityPromptException {
+        
+
+        return when(buf.getInt()) {
+            1 -> ClarityPromptException.OverBudget(
+                FfiConverterULong.read(buf),
+                )
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ClarityPromptException): ULong {
+        return when(value) {
+            is ClarityPromptException.OverBudget -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterULong.allocationSize(value.`fixedTokens`)
+            )
+        }
+    }
+
+    override fun write(value: ClarityPromptException, buf: ByteBuffer) {
+        when(value) {
+            is ClarityPromptException.OverBudget -> {
+                buf.putInt(1)
+                FfiConverterULong.write(value.`fixedTokens`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+/**
+ * Where the model call may be answered. Mirrors
+ * `clarity_core::prompt::InferencePath`. `Cloud` redacts the message;
+ * `OnDevice` sends it as received and is only for `ONLY_ON_DEVICE`.
+ */
+
+enum class InferencePath {
+    
+    ON_DEVICE,
+    CLOUD;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInferencePath: FfiConverterRustBuffer<InferencePath> {
+    override fun read(buf: ByteBuffer) = try {
+        InferencePath.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: InferencePath) = 4UL
+
+    override fun write(value: InferencePath, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * The language a prompt is written in and an answer must carry. Mirrors
+ * `clarity_core::verdict::Lang`.
+ */
+
+enum class Lang {
+    
+    EN,
+    HI,
+    ML;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLang: FfiConverterRustBuffer<Lang> {
+    override fun read(buf: ByteBuffer) = try {
+        Lang.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Lang) = 4UL
+
+    override fun write(value: Lang, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+/**
+ * The model answer was rejected by `parse_model_verdict`. Carries the kind
+ * only, never text from the answer. The kind is `Rejection`.
+ */
+sealed class ModelAnswerException: kotlin.Exception() {
+    
+    class Rejected(
+        
+        val `rejection`: Rejection
+        ) : ModelAnswerException() {
+        override val message
+            get() = "rejection=${ `rejection` }"
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<ModelAnswerException> {
+        override fun lift(error_buf: RustBuffer.ByValue): ModelAnswerException = FfiConverterTypeModelAnswerError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModelAnswerError : FfiConverterRustBuffer<ModelAnswerException> {
+    override fun read(buf: ByteBuffer): ModelAnswerException {
+        
+
+        return when(buf.getInt()) {
+            1 -> ModelAnswerException.Rejected(
+                FfiConverterTypeRejection.read(buf),
+                )
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ModelAnswerException): ULong {
+        return when(value) {
+            is ModelAnswerException.Rejected -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterTypeRejection.allocationSize(value.`rejection`)
+            )
+        }
+    }
+
+    override fun write(value: ModelAnswerException, buf: ByteBuffer) {
+        when(value) {
+            is ModelAnswerException.Rejected -> {
+                buf.putInt(1)
+                FfiConverterTypeRejection.write(value.`rejection`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2345,6 +2770,50 @@ public object FfiConverterTypeReason: FfiConverterRustBuffer<Reason> {
     override fun allocationSize(value: Reason) = 4UL
 
     override fun write(value: Reason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Why a model answer was rejected. Mirrors `clarity_core::model_verdict::Rejection`.
+ * It carries no text from the answer.
+ */
+
+enum class Rejection {
+    
+    TOO_LONG,
+    MALFORMED,
+    UNKNOWN_FAMILY,
+    WRONG_LANG,
+    EMPTY_REASON,
+    REASON_TOO_LONG,
+    REASON_NOT_ONE_LINE,
+    FAMILY_WITH_REAL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRejection: FfiConverterRustBuffer<Rejection> {
+    override fun read(buf: ByteBuffer) = try {
+        Rejection.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Rejection) = 4UL
+
+    override fun write(value: Rejection, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -2628,6 +3097,70 @@ public object FfiConverterOptionalTypeCompiledDefinitions: FfiConverterRustBuffe
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeModelVerdict: FfiConverterRustBuffer<ModelVerdict?> {
+    override fun read(buf: ByteBuffer): ModelVerdict? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeModelVerdict.read(buf)
+    }
+
+    override fun allocationSize(value: ModelVerdict?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeModelVerdict.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ModelVerdict?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeModelVerdict.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeRejection: FfiConverterRustBuffer<Rejection?> {
+    override fun read(buf: ByteBuffer): Rejection? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeRejection.read(buf)
+    }
+
+    override fun allocationSize(value: Rejection?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeRejection.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Rejection?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeRejection.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeSenderKey: FfiConverterRustBuffer<SenderKey?> {
     override fun read(buf: ByteBuffer): SenderKey? {
         if (buf.get().toInt() == 0) {
@@ -2742,6 +3275,28 @@ public object FfiConverterSequenceTypeHit: FfiConverterRustBuffer<List<Hit>> {
     }
 }
         /**
+         * Build the one prompt the model is asked for a message the engine routed to
+         * the model. `text` is the message as received (the text `assess` saw);
+         * `assessment` is what `assess` returned for it, and `defs` the definitions
+         * it used. On `InferencePath::Cloud` the message is redacted first, so any
+         * call that can reach the cloud must pass `Cloud`.
+         */
+    @Throws(ClarityPromptException::class) fun `assemblePrompt`(`defs`: CompiledDefinitions?, `assessment`: Assessment, `text`: kotlin.String, `path`: InferencePath): Prompt {
+            return FfiConverterTypePrompt.lift(
+    uniffiRustCallWithError(ClarityPromptException) { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_func_assemble_prompt(
+    
+        
+        FfiConverterOptionalTypeCompiledDefinitions.lower(`defs`),
+        FfiConverterTypeAssessment.lower(`assessment`),
+        FfiConverterString.lower(`text`),
+        FfiConverterTypeInferencePath.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Assess one message: run the whole deterministic pipeline (normalize,
          * signals, allowlist, signature scan, routing). `defs` may be `None` (no
          * definitions loaded yet); `sender` may be `None` (pasted text, a forward
@@ -2762,6 +3317,47 @@ public object FfiConverterSequenceTypeHit: FfiConverterRustBuffer<List<Hit>> {
     
 
         /**
+         * The final verdict for a message the model was asked about. `raw` is the
+         * model's answer text, or `None` when the call failed, was refused or was
+         * never made. A rejected answer is treated as no answer; an accepted one is
+         * given to the safety invariant, which always has the last word. The
+         * returned `Finalized` carries the accepted answer, or the rejection kind.
+         */ fun `finalizeModelVerdict`(`assessment`: Assessment, `raw`: kotlin.String?, `defs`: CompiledDefinitions?, `lang`: Lang): Finalized {
+            return FfiConverterTypeFinalized.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_func_finalize_model_verdict(
+    
+        
+        FfiConverterTypeAssessment.lower(`assessment`),
+        FfiConverterOptionalString.lower(`raw`),
+        FfiConverterOptionalTypeCompiledDefinitions.lower(`defs`),
+        FfiConverterTypeLang.lower(`lang`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Parse and check one raw model answer. `defs` are the definitions the
+         * prompt was built from (`None` when none are loaded); `lang` is the
+         * prompt's language (`Prompt.lang`). A rejection carries no text from the
+         * answer. Does not finalize: use `finalize_model_verdict` for the verdict.
+         */
+    @Throws(ModelAnswerException::class) fun `parseModelVerdict`(`raw`: kotlin.String, `defs`: CompiledDefinitions?, `lang`: Lang): ModelVerdict {
+            return FfiConverterTypeModelVerdict.lift(
+    uniffiRustCallWithError(ModelAnswerException) { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_func_parse_model_verdict(
+    
+        
+        FfiConverterString.lower(`raw`),
+        FfiConverterOptionalTypeCompiledDefinitions.lower(`defs`),
+        FfiConverterTypeLang.lower(`lang`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Deterministic on-device redaction, run before any text leaves the device
          * (a model call in the cloud, or a consented submission to the brain).
          * Idempotent: redacting twice changes nothing.
@@ -2772,6 +3368,20 @@ public object FfiConverterSequenceTypeHit: FfiConverterRustBuffer<List<Hit>> {
     
         
         FfiConverterString.lower(`text`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The verdict answer's JSON Schema (draft 2020-12), as `docs/verdict.md`
+         * carries it. Pass it as the structured-output schema on the cloud path.
+         */ fun `verdictJsonSchema`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_func_verdict_json_schema(
+    
+        _status)
 }
     )
     }
