@@ -170,8 +170,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T2.1 Lab CLI, offline | done |
-| T2.1a Streamed distill call, 65k cap | claimed:claude-sonnet-t2.1a@opus-a |
-| T2.2 Distillation prompt and schema | in-review (landed 69f25f1; awaiting the user's approval) |
+| T2.1a Streamed distill call, 65k cap | done |
+| T2.2 Distillation prompt and schema | in-review (landed 69f25f1; awaiting the user's approval of hash `e20feff0…abcc`) |
 | T2.3 Live v1 run ★ | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
@@ -182,6 +182,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1a done: the distill call streams with a 65k cap (orchestrator `opus-a`)
+
+Landed ff-only at 5b4a8f2 (Sonnet). `distill` and `repair` call `:streamGenerateContent?alt=sse` with `maxOutputTokens` 65,536 and no `thinkingConfig`; the raw stream is saved as `response.sse` before parsing and merged into the usual `response.json`; a truncated, `MAX_TOKENS`, malformed, error or empty stream fails with the stream on disk and no definitions; HTTP timeout 90 minutes. 8 new offline tests on synthetic SSE fixtures (`testdata/carbon/stream/`). Contract changes by the user's decision, not weakened tests: the 32768, endpoint and 15-minute assertions in `lab/tests/lab.rs`; and, after the first gate failed on it, T2.2's worst-case bound in `lab/tests/prompts.rs` from $1.00 to $2.00 (owns extended by the orchestrator to that one line). The parser also accepts a plain-JSON body as its chunks, which keeps the non-streamed fixture tests valid. The orchestrator re-rendered `clarity-lab prompt --version 1`: sha256 `e20feff0a3142002128bfee6dc581b49f4b84c0e5d5f82c5a7bd4de6a81aabcc`, 112,119 bytes, differing from T2.2's `477d1dd7…` only in `maxOutputTokens`; guard worst case US$1.535 at list, so T2.3 needs `--max-usd` of at least 1.54. Stale T2.1 notes and research/carbon.md annotated by the orchestrator. No live call.
 
 ### T2.1a opened and claimed: stream with a 65k cap (user, orchestrator `opus-a`)
 

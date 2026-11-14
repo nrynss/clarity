@@ -191,6 +191,7 @@ the same prefix may get an implicit hit if the prefix is over 4,096 tokens.
 
 ## What changes T2.1 and T2.2
 
+- **Update (T2.1a, user decision):** the lab now streams (`:streamGenerateContent?alt=sse`) with `maxOutputTokens: 65536` and a 90-minute timeout, so default thinking cannot overrun the 32,768 non-streaming ceiling. The endpoint and output notes below are the T0.3 findings as written.
 - **Endpoint.** `https://aiplatform.googleapis.com/v1/projects/{CLARITY_GCP_PROJECT}/locations/global/publishers/google/models/gemini-4-carbon:generateContent`,
   bearer token from the `authorized_user` refresh exchange, plus
   `x-goog-user-project`. Never a regional host.
