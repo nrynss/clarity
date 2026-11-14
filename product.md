@@ -23,7 +23,7 @@ Three-way, never binary:
 ## Architecture
 
 ```
-            LAB (desktop, rare, expensive)                 PHONE (every message, free)
+      BRAIN (hosted cloud service, runs per batch)          PHONE (every message, free)
  ┌───────────────────────────────────────────┐   ┌─────────────────────────────────────────┐
  │ scam reports / fleet submissions          │   │ share-sheet text / screenshot (ML Kit)  │
  │   → cheap triage (flash-lite)             │   │   → clarity-core: signature scan        │
@@ -39,7 +39,8 @@ Three-way, never binary:
 | Layer | Language | Owns |
 |---|---|---|
 | `core/` (`clarity-core`) | Rust | Definitions schema + loader, pattern compilation, signature scan, allowlist match, safety invariant, redaction, prompt assembly for the model stage, verdict JSON validation. Pure, deterministic, no network, no platform code. |
-| `lab/` (`clarity-lab`) | Rust CLI | Calls Carbon on Vertex (ADC), structured output against the schema, validation via `clarity-core`, regression against the test set, versioning, publishing to Remote Config. |
+| `lab/` (`clarity-lab`) | Rust library + CLI | Calls Carbon on Vertex (ADC), structured output against the schema, validation via `clarity-core`, regression against the test set, versioning. The CLI wrote definitions v1; the library is the brain's engine. |
+| `brain/` | Rust service | **The brain: a hosted cloud service** (the cloud is the brain; the phone applies what it sends). Picks up redacted submissions from Firestore, triages and clusters them, distils new families with the configured model, runs the `clarity-core` gate, and **auto-publishes** a passing version to Remote Config, keeping the previous version for one-command rollback. Built and proven on the lab account, redeployed to the personal account at the cutover. Not set-and-forget: it is watched, and rolled back if a version misbehaves. |
 | `ffi/` | Rust (uniffi) | Kotlin bindings; Android `arm64-v8a` `.so` via the NDK. |
 | `android/` | Kotlin | UI, share-sheet intake, ML Kit OCR, **Firebase AI Logic calls** (the rules require it imported and called at runtime), App Check (Play Integrity + debug token), Remote Config fetch, Firestore, trusted-contact forward. |
 | `web/` (optional) | WASM + JS | Thin Chrome-extension surface on the same core and definitions; answers "multi-platform preferred". Decide by ~18 Nov. |
@@ -61,13 +62,14 @@ Rule of thumb: **Rust decides what to ask the model and whether to trust the ans
 - **One distillation run per definitions version**, with a response schema and the current core in context (context caching where available).
 - **Fleet submissions for vN+1:** redacted on device first; triaged and deduped by a cheap model (`gemini-3.5-flash-lite`); only genuinely new clusters reach Carbon, in batches.
 - **Budget alert** on every project it runs in. Never let a quota account roll into paid usage.
+- **Lab accounts first, personal account after.** Carbon distils v1 and the brain is brought to a working, stable state on the lab accounts. At the cutover the brain moves to the personal account and keeps using **Carbon or Argon** there (the user's choice, confirmed against what the personal account can call and its price at the cutover). Once the definitions have stabilised, and with little or no new traffic during judging, its runs are rare, so the bill stays minimal; the budget alert is the backstop.
 
 ### Accounts
 
 | Use | Account / project | Lifetime |
 |---|---|---|
 | Carbon v1 distillation, test set, prompt tuning | Sprint 1 lab account, project `firebaselogic26nyc-2304`, ADC via `CLOUDSDK_CONFIG=~/.config/gcloud-clarity` (API keys disallowed by its org). Carbon answers only at `location=global`. | expires **~16 Nov** — do v1 first |
-| The real Firebase project (app, App Check, Remote Config, Firestore, AI Logic) | Own account, free tier (AI Logic Gemini Developer API + Nano 4) | must outlive judging |
+| The real Firebase project (app, App Check, Remote Config, Firestore, AI Logic) **and the brain after the cutover** | Own account on the **Blaze** (pay-as-you-go) plan with a hard budget alert; hosting the brain needs billing enabled, and light use stays inside the free tier. AI Logic on the Gemini Developer API + Nano 4 | must outlive judging |
 | Carbon vN+1 for the learning-loop demo | Sprint 3 account — request by **25 Nov, 23:30 IST** | 4 days |
 
 Everything Carbon produces is committed here, so nothing lives only in an expiring project.
@@ -83,11 +85,15 @@ Your bank sender IDs and real contacts, curated in a few minutes. Verdicts becom
 
 ## Learning loop
 
-Unknown message → "I don't recognise this; treating it as suspicious" → consented submission after deterministic on-device redaction (OTP digits, account numbers) → lab writes vN+1 → Remote Config → every phone. *When one person meets a new scam, everyone is protected by dinner.*
+Unknown message → "I don't recognise this; treating it as suspicious" → consented submission after deterministic on-device redaction (OTP digits, account numbers) → the brain (cloud service) writes vN+1, gates it and auto-publishes → Remote Config → every phone; the previous version is one command away if vN+1 misbehaves. *When one person meets a new scam, everyone is protected by dinner.*
 
 ## Test set
 
 A few hundred **synthetic** messages, labelled REAL / FAKE / ASK, in English, Hindi and Malayalam. No real numbers, names or bank branding (rules forbid PII and third-party trademarks). Drives lab regression, prompt tuning and any accuracy claim in the video.
+
+## Judge-visit telemetry
+
+Separate from the engine and the brain: a way to see whether judges actually looked. Counts only, no personal data: app opens of the judges' build, APK downloads, repository traffic and video views. Built in P8.
 
 ## Repo layout
 
@@ -96,7 +102,8 @@ clarity/
   product.md          this plan
   Cargo.toml          workspace
   core/               clarity-core
-  lab/                clarity-lab CLI
+  lab/                clarity-lab library + CLI
+  brain/              the hosted brain service
   ffi/                uniffi bindings
   android/            Kotlin app
   definitions/        vN.json, committed

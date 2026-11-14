@@ -39,7 +39,7 @@ Do not wait for a whole phase to finish. If a task requires only `T1.1`, start i
 | **P3** Model stage | [PHASE-3-model-stage.md](PHASE-3-model-stage.md) | T1.3, T1.5, T2.3 | P4 | P5 (verdict) |
 | **P4** FFI | [PHASE-4-ffi.md](PHASE-4-ffi.md) | P1 frozen | P3 | P5 |
 | **P5** Android app | [PHASE-5-android.md](PHASE-5-android.md) | T0.4, T0.5, P4; T3.1 for the verdict call | P6 | P8 |
-| **P6** Learning loop | [PHASE-6-learning-loop.md](PHASE-6-learning-loop.md) | T1.4, T2.3, T5.1 | P5 | P8 |
+| **P6** Brain service and learning loop | [PHASE-6-learning-loop.md](PHASE-6-learning-loop.md) | T2.1, T2.3, T1.6 for the brain; T5.4, T5.6 for submission and publish; T0.5 for the cutover | P5 | P8 |
 | **P7** Chrome extension | [PHASE-7-chrome.md](PHASE-7-chrome.md) | user decision | P5, P6 | none (`held`) |
 | **P8** Ship | [PHASE-8-ship.md](PHASE-8-ship.md) | P5, P6; soft P9 | none | submission |
 | **P9** Local languages | [PHASE-9-local-languages.md](PHASE-9-local-languages.md) | P1 frozen, T2.3, T3.1, T5.4 | P5, P6 | none (P8 soft) |
@@ -84,7 +84,8 @@ T0.1 lab ADC live + T0.3 Carbon probe
   -> Featherless generator (T0.6) -> corpus (T1.7)
   -> core contracts (T1.1, T1.2, T1.5, T1.6) -> lab CLI (T2.1) -> distillation prompt approved (T2.2)
   -> live v1 run (T2.3) -> verdict prompt + schema (T3.1) -> FFI (T4.1)
-  -> AI Logic hybrid call (T5.3) -> verdict screen (T5.4) -> learning loop (T6.3)
+  -> brain service (T6.2) -> AI Logic hybrid call (T5.3) -> verdict screen (T5.4)
+  -> auto-publish (T6.4) -> deploy and cutover (T6.5) -> learning loop (T6.6)
   -> video (T8.3) -> submission (T8.5)
 ```
 
@@ -171,7 +172,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1 Lab CLI, offline | done |
 | T2.2 Distillation prompt and schema | not-started |
 | T2.3 Live v1 run ★ | not-started |
-| P3 to P6, P8 | not-started |
+| P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
 
@@ -180,6 +181,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### The brain is a hosted cloud service (user, orchestrator `opus-a`)
+
+The user ruled: **the cloud is the brain.** Definitions are made and updated by a hosted service and pushed to phones; the phone applies them. It is not set-and-forget. Carbon distils v1 and the service is brought to a working, stable state on the lab accounts; at the cutover it redeploys to the user's personal account so billing stays minimal through judging. Three decisions with it: **auto-publish** a gate-passing version, with one-command **rollback** to the previous one; the personal project goes on **Blaze** with a hard budget alert (T0.4 had assumed Spark; hosting needs billing); after the cutover the distiller is **Carbon or Argon** (whichever the personal account can call, with its price confirmed at the cutover; little or no use is expected during judging).
+
+P6 is rewritten as **Brain service and learning loop**: T6.1 submission (unchanged), **T6.2** the brain service (Rust, reusing `clarity-lab`'s library and the core gate), **T6.3** triage, **T6.4** auto-publish and rollback, **T6.5** deploy on the lab project then cut over, **T6.6** vN+1 end to end. product.md's Architecture, responsibilities, Carbon, Accounts, Learning loop and repo layout are updated to match.
+
+The user also asked for **telemetry to see whether judges visited**, separate from the engine: **T8.7** (counts only: release-build app opens through App Check, APK downloads, repository traffic snapshots, video views).
 
 ### Worktree and multi-orchestrator rules (user, orchestrator `opus-a`)
 

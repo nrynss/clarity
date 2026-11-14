@@ -87,3 +87,23 @@ status:     not-started
 No licence until now, by the user's decision. The rules require an open-source licence file detected and shown in the repository's About section; Apache-2.0 is preferred. Add the Apache-2.0 `LICENSE` text and `license = "Apache-2.0"` to the workspace package and each crate.
 
 **Done when:** `LICENSE` holds the unmodified Apache-2.0 text; every crate's manifest names it; the gate passes.
+
+---
+
+### T8.7: Judge-visit telemetry
+```yaml
+requires:   [T5.1, T8.2]
+fixture-ok: no
+size:       S · mid
+owns:       android/app/src/main/java/**/telemetry/, tools/visits.sh, docs/telemetry.md
+status:     not-started
+```
+**User request:** a way to see whether judges actually looked. Separate from the engine and the brain. Counts only, no personal data and no device identifiers:
+- **App opens of the judges' build:** a per-day open counter written to Firestore through App Check (or Firebase Analytics with identifiers and ad collection off), from the release build only, so test runs don't count.
+- **APK downloads:** the release asset's download count (GitHub releases API).
+- **Repository traffic:** views and clones (GitHub traffic API). GitHub keeps only 14 days, so `tools/visits.sh` snapshots them into a local file on each run.
+- **Video views:** read from YouTube Studio by the user.
+
+`docs/telemetry.md` says what is counted and what is not; the README's privacy note matches it.
+
+**Done when:** opening the release build increments the counter and a debug build does not; `tools/visits.sh` prints downloads and traffic and keeps a snapshot; nothing collected identifies a person or device.

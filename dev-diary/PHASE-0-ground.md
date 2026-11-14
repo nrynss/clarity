@@ -25,7 +25,7 @@ The hackathon work starts on a **lab account**: an ADC-only Google Cloud account
 
 Because the project id changes with every refresh, no code or doc may hard-code it (T0.2 reads it from the active configuration).
 
-**Cutover.** When the lab accounts stop, the work moves to the user's personal Google account: its own gcloud configuration, its own ADC, and the Firebase project from T0.5. At cutover, the user records which models the personal account can call (Carbon may not be available there; product.md keeps Carbon to the lab accounts), and the orchestrator re-runs T0.3 against it. This task closes when the cutover is recorded.
+**Cutover.** When the lab accounts stop, the work moves to the user's personal Google account: its own gcloud configuration, its own ADC, and the Firebase project from T0.5. At cutover, the user records which models the personal account can call (Carbon may not be available there; product.md keeps Carbon to the lab accounts), and the orchestrator re-runs T0.3 against it. At the cutover the brain service moves to the personal project (T6.5), and its distiller is Carbon or Argon there, whichever the user picks once T6.5 has recorded what the personal account can call and at what price. This task closes when the cutover is recorded.
 
 Keyring entries (`service <x> account clarity`), created when the task that needs them starts: `featherless` (T0.6: the user stores their existing Featherless key under this name), `firebase-appcheck-debug` (T5.1), `android-keystore` (T8.2).
 
@@ -139,7 +139,7 @@ size:       S · user
 owns:       none (the Firebase console and the keyring)
 status:     not-started
 ```
-On the user's personal Google account (it must outlive judging): a Firebase project with AI Logic enabled (Gemini Developer API provider to start), App Check, Remote Config and Firestore; the Android app registered. `google-services.json` stays outside the repository (gitignored). The App Check debug token goes in the keyring as `firebase-appcheck-debug`.
+On the user's personal Google account (it must outlive judging): a Firebase project on the **Blaze** plan with a hard budget alert (user decision: hosting the brain, P6, needs billing; light use stays inside the free tier), with AI Logic enabled (Gemini Developer API provider to start), App Check, Remote Config and Firestore; the Android app registered. `google-services.json` stays outside the repository (gitignored). The App Check debug token goes in the keyring as `firebase-appcheck-debug`.
 
 **Done when:** T5.1 can build against the project with `google-services.json` supplied locally, and the debug token is readable from the keyring.
 
