@@ -1,0 +1,173 @@
+# Development Diary: Phase Handoffs
+
+This document breaks down the work for **Clarity**, the #BuildHybridAI 2026 entry (Firebase AI Logic hybrid inference).
+
+Reference specification:
+- [`../product.md`](../product.md): the product, the architecture, the definitions, Carbon's cost discipline, the accounts, the build order.
+- `~/work/hackathons/firebase-hybrid-ai.md`: event rules, judging and the submission checklist. Read it; never edit it.
+- `research/` (written in P0): what was measured on the real stack before code depends on it. **Read the file for your area first.**
+- [`ORCHESTRATOR.md`](ORCHESTRATOR.md): how the orchestrator dispatches, validates, lands and closes, with the brief template.
+- `../AGENTS.md` (written by T0.2): the rules every agent follows.
+
+Where a phase document and product.md conflict, product.md wins. Record the discrepancy in the handoff log.
+
+Each phase document gives an engineer starting cold the complete context for its tasks.
+
+**This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
+
+**Current status:** P0 and P1 are open. T0.1 is `ongoing`. Draft code written before this diary landed at `ba817fb` (workspace, clarity-core, the first test set): the P1 tasks that own those files review them for gaps rather than start from nothing. Nothing is dispatched yet.
+
+---
+
+## Swarm Coordination Rule
+
+> **Phase-level dependencies are advisory. Task-level dependencies are binding.**
+
+Do not wait for a whole phase to finish. If a task requires only `T1.1`, start it the moment `T1.1` closes.
+
+**Drafts are inputs, not results.** A task whose `owns` covers a file from `ba817fb` starts from that file, checks it against the task's **Done when**, and fills the gaps. A draft never counts as evidence that a clause is met.
+
+---
+
+## Phase Graph
+
+| Phase | Document | Requires | Runs parallel with | Blocks |
+|---|---|---|---|---|
+| **P0** Ground | [PHASE-0-ground.md](PHASE-0-ground.md) | none | P1 | T2.3, P5 |
+| **P1** Core contracts | [PHASE-1-core-contracts.md](PHASE-1-core-contracts.md) | none (drafts landed) | P0, T2.1, T2.2 | P2, P3, P4 |
+| **P2** Lab: definitions v1 | [PHASE-2-lab.md](PHASE-2-lab.md) | T0.3, P1 for the live run | P0, P1 | P3, P5 (definitions), P6 |
+| **P3** Model stage | [PHASE-3-model-stage.md](PHASE-3-model-stage.md) | T1.3, T1.5, T2.3 | P4 | P5 (verdict) |
+| **P4** FFI | [PHASE-4-ffi.md](PHASE-4-ffi.md) | P1 frozen | P3 | P5 |
+| **P5** Android app | [PHASE-5-android.md](PHASE-5-android.md) | T0.4, T0.5, P4; T3.1 for the verdict call | P6 | P8 |
+| **P6** Learning loop | [PHASE-6-learning-loop.md](PHASE-6-learning-loop.md) | T1.4, T2.3, T5.1 | P5 | P8 |
+| **P7** Chrome extension | [PHASE-7-chrome.md](PHASE-7-chrome.md) | user decision | P5, P6 | none (`held`) |
+| **P8** Ship | [PHASE-8-ship.md](PHASE-8-ship.md) | P5, P6 | none | submission |
+
+```text
+  T0.1 accounts (ongoing) ─┬─▶ T0.3 Carbon probe ─────────────────────────────┐
+  T0.2 scaffold ───────────┤                                                   │
+                           └─▶ T0.4 Firebase research ─▶ T0.5 Firebase project ┼─▶ P5 Android ─┐
+  drafts (ba817fb) ─▶ T1.1 … T1.6 core contracts ─┬─▶ T2.3 live v1 ◀─ T2.1, T2.2┘              │
+                                                  ├─▶ P4 FFI ─────────────────────────────────┤
+                                                  └─▶ P3 model stage ◀─ T2.3 ─────────────────┤
+                                                      P6 learning loop ◀─ T2.3, T5.1 ─────────┴─▶ P8 ship
+```
+
+T2.3 is the gate on the whole product: definitions v1 must be written by Carbon on a lab account while one is live, validated and regressed by clarity-core, and committed here. Everything Carbon produces lives in this repository, never only in an account that expires.
+
+---
+
+## Parallel Tracks
+
+| Track | Phase | Network required? | First task | Notes |
+|---|---|---|---|---|
+| **A: Core** | P1 | No | T1.1 | Six tasks with disjoint `owns`; all start from drafts |
+| **B: Lab** | P2 | T2.3 only | T2.1 | Offline against T0.3's recording until T2.3 |
+| **C: Ground** | P0 | Yes | T0.3 | T0.3 is a live Carbon call; T0.4 is reading |
+| **D: Model stage** | P3 | T3.2 only | T3.1 | After T2.3 |
+| **E: Android** | P4, P5 | AI Logic calls only | T4.1 | After P1 freezes |
+
+If capacity is short: track A and B first. Definitions v1 depends on both and is the one piece of work tied to an account's lifetime.
+
+---
+
+## Critical Path
+
+```
+T0.1 lab ADC live + T0.3 Carbon probe
+  -> core contracts (T1.1, T1.2, T1.5, T1.6) -> lab CLI (T2.1) -> distillation prompt approved (T2.2)
+  -> live v1 run (T2.3) -> verdict prompt + schema (T3.1) -> FFI (T4.1)
+  -> AI Logic hybrid call (T5.3) -> verdict screen (T5.4) -> learning loop (T6.3)
+  -> video (T8.3) -> submission (T8.5)
+```
+
+The demo rests on one story: a scam shared from a chat gets a FAKE verdict on the phone, offline, named and explained in the user's language; an unfamiliar one gets ASK SOMEONE and one tap to a trusted contact; a genuine bank message gets REAL because it is the user's own bank's sender. The safety invariant holds under all three. Protect everything that moment depends on before anything else.
+
+---
+
+## Task Pattern
+
+```markdown
+### T2.3: Live v1 run ★
+requires:   T0.3, T1.1, T1.2, T1.5, T1.6, T2.1, T2.2
+fixture-ok: no
+size:       M · frontier
+owns:       definitions/, lab/runs/
+status:     not-started
+```
+
+- **requires:** Binding task ids.
+- **fixture-ok:** Whether the task can be built and tested against committed fixtures alone, with no network.
+- **size:** Scope from XS to XL, then the class: the kind of work it is. The user assigns the agent and model.
+- **owns:** The paths this task alone edits. T0.2 may adjust them; if so, it updates every phase document in the same commit.
+- **status:** `not-started`, `claimed:<agent>`, `in-review`, `done`, `blocked`, `held` (the user ordered the task not to run), `superseded` (the user replaced the task's plan; the task says by what), or `ongoing` (a user task that recurs and stays open until the end condition it names).
+
+| Class | Send it for |
+|---|---|
+| **frontier** | A decision others build on. Prompt and judgement work verified by measurement. A spec that needs interpreting. |
+| **mid** | Well specified implementation, or a spec precise enough to follow literally. |
+| **light** | Mechanical, low ambiguity work that its own test verifies. |
+| **user** | Only the user can do it: an account, a key, a review in Hindi or Malayalam, a recording, a submission, a decision. |
+
+A star (★) marks a task on the critical demo path.
+
+A `b` task (T0.3b) is a live call. It owns only its live test and its recordings. A live test never runs in CI and never gates a build. A live call is evidence: commit the recording, and paste the transcript into the handoff log.
+
+**Shared files.** `Cargo.lock` is regenerated, not merged: a rebase conflict in it is the orchestrator's to resolve with `cargo generate-lockfile` (or `cargo update -w`) and the gate. `core/src/lib.rs` belongs to T1.1; another task that needs a module or re-export added puts it in its report and T1.1's owner (or a follow-up task) makes it.
+
+---
+
+## Developer Guidelines
+
+1. **Claim before starting.** The orchestrator sets `status: claimed:<agent>` in the phase document on `main`.
+2. **Stay inside `owns`.** A change outside it is a new task or a handoff note.
+3. **Contracts freeze at the end of P1.** A change to the definitions schema, the verdict enum, the signal set or the engine's routing table updates `core/tests/fixtures/` and `testset/` in the same commit, and is the orchestrator's call.
+4. **The safety invariant is never weakened.** Anything asking for money, an OTP, credentials or urgency is never REAL. The model can only move a verdict towards suspicion. No code path, definitions file or model output may produce REAL around `invariant::enforce`.
+5. **Carbon writes definitions, nothing else.** `gemini-4-carbon` is never called per message, never on the phone path, and never without a budget and a guard in the brief. Every Carbon call's prompt is approved by the user before it is sent.
+6. **No PII, no brands.** Test messages and definitions use invented names, undiallable numbers (10 digits, leading `0`) and `.example` URLs. No third-party mark. `brands.rs` is a tripwire, not a licence.
+7. **Accounts change; code doesn't.** The GCP project id and account come from the active gcloud configuration (see T0.1 and T0.2). Never hard-code a project id, an account, a region other than Carbon's `global`, or a credential path.
+
+---
+
+## Scope
+
+In: the Rust core and lab, the Android app with share-sheet intake, OCR, Firebase AI Logic hybrid inference, App Check, Remote Config and Firestore, the learning loop, and the submission.
+
+Out: SMS-read permission, live call audio (CallScreening is dialer-only), web crawling for scam reports, iOS. The Chrome extension is `held` until the user decides.
+
+---
+
+## Status Board
+
+| Task | Status |
+|---|---|
+| T0.1 Accounts and keys | ongoing (user) |
+| T0.2 Scaffold | not-started |
+| T0.3 Carbon live probe ★ | not-started |
+| T0.4 Firebase and Nano 4 research | not-started |
+| T0.5 Firebase project | not-started (user) |
+| T1.1 Definitions schema and validation ★ | not-started (draft) |
+| T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
+| T1.2u Hindi and Malayalam lexicon review | not-started (user) |
+| T1.3 Allowlist and engine routing | not-started (draft) |
+| T1.4 Redaction | not-started (draft) |
+| T1.5 Test set ★ | not-started (draft, 140 cases) |
+| T1.5u Native-speaker label check | not-started (user) |
+| T1.6 Gate and evaluation | not-started (draft) |
+| T2.1 Lab CLI, offline | not-started |
+| T2.2 Distillation prompt and schema | not-started |
+| T2.3 Live v1 run ★ | not-started |
+| P3 to P6, P8 | not-started |
+| P7 Chrome extension | held |
+
+---
+
+## Handoff Log
+
+Newest first.
+
+### Dev-diary opened; drafts landed (orchestrator)
+
+Before this diary existed, the orchestrator wrote and committed draft code at `ba817fb`: the Cargo workspace, clarity-core (definitions, signals, invariant, allowlist, engine, redaction, gate) with 52 passing tests, and 140 synthetic test messages. That broke the method (the orchestrator does not write product code). The user ruled the drafts stay as inputs: each P1 task reviews the draft it owns for gaps. The draft's known gaps are listed under each task.
+
+The lab account is ADC only (its org bans API keys) and is replaced every four days until the cutover to the user's personal Google account. T0.1 is `ongoing` for that reason.

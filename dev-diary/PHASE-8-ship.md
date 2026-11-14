@@ -1,0 +1,75 @@
+# P8: Ship
+
+Everything the submission checklist in the hackathon brief requires, kept working until judging ends.
+
+Read first: the hackathon brief's "Submission checklist" and "Judging"; [`../product.md`](../product.md).
+
+---
+
+### T8.1: README and submission text ★
+```yaml
+requires:   [T5.4, T6.3]
+fixture-ok: yes
+size:       M · frontier
+owns:       README.md, docs/
+status:     not-started
+```
+The value proposition; **exactly where hybrid inference happens** (signature scan in Rust, residue to Nano 4 on device, cloud fallback, Carbon in the lab only), stated so an automated judge finds it; run instructions; the summary of what was built during the event and the disclosure of pre-existing code; the accuracy claim, citing T3.2's held-out numbers only.
+
+**Done when:** a cold reader can build and run from the README; every checklist item about the repository is met.
+
+---
+
+### T8.2: Release APK
+```yaml
+requires:   [T5.6]
+fixture-ok: no
+size:       S · mid
+owns:       tools/release.sh
+status:     not-started
+```
+A signed release APK (keystore from the keyring, never committed) and the App Check debug token arrangement for judges, valid until judging ends.
+
+**Done when:** the APK installs on a clean phone and gets verdicts; signing material appears in no file.
+
+---
+
+### T8.3: Demo video ★
+```yaml
+requires:   [T8.1, T8.2]
+fixture-ok: no
+size:       M · user
+owns:       none
+status:     not-started
+```
+At most three minutes, English, public on YouTube, showing the app on Android: the on-device path and the cloud-fallback path explicitly, the three verdicts, and the learning loop. Synthetic messages only; no real logos, numbers or names on screen.
+
+**Done when:** the video is public and its link is in the submission text.
+
+---
+
+### T8.4: Public repository
+```yaml
+requires:   [T8.1]
+fixture-ok: yes
+size:       S · user
+owns:       none
+status:     not-started
+```
+History scanned for secrets, the repository made public with Apache-2.0 shown in GitHub's About section. The user's action.
+
+**Done when:** the licence shows in About; a history scan finds no secret.
+
+---
+
+### T8.5: Submission
+```yaml
+requires:   [T8.3, T8.4]
+fixture-ok: no
+size:       S · user
+owns:       none
+status:     not-started
+```
+The Devpost submission, platform Android. The user's action.
+
+**Done when:** submitted, and the repository, video, APK and debug token are confirmed working through the end of judging.

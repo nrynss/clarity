@@ -1,0 +1,122 @@
+# P0: Ground
+
+What every later phase codes against: the accounts, the scaffold and gate, and the measured stack (Carbon on Vertex, Firebase AI Logic on Android), with recordings so most tasks run offline. Product.md's open questions are closed here.
+
+Read first: [`../product.md`](../product.md), and the hackathon brief at `~/work/hackathons/firebase-hybrid-ai.md` (read only).
+
+---
+
+### T0.1: Accounts and keys
+```yaml
+requires:   []
+fixture-ok: no
+size:       S · user
+owns:       none (gcloud configurations and the keyring)
+status:     ongoing
+```
+**Ongoing until the cutover to the user's personal Google account.**
+
+The hackathon work starts on a **lab account**: an ADC-only Google Cloud account (its org disallows API keys) with a project, billing and Vertex AI, issued by the hackathon's quota sprints. Each lab account lasts about four days. Until the cutover, the user refreshes it every four days:
+
+1. Receive the new account and its project.
+2. Re-authenticate ADC in the separate gcloud configuration directory, `CLOUDSDK_CONFIG=~/.config/gcloud-clarity`: `gcloud auth login`, `gcloud config set project <new project>`, `gcloud auth application-default login`, `gcloud auth application-default set-quota-project <new project>`. The ADC file is `~/.config/gcloud-clarity/application_default_credentials.json`.
+3. Set a **budget alert** on the new project. Turn billing off or close the old project before it lapses, so nothing rolls into paid usage.
+4. Confirm `gemini-4-carbon` answers at `location=global` on the new project (T0.3's probe, replayed with one tiny call), and record the refresh in the handoff log: the new project id, that Carbon answered, and spend so far. Record no account e-mail.
+
+Because the project id changes with every refresh, no code or doc may hard-code it (T0.2 reads it from the active configuration).
+
+**Cutover.** When the lab accounts stop, the work moves to the user's personal Google account: its own gcloud configuration, its own ADC, and the Firebase project from T0.5. At cutover, the user records which models the personal account can call (Carbon may not be available there; product.md keeps Carbon to the lab accounts), and the orchestrator re-runs T0.3 against it. This task closes when the cutover is recorded.
+
+Keyring entries (`service <x> account clarity`), created when the task that needs them starts: `firebase-appcheck-debug` (T5.1), `android-keystore` (T8.2).
+
+**Done when:** the cutover to the personal account is recorded in the handoff log, `tools/env.sh` selects it, and T0.3 has been replayed against it. Until then: each refresh is logged, every live project has a budget alert, and no expired project carries billing.
+
+---
+
+### T0.2: Scaffold and gate
+```yaml
+requires:   []
+fixture-ok: yes
+size:       S · light
+owns:       AGENTS.md, tools/check.sh, tools/env.sh, .github/, rust-toolchain.toml, rustfmt.toml, Cargo.toml, .gitignore, LICENSE
+status:     not-started
+```
+Drafts exist for `Cargo.toml`, `.gitignore` and `LICENSE` (Apache-2.0, at `ba817fb`). Review them; add the rest.
+
+- `tools/check.sh`, the gate: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a secret scan that fails if a tracked file looks like an ADC file, a `google-services.json`, a keystore or an App Check debug token. Android checks join it in T5.1. CI runs it.
+- `tools/env.sh`, sourced before any live run: `CLARITY_GCP=lab` (default) or `CLARITY_GCP=personal` selects the gcloud configuration directory; it exports `CLOUDSDK_CONFIG` and `GOOGLE_APPLICATION_CREDENTIALS` and reads `CLARITY_GCP_PROJECT` from that configuration's active project. It also exports keyring values (none yet) by name. It leaves a variable already set alone, names a missing one, holds no value and prints none. Works under bash and zsh, from any worktree.
+- `AGENTS.md`: the rules every agent follows, drawn from README's Developer Guidelines, plus how to run the gate and how credentials are reached.
+- Pin the Rust toolchain. Keep the workspace `resolver = "3"`, edition 2024.
+- Draft gap: `Cargo.toml` names no `rust-version`; `.gitignore` covers Android paths only by guess (T5.1 confirms them).
+
+**Done when:** the gate passes on a clean clone; CI is green; sourcing `tools/env.sh` under both selections sets the variables and the project id and prints no secret; a planted `application_default_credentials.json` makes the gate fail.
+
+---
+
+### T0.3: Carbon live probe ★
+```yaml
+requires:   [T0.1]
+fixture-ok: no
+size:       S · frontier · b
+owns:       dev-diary/research/carbon.md, testdata/carbon/
+status:     not-started
+```
+**The gate on the lab.** Against the live lab project, with the smallest call that answers each question, establish and record:
+
+1. `gemini-4-carbon` answers `generateContent` on Vertex at `location=global` through ADC (`authorized_user` credentials: refresh-token exchange, `x-goog-user-project` header). `us-central1` is expected to 404; confirm once.
+2. Which structured-output form it accepts: `responseSchema` (OpenAPI subset), `responseJsonSchema`, or both. Whether enums, nested arrays of objects and `required` are honoured, using a schema shaped like one definitions family.
+3. `usageMetadata` fields and the per-token price, so T2.3 can set a budget. Whether thinking tokens are billed and reported.
+4. Output token limit, and latency for a large structured response.
+5. Whether context caching is available for Carbon at `global`.
+
+The probe prompt is a few lines and asks for one made-up family; the user approves it before the call (Developer Guidelines 5). Budget: set by the user in the brief.
+
+Record each request and response in `testdata/carbon/` with tokens and the account removed, for T2.1 to replay offline.
+
+**Done when:** `research/carbon.md` holds each question's call and answer and the spend; the recordings are in `testdata/carbon/` and contain no token, e-mail or project number.
+
+---
+
+### T0.4: Firebase AI Logic and Nano 4 research
+```yaml
+requires:   []
+fixture-ok: yes
+size:       M · frontier
+owns:       dev-diary/research/firebase.md
+status:     not-started
+```
+Reading and small experiments, no product code. Close product.md's open questions and the brief's risks:
+
+- Hybrid inference on Android: the mode names (`prefer_on_device`, `prefer_in_cloud`, the restrict-to-one modes), the pinned SDK versions, how the app learns which path answered (the video must show both).
+- Structured output (JSON schema or enum) on the on-device path; the prompt size Nano 4 accepts, which bounds the definitions projection (`limits::PROMPT_TOKEN_BUDGET` in core).
+- The Nano 4 device list (AICore), and which phone records the on-device path.
+- App Check: Play Integrity plus debug token, and its enforcement on AI Logic.
+- Remote Config payload limit against a definitions pack of ~40 families in three languages; the fallback (version pointer plus a Firestore pack).
+- The Gemini Developer API free-tier quotas for cloud fallback, and whether the personal project allows the auto-created Android API key (if not, the Vertex provider and billing).
+- The `uniffi` and NDK path for an arm64-v8a `.so` used from Kotlin.
+
+**Done when:** `research/firebase.md` answers each item with its source (doc URL and date read, or an experiment's result), and names any answer that changes product.md.
+
+---
+
+### T0.5: Firebase project
+```yaml
+requires:   [T0.4]
+fixture-ok: no
+size:       S · user
+owns:       none (the Firebase console and the keyring)
+status:     not-started
+```
+On the user's personal Google account (it must outlive judging): a Firebase project with AI Logic enabled (Gemini Developer API provider to start), App Check, Remote Config and Firestore; the Android app registered. `google-services.json` stays outside the repository (gitignored). The App Check debug token goes in the keyring as `firebase-appcheck-debug`.
+
+**Done when:** T5.1 can build against the project with `google-services.json` supplied locally, and the debug token is readable from the keyring.
+
+---
+
+## Exit criteria
+
+- [ ] The gate and CI run on every change (T0.2).
+- [ ] Carbon's call shape, structured-output form and price are recorded and replayable (T0.3).
+- [ ] Every product.md open question has an answer or a named owner (T0.4).
+- [ ] The Firebase project exists and the app can be built against it (T0.5).
+- [ ] T0.1 stays `ongoing` until cutover; that does not block P0's exit.
