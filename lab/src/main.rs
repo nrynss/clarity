@@ -11,6 +11,7 @@ use clarity_lab::distill::{
 };
 use clarity_lab::http::ReqwestHttp;
 use clarity_lab::request::{DEFAULT_MAX_OUTPUT_TOKENS, sha256_hex};
+use clarity_lab::tune::{self, Slice, TuneOptions};
 
 /// Clarity's lab: writes scam definitions with gemini-4-carbon and gates them.
 ///
@@ -107,6 +108,35 @@ enum Command {
         /// Refuse to send if the worst-case cost estimate exceeds this (USD).
         #[arg(long)]
         max_usd: f64,
+    },
+    /// The verdict prompt over the English test set on the app's cloud model
+    /// (never Carbon), scored after finalize. Only cases the engine routes to
+    /// the model are sent. Run files under lab/runs/tune/<run-id>/.
+    Tune {
+        /// Name of this run's directory; an existing one is never re-sent.
+        #[arg(long)]
+        run_id: String,
+        /// tune (en-NNN), held-out (en-h-NNN, once, at the end) or all.
+        #[arg(long, default_value = "tune")]
+        slice: Slice,
+        /// Refuse to send if the run's worst-case cost exceeds this (USD).
+        #[arg(long)]
+        max_usd: Option<f64>,
+        /// Stop sending once the recorded spend of all tune runs plus the
+        /// next call's worst case would pass this (USD).
+        #[arg(long, default_value_t = tune::TASK_BUDGET_USD)]
+        budget_usd: f64,
+        /// Calls in flight at once.
+        #[arg(long, default_value_t = 4)]
+        concurrency: usize,
+        /// Definitions. Default: <root>/definitions/v1.json.
+        #[arg(long)]
+        definitions: Option<PathBuf>,
+        /// Plan and score offline (engine only): no token, no call, no files.
+        #[arg(long)]
+        dry_run: bool,
+        #[command(flatten)]
+        gate: GateInputs,
     },
     /// The gate alone: a JSON report on stdout; exit 1 if it fails.
     Gate {
@@ -233,6 +263,61 @@ fn run() -> Result<ExitCode> {
             );
             eprintln!("saved the run files under {}", outcome.run_dir.display());
             Ok(ExitCode::SUCCESS)
+        }
+        Command::Tune {
+            run_id,
+            slice,
+            max_usd,
+            budget_usd,
+            concurrency,
+            definitions,
+            dry_run,
+            gate,
+        } => {
+            let mut opts = TuneOptions {
+                root: root.clone(),
+                run_id,
+                slice,
+                definitions: definitions
+                    .unwrap_or_else(|| root.join("definitions").join("v1.json")),
+                testset: testset_of(&gate),
+                allowlist: allowlist_of(&gate),
+                max_usd: max_usd.unwrap_or(0.0),
+                budget_usd,
+                concurrency,
+                project: String::new(),
+                max_retries: 5,
+                retry_base: std::time::Duration::from_secs(2),
+            };
+            if dry_run {
+                let d = tune::dry_run(&opts)?;
+                println!("{}", serde_json::to_string_pretty(&d)?);
+                return Ok(ExitCode::SUCCESS);
+            }
+            if max_usd.is_none() {
+                bail!("--max-usd is required for a live tune run");
+            }
+            opts.project = project()?;
+            let http = ReqwestHttp::new()?;
+            let tokens = AdcTokens {
+                http: &http,
+                creds: Credentials::from_env()?,
+            };
+            let summary = tune::run(&opts, &http, &tokens)?;
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+            eprintln!(
+                "run {}: {} sent, ${:.4} this run, ${:.4} of ${:.2} in all",
+                summary.run_id,
+                summary.sent,
+                summary.cost_usd,
+                summary.total_spend_usd,
+                summary.budget_usd
+            );
+            Ok(if summary.aborted.is_some() {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            })
         }
         Command::Gate {
             file,

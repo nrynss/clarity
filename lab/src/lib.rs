@@ -13,3 +13,4 @@ pub mod probes;
 pub mod request;
 pub mod secret;
 pub mod stream;
+pub mod tune;

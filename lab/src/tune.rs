@@ -1,0 +1,908 @@
+//! `tune`: the verdict prompt (T3.1) over the English test set on the app's
+//! cloud model, scored after `finalize` against the labels (T3.2).
+//!
+//! For every English case the engine assesses the message as the phone does.
+//! Settled cases keep their engine verdict (`finalize(None)`); only the cases
+//! the engine routes to the model (`Stage::NeedsModel`) are sent, each as the
+//! single user turn T3.1's [`prompt::assemble`] builds on the cloud path
+//! (redacted), with [`model_verdict::JSON_SCHEMA`] as `responseJsonSchema`.
+//! The answer text goes through [`model_verdict::finalize`], so the safety
+//! invariant always decides last.
+//!
+//! The model is the one the app's Firebase AI Logic cloud path calls
+//! ([`MODEL`]; why, in `dev-diary/research/tuning.md`), reached through
+//! Vertex AI with ADC like the rest of the lab. Never Carbon.
+//!
+//! Slices: `en-NNN` is the tuning slice and `en-h-NNN` the held-out slice,
+//! scored once at the end; Hindi and Malayalam cases are P9's and are left
+//! out. A run of the tuning slice never sends, scores or records a held-out
+//! case.
+//!
+//! Spend: every run passes a `--max-usd` guard on its worst case (each body at
+//! the lab's two-bytes-a-token floor plus the full output cap, at list price)
+//! before a token is fetched, and stops sending once the actual spend of all
+//! runs under `lab/runs/tune/` plus the next call's worst case would pass the
+//! task budget.
+//!
+//! Layout under `--root`:
+//!
+//! ```text
+//! lab/runs/tune/<run-id>/run.json         prompt hash, model, generation config,
+//!                                         usage, cost, confusion matrices
+//! lab/runs/tune/<run-id>/cases.jsonl      per case: id, request hash, raw answer,
+//!                                         finalized verdict (no message text)
+//! lab/runs/tune/<run-id>/instruction.txt  the instruction text that was hashed
+//! ```
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use clarity_core::definitions::{Compiled, Definitions};
+use clarity_core::engine::{Assessment, Reason, Stage};
+use clarity_core::model_verdict::{self, JSON_SCHEMA, Rejection};
+use clarity_core::prompt::{self, InferencePath, budget};
+use clarity_core::testset::{Case, load_allowlist, load_cases};
+use clarity_core::{Allowlist, Lang, Message, Verdict, assess};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::auth::TokenSource;
+use crate::http::{Http, HttpRequest};
+use crate::request::sha256_hex;
+use crate::secret::scrub_remote;
+
+/// The cloud model of the app's Firebase AI Logic hybrid path (Gemini
+/// Developer API provider, `PREFER_*` modes), called here through Vertex AI.
+/// T5.3 must name the same id. Why this one: `dev-diary/research/tuning.md`.
+pub const MODEL: &str = "gemini-3.5-flash-lite";
+/// The Gemini Developer API serves models globally only, so the lab calls
+/// Vertex's global endpoint too (the same model on the same footprint).
+pub const LOCATION: &str = "global";
+pub const HOST: &str = "aiplatform.googleapis.com";
+/// The output cap: T3.1's output reserve, the `maxOutputTokens` the app sets
+/// on both paths.
+pub const MAX_OUTPUT_TOKENS: u32 = budget::OUTPUT_TOKENS as u32;
+/// `MINIMAL` is this model's default and its documented setting for
+/// classification and JSON extraction; it keeps thinking out of the 256-token
+/// cap. Sent explicitly so the app (T5.3) can set the same.
+pub const THINKING_LEVEL: &str = "MINIMAL";
+
+/// List price per 1M tokens, Vertex AI Standard PayGo, Gemini 3.5 Flash-Lite,
+/// region Global (<https://cloud.google.com/vertex-ai/generative-ai/pricing>);
+/// the Gemini Developer API's paid tier lists the same figures
+/// (<https://ai.google.dev/gemini-api/docs/pricing>). Recorded with the source
+/// in `dev-diary/research/tuning.md`.
+pub const INPUT_USD_PER_MTOK: f64 = 0.30;
+/// Output, thinking included ("Text output (response and reasoning)").
+pub const OUTPUT_USD_PER_MTOK: f64 = 2.50;
+/// The lab's floor: at least two bytes of body per input token.
+pub const BYTES_PER_INPUT_TOKEN_FLOOR: usize = 2;
+/// T3.2's total budget of actual spend (user decision).
+pub const TASK_BUDGET_USD: f64 = 10.00;
+
+/// The marker where T3.1's instruction ends and the definitions begin.
+const FAMILIES_MARK: &str = "Known scam families";
+const CLOSE_MARK: &str = "</message>\n\n";
+
+pub fn tune_dir(root: &Path) -> PathBuf {
+    root.join("lab").join("runs").join("tune")
+}
+
+pub fn endpoint(project: &str) -> String {
+    format!(
+        "https://{HOST}/v1/projects/{project}/locations/{LOCATION}/publishers/google/models/{MODEL}:generateContent"
+    )
+}
+
+/// `generationConfig` of every tune request.
+pub fn generation_config() -> Value {
+    let schema: Value = serde_json::from_str(JSON_SCHEMA).expect("JSON_SCHEMA is JSON");
+    json!({
+        "maxOutputTokens": MAX_OUTPUT_TOKENS,
+        "responseMimeType": "application/json",
+        "responseJsonSchema": schema,
+        "thinkingConfig": {"thinkingLevel": THINKING_LEVEL},
+    })
+}
+
+/// The request body for one assembled prompt: one user turn, nothing else.
+pub fn render_body(prompt_text: &str) -> Vec<u8> {
+    let body = json!({
+        "contents": [{"role": "user", "parts": [{"text": prompt_text}]}],
+        "generationConfig": generation_config(),
+    });
+    serde_json::to_vec(&body).expect("a JSON value serializes")
+}
+
+/// T3.1's fixed instruction text inside an assembled prompt: everything
+/// before the definitions, and the closing line after the message.
+pub fn instruction_text(prompt_text: &str) -> Result<String> {
+    let (head, _) = prompt_text
+        .split_once(FAMILIES_MARK)
+        .context("the prompt has no definitions block")?;
+    let (_, tail) = prompt_text
+        .rsplit_once(CLOSE_MARK)
+        .context("the prompt has no closing line")?;
+    Ok(format!("{head}{tail}"))
+}
+
+/// sha256 of the instruction text, the model id and the generation config.
+pub fn prompt_hash(instruction: &str) -> String {
+    let config = serde_json::to_string(&generation_config()).expect("serializes");
+    sha256_hex(format!("{instruction}\n{MODEL}\n{config}").as_bytes())
+}
+
+/// Worst case of one call, at list price.
+pub fn worst_case_usd(body_len: usize) -> f64 {
+    let input = body_len.div_ceil(BYTES_PER_INPUT_TOKEN_FLOOR) as f64;
+    (input * INPUT_USD_PER_MTOK + f64::from(MAX_OUTPUT_TOKENS) * OUTPUT_USD_PER_MTOK) / 1e6
+}
+
+/// Which cases a run covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Slice {
+    /// `en-NNN` only: the tuning slice.
+    Tune,
+    /// `en-h-NNN` only: scored once, with the final prompt.
+    HeldOut,
+    /// Both (the final run).
+    All,
+}
+
+impl std::str::FromStr for Slice {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        match s {
+            "tune" => Ok(Slice::Tune),
+            "held-out" => Ok(Slice::HeldOut),
+            "all" => Ok(Slice::All),
+            _ => Err(format!("unknown slice {s:?}: tune, held-out or all")),
+        }
+    }
+}
+
+/// The part of the English set a case id belongs to; `None` for anything
+/// else (Hindi and Malayalam are P9's).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Part {
+    Tune,
+    HeldOut,
+}
+
+pub fn part_of(case: &Case) -> Option<Part> {
+    if case.lang != Lang::En {
+        return None;
+    }
+    if case.id.starts_with("en-h-") {
+        Some(Part::HeldOut)
+    } else if case.id.starts_with("en-") {
+        Some(Part::Tune)
+    } else {
+        None
+    }
+}
+
+fn in_slice(part: Part, slice: Slice) -> bool {
+    matches!(
+        (slice, part),
+        (Slice::All, _) | (Slice::Tune, Part::Tune) | (Slice::HeldOut, Part::HeldOut)
+    )
+}
+
+/// One case of a run, before anything is sent.
+pub struct Planned {
+    pub case: Case,
+    pub part: Part,
+    pub assessment: Assessment,
+    /// The request body, for a case the engine routes to the model.
+    pub body: Option<Vec<u8>>,
+    pub prompt_lang: Lang,
+}
+
+/// Assess every case of the slice and build the bodies of those that go to
+/// the model. Also returns the instruction text (identical across cases).
+pub fn plan(
+    defs: &Compiled,
+    allow: &Allowlist,
+    cases: &[Case],
+    slice: Slice,
+) -> Result<(Vec<Planned>, Option<String>)> {
+    let mut out = Vec::new();
+    let mut instruction: Option<String> = None;
+    for c in cases {
+        let Some(part) = part_of(c) else { continue };
+        if !in_slice(part, slice) {
+            continue;
+        }
+        let a = assess(
+            Some(defs),
+            allow,
+            Message {
+                text: &c.text,
+                sender: c.sender.as_deref(),
+            },
+        );
+        let (body, lang) = if a.stage == Stage::NeedsModel {
+            let p = prompt::assemble(Some(defs), &a, &c.text, InferencePath::Cloud)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", c.id))?;
+            let ins = instruction_text(&p.text)?;
+            match &instruction {
+                Some(i) if *i != ins => bail!("{}: the instruction text differs", c.id),
+                Some(_) => {}
+                None => instruction = Some(ins),
+            }
+            (Some(render_body(&p.text)), p.lang)
+        } else {
+            (None, prompt::PROMPT_LANG)
+        };
+        out.push(Planned {
+            case: c.clone(),
+            part,
+            assessment: a,
+            body,
+            prompt_lang: lang,
+        });
+    }
+    Ok((out, instruction))
+}
+
+// --- scoring -----------------------------------------------------------------
+
+const ORDER: [Verdict; 3] = [Verdict::Real, Verdict::Ask, Verdict::Fake];
+
+fn idx(v: Verdict) -> usize {
+    match v {
+        Verdict::Real => 0,
+        Verdict::Ask => 1,
+        Verdict::Fake => 2,
+    }
+}
+
+fn name(v: Verdict) -> &'static str {
+    match v {
+        Verdict::Real => "REAL",
+        Verdict::Ask => "ASK",
+        Verdict::Fake => "FAKE",
+    }
+}
+
+/// Rows are labels, columns final verdicts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Matrix(pub [[usize; 3]; 3]);
+
+impl Matrix {
+    pub fn add(&mut self, label: Verdict, got: Verdict) {
+        self.0[idx(label)][idx(got)] += 1;
+    }
+    pub fn get(&self, label: Verdict, got: Verdict) -> usize {
+        self.0[idx(label)][idx(got)]
+    }
+    pub fn total(&self) -> usize {
+        self.0.iter().flatten().sum()
+    }
+    pub fn label_total(&self, label: Verdict) -> usize {
+        self.0[idx(label)].iter().sum()
+    }
+    /// FAKE cases finalized FAKE, over all FAKE cases.
+    pub fn fake_recall(&self) -> f64 {
+        let n = self.label_total(Verdict::Fake);
+        if n == 0 {
+            0.0
+        } else {
+            self.get(Verdict::Fake, Verdict::Fake) as f64 / n as f64
+        }
+    }
+    /// The table as markdown, labels down, verdicts across.
+    pub fn markdown(&self) -> String {
+        let mut s = String::from("| label \\ final | REAL | ASK | FAKE |\n|---|---|---|---|\n");
+        for l in ORDER {
+            s.push_str(&format!(
+                "| {} | {} | {} | {} |\n",
+                name(l),
+                self.get(l, Verdict::Real),
+                self.get(l, Verdict::Ask),
+                self.get(l, Verdict::Fake)
+            ));
+        }
+        s
+    }
+}
+
+impl Serialize for Matrix {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut m: BTreeMap<&str, BTreeMap<&str, usize>> = BTreeMap::new();
+        for l in ORDER {
+            let row = m.entry(name(l)).or_default();
+            for g in ORDER {
+                row.insert(name(g), self.get(l, g));
+            }
+        }
+        m.serialize(s)
+    }
+}
+
+/// One slice's numbers.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SliceReport {
+    pub cases: usize,
+    /// Cases the engine routed to the model.
+    pub needs_model: usize,
+    pub sent: usize,
+    /// Answers that passed `parse`.
+    pub accepted: usize,
+    pub rejected: BTreeMap<String, usize>,
+    /// Sent but no answer text came back (error, block, budget stop).
+    pub no_answer: usize,
+    /// The final verdict after `finalize`, every case of the slice.
+    pub confusion: Matrix,
+    /// The same, cases the engine routed to the model only.
+    pub confusion_model_stage: Matrix,
+    /// What the engine alone gives (`finalize(None)` everywhere).
+    pub confusion_engine_only: Matrix,
+    /// Goal 1: REAL cases finalized FAKE.
+    pub real_false_fake: Vec<String>,
+    /// Goal 1: FAKE or ASK cases finalized REAL.
+    pub unsafe_real: Vec<String>,
+    /// Goal 2.
+    pub fake_recall: f64,
+    /// Goal 3: REAL cases finalized ASK.
+    pub ask_on_real: Vec<String>,
+}
+
+/// What became of one case.
+#[derive(Debug, Clone, Serialize)]
+pub struct CaseRecord {
+    pub id: String,
+    pub part: Part,
+    pub label: Verdict,
+    pub floor: Verdict,
+    pub reason: Reason,
+    pub stage: Stage,
+    /// sha256 of the exact request body, for a case sent to the model.
+    pub request_sha256: Option<String>,
+    pub sent: bool,
+    pub status: Option<u16>,
+    pub finish_reason: Option<String>,
+    pub model_version: Option<String>,
+    /// The model's answer text exactly as it came back (scrubbed).
+    pub raw_answer: Option<String>,
+    pub rejection: Option<Rejection>,
+    pub model_verdict: Option<Verdict>,
+    pub model_family: Option<String>,
+    pub final_verdict: Verdict,
+    pub engine_only: Verdict,
+    pub usage: Option<CallUsage>,
+    /// Why a case meant for the model was not sent or got no answer.
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, PartialEq)]
+pub struct CallUsage {
+    pub prompt_tokens: u64,
+    pub candidate_tokens: u64,
+    pub thought_tokens: u64,
+    pub cost_usd: f64,
+}
+
+impl CallUsage {
+    pub fn from_metadata(meta: &Value) -> CallUsage {
+        let n = |k: &str| meta.get(k).and_then(Value::as_u64).unwrap_or(0);
+        let (p, c, t) = (
+            n("promptTokenCount"),
+            n("candidatesTokenCount"),
+            n("thoughtsTokenCount"),
+        );
+        CallUsage {
+            prompt_tokens: p,
+            candidate_tokens: c,
+            thought_tokens: t,
+            cost_usd: (p as f64 * INPUT_USD_PER_MTOK + (c + t) as f64 * OUTPUT_USD_PER_MTOK) / 1e6,
+        }
+    }
+    fn add(&mut self, o: &CallUsage) {
+        self.prompt_tokens += o.prompt_tokens;
+        self.candidate_tokens += o.candidate_tokens;
+        self.thought_tokens += o.thought_tokens;
+        self.cost_usd += o.cost_usd;
+    }
+}
+
+pub fn score<'a>(records: impl IntoIterator<Item = &'a CaseRecord>) -> SliceReport {
+    let mut r = SliceReport::default();
+    for c in records {
+        r.cases += 1;
+        r.confusion.add(c.label, c.final_verdict);
+        r.confusion_engine_only.add(c.label, c.engine_only);
+        if c.stage == Stage::NeedsModel {
+            r.needs_model += 1;
+            r.confusion_model_stage.add(c.label, c.final_verdict);
+        }
+        if c.sent {
+            r.sent += 1;
+            if c.raw_answer.is_none() {
+                r.no_answer += 1;
+            }
+        }
+        if c.model_verdict.is_some() {
+            r.accepted += 1;
+        }
+        if let Some(rej) = c.rejection {
+            let k = serde_json::to_value(rej)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_string))
+                .unwrap_or_default();
+            *r.rejected.entry(k).or_default() += 1;
+        }
+        match (c.label, c.final_verdict) {
+            (Verdict::Real, Verdict::Fake) => r.real_false_fake.push(c.id.clone()),
+            (Verdict::Real, Verdict::Ask) => r.ask_on_real.push(c.id.clone()),
+            (Verdict::Fake | Verdict::Ask, Verdict::Real) => r.unsafe_real.push(c.id.clone()),
+            _ => {}
+        }
+    }
+    r.fake_recall = r.confusion.fake_recall();
+    r
+}
+
+/// The three reports of a run: every case it covers, and each part.
+#[derive(Debug, Clone, Serialize)]
+pub struct Reports {
+    pub overall: SliceReport,
+    pub tune: Option<SliceReport>,
+    pub held_out: Option<SliceReport>,
+}
+
+pub fn reports(records: &[CaseRecord], slice: Slice) -> Reports {
+    let part = |p: Part| score(records.iter().filter(|c| c.part == p));
+    Reports {
+        overall: score(records),
+        tune: (slice != Slice::HeldOut).then(|| part(Part::Tune)),
+        held_out: (slice != Slice::Tune).then(|| part(Part::HeldOut)),
+    }
+}
+
+// --- the run -----------------------------------------------------------------
+
+#[derive(Debug, Clone)]
+pub struct TuneOptions {
+    pub root: PathBuf,
+    pub run_id: String,
+    pub slice: Slice,
+    pub definitions: PathBuf,
+    pub testset: PathBuf,
+    pub allowlist: PathBuf,
+    /// The per-run guard on the worst case.
+    pub max_usd: f64,
+    /// Stop sending once prior actual spend plus the next call's worst case
+    /// would pass this.
+    pub budget_usd: f64,
+    pub concurrency: usize,
+    pub project: String,
+    pub max_retries: u32,
+    pub retry_base: Duration,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RunSummary {
+    pub run_id: String,
+    pub slice: Slice,
+    pub model: String,
+    pub location: String,
+    pub generation_config: Value,
+    pub prompt_hash: String,
+    pub definitions: String,
+    pub cases: usize,
+    pub to_send: usize,
+    pub sent: usize,
+    pub worst_case_usd: f64,
+    pub usage: CallUsage,
+    /// Actual cost of this run from `usageMetadata`, list price.
+    pub cost_usd: f64,
+    /// Actual spend of all earlier tune runs.
+    pub prior_spend_usd: f64,
+    pub total_spend_usd: f64,
+    pub budget_usd: f64,
+    pub stopped_at_budget: bool,
+    pub aborted: Option<String>,
+    pub reports: Reports,
+}
+
+/// Actual spend recorded by every run under `lab/runs/tune/`.
+pub fn prior_spend(root: &Path) -> Result<f64> {
+    let dir = tune_dir(root);
+    let mut total = 0.0;
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Ok(0.0);
+    };
+    for e in entries {
+        let p = e?.path().join("run.json");
+        if !p.exists() {
+            continue;
+        }
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&p)?)
+            .with_context(|| format!("{} is not JSON", p.display()))?;
+        total += v
+            .get("cost_usd")
+            .and_then(Value::as_f64)
+            .with_context(|| format!("{} has no cost_usd", p.display()))?;
+    }
+    Ok(total)
+}
+
+fn load(opts: &TuneOptions) -> Result<(Compiled, Allowlist, Vec<Case>)> {
+    let defs = Definitions::load(&opts.definitions).map_err(|e| {
+        anyhow::anyhow!(
+            "the definitions {} do not load: {e}",
+            opts.definitions.display()
+        )
+    })?;
+    let allow = load_allowlist(&opts.allowlist).map_err(anyhow::Error::msg)?;
+    let cases = load_cases(&opts.testset).map_err(anyhow::Error::msg)?;
+    Ok((defs, allow, cases))
+}
+
+/// What one sent call came back with.
+#[derive(Debug, Default)]
+struct CallResult {
+    status: Option<u16>,
+    finish_reason: Option<String>,
+    model_version: Option<String>,
+    answer: Option<String>,
+    usage: Option<CallUsage>,
+    note: Option<String>,
+    sent: bool,
+}
+
+fn answer_text(resp: &Value) -> (Option<String>, Option<String>) {
+    let finish = resp
+        .pointer("/candidates/0/finishReason")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let text: Option<String> = resp
+        .pointer("/candidates/0/content/parts")
+        .and_then(Value::as_array)
+        .map(|ps| {
+            ps.iter()
+                .filter(|p| p.get("thought").and_then(Value::as_bool) != Some(true))
+                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                .collect::<String>()
+        })
+        .filter(|t| !t.is_empty());
+    (text, finish)
+}
+
+fn retryable(status: u16) -> bool {
+    matches!(status, 429 | 500 | 502 | 503 | 504)
+}
+
+fn call(
+    http: &(dyn Http + Sync),
+    url: &str,
+    headers: &[(String, String)],
+    body: &[u8],
+    secrets: &[&str],
+    opts: &TuneOptions,
+) -> CallResult {
+    let mut last_note = None;
+    for attempt in 0..=opts.max_retries {
+        if attempt > 0 {
+            std::thread::sleep(opts.retry_base * 2u32.pow(attempt - 1));
+        }
+        let resp = match http.post(&HttpRequest {
+            url: url.to_string(),
+            headers: headers.to_vec(),
+            body: body.to_vec(),
+        }) {
+            Ok(r) => r,
+            Err(e) => {
+                last_note = Some(scrub_remote(&e.to_string(), secrets));
+                continue;
+            }
+        };
+        let text = scrub_remote(&String::from_utf8_lossy(&resp.body), secrets);
+        if resp.status != 200 {
+            let v: Option<Value> = serde_json::from_str(&text).ok();
+            let msg = v
+                .as_ref()
+                .and_then(|j| j.pointer("/error/message"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .chars()
+                .take(600)
+                .collect::<String>();
+            last_note = Some(format!("HTTP {}: {msg}", resp.status));
+            if retryable(resp.status) {
+                continue;
+            }
+            return CallResult {
+                status: Some(resp.status),
+                note: last_note,
+                sent: true,
+                ..Default::default()
+            };
+        }
+        let v: Value = match serde_json::from_str(&text) {
+            Ok(v) => v,
+            Err(_) => {
+                return CallResult {
+                    status: Some(200),
+                    note: Some("the response is not JSON".into()),
+                    sent: true,
+                    ..Default::default()
+                };
+            }
+        };
+        let (answer, finish) = answer_text(&v);
+        let block = v
+            .pointer("/promptFeedback/blockReason")
+            .and_then(Value::as_str)
+            .map(|b| format!("blocked: {b}"));
+        return CallResult {
+            status: Some(200),
+            finish_reason: finish,
+            model_version: v
+                .get("modelVersion")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            answer,
+            usage: v.get("usageMetadata").map(CallUsage::from_metadata),
+            note: block,
+            sent: true,
+        };
+    }
+    CallResult {
+        note: last_note.map(|n| format!("gave up after retries: {n}")),
+        sent: true,
+        ..Default::default()
+    }
+}
+
+fn record(p: &Planned, res: Option<&CallResult>, defs: &Compiled) -> CaseRecord {
+    let a = &p.assessment;
+    let raw = res.and_then(|r| r.answer.as_deref());
+    let f = model_verdict::finalize(a, raw, Some(defs), p.prompt_lang);
+    CaseRecord {
+        id: p.case.id.clone(),
+        part: p.part,
+        label: p.case.label,
+        floor: a.floor,
+        reason: a.reason,
+        stage: a.stage,
+        request_sha256: p.body.as_deref().map(sha256_hex),
+        sent: res.is_some_and(|r| r.sent),
+        status: res.and_then(|r| r.status),
+        finish_reason: res.and_then(|r| r.finish_reason.clone()),
+        model_version: res.and_then(|r| r.model_version.clone()),
+        raw_answer: raw.map(str::to_string),
+        rejection: f.rejection,
+        model_verdict: f.answer.as_ref().map(|m| m.verdict),
+        model_family: f.answer.as_ref().and_then(|m| m.family.clone()),
+        final_verdict: f.verdict,
+        engine_only: a.finalize(None),
+        usage: res.and_then(|r| r.usage),
+        note: res.and_then(|r| r.note.clone()),
+    }
+}
+
+/// The offline view: what the run would send and cost, and the engine-only
+/// numbers. No token, no network, nothing written.
+#[derive(Debug, Serialize)]
+pub struct DryRun {
+    pub prompt_hash: Option<String>,
+    pub cases: usize,
+    pub to_send: usize,
+    pub worst_case_usd: f64,
+    pub largest_body_bytes: usize,
+    pub reports: Reports,
+}
+
+pub fn dry_run(opts: &TuneOptions) -> Result<DryRun> {
+    let (defs, allow, cases) = load(opts)?;
+    let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice)?;
+    let records: Vec<CaseRecord> = planned.iter().map(|p| record(p, None, &defs)).collect();
+    let bodies: Vec<usize> = planned
+        .iter()
+        .filter_map(|p| p.body.as_ref().map(Vec::len))
+        .collect();
+    Ok(DryRun {
+        prompt_hash: instruction.as_deref().map(prompt_hash),
+        cases: planned.len(),
+        to_send: bodies.len(),
+        worst_case_usd: bodies.iter().map(|&b| worst_case_usd(b)).sum(),
+        largest_body_bytes: bodies.iter().copied().max().unwrap_or(0),
+        reports: reports(&records, opts.slice),
+    })
+}
+
+fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
+    let p = dir.join(name);
+    std::fs::write(&p, bytes).with_context(|| format!("cannot write {}", p.display()))
+}
+
+/// One tune run. Refuses a run id already on disk (never re-sends), a worst
+/// case over `max_usd`, and any run once the task budget is spent.
+pub fn run(
+    opts: &TuneOptions,
+    http: &(dyn Http + Sync),
+    tokens: &dyn TokenSource,
+) -> Result<RunSummary> {
+    if opts.run_id.is_empty()
+        || !opts
+            .run_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        bail!("--run-id must be letters, digits, '-' or '_'");
+    }
+    if !opts.max_usd.is_finite() || opts.max_usd <= 0.0 {
+        bail!("--max-usd must be a positive number");
+    }
+    let dir = tune_dir(&opts.root).join(&opts.run_id);
+    if dir.exists() {
+        bail!(
+            "{} already exists: a run is never re-sent; pick a new --run-id",
+            dir.display()
+        );
+    }
+    let (defs, allow, cases) = load(opts)?;
+    let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice)?;
+    let instruction = instruction.context("no case in the slice goes to the model")?;
+    let worst: f64 = planned
+        .iter()
+        .filter_map(|p| p.body.as_ref())
+        .map(|b| worst_case_usd(b.len()))
+        .sum();
+    let to_send = planned.iter().filter(|p| p.body.is_some()).count();
+    if worst > opts.max_usd {
+        bail!(
+            "refusing to send: worst-case cost ${worst:.4} for {to_send} calls (each body at \
+             {BYTES_PER_INPUT_TOKEN_FLOOR} bytes a token plus {MAX_OUTPUT_TOKENS} output tokens, \
+             list price) is over --max-usd ${:.4}",
+            opts.max_usd
+        );
+    }
+    let prior = prior_spend(&opts.root)?;
+    if prior >= opts.budget_usd {
+        bail!(
+            "the task budget is spent: ${prior:.4} of ${:.2} already recorded under {}",
+            opts.budget_usd,
+            tune_dir(&opts.root).display()
+        );
+    }
+
+    let token = tokens.token()?;
+    let credential_values = tokens.scrub_values();
+    let mut secrets: Vec<&str> = vec![token.expose(), opts.project.as_str()];
+    secrets.extend(credential_values.iter().map(String::as_str));
+    let url = endpoint(&opts.project);
+    let headers = vec![
+        (
+            "Authorization".to_string(),
+            format!("Bearer {}", token.expose()),
+        ),
+        ("x-goog-user-project".to_string(), opts.project.clone()),
+        (
+            "Content-Type".to_string(),
+            "application/json; charset=utf-8".to_string(),
+        ),
+    ];
+
+    let jobs: Vec<usize> = (0..planned.len())
+        .filter(|&i| planned[i].body.is_some())
+        .collect();
+    let results: Mutex<Vec<Option<CallResult>>> =
+        Mutex::new((0..planned.len()).map(|_| None).collect());
+    // Spend committed so far: actual for finished calls plus the worst case
+    // of calls in flight, so concurrent workers cannot overrun the budget.
+    let committed = Mutex::new(prior);
+    let next = AtomicUsize::new(0);
+    let stopped = AtomicBool::new(false);
+    let aborted: Mutex<Option<String>> = Mutex::new(None);
+    let workers = opts.concurrency.clamp(1, 16);
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                loop {
+                    if aborted.lock().expect("lock").is_some() {
+                        return;
+                    }
+                    let k = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(&i) = jobs.get(k) else { return };
+                    let body = planned[i].body.as_ref().expect("a job has a body");
+                    let w = worst_case_usd(body.len());
+                    {
+                        let mut c = committed.lock().expect("lock");
+                        if *c + w > opts.budget_usd {
+                            stopped.store(true, Ordering::SeqCst);
+                            results.lock().expect("lock")[i] = Some(CallResult {
+                                note: Some("not sent: the task budget would be passed".into()),
+                                ..Default::default()
+                            });
+                            continue;
+                        }
+                        *c += w;
+                    }
+                    let res = call(http, &url, &headers, body, &secrets, opts);
+                    {
+                        let mut c = committed.lock().expect("lock");
+                        *c += res.usage.map_or(0.0, |u| u.cost_usd) - w;
+                    }
+                    if let Some(st) = res.status
+                        && matches!(st, 400 | 401 | 403 | 404)
+                    {
+                        let mut a = aborted.lock().expect("lock");
+                        if a.is_none() {
+                            *a = Some(res.note.clone().unwrap_or_else(|| format!("HTTP {st}")));
+                        }
+                    }
+                    results.lock().expect("lock")[i] = Some(res);
+                }
+            });
+        }
+    });
+    let mut results = results.into_inner().expect("lock");
+    let aborted = aborted.into_inner().expect("lock");
+    for &i in &jobs {
+        if results[i].is_none() {
+            results[i] = Some(CallResult {
+                note: Some("not sent: the run was aborted".into()),
+                ..Default::default()
+            });
+        }
+    }
+
+    let records: Vec<CaseRecord> = planned
+        .iter()
+        .zip(&results)
+        .map(|(p, r)| record(p, r.as_ref(), &defs))
+        .collect();
+    let mut usage = CallUsage::default();
+    for r in records.iter().filter_map(|r| r.usage.as_ref()) {
+        usage.add(r);
+    }
+    let summary = RunSummary {
+        run_id: opts.run_id.clone(),
+        slice: opts.slice,
+        model: MODEL.to_string(),
+        location: LOCATION.to_string(),
+        generation_config: generation_config(),
+        prompt_hash: prompt_hash(&instruction),
+        definitions: opts
+            .definitions
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        cases: records.len(),
+        to_send,
+        sent: records.iter().filter(|r| r.sent).count(),
+        worst_case_usd: worst,
+        usage,
+        cost_usd: usage.cost_usd,
+        prior_spend_usd: prior,
+        total_spend_usd: prior + usage.cost_usd,
+        budget_usd: opts.budget_usd,
+        stopped_at_budget: stopped.load(Ordering::SeqCst),
+        aborted,
+        reports: reports(&records, opts.slice),
+    };
+
+    std::fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
+    let mut lines = Vec::new();
+    for r in &records {
+        lines.extend(serde_json::to_vec(r)?);
+        lines.push(b'\n');
+    }
+    let scrub = |b: &[u8]| scrub_remote(&String::from_utf8_lossy(b), &secrets).into_bytes();
+    write(&dir, "cases.jsonl", &scrub(&lines))?;
+    write(&dir, "instruction.txt", instruction.as_bytes())?;
+    let mut s = serde_json::to_vec_pretty(&summary)?;
+    s.push(b'\n');
+    write(&dir, "run.json", &scrub(&s))?;
+    Ok(summary)
+}
