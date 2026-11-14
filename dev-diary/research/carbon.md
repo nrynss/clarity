@@ -218,3 +218,126 @@ the same prefix may get an implicit hit if the prefix is over 4,096 tokens.
 - **Prompt (T2.2).** Ask for kebab-case ids and for the literal wording
   scammers use; a plain "invent everything" pushed D towards unreal phrases.
   Neither answer was refused, filtered or truncated.
+
+## T2.3a: the probe ladder against the v1 HTTP 400
+
+T2.3's approved v1 body (sha256 `e20feff0…abcc`, 112,119 bytes) was rejected
+with `HTTP 400 INVALID_ARGUMENT` before any generation, and the lab kept no
+error body, so the bad field was unknown. T2.1b rendered eight probe bodies
+(`lab/probes/v1-400/p1.json` … `p8.json`) that isolate the two suspects:
+the schema keywords T0.3 never sent (`pattern`, `minLength`/`maxLength`,
+`minItems`/`maxItems`, `minimum`/`maximum`, `additionalProperties`) and the
+65,536 streamed output cap. This section records the ladder as run.
+
+**Approval record (user, recorded by the orchestrator on the handoff log).**
+All eight probe bodies were approved by file and hash on 2026-11-14, as listed
+in `lab/probes/v1-400/README.md`:
+
+| file | sha256 |
+|---|---|
+| `p1.json` | `1dcc2f6833e980684efc711b218e9fae579f405f3d9486b8d01be4007f6658de` |
+| `p2.json` | `558d0ac027797c10e5d924e2455e89bb9d7200a4a86caef34aa3f7e7d55b83ab` |
+| `p3.json` | `b2d686d97d27f53a9d5c1db4a0868b29ee68d2623c851e6516843f09ca5234ed` |
+| `p4.json` | `4577fc1bf4cc1a6df934c3bdeb11bd7138572df38fde277957fbbb6b67bc22c5` |
+| `p5.json` | `d35b489abebe883d201527e5c4245b731685a3ce829952bbdea85b2d8f88ea25` |
+| `p6.json` | `1860ccbe90e76baf7c318da2040090cb56fb13c0e403c4c5a8c37ee43849afa5` |
+| `p7.json` | `6ee3a035722e403eab3fbaf8c15674dba6f6bfca2346379114fedc6047384f71` |
+| `p8.json` | `4cd53c7f17b4a82ba9857fc0eef925ff5a3145886eff189641a5ff820300093a` |
+
+The hashes on disk were re-checked against this table before the first send.
+Each send carried `--max-usd 1.40` (the guard's worst case on the full output
+cap) and the run stops for good once actual spend totals US$0.25. A first
+invocation of the ladder command failed locally — `cargo run -p clarity-lab`
+is ambiguous between the `clarity-lab` and `render-probes` binaries — before
+anything was sent; the sends use `cargo run -p clarity-lab --bin clarity-lab`.
+One send per probe, no retries.
+
+**The ladder as run.** One probe sent, the ladder then stopped by its own
+rule: p1 accepted means the schema keywords and the cap are not the cause.
+
+| probe | sent? | status | evidence |
+|---|---|---|---|
+| `p1` | yes | **200 accepted** | `finishReason: STOP`, 2 families, valid families JSON, no `fieldViolations`, no error body |
+| `p2`–`p8` | no | not sent | ladder rule 1: p1 accepted ends the ladder |
+
+**p1's answer.** p1 is the baseline: every suspect keyword present at the v1
+values (except the families array bounds, `minItems` 1 / `maxItems` 2 instead
+of 22–42, which every probe carries), streamed, cap 65,536. Carbon accepted
+it and answered in full: two families, `courier-fee` (severity `medium`,
+7 phrases, 3 regexes, `min_hits` 2) and `kyc-block` (severity `high`, 8
+phrases, 3 regexes, `min_hits` 2), kebab-case ids, `sender_patterns` empty,
+`modelVersion gemini-4-carbon`, `responseId 7Jb4apH6N4GsjMwP4NeRqAM`. The
+merged answer text parses as the families JSON. (Cosmetic only: Carbon's own
+text put spaces around the commas between regex array elements, which is
+valid JSON.)
+
+**p1's usageMetadata and cost** (`lab/probes/v1-400/runs/p1/usage.json`):
+
+| | |
+|---|---|
+| `promptTokenCount` | 2,040 |
+| `candidatesTokenCount` | 530 |
+| `thoughtsTokenCount` | 1,745 |
+| `totalTokenCount` | 4,315 |
+| `trafficType` | `ON_DEMAND` |
+| cost at list | **US$0.05366** |
+| cost net of the promotion | US$0.02683 |
+
+The guard's worst case for the call was US$1.327796 (input counted at 4,269
+tokens, the full 65,536 output cap at list price); the actual cost is about
+4% of it. Thinking again ran at about 3.3 times the visible answer.
+
+**Running Carbon spend** (list price; net of the 50% promotional credit in
+brackets): T0.3 US$0.0616 (US$0.0308) + T2.3's rejected call US$0.00 +
+T2.3a p1 US$0.05366 (US$0.02683) = **US$0.11526 total (US$0.05763 net)**.
+The actual-spend stop for T2.3a was US$0.25; US$0.05366 was spent, all on
+p1. p2–p8 were never sent and cost nothing.
+
+**What p1 excludes.** The v1 body and p1 differ in exactly three ways, each
+verified by diffing `lab/runs/v1/request.json` against
+`lab/probes/v1-400/runs/p1/request.json`:
+
+1. the response schema's families array bounds: `minItems` 22 / `maxItems` 42
+   in v1, `minItems` 1 / `maxItems` 2 in p1 — the schemas are byte-identical
+   apart from those two values;
+2. the user turn: 106,322 bytes of `distill.md` in v1 (evidence, rules,
+   required ids) against 3,592 bytes of probe turn in p1;
+3. the body size that follows from 2: 112,119 bytes against 8,537.
+
+`systemInstruction` is byte-identical, and `generationConfig` apart from the
+schema is identical (`maxOutputTokens` 65,536, `responseMimeType`
+application/json). So p1's acceptance excludes, as the cause of the v1 400:
+
+- the suspect keyword set as a whole — `pattern`, `minLength`, `maxLength`,
+  `minItems`, `maxItems`, `minimum`, `maximum` and `additionalProperties` all
+  reached Carbon in p1 at the v1 values and were accepted;
+- the 65,536 streamed output cap and the streaming endpoint;
+- `responseJsonSchema` itself, the schema's shape, `responseMimeType`, the
+  system instruction, and the streaming request path (`:streamGenerateContent?alt=sse`).
+
+**What remains.** The cause lives in exactly one of two places:
+
+- **the families bounds values** `minItems: 22` / `maxItems: 42` — the
+  keywords are proven fine, the values are not; or
+- **the v1 user turn or the 112 KB body it makes** — the 106 KB of
+  `distill.md` text, or the request size itself.
+
+**Recommendation for the v1 body.** Nothing p1 tested is wrong with the v1
+body's keyword set or cap: keep both unchanged. The v1 body as approved
+cannot be exonerated either, so T2.3 should not resend it as-is; one
+one-difference probe names the cause. The exact next step, for the user's
+approval (it is outside the approved eight):
+
+- **`p9` = p1 with `minItems: 22, maxItems: 42`** on the families array, the
+  only change. If p9 is rejected, the bounds values are the cause and the
+  fix is a schema change (T2.2's area): remove the families
+  `minItems`/`maxItems` bounds from `lab/prompts/families.schema.json` — the
+  prompt already demands at least 22 families and the core's gate enforces
+  the count offline, so the schema bound is redundant. If p9 is accepted,
+  the cause is in the user turn or the body size (T2.2's area for the text;
+  the two travel together in v1, and bisecting the turn separates them).
+
+Any change to the v1 body is a new hash and needs the user's approval before
+T2.3 runs, as before. The T2.3a task is complete: every suspect on the
+approved ladder is excluded with p1's answer as evidence, and the remaining
+cause space is named above.
