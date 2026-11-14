@@ -149,7 +149,7 @@ requires:   [T0.1]
 fixture-ok: no
 size:       S · frontier · b
 owns:       dev-diary/research/corpus-generator.md, testdata/featherless/, tools/env.sh (the Featherless entry only), AGENTS.md (the Featherless lookup line only)
-status:     not-started
+status:     claimed:claude-sonnet-t0.6
 ```
 **Why:** Carbon writes the definitions from a detection framing (T2.2). The raw material, realistic synthetic scam messages at volume, is the request a cloud model is most likely to refuse, so it comes from an uncensored open model (T1.7). **By the user's decision, that model runs on Featherless**: the user's flat-rate account with an OpenAI-compatible API (`https://api.featherless.ai/v1`) serving Hugging Face open models, uncensored ones included. This task proves that path before T1.7 depends on it.
 

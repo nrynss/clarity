@@ -156,7 +156,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T0.3 Carbon live probe ★ | done |
 | T0.4 Firebase and Nano 4 research | not-started |
 | T0.5 Firebase project | not-started (user) |
-| T0.6 Corpus generator probe (Featherless) | not-started |
+| T0.6 Corpus generator probe (Featherless) | claimed:claude-sonnet-t0.6 |
 | T1.1 Definitions schema and validation ★ | not-started (draft) |
 | T1.2 Signal lexicon and safety invariant ★ | not-started (draft) |
 | T1.3 Allowlist and engine routing | not-started (draft) |
@@ -176,6 +176,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T0.6 claimed; guard set (user)
+
+The user stored the Featherless key as `service featherless account clarity` (T0.1) and set T0.6's guard: at most 200 requests and 60 minutes of wall time. Assigned to a Claude subagent on Sonnet.
 
 ### The corpus runs on Featherless (user)
 
