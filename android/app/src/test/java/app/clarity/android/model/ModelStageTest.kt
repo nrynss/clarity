@@ -27,8 +27,8 @@ import org.junit.Test
  * The model stage with a fake model and a fake core, no network and no native library (the
  * JVM tests cannot load the arm64 core). The fake core stands in for `finalize_model_verdict`
  * with the answers the real core gives for the same inputs (pinned in ffi/tests/surface.rs and
- * the FFI smoke test: a REAL answer on a money request finalizes to ASK; a fenced or malformed
- * answer is finalize(None)). What these tests prove is the app's half: a settled message never
+ * the FFI smoke test: a REAL answer on a money request finalizes to ASK; a malformed answer is
+ * finalize(None)). What these tests prove is the app's half: a settled message never
  * reaches the model, the raw answer reaches core unchanged, every failure reaches core as no
  * answer, the verdict shown is core's and never the model's, and the path is recorded.
  */
@@ -115,10 +115,24 @@ class ModelStageTest {
     }
 
     @Test
+    fun aFencedDeviceAnswerGoesToCoreVerbatim() {
+        // Nano's answer is the object in one json fence (T5.3b); core accepts that (T5.3c), so the
+        // app passes it on untouched, never stripping the fence itself.
+        val fenced = "```json\n$fakeJson\n```"
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, answers = mapOf(fenced to accepted(Verdict.FAKE, Verdict.FAKE)))
+        val d = runBlocking { stage(FakeModel { ModelReply(fenced, AnswerPath.ON_DEVICE, null) }).decide(core) }
+        assertEquals(listOf<String?>(fenced), core.received)
+        assertEquals(Verdict.FAKE, d.verdict)
+        assertEquals(ModelOutcome.ACCEPTED, d.record.outcome)
+        assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains(" path=ON_DEVICE outcome=ACCEPTED "))
+    }
+
+    @Test
     fun malformedEmptyAndWrongSchemaAnswersGoToCoreVerbatimAndKeepTheFloor() {
         val answers =
             listOf(
-                "```json\n$fakeJson\n```",
+                "```js\n$fakeJson\n```",
+                "```json\n$fakeJson\n```\nHope this helps!",
                 "",
                 "   ",
                 """{"verdict":"FAKE"}""",
@@ -197,37 +211,6 @@ class ModelStageTest {
     }
 
     @Test
-    fun aReserialisedDeviceObjectGoesToCoreAsTextAndIsRecordedAsAnObject() {
-        // The on-device structured output (T5.3b): the decoded object, re-serialised, is what
-        // core parses; a REAL answer on a risk message still finalizes through core to ASK.
-        val obj = DeviceVerdict.answerJson(
-            DeviceVerdict_MlKitCompanion().apply {
-                verdict = "REAL"
-                family = "none"
-                reason = "Looks like a normal bank notice."
-                lang = "en"
-            },
-        )
-        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, answers = mapOf(realJson to accepted(Verdict.ASK, Verdict.REAL)))
-        val d = runBlocking { stage(FakeModel { ModelReply(obj, AnswerPath.ON_DEVICE, null, AnswerForm.OBJECT) }).decide(core) }
-        assertEquals(listOf<String?>(realJson), core.received)
-        assertEquals(Verdict.ASK, d.verdict)
-        assertEquals(ModelOutcome.ACCEPTED, d.record.outcome)
-        assertEquals(AnswerForm.OBJECT, d.record.form)
-        assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains(" path=ON_DEVICE outcome=ACCEPTED "))
-        assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains(" answer=OBJECT "))
-    }
-
-    @Test
-    fun aDeviceReplyWithNoObjectIsNoAnswer() {
-        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
-        val d = runBlocking { stage(FakeModel { ModelReply(null, AnswerPath.ON_DEVICE, null, AnswerForm.OBJECT) }).decide(core) }
-        assertEquals(ModelOutcome.NO_ANSWER, d.record.outcome)
-        assertEquals(Verdict.ASK, d.verdict)
-        assertEquals(listOf<String?>(null), core.received)
-    }
-
-    @Test
     fun theRecordReachesTheIntakeResult() {
         val record = ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, usage = TokenUsage(1, 2, 3))
         val engine =
@@ -285,7 +268,7 @@ class ModelStageTest {
             ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, usage = TokenUsage(prompt = 1000, output = 50, thoughts = 150), millis = 1234)
         val line = record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, Verdict.FAKE)
         assertEquals(
-            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED rejection=- failure=- answer=- ms=1234 " +
+            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED rejection=- failure=- ms=1234 " +
                 "prompt_tokens=1000 output_tokens=50 thought_tokens=150 cost_usd=0.003000",
             line,
         )

@@ -27,18 +27,11 @@ data class TokenUsage(val prompt: Int, val output: Int, val thoughts: Int) {
 }
 
 /**
- * How the answer text core sees was made. [TEXT]: the model's own text, exactly as the SDK
- * gave it. [OBJECT]: the on-device structured output, the object ML Kit decoded re-serialised
- * to the verdict JSON ([DeviceVerdict.answerJson]); core parses and checks it the same way.
+ * What a model call returned: the raw answer text exactly as the SDK gave it (never a
+ * decoded object; core parses it), the path that answered, and the token counts when the
+ * SDK reported them. [text] is null when the response carried no text at all.
  */
-enum class AnswerForm { TEXT, OBJECT }
-
-/**
- * What a model call returned: the answer text for core (see [form]), the path that answered,
- * and the token counts when the SDK reported them. [text] is null when the response carried
- * no text at all (or, for [AnswerForm.OBJECT], no object).
- */
-data class ModelReply(val text: String?, val path: AnswerPath, val usage: TokenUsage?, val form: AnswerForm = AnswerForm.TEXT)
+data class ModelReply(val text: String?, val path: AnswerPath, val usage: TokenUsage?)
 
 /**
  * An observer of each raw reply, before core sees it. Only the debug build installs one (the
@@ -91,7 +84,6 @@ data class ModelRecord(
     val usage: TokenUsage? = null,
     val failure: String? = null,
     val millis: Long = 0,
-    val form: AnswerForm? = null,
 ) {
     /** Whether a model call was sent. */
     val asked: Boolean
@@ -116,5 +108,5 @@ fun ModelRecord.logLine(stage: Stage, floor: Verdict, verdict: Verdict): String 
             "prompt_tokens=${u.prompt} output_tokens=${u.output} thought_tokens=${u.thoughts} cost_usd=$cost"
         }
     return "MODEL stage=$stage floor=$floor final=$verdict path=$path outcome=$outcome " +
-        "rejection=${rejection ?: "-"} failure=${failure ?: "-"} answer=${form ?: "-"} ms=$millis $tokens"
+        "rejection=${rejection ?: "-"} failure=${failure ?: "-"} ms=$millis $tokens"
 }

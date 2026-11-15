@@ -7,8 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The raw-answer capture (T5.3b) is debug-only: its code, its installer and the device-shape
- * registration live in `src/debug/`, the release manifest has no installer, and nothing in
+ * The raw-answer capture (T5.3b) is debug-only: its code and its installer live in `src/debug/`, the release manifest has no installer, and nothing in
  * `src/main/` or `src/release/` names the capture or writes a reply anywhere.
  */
 class RawAnswerCaptureScopeTest {

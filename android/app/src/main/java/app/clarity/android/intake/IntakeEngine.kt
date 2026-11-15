@@ -63,9 +63,12 @@ object CoreTextEngine : TextEngine {
         withAssessment(text) { assessment -> result(source, text, assessment, assessment.finalize(null), ModelRecord.NOT_NEEDED) }
 
     override suspend fun judgeWithModel(source: IntakeSource, text: String): IntakeResult {
+        // One snapshot of the live pack: the message is assessed, prompted and its answer checked
+        // against the same definitions, even if a fetched pack swaps in meanwhile.
+        val defs = Definitions.current
         Allowlist.fromJson(PersonalAllowlist.coreJson()).use { allowlist ->
-            assess(Definitions.current, allowlist, text, null).use { assessment ->
-                val decision = VerdictModels.stage.decide(FfiMessageCore(null, assessment, text))
+            assess(defs, allowlist, text, null).use { assessment ->
+                val decision = VerdictModels.stage.decide(FfiMessageCore(defs, assessment, text))
                 val r = result(source, text, assessment, decision.verdict, decision.record)
                 Log.i(VerdictModels.TAG, decision.record.logLine(r.stage, r.floor, r.verdict))
                 return r

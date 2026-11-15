@@ -32,7 +32,7 @@ class RawAnswerCapture(private val dir: File) : ReplyTap {
         if (text != null) File(dir, "$id.txt").writeText(text)
         val u = reply.usage
         File(dir, "$id.meta").writeText(
-            "path=${reply.path} form=${reply.form} has_text=${text != null} chars=${text?.length ?: 0} " +
+            "path=${reply.path} has_text=${text != null} chars=${text?.length ?: 0} " +
                 "prompt_tokens=${u?.prompt ?: "-"} output_tokens=${u?.output ?: "-"}\n",
         )
         Log.i(TAG, "CAPTURE wrote $id path=${reply.path}")

@@ -111,15 +111,14 @@ Each message the engine routes to the model logs one `MODEL` line under `Clarity
 no message or answer text:
 
 ```
-MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=ON_DEVICE outcome=ACCEPTED rejection=- failure=- answer=OBJECT ms=4924 tokens=-
+MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=ON_DEVICE outcome=ACCEPTED rejection=- failure=- ms=4924 tokens=-
 ```
 
-`answer=OBJECT` is the on-device structured output (T5.3b): ML Kit generates and decodes the
-verdict object, which is re-serialised to the verdict JSON for core (`model/DeviceVerdict.kt`).
-Nano's own text wraps the object in a Markdown code fence, which core rejects as `MALFORMED`;
-that is what a build without the device shape's registration gets (`answer=TEXT`). The
-registration (`META-INF/services/com.google.mlkit.genai.schema.guided.GenerableProvider`) is in
-`src/debug/resources/` only for now, so a release build still calls `generateContent`.
+Both paths call `generateContent`, and the model's raw text goes to core as it came (T5.3c).
+Nano's text wraps the verdict object in one Markdown ```` ```json ```` fence, which core
+accepts (`docs/verdict.md`, "The fence"); any other wrapping is `MALFORMED`. The prompt and
+the answer check use the live definitions pack (`Definitions.current`), so an answer naming a
+family that pack does not hold is `UNKNOWN_FAMILY`.
 
 To try it offline: the phone's owner turns on airplane mode with Wi-Fi off; check
 `adb shell dumpsys connectivity | grep 'Active default network'` says `none` and
@@ -143,7 +142,7 @@ a test-set id, and only test-set messages may be captured:
 printf en-015 | adb exec-in run-as app.clarity.android sh -c 'mkdir -p files/capture && cat > files/capture/arm'
 # share en-015's text as above, then:
 adb exec-out run-as app.clarity.android cat files/capture/en-015.txt    # the reply
-adb exec-out run-as app.clarity.android cat files/capture/en-015.meta   # path, form, length
+adb exec-out run-as app.clarity.android cat files/capture/en-015.meta   # path, length, tokens
 adb exec-out run-as app.clarity.android rm -rf files/capture            # always, afterwards
 ```
 
