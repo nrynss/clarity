@@ -11,9 +11,11 @@ use clarity_core::definitions::Definitions;
 use clarity_lab::auth::{AdcTokens, Credentials, TOKEN_ENDPOINT, TokenSource, form};
 use clarity_lab::cost::{self, Usage};
 use clarity_lab::distill::{
-    self, RequestSpec, RunOptions, civil_date, definitions_path, gate_file, render_request, run_dir,
+    self, RequestSpec, RunOptions, civil_date, definitions_path, gate_file, gate_text,
+    render_request, run_dir,
 };
 use clarity_lab::http::{Http, HttpRequest, HttpResponse};
+use clarity_lab::ids;
 use clarity_lab::probes;
 use clarity_lab::request::{self, DEFAULT_MAX_OUTPUT_TOKENS, endpoint};
 use clarity_lab::secret::Secret;
@@ -582,6 +584,8 @@ fn gate_command_prints_a_json_report_and_exits_by_the_verdict() {
         Command::new(env!("CARGO_BIN_EXE_clarity-lab"))
             .arg("gate")
             .arg(file)
+            .arg("--prompts")
+            .arg(fixtures().join("prompts"))
             .arg("--testset")
             .arg(fixtures().join("cases.jsonl"))
             .arg("--allowlist")
@@ -619,6 +623,8 @@ fn gate_file_reports_unparseable_definitions_as_a_failure() {
     let r = gate_file(
         &f,
         None,
+        &fixtures().join("prompts"),
+        None,
         &fixtures().join("cases.jsonl"),
         &fixtures().join("allowlist.json"),
     )
@@ -641,16 +647,194 @@ fn previous_definitions_are_appended_to_the_prompt_and_used_for_recall() {
     assert!(text.contains("Previous definitions (version 1)"));
     assert!(text.contains("kyc-account-block"));
 
-    // Same families as the previous version: recall does not fall.
+    // Same families as the previous version: recall does not fall, and no
+    // family id is dropped.
     let r = gate_file(
         &prev,
         Some(&prev),
+        &fixtures().join("prompts"),
+        None,
         &fixtures().join("cases.jsonl"),
         &fixtures().join("allowlist.json"),
     )
     .unwrap();
     assert!(r.passed, "{:?}", r.failures);
     assert!(r.baseline_recall.is_some());
+}
+
+// --- T2.1e: the prompt's required ids and the previous version's ids ------------
+
+#[test]
+fn the_prompt_pins_the_22_required_ids() {
+    // The gate reads the required ids from distill.md at gate time, so the
+    // gate and T2.2's prompt cannot drift; this pin is the drift alarm. If
+    // the file's wording or the parser changes what they yield, the suite
+    // fails here. Order is the prompt's order.
+    let ids = ids::required_ids(&repo_root().join("lab").join("prompts")).unwrap();
+    assert_eq!(
+        ids,
+        [
+            "kyc-block",
+            "courier-fee",
+            "power-disconnection",
+            "digital-arrest",
+            "task-scam",
+            "lottery-fee",
+            "relative-new-number",
+            "otp-hijack",
+            "wrong-transfer",
+            "reward-points",
+            "tax-refund",
+            "remote-access",
+            "qr-to-receive",
+            "investment-group",
+            "sim-deactivation",
+            "loan-fee",
+            "customs-gift",
+            "challan",
+            "pension",
+            "scholarship",
+            "job-deposit",
+            "romance-gift",
+        ]
+    );
+}
+
+#[test]
+fn the_test_fixture_prompt_carries_no_required_ids() {
+    // The fixture prompt has no required-ids sentence, so every fixture-based
+    // gate test means what it meant before T2.1e.
+    assert!(
+        ids::required_ids(&fixtures().join("prompts"))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_variant_id_covers_its_base_and_a_prefix_lookalike_does_not() {
+    let base = ["digital-arrest".to_string()];
+    let variant = ["digital-arrest-parcel".to_string()];
+    let lookalike = ["digital-arrestx".to_string()];
+    // The prompt's variant rule, on the required-id check...
+    assert!(ids::missing_required(&base, &variant).is_empty());
+    assert_eq!(ids::missing_required(&base, &lookalike), base.to_vec());
+    // ...and, symmetrically, on the continuity check: a variant in the
+    // answer continues a previous base id.
+    assert!(ids::dropped_unrecorded(&base, &variant, &[]).is_empty());
+    assert_eq!(
+        ids::dropped_unrecorded(&base, &lookalike, &[]),
+        base.to_vec()
+    );
+}
+
+#[test]
+fn the_v1_removal_record_parses_into_its_four_ids() {
+    // The record the gate reads is T2.3b's precedent, beside v1's run.
+    let ids = ids::removed_ids(Some(&v1_run("removed.json"))).unwrap();
+    assert_eq!(
+        ids,
+        [
+            "army-buyer-advance",
+            "insurance-bonus",
+            "govt-scheme-fee",
+            "crypto-doubling",
+        ]
+        .map(String::from)
+    );
+}
+
+#[test]
+fn a_removal_record_is_read_only_when_it_exists_and_must_then_be_valid() {
+    let dir = tempfile::tempdir().unwrap();
+    // No path at all, or a missing file, records nothing.
+    assert!(ids::removed_ids(None).unwrap().is_empty());
+    assert!(
+        ids::removed_ids(Some(&dir.path().join("absent.json")))
+            .unwrap()
+            .is_empty()
+    );
+    // A malformed record is an error, never a silent pass.
+    let bad = dir.path().join("removed.json");
+    std::fs::write(&bad, "{\"removed\": \"everything\"}").unwrap();
+    assert!(ids::removed_ids(Some(&bad)).is_err());
+}
+
+#[test]
+fn the_gate_command_reads_the_removal_record_beside_the_run() {
+    // `gate definitions/vN.json --previous …` consults
+    // <root>/lab/runs/vN/removed.json by itself, so the vN+1 flow needs no
+    // extra flag; without the record, a dropped id fails the gate. The
+    // fixture prompt carries no required ids and `lookalike-bank-sender`
+    // fires nowhere on the fixture cases, so the drop is the only failure.
+    let root = tempfile::tempdir().unwrap();
+    let defs = root.path().join("definitions");
+    std::fs::create_dir_all(&defs).unwrap();
+    let families: Value = serde_json::from_str(&fixture_text("families_ok.json")).unwrap();
+    std::fs::write(defs.join("v1.json"), wrapped_defs(families.clone())).unwrap();
+    let kept: Vec<Value> = families
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["id"] != json!("lookalike-bank-sender"))
+        .cloned()
+        .collect();
+    std::fs::write(defs.join("v2.json"), wrapped_defs(Value::Array(kept))).unwrap();
+
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_clarity-lab"))
+            .arg("--root")
+            .arg(root.path())
+            .arg("--prompts")
+            .arg(fixtures().join("prompts"))
+            .arg("gate")
+            .arg(root.path().join("definitions").join("v2.json"))
+            .arg("--previous")
+            .arg(root.path().join("definitions").join("v1.json"))
+            .arg("--testset")
+            .arg(fixtures().join("cases.jsonl"))
+            .arg("--allowlist")
+            .arg(fixtures().join("allowlist.json"))
+            .output()
+            .unwrap()
+    };
+
+    let no = run();
+    assert_eq!(
+        no.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&no.stderr)
+    );
+    let report: Value = serde_json::from_slice(&no.stdout).unwrap();
+    assert_eq!(report["passed"], false);
+    assert!(
+        report["failures"][0]
+            .as_str()
+            .unwrap()
+            .contains("lookalike-bank-sender")
+    );
+
+    let record_dir = root.path().join("lab").join("runs").join("v2");
+    std::fs::create_dir_all(&record_dir).unwrap();
+    std::fs::write(
+        record_dir.join("removed.json"),
+        json!({
+            "removed": [{"id": "lookalike-bank-sender", "reason": "the recorded drop"}],
+            "decided_by": "user",
+            "task": "T2.1e test",
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let ok = run();
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stderr)
+    );
+    let report: Value = serde_json::from_slice(&ok.stdout).unwrap();
+    assert_eq!(report["passed"], true);
 }
 
 // --- no code path prints a token ----------------------------------------------------
@@ -1997,10 +2181,23 @@ fn the_shipped_v1_definitions_pass_the_gate_with_no_real_false_fake() {
     // on the real test set with zero REAL messages called FAKE. Nothing else
     // in the gate runs the shipped file, so a later core change (a new
     // tripwire mark, a lexicon or routing change) that breaks v1 fails here.
+    // Since T2.1e the gate also demands the distill prompt's 22 required ids
+    // (from the real lab/prompts) — v1 holds all 22 — and would consult the
+    // removal record beside v1's run only with a previous version, so
+    // v1's own record does not weigh in. This is exactly what
+    // `clarity-lab gate definitions/v1.json` does.
     let root = repo_root();
     let r = gate_file(
         &root.join("definitions").join("v1.json"),
         None,
+        &root.join("lab").join("prompts"),
+        Some(
+            &root
+                .join("lab")
+                .join("runs")
+                .join("v1")
+                .join("removed.json"),
+        ),
         &root.join("testset").join("messages.jsonl"),
         &root.join("testset").join("allowlist.json"),
     )
@@ -2015,6 +2212,206 @@ fn the_shipped_v1_definitions_pass_the_gate_with_no_real_false_fake() {
         report.real_false_fake.is_empty(),
         "{:?}",
         report.real_false_fake
+    );
+}
+
+// T2.1e's checks over the shipped v1: the real prompt, test set and v1 file,
+// so a pin here fails if any of them moves under the gate.
+
+fn v1_text() -> String {
+    std::fs::read_to_string(repo_root().join("definitions").join("v1.json")).unwrap()
+}
+
+fn v1_families() -> Vec<Value> {
+    let defs: Value = serde_json::from_str(&v1_text()).unwrap();
+    defs["families"].as_array().unwrap().clone()
+}
+
+/// The v1 wrapper with `families` replaced, as definitions JSON text.
+fn v1_with_families(families: Vec<Value>) -> String {
+    let mut defs: Value = serde_json::from_str(&v1_text()).unwrap();
+    defs["families"] = Value::Array(families);
+    defs.to_string()
+}
+
+fn real_testset() -> PathBuf {
+    repo_root().join("testset").join("messages.jsonl")
+}
+
+fn real_allowlist() -> PathBuf {
+    repo_root().join("testset").join("allowlist.json")
+}
+
+#[test]
+fn an_answer_missing_a_required_id_fails_the_gate() {
+    // The core enforces 1 to 48 families, not the prompt's required ids; the
+    // lab's gate step does. v1 without `pension` — a required family that
+    // fires nowhere on the test set — fails on exactly that, so the repair
+    // call gets the missing ids back with the rest of the failures.
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .filter(|f| f["id"] != json!("pension"))
+        .collect();
+    let r = gate_text(
+        &v1_with_families(families),
+        None,
+        &real_prompts(),
+        None,
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    assert!(!r.passed, "{:?}", r.failures);
+    assert_eq!(r.failures.len(), 1, "{:?}", r.failures);
+    assert!(
+        r.failures[0].contains("pension") && r.failures[0].contains("required"),
+        "{}",
+        r.failures[0]
+    );
+}
+
+#[test]
+fn a_required_id_covered_by_a_variant_passes_the_gate() {
+    // The prompt's variant rule: a required family may be split into variants
+    // whose ids start with its id. Renaming `digital-arrest` into a variant
+    // changes nothing else, so the answer passes.
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .map(|mut f| {
+            if f["id"] == json!("digital-arrest") {
+                f["id"] = json!("digital-arrest-parcel");
+            }
+            f
+        })
+        .collect();
+    let r = gate_text(
+        &v1_with_families(families),
+        None,
+        &real_prompts(),
+        None,
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    assert!(r.passed, "{:?}", r.failures);
+}
+
+#[test]
+fn a_dropped_previous_id_fails_without_a_removal_record_and_passes_with_one() {
+    // vN+1: `gas-water-cut` is in the previous version and fires nowhere on
+    // the test set, so the drop is the only failure. The same answer passes
+    // once the removal is recorded beside the run, in the shape of
+    // lab/runs/v1/removed.json.
+    let root = repo_root();
+    let prev = root.join("definitions").join("v1.json");
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .filter(|f| f["id"] != json!("gas-water-cut"))
+        .collect();
+    let answer = v1_with_families(families);
+
+    let r = gate_text(
+        &answer,
+        Some(&prev),
+        &real_prompts(),
+        None,
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    assert!(!r.passed, "{:?}", r.failures);
+    assert_eq!(r.failures.len(), 1, "{:?}", r.failures);
+    assert!(
+        r.failures[0].contains("gas-water-cut") && r.failures[0].contains("dropped"),
+        "{}",
+        r.failures[0]
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let record = dir.path().join("removed.json");
+    std::fs::write(
+        &record,
+        json!({
+            "removed": [{"id": "gas-water-cut", "reason": "the test's recorded drop"}],
+            "decided_by": "user",
+            "task": "T2.1e test",
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let r = gate_text(
+        &answer,
+        Some(&prev),
+        &real_prompts(),
+        Some(&record),
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    assert!(r.passed, "{:?}", r.failures);
+}
+
+#[test]
+fn a_variant_in_the_answer_continues_a_previous_base_id() {
+    // The continuity check reads the prompt's variant rule the same way the
+    // required-id check does: a variant in vN+1 continues a vN base id, so
+    // splitting `digital-arrest` into `digital-arrest-parcel` drops nothing.
+    let root = repo_root();
+    let prev = root.join("definitions").join("v1.json");
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .map(|mut f| {
+            if f["id"] == json!("digital-arrest") {
+                f["id"] = json!("digital-arrest-parcel");
+            }
+            f
+        })
+        .collect();
+    let r = gate_text(
+        &v1_with_families(families),
+        Some(&prev),
+        &real_prompts(),
+        None,
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    assert!(r.passed, "{:?}", r.failures);
+}
+
+#[test]
+fn consolidating_a_variant_back_into_its_base_counts_as_a_drop() {
+    // The recorded decision (T2.1e): the converse of the variant rule is not
+    // granted. A vN+1 base id does not continue a vN variant, because merging
+    // can lose the variant's words; it is a drop and needs a removal record.
+    let dir = tempfile::tempdir().unwrap();
+    let prev = dir.path().join("v1.json");
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .map(|mut f| {
+            if f["id"] == json!("digital-arrest") {
+                f["id"] = json!("digital-arrest-parcel");
+            }
+            f
+        })
+        .collect();
+    std::fs::write(&prev, v1_with_families(families)).unwrap();
+
+    let r = gate_text(
+        &v1_text(),
+        Some(&prev),
+        &real_prompts(),
+        None,
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    assert!(!r.passed, "{:?}", r.failures);
+    assert_eq!(r.failures.len(), 1, "{:?}", r.failures);
+    assert!(
+        r.failures[0].contains("digital-arrest-parcel") && r.failures[0].contains("dropped"),
+        "{}",
+        r.failures[0]
     );
 }
 

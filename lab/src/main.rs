@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
@@ -7,7 +7,7 @@ use clap::{Args, Parser, Subcommand};
 
 use clarity_lab::auth::{AdcTokens, Credentials};
 use clarity_lab::distill::{
-    self, Outcome, RequestSpec, RunOptions, gate_file, render_request, today_utc,
+    self, Outcome, RequestSpec, RunOptions, gate_file, render_request, run_dir, today_utc,
 };
 use clarity_lab::http::ReqwestHttp;
 use clarity_lab::request::{DEFAULT_MAX_OUTPUT_TOKENS, sha256_hex};
@@ -141,7 +141,11 @@ enum Command {
         #[command(flatten)]
         gate: GateInputs,
     },
-    /// The gate alone: a JSON report on stdout; exit 1 if it fails.
+    /// The gate alone: a JSON report on stdout; exit 1 if it fails. It also
+    /// demands the required ids of the distill prompt (from --prompts) and,
+    /// with --previous, the family ids of the previous version — unless
+    /// excused by the removal record beside the run:
+    /// <root>/lab/runs/vN/removed.json for a file named vN.json.
     Gate {
         /// A definitions file.
         file: PathBuf,
@@ -157,6 +161,16 @@ fn project() -> Result<String> {
         Ok(p) if !p.is_empty() => Ok(p),
         _ => bail!("CLARITY_GCP_PROJECT is not set; run `source tools/env.sh` first"),
     }
+}
+
+/// The removal record beside the run of a definitions file named `vN.json`:
+/// `<root>/lab/runs/vN/removed.json`, the v1 precedent's place. A file with
+/// any other name has no record by default, which fails a dropped family id —
+/// it never passes one.
+fn removed_beside_the_run(root: &Path, file: &Path) -> Option<PathBuf> {
+    let stem = file.file_stem()?.to_str()?;
+    let version = stem.strip_prefix('v')?.parse::<u32>().ok()?;
+    Some(run_dir(root, version).join("removed.json"))
 }
 
 fn run() -> Result<ExitCode> {
@@ -332,6 +346,8 @@ fn run() -> Result<ExitCode> {
             let result = gate_file(
                 &file,
                 previous.as_deref(),
+                &prompts,
+                removed_beside_the_run(&root, &file).as_deref(),
                 &testset_of(&gate),
                 &allowlist_of(&gate),
             )?;

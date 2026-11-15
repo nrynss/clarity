@@ -9,6 +9,7 @@ pub mod auth;
 pub mod cost;
 pub mod distill;
 pub mod http;
+pub mod ids;
 pub mod probes;
 pub mod request;
 pub mod secret;

@@ -17,6 +17,9 @@
 //! lab/runs/vN/repair.*            the same files for the one repair call
 //! lab/runs/vN/attempt-k/…         earlier attempts, archived (not overwritten)
 //!                                 when a rerun the user approved is sent
+//! lab/runs/vN/removed.json        family ids a user decided to drop, written
+//!                                 beside the run by hand (T2.3b's precedent);
+//!                                 the gate reads it, it writes nothing
 //! definitions/vN.json             written only when the gate passes
 //! ```
 
@@ -32,6 +35,7 @@ use serde_json::{Value, json};
 use crate::auth::TokenSource;
 use crate::cost::{Estimate, Usage, estimate, guard};
 use crate::http::{Http, HttpRequest};
+use crate::ids::{dropped_unrecorded, missing_required, removed_ids, required_ids};
 use crate::request::{
     MODEL, endpoint, extract_output, load_prompt_files, parse_families, render_body,
     render_repair_body, sha256_hex,
@@ -135,12 +139,26 @@ pub fn render_request(spec: &RequestSpec) -> Result<Vec<u8>> {
 
 /// The gate over definitions JSON text. A file that does not parse is a gate
 /// failure with a report, not an error: the caller still gets the report.
+///
+/// Around the core's gate, two lab checks over the family ids (T2.1e; the
+/// core enforces only 1 to 48 families, not what the prompt demands):
+///
+/// * every required id of the distill prompt is present — the ids are read
+///   from `distill.md` in `prompts` at gate time, and a variant id that
+///   starts with a required id covers it, per the prompt's variant rule;
+/// * with `previous`, every family id the previous version holds is still
+///   covered, unless it is excused by the removal record at `removed` (the
+///   shape of `lab/runs/v1/removed.json`, beside the version's run). Without
+///   a previous the record is not read, so v1's own record does not weigh in.
 pub fn gate_text(
     defs_text: &str,
     previous: Option<&Path>,
+    prompts: &Path,
+    removed: Option<&Path>,
     testset: &Path,
     allowlist: &Path,
 ) -> Result<GateResult> {
+    let required = required_ids(prompts)?;
     let cases = load_cases(testset).map_err(anyhow::Error::msg)?;
     let allow = load_allowlist(allowlist).map_err(anyhow::Error::msg)?;
     let prev = match previous {
@@ -153,8 +171,44 @@ pub fn gate_text(
         }
         None => None,
     };
+    let prev_ids: Option<Vec<String>> = prev.as_ref().map(|defs| {
+        defs.families
+            .iter()
+            .map(|family| family.id.clone())
+            .collect()
+    });
+    let removals = if previous.is_some() {
+        removed_ids(removed)?
+    } else {
+        Vec::new()
+    };
     match Definitions::from_json(defs_text) {
-        Ok(defs) => Ok(gate(defs, prev, &allow, &cases)),
+        Ok(defs) => {
+            let ids: Vec<String> = defs.families.iter().map(|f| f.id.clone()).collect();
+            let mut result = gate(defs, prev, &allow, &cases);
+            let missing = missing_required(&required, &ids);
+            if !missing.is_empty() {
+                result.failures.push(format!(
+                    "{} required family id(s) missing: {} (an id that starts with a \
+                     required id counts as it)",
+                    missing.len(),
+                    missing.join(", ")
+                ));
+            }
+            if let Some(prev_ids) = prev_ids {
+                let dropped = dropped_unrecorded(&prev_ids, &ids, &removals);
+                if !dropped.is_empty() {
+                    result.failures.push(format!(
+                        "{} previous family id(s) dropped with no removal record: {} \
+                         (record the removal beside the version's run)",
+                        dropped.len(),
+                        dropped.join(", ")
+                    ));
+                }
+            }
+            result.passed = result.failures.is_empty();
+            Ok(result)
+        }
         Err(e) => Ok(GateResult {
             passed: false,
             failures: vec![e.to_string()],
@@ -169,12 +223,14 @@ pub fn gate_text(
 pub fn gate_file(
     path: &Path,
     previous: Option<&Path>,
+    prompts: &Path,
+    removed: Option<&Path>,
     testset: &Path,
     allowlist: &Path,
 ) -> Result<GateResult> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-    gate_text(&text, previous, testset, allowlist)
+    gate_text(&text, previous, prompts, removed, testset, allowlist)
 }
 
 /// One `streamGenerateContent` call. On success the raw response text comes
@@ -391,9 +447,15 @@ fn finish(
     });
     let mut text = serde_json::to_string_pretty(&wrapped)?;
     text.push('\n');
+    // The removal record beside this version's run, usually absent: it exists
+    // only when a user decided a previous version's family may be dropped.
+    // Without a previous version the gate does not read it.
+    let record = dir.join("removed.json");
     let result = gate_text(
         &text,
         opts.spec.previous.as_deref(),
+        &opts.spec.prompts,
+        Some(&record),
         &opts.testset,
         &opts.allowlist,
     )?;
