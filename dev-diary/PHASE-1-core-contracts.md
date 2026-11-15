@@ -407,7 +407,7 @@ requires:   []
 fixture-ok: yes
 size:       XS · light
 owns:       testset/, core/tests/signals.rs (the recall-floor comment only)
-status:     claimed:glm-t1.2c@zcode
+status:     in-review
 ```
 Finding from orchestrator opus-a on T1.2b: the credentials fix (`detai[li]s`) was written to catch en-h-062, a held-out case, so the case is no longer unseen and every future held-out number would include a case the lexicon was fitted to — the same slip T1.2a made and T1.5a undid. The fix itself is judged sound and stays. As T1.5a did:
 
@@ -419,6 +419,14 @@ Finding from orchestrator opus-a on T1.2b: the credentials fix (`detai[li]s`) wa
 - The safety invariant is untouched; Hindi and Malayalam are untouched.
 
 **Done when:** none of the en-h-062 text carries an `en-h-` id; the moved line is byte-identical apart from the id; the slice is still 60 at 20/20/20; recall is re-measured and reported against the floor; no active test or code pins en-h-062; the gate passes.
+
+**Notes.** Id mapping: `en-h-062` → `en-252` — id only; the moved line is byte-identical otherwise (sha256 of the id-normalised line matches the old line's), and it joins the end of the tunable block after en-251, as T1.5a's four did. Fresh hand-written held-out case: `en-h-065` (FAKE, tax-refund, `hard:ocr`), sender `AD-TAXRFD` — a scam sender, not allowlisted, so the world gains nothing. The case was written in one pass and committed (bfbf007) before any measurement, per the honesty rule, and never reworded:
+
+- *Text.* `TAX REFUND Rs 7,2 50 on h0ld` / `PAN mismatch. Update n0w at` / `http://refund-kyc.example` — the refund-held-for-PAN-verification shape with stray spacing in the amount and 0-for-o OCR noise; `.example` URL, no names, no number, no brand.
+- *Slice and totals.* The slice stays 60 at 20/20/20; the tunable `en-NNN` range grows to 252 (83 REAL / 88 FAKE / 81 ASK); English totals are 312 (103 / 108 / 101). Hindi and Malayalam untouched.
+- *Measured* (`cargo test -p clarity-core --test signals -- --nocapture`): English FAKE signal recall **106/108 = 0.981** (floor 0.97 holds). The fresh case carries credentials (PAN) and link; the only misses remain en-019 and en-139, the task-scam openers left to the definitions. Benign false-positive rate 0.00% on 255 lines (link 1, phone 0, caution-only). Margin: one further silent FAKE case still holds (105/108 = 0.972); two (104/108 = 0.963) fail. The recall-floor comment in `core/tests/signals.rs` follows the swap — set size, measured numbers, the case's current id and the margin arithmetic (comment only; commit 87e1f69).
+- *Sweep* (`grep -rn "en-h-062"` from the worktree root, excluding `.git` and `target`): **no active test or code pins the id.** Mentions found and classified: the `core/tests/signals.rs` floor comment names the T1.5a finding's history and states the case's current id is en-252 (this task's owns, updated); the dev-diary task and handoff records (`PHASE-1-core-contracts.md`, `README.md`, and `PHASE-2-lab.md`'s T2.3 repair note listing en-h-062 in the recorded gate report) are history; the committed run records `lab/runs/tune/final-held-out/cases.jsonl` (T3.2's held-out run) and `lab/runs/v1/repair.gate.json` (v1's gate report) are past measurements left untouched — rewriting a committed run record would falsify evidence.
+- Gate: `./tools/check.sh` exit 0 from the worktree.
 
 ---
 
