@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
@@ -10,7 +10,7 @@ use clarity_brain::dry::{NoCredential, ReplayHttp};
 use clarity_brain::identity;
 use clarity_brain::publish::DirPublisher;
 use clarity_brain::record::{DirRecorder, Outcome};
-use clarity_brain::run::{RunReport, RunSettings, Services, now_unix, rfc3339, run_id, run_once};
+use clarity_brain::run::{RunSettings, Services, now_unix, rfc3339, run_id, run_once};
 use clarity_brain::submission::{ReadOnlyStore, dir_store};
 use clarity_brain::triage::PassThroughTriage;
 use clarity_lab::http::ReqwestHttp;
@@ -56,18 +56,6 @@ fn need(flag: &str, v: Option<PathBuf>) -> Result<PathBuf> {
     v.with_context(|| format!("--dry-run needs --{flag}"))
 }
 
-fn run_with(
-    cfg: &Config,
-    services: &Services<'_>,
-    settings: &RunSettings,
-    work: &Path,
-) -> Result<RunReport> {
-    let report = run_once(cfg, services, settings);
-    // Scratch for the lab's send; its files are in the record now.
-    let _ = std::fs::remove_dir_all(work);
-    report
-}
-
 fn run(cli: Cli) -> Result<ExitCode> {
     let Command::Run {
         dry_run,
@@ -93,8 +81,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             .with_context(|| format!("cannot read {}", response.display()))?;
         let http = ReplayHttp::new(200, body);
         let tokens = NoCredential;
-        let work = out.join("work").join(&settings.run_id);
-        let distiller = LabDistiller::new(&cfg, &http, &tokens, &work)?;
+        let distiller = LabDistiller::new(&cfg, &http, &tokens)?;
         let store = ReadOnlyStore(dir_store(&submissions)?);
         let publisher = DirPublisher {
             seed: Some(published),
@@ -110,9 +97,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             publisher: &publisher,
             recorder: &recorder,
         };
-        let r = run_with(&cfg, &services, &settings, &work)?;
-        let _ = std::fs::remove_dir(out.join("work"));
-        r
+        run_once(&cfg, &services, &settings)?
     } else {
         if submissions.is_some() || published.is_some() || response.is_some() || out.is_some() {
             bail!("--submissions, --published, --response and --out are --dry-run flags");
@@ -120,10 +105,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         let local = LocalBackends::from_env()?;
         let http = ReqwestHttp::new()?;
         let tokens = identity::adc(&http)?;
-        let work = std::env::temp_dir()
-            .join("clarity-brain")
-            .join(&settings.run_id);
-        let distiller = LabDistiller::new(&cfg, &http, tokens.as_ref(), &work)?;
+        let distiller = LabDistiller::new(&cfg, &http, tokens.as_ref())?;
         let store = dir_store(&local.submissions_dir)?;
         let publisher = DirPublisher {
             seed: None,
@@ -139,7 +121,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             publisher: &publisher,
             recorder: &recorder,
         };
-        run_with(&cfg, &services, &settings, &work)?
+        run_once(&cfg, &services, &settings)?
     };
 
     println!(

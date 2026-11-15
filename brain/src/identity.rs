@@ -5,12 +5,14 @@
 //! 2. Otherwise the runtime's service identity, from the metadata server
 //!    (Cloud Run). No key file exists anywhere in this path.
 //!
-//! The metadata server is the one GET the brain makes; the lab's [`Http`]
-//! trait is POST-only, so it has its own small trait and fake.
+//! The metadata server is one GET, made through the lab's [`Http::get`], so
+//! the lab's fakes serve it too.
+
+use std::time::Duration;
 
 use anyhow::{Result, bail};
 use clarity_lab::auth::{AdcTokens, Credentials, TokenSource};
-use clarity_lab::http::Http;
+use clarity_lab::http::{Http, ReqwestHttp};
 use clarity_lab::secret::Secret;
 use serde_json::Value;
 
@@ -19,60 +21,27 @@ use serde_json::Value;
 pub const METADATA_TOKEN_URL: &str =
     "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 
-/// One GET to the metadata server: status and body.
-pub trait MetadataGet {
-    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<(u16, Vec<u8>)>;
+/// The metadata server is on the same host: a short answer, or none.
+const METADATA_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The runtime's service identity, over any [`Http`] that answers GET.
+pub struct MetadataTokens<H: Http> {
+    pub http: H,
 }
 
-pub struct ReqwestMetadata {
-    client: reqwest::blocking::Client,
-}
-
-impl ReqwestMetadata {
-    pub fn new() -> Result<Self> {
-        let client = reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .map_err(|e| anyhow::anyhow!("could not build the metadata client: {e}"))?;
-        Ok(ReqwestMetadata { client })
-    }
-}
-
-impl MetadataGet for ReqwestMetadata {
-    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<(u16, Vec<u8>)> {
-        let mut rb = self.client.get(url);
-        for (k, v) in headers {
-            rb = rb.header(*k, *v);
-        }
-        let resp = rb
-            .send()
-            .map_err(|e| anyhow::anyhow!("metadata request failed: {}", e.without_url()))?;
-        let status = resp.status().as_u16();
-        let body = resp
-            .bytes()
-            .map_err(|e| {
-                anyhow::anyhow!("reading the metadata answer failed: {}", e.without_url())
-            })?
-            .to_vec();
-        Ok((status, body))
-    }
-}
-
-/// The runtime's service identity.
-pub struct MetadataTokens<G: MetadataGet> {
-    pub get: G,
-}
-
-impl<G: MetadataGet> TokenSource for MetadataTokens<G> {
+impl<H: Http> TokenSource for MetadataTokens<H> {
     fn token(&self) -> Result<Secret> {
-        let (status, body) = self
-            .get
+        let resp = self
+            .http
             .get(METADATA_TOKEN_URL, &[("Metadata-Flavor", "Google")])?;
-        if status != 200 {
+        if resp.status != 200 {
             // Nothing from the body: it is not needed to diagnose a status.
-            bail!("the metadata server answered HTTP {status} for the service identity's token");
+            bail!(
+                "the metadata server answered HTTP {} for the service identity's token",
+                resp.status
+            );
         }
-        let json: Option<Value> = serde_json::from_slice(&body).ok();
+        let json: Option<Value> = serde_json::from_slice(&resp.body).ok();
         match json
             .as_ref()
             .and_then(|j| j.get("access_token"))
@@ -93,7 +62,7 @@ pub fn adc<'a>(http: &'a dyn Http) -> Result<Box<dyn TokenSource + 'a>> {
         }))
     } else {
         Ok(Box::new(MetadataTokens {
-            get: ReqwestMetadata::new()?,
+            http: ReqwestHttp::with_timeout(METADATA_TIMEOUT)?,
         }))
     }
 }

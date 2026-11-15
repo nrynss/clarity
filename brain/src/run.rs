@@ -12,10 +12,12 @@
 use anyhow::{Context, Result};
 use clarity_core::Definitions;
 use clarity_core::testset::{load_allowlist, load_cases};
+use clarity_lab::distill::{not_gated, wrap};
+use clarity_lab::ids::required_ids;
 use clarity_lab::secret::scrub;
 use serde_json::Value;
 
-use crate::candidate::{gate_candidate, not_gated, wrap};
+use crate::candidate::gate_candidate;
 use crate::config::Config;
 use crate::distiller::{DistilFailure, DistilRequest, Distiller};
 use crate::publish::Publisher;
@@ -123,6 +125,10 @@ impl Run<'_> {
         let allowlist = match load_allowlist(&cfg.allowlist) {
             Ok(a) => a,
             Err(e) => return failed("gate inputs", e),
+        };
+        let required = match required_ids(&cfg.prompts) {
+            Ok(r) => r,
+            Err(e) => return failed("gate inputs", format!("{e:#}")),
         };
 
         let published = match self.svc.publisher.current() {
@@ -246,7 +252,13 @@ impl Run<'_> {
         // Wrap and gate.
         let gate = match wrap(version, self.svc.distiller.model(), generated_at, families) {
             Ok(text) => (
-                gate_candidate(&text, published_defs.as_ref(), &allowlist, &cases),
+                gate_candidate(
+                    &text,
+                    published_defs.as_ref(),
+                    &required,
+                    &allowlist,
+                    &cases,
+                ),
                 Some(text),
             ),
             Err(why) => (not_gated(why), None),

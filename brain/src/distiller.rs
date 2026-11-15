@@ -1,17 +1,17 @@
 //! The distiller: the run's new clusters and the published definitions in,
 //! the model's families out. [`LabDistiller`] is built on the lab's library
 //! end to end: the lab's prompt files and request renderer (thinking level
-//! included), its worst-case estimate, and its `send` path, which streams over
+//! included), its per-model price table and worst-case estimate, and its
+//! in-memory call (`clarity_lab::distill::call_in_memory`), which streams over
 //! the lab's [`Http`] trait with the lab's token handling, scrubbing and
-//! run-file layout. The brain adds only the submissions section of the user
-//! turn, from a template file (`CLARITY_BRAIN_SUBMISSIONS_PROMPT`).
-
-use std::path::{Path, PathBuf};
+//! run-file names and hands the files back in memory. The brain adds only the
+//! submissions section of the user turn, from a template file
+//! (`CLARITY_BRAIN_SUBMISSIONS_PROMPT`).
 
 use anyhow::{Context, Result, bail};
 use clarity_lab::auth::TokenSource;
-use clarity_lab::cost::{Estimate, Usage, estimate};
-use clarity_lab::distill::{SendOptions, send};
+use clarity_lab::cost::{Estimate, Prices, Usage, estimate_with, prices_for};
+use clarity_lab::distill::{CallOptions, call_in_memory};
 use clarity_lab::http::Http;
 use clarity_lab::request::{
     self, PromptFiles, extract_output, load_prompt_files, parse_families, render_body,
@@ -26,17 +26,6 @@ use crate::triage::Cluster;
 
 /// The placeholder the submissions template must hold.
 pub const SUBMISSIONS_PLACEHOLDER: &str = "{{submissions}}";
-
-/// The files `send` leaves in its directory, in the lab's names
-/// (`lab/runs/vN/`). The record keeps whichever exist.
-pub const CALL_FILES: [&str; 6] = [
-    "request.json",
-    "request.sha256",
-    "error.json",
-    "response.sse",
-    "response.json",
-    "usage.json",
-];
 
 /// One model call, as the run record keeps it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -56,7 +45,9 @@ pub struct CallRecord {
     /// What the guard was charged: the actual list cost, or the worst case
     /// when a sent call reported no usage.
     pub charged_usd: f64,
-    /// The call's files, scrubbed by the lab, keyed by their lab name.
+    /// The call's files, scrubbed by the lab, keyed by their lab name
+    /// (`request.json`, `request.sha256`, `error.json`, `response.sse`,
+    /// `response.json`, `usage.json`: whichever the call got to).
     #[serde(skip)]
     pub files: Vec<(String, Vec<u8>)>,
 }
@@ -97,36 +88,20 @@ pub struct LabDistiller<'a> {
     http: &'a dyn Http,
     tokens: &'a dyn TokenSource,
     project: String,
+    location: String,
     model: String,
+    prices: Prices,
     prompts: PromptFiles,
     submissions_template: String,
     max_output_tokens: u32,
-    work_dir: PathBuf,
 }
 
 impl<'a> LabDistiller<'a> {
-    /// `work_dir` is scratch space for the lab's `send`, which writes its run
-    /// files to a directory; the run collects them into the record.
-    ///
-    /// The lab's endpoint and price table are fixed to one model at one
-    /// location (`clarity_lab::request::{MODEL, LOCATION}`, Carbon at
-    /// `global`). Until the lab takes both as parameters (handoff in
-    /// `docs/brain.md`), a configuration that names another model or location
-    /// is refused here rather than silently sent to the lab's.
-    pub fn new(
-        cfg: &Config,
-        http: &'a dyn Http,
-        tokens: &'a dyn TokenSource,
-        work_dir: &Path,
-    ) -> Result<Self> {
-        if cfg.distiller_model != request::MODEL || cfg.location != request::LOCATION {
-            bail!(
-                "the configured distiller model or location is not the one the lab's \
-                 request path calls (clarity_lab::request::MODEL at LOCATION); the lab's \
-                 endpoint and price table are fixed until it takes them as parameters \
-                 (docs/brain.md, Handoffs)"
-            );
-        }
+    /// The configured model and location are used as given. A model with no
+    /// entry in the lab's price table is refused here, before any run: the
+    /// cost guard cannot bound a call it has no price for.
+    pub fn new(cfg: &Config, http: &'a dyn Http, tokens: &'a dyn TokenSource) -> Result<Self> {
+        let prices = prices_for(&cfg.distiller_model)?;
         let prompts = load_prompt_files(&cfg.prompts)?;
         let submissions_template =
             std::fs::read_to_string(&cfg.submissions_prompt).with_context(|| {
@@ -145,11 +120,12 @@ impl<'a> LabDistiller<'a> {
             http,
             tokens,
             project: cfg.project.clone(),
+            location: cfg.location.clone(),
             model: cfg.distiller_model.clone(),
+            prices,
             prompts,
             submissions_template,
             max_output_tokens: cfg.max_output_tokens,
-            work_dir: work_dir.to_path_buf(),
         })
     }
 
@@ -207,19 +183,6 @@ fn label(v: &impl Serialize) -> Result<String> {
         .to_string())
 }
 
-fn collect_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
-    let mut files = Vec::new();
-    for name in CALL_FILES {
-        let p = dir.join(name);
-        if p.exists() {
-            let bytes =
-                std::fs::read(&p).with_context(|| format!("cannot read {}", p.display()))?;
-            files.push((name.to_string(), bytes));
-        }
-    }
-    Ok(files)
-}
-
 impl Distiller for LabDistiller<'_> {
     fn model(&self) -> &str {
         &self.model
@@ -238,7 +201,7 @@ impl Distiller for LabDistiller<'_> {
                 )));
             }
         };
-        let est = estimate(body.len(), self.max_output_tokens);
+        let est = estimate_with(&self.prices, body.len(), self.max_output_tokens);
         let mut call = CallRecord {
             label: "distil".to_string(),
             prefix: String::new(),
@@ -257,28 +220,20 @@ impl Distiller for LabDistiller<'_> {
             };
         }
 
-        let out_dir = self.work_dir.join("distil");
-        let body_path = self.work_dir.join("distil.body.json");
-        if let Err(e) =
-            std::fs::create_dir_all(&self.work_dir).and_then(|()| std::fs::write(&body_path, &body))
-        {
-            return fail(DistilFailure::Call(format!(
-                "cannot write the body to the work directory: {e}"
-            )));
-        }
-        let sent = send(
-            &SendOptions {
-                body_path,
-                out_dir: out_dir.clone(),
+        let made = call_in_memory(
+            &CallOptions {
+                body: &body,
+                project: &self.project,
+                location: &self.location,
+                model: &self.model,
                 max_usd: guard.remaining_usd(),
-                project: self.project.clone(),
             },
             self.http,
             self.tokens,
         );
-        call.files = collect_files(&out_dir).unwrap_or_default();
-        call.sent = out_dir.join("request.json").exists();
-        let outcome = match sent {
+        call.sent = made.sent();
+        call.files = made.files;
+        let outcome = match made.result {
             Ok(o) => o,
             Err(e) => {
                 if call.sent {
@@ -295,7 +250,7 @@ impl Distiller for LabDistiller<'_> {
         call.charged_usd = outcome.usage.cost_usd_list;
         call.usage = Some(outcome.usage);
         call.request_sha256 = Some(outcome.request_sha256);
-        let result = read_families(&out_dir.join("response.json")).map_err(DistilFailure::Answer);
+        let result = read_families(&outcome.response).map_err(DistilFailure::Answer);
         Distillation {
             call: Some(call),
             result,
@@ -303,12 +258,9 @@ impl Distiller for LabDistiller<'_> {
     }
 }
 
-/// The families of a merged response the lab saved, through the lab's own
-/// output extraction (a clean `STOP` only) and parser.
-fn read_families(path: &Path) -> Result<Vec<Value>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read the answer: {e}"))?;
-    let response: Value =
-        serde_json::from_str(&text).map_err(|e| format!("the saved answer is not JSON: {e}"))?;
-    let output = extract_output(&response).map_err(|e| format!("{e:#}"))?;
+/// The families of a merged response, through the lab's own output
+/// extraction (a clean `STOP` only) and parser.
+fn read_families(response: &Value) -> Result<Vec<Value>, String> {
+    let output = extract_output(response).map_err(|e| format!("{e:#}"))?;
     parse_families(&output).map_err(|e| format!("{e:#}"))
 }

@@ -1,70 +1,41 @@
-//! Wrap the model's families into a definitions file and gate it with
-//! `clarity_core::gate`: schema, regexes, hygiene and budget
-//! (`Definitions::validate`), zero REAL-set false FAKEs, and FAKE recall no
-//! worse than the published version.
+//! Gate a candidate with the lab's gate, so the brain's gate equals the lab's:
+//! `clarity_lab::distill::gate_defs` is the core's gate (schema, regexes,
+//! hygiene and budget, zero REAL-set false FAKEs, FAKE recall no worse than the
+//! published version) plus the lab's two id checks (T2.1e). The candidate's
+//! text comes from the lab's `wrap`.
 //!
-//! The wrapper is clarity-core's own [`Definitions`] type, serialised; the
-//! gate is clarity-core's. A family the core's types do not accept is a gate
-//! failure with a report, never an error, so the run still records why.
+//! The two id checks need what the lab reads from disk, supplied here:
+//!
+//! * the required ids are the distill prompt's own
+//!   (`clarity_lab::ids::required_ids` over the configured prompt directory,
+//!   read by the run before it spends);
+//! * the removal record is **none**. The brain has no mechanism that records a
+//!   user's decision to drop a published family, so [`NO_REMOVALS`] is empty and
+//!   any family id the published version holds that the candidate does not
+//!   cover fails the gate. That is fail-safe by construction: a drop is never
+//!   excused by anything the brain can reach. Excusing one needs a recorded
+//!   decision first (docs/brain.md, Handoffs); this is never weakened by
+//!   letting the model or a file the run writes supply the record.
 
-use clarity_core::definitions::{Definitions, Family, SCHEMA};
-use clarity_core::gate::{GateResult, gate};
+use clarity_core::definitions::Definitions;
+use clarity_core::gate::GateResult;
 use clarity_core::{Allowlist, testset::Case};
-use serde_json::Value;
+use clarity_lab::distill::{IdRules, gate_defs, not_gated};
 
-/// The candidate's file text, or why the families do not make one.
-pub fn wrap(
-    version: u32,
-    generated_by: &str,
-    generated_at: &str,
-    families: Vec<Value>,
-) -> Result<String, String> {
-    let mut parsed: Vec<Family> = Vec::with_capacity(families.len());
-    for (i, f) in families.into_iter().enumerate() {
-        let id = f
-            .get("id")
-            .and_then(Value::as_str)
-            .map_or_else(|| format!("#{}", i + 1), str::to_string);
-        let fam: Family = serde_json::from_value(f)
-            .map_err(|e| format!("family {id} does not match the definitions schema: {e}"))?;
-        parsed.push(fam);
-    }
-    let defs = Definitions {
-        schema: SCHEMA,
-        version,
-        generated_by: generated_by.to_string(),
-        generated_at: generated_at.to_string(),
-        families: parsed,
-    };
-    let mut text = serde_json::to_string_pretty(&defs).map_err(|e| e.to_string())?;
-    text.push('\n');
-    Ok(text)
-}
-
-/// A gate result for a candidate that never reached the gate.
-pub fn not_gated(why: String) -> GateResult {
-    GateResult {
-        passed: false,
-        failures: vec![why],
-        warnings: Vec::new(),
-        report: None,
-        baseline_recall: None,
-    }
-}
+/// The removal record the brain supplies: none.
+pub const NO_REMOVALS: &[String] = &[];
 
 /// Gate a candidate against the published version. The candidate's version
-/// must be above the published one.
+/// must be above the published one. `required` is the distill prompt's
+/// required family ids.
 pub fn gate_candidate(
     text: &str,
     published: Option<&Definitions>,
+    required: &[String],
     allowlist: &Allowlist,
     cases: &[Case],
 ) -> GateResult {
-    let defs = match Definitions::from_json(text) {
-        Ok(d) => d,
-        Err(e) => return not_gated(e.to_string()),
-    };
-    if let Some(p) = published
+    if let (Some(p), Ok(defs)) = (published, Definitions::from_json(text))
         && defs.version <= p.version
     {
         return not_gated(format!(
@@ -72,5 +43,14 @@ pub fn gate_candidate(
             defs.version, p.version
         ));
     }
-    gate(defs, published.cloned(), allowlist, cases)
+    gate_defs(
+        text,
+        published,
+        &IdRules {
+            required,
+            removed: NO_REMOVALS,
+        },
+        allowlist,
+        cases,
+    )
 }

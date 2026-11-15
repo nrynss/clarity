@@ -3,7 +3,7 @@
 //! two-bytes-a-token floor, the full output cap used, list price) and the
 //! lab's guard, and charged with the actual cost after it.
 
-use clarity_lab::cost::{Estimate, Usage, guard};
+use clarity_lab::cost::{Estimate, Usage, check_budget};
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -35,7 +35,7 @@ impl SpendGuard {
                 self.ceiling_usd
             ));
         }
-        guard(est, remaining).map_err(|e| {
+        check_budget(est, remaining).map_err(|e| {
             format!(
                 "{e} (the run's ceiling is ${:.4}, ${:.4} already spent)",
                 self.ceiling_usd, self.spent_usd
