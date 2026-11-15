@@ -189,6 +189,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1e The lab checks the answer's ids | done |
 | T3.1 Verdict prompt and verdict contract ★ | done |
 | T3.2 Verdict prompt tuning ★ | done |
+| T3.2a Re-tune the verdict prompt on gemini-4-hydrogen ★ | in-review (landed; awaiting a P3 review pass) |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | done |
 | T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
@@ -206,6 +207,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T3.2a landed: the verdict prompt re-tuned on gemini-4-hydrogen (orchestrator `zcode`)
+
+Landed after validation (gate green in the worktree and on main after the fast-forward). The lab account was live: the probe answered HTTP 200 (`modelVersion gemini-4-hydrogen`, US$0.0042615). **9 runs, 521 calls, US$2.769878 at list; recorded tune spend including earlier tasks US$3.912692 of the US$5.00 budget**; the cumulative stop and the US$1.50 per-run guard never fired (a full pass's worst case is US$4.96 over the per-run guard, so each pass went out as chunked run records over contiguous id ranges, dry-run first), no run re-sent, and no `en-h-` case was sent before the held-out run — all recomputed from the run records by the orchestrator, to the call and the cent. T3.2's i07 instruction transferred byte-identical and **no instruction iteration was needed** (one instruction hash across all nine runs, verified from the records); final pass REAL false FAKE 0, FAKE recall 88/88, REAL→ASK 2; held-out once: REAL 20/20, FAKE 20/20, 0 REAL false FAKE, ASK→REAL 2 (`en-h-042`, `en-h-048`). `budget::CLOUD_OUTPUT_RESERVE` is **2,048** (median 191 thought tokens, p95 448, worst call 851 counting its answer, tail heavy; 0 answers cut anywhere; the probe and baseline ran at an interim 1,024 with nothing cut either); the cloud request cap is 3,400 + 2,048 + 150 + 194 = **5,792** (`docs/verdict.md`, "On the cloud path", with the generation config T5.3 sends); prices live in `tune.rs`, `cost::PRICE_TABLE` untouched. Caveat recorded: the lab project's budget alert could not be listed through the API (`billingbudgets.googleapis.com` is not enabled on the lab project, and nothing was enabled there — the standing T0.1 record that hackathon-issued projects carry billing alerts is the evidence that stands). Disclosed by the agent: an early `gcloud billing budgets list` attempt printed gcloud's own error text containing the project id and the account e-mail into its session transcript; nothing reached any file, commit or report (the gate's secret scan confirms the committed tree is clean). **T3.2a stays `in-review` for a P3 review pass.** `tune.rs`'s `TASK_BUDGET_USD` is now 5.00 cumulative — a future tune task's brief must set its own budget against the recorded spend.
 
 ### T3.2a claimed and dispatched (orchestrator `zcode`)
 
