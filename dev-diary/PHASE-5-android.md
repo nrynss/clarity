@@ -99,6 +99,8 @@ For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-
 
 **Cloud model (user decision).** `gemini-4-hydrogen`, with the generation config T3.2a measures (thinking `LOW`, its own cloud output reserve), not `gemini-3.5-flash-lite`. The provider is still open: the Gemini Developer API needs AI Studio prepaid credit, while the Vertex provider bills the project's linked Cloud account. Hybrid inference supports both.
 
+**Cloud usage: minimal (user decision).** The cloud path is proved with a handful of calls only, enough to see the call connect and the answer validate and finalize: a few `NeedsModel` test messages, once each. The brief sets a call count and a `$` cap. No volume measurement on the app's path; volume belongs to the lab (T3.2a). These calls run on the personal Firebase project, since the app is tied to it.
+
 **From T5.2.** The model call goes between `assess` and `finalize` in `intake/IntakeEngine.kt`'s `CoreTextEngine.judge`, which is synchronous today on `Dispatchers.Default`; making it suspend makes the pipeline's typed path suspend too. Moving the core calls behind `CoreBridge` (an `assess(text)` there) is open and fits here.
 
 ---

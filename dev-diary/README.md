@@ -207,6 +207,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T3.2a on the lab account; T5.3's cloud calls minimal (user, orchestrator `opus-a`)
+
+The user decided that T3.2a's re-tune runs on the temporary lab account (default `lab` configuration, ADC, Vertex `global`, hackathon credit), not on the personal project. It first checks the lab account is live and Hydrogen answers there, and stops rather than switch accounts. T5.3's cloud calls are kept to a few connection checks on the personal Firebase project, with a call count and a cap in its brief. Both are written under the tasks. Neither task is claimed.
+
 ### T3.2a opened: the app's cloud model is gemini-4-hydrogen (user, orchestrator `opus-a`)
 
 The user chose `gemini-4-hydrogen` over `gemini-3.5-flash-lite` for the app's cloud fallback and asked for a re-tune. The user asked for the task to be written but not claimed. The orchestrator checked the public docs:
