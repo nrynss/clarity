@@ -28,7 +28,7 @@ requires:   [T4.1, T3.1]
 fixture-ok: yes
 size:       S · light
 owns:       ffi/
-status:     in-review
+status:     done
 ```
 Add T3.1's prompt assembly and verdict validation to the bindings.
 

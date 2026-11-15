@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed; T1.1b is done and T1.2b is landed, awaiting the P1 review pass with T1.3c and T1.3d. P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is an open follow-up, and vN+1 is P6's. P4's T4.1 is done. Ready on the critical path: T3.1 and T5.1, plus T6.2. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed; T1.1b is done and T1.2b is landed, awaiting the P1 review pass with T1.3c and T1.3d. P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is landed, awaiting a P2 review pass, and vN+1 is P6's. P4 is done (T4.1 and T4.2, T4.2 closed by review-p4b). Ready on the critical path: T3.1 and T5.1, plus T6.2. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -186,12 +186,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3a Probe ladder for the 400 ★ | done |
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
-| T2.1e The lab checks the answer's ids | claimed:glm-t2.1e@zcode |
+| T2.1e The lab checks the answer's ids | in-review (landed; awaiting a P2 review pass) |
 | T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
 | T3.2 Verdict prompt tuning ★ | in-review (landed; awaiting the P3 review pass) |
-| T4.2 Bindings follow the verdict contract | in-review (landed; awaiting the P4 review pass) |
+| T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
-| T6.2 Brain service ★ | claimed:claude-opus-t6.2@opus-a |
+| T6.2 Brain service ★ | in-review (landed; awaiting the P6 review pass) |
+| T6.2a Firestore submissions and Cloud Storage run records | not-started |
+| T2.1f Lab APIs the brain needs | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -201,6 +203,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p4b: T4.2 closed done (orchestrator `zcode`; the P4 review pass was dispatched to this orchestrator by the user — handover recorded, T4.2 was claimed and landed by opus-a's lane)
+
+The P4 review pass ran clean and landed one fix on its branch: `ffi/tests/alignment_parser.rs` (505ee5d) pins the build script's real awk program — extracted from the script itself, not a copy — against six readelf fixtures (both printed forms, pass and fail-below-16K, no-PT_LOAD and empty-input fails), closing review-p4's open finding; `ffi/README.md` now records that the test exists, superseding the "not yet a committed unit test" clauses in the T4.1 and review-p4 entries above, which stay as written. The reviewer re-ran the smoke fresh (dist wiped, JNA re-fetched sha256-verified, Kotlin regenerated and required byte-identical, compiled under pinned kotlinc 2.4.21, stale-bindings refusal proven by perturbation), confirmed no T1.3d drift (T1.3d's own landing had already updated the smoke's en-001 and no-defs expectations; all six smoke case texts match the test set verbatim and every expectation agrees with the current routing), read `ffi/src/lib.rs` end to end (pure conversion; both finalize paths go through the invariant; no answer text escapes a rejected parse), cross-checked the bindings against the frozen contract name-for-name (16 checksums, the 8-kind Rejection, schema = docs/verdict.md), confirmed the `detail` rename compiled and T5.1's `prepareFfiKotlin` is a no-op, rebuilt the arm64 `.so` (NDK r30, three PT_LOAD at 16384), and found the docs truthful. Unchanged owners: `OUTPUT_TOKENS` exposure → T5.3; `prepareFfiKotlin` removal → P5 review or T5.3; device load untested → T5.3. Orchestrator validation of the fix: 6/6 alignment tests reproduced, scope = the test file plus the README note only, gate exit 0 on the branch after rebase and on main after the fast-forward. **T4.2 is `done`.**
+
+### T2.1e landed: the lab's gate checks the required ids and the previous version's ids (orchestrator `zcode`)
+
+Landed at 281171d after validation (rebased onto 6026f41, no conflicts; gate green in the worktree before and after the rebase, and on main after the fast-forward). New `lab/src/ids.rs`: the lab's gate step runs two id checks around the core's — every required id of the distill prompt, parsed from `lab/prompts/distill.md` at gate time so the gate enforces the prompt it reads (`the_prompt_pins_the_22_required_ids` is the drift alarm; fixture prompts without the sentence require nothing, so every fixture-based test kept its meaning), and — with a previous version — continuity of every previous family id unless `lab/runs/vN/removed.json` records the removal (v1's shape; consulted only with a previous, so v1's own record is inert; a missing file records nothing — fail-safe; a malformed one is an error). One variant rule for both checks: an id covers its base by equality or hyphen-boundary prefix; the converse is deliberately not granted — merging a variant back into its base counts as a drop and needs a record. A required-id miss cannot be excused by a removal record; the 36–42 count stays out of scope (the core's 1–48 bound remains the enforced count). `distill`/`repair` consult the record for the version being written; the CLI `gate` command derives it from the file stem, no new flag. Eleven new offline tests (78 in `lab/tests/lab.rs`); the diff's only deletions are an import line and a comment the change extended — no assertion weakened. Orchestrator validation: all eleven new tests reproduced (the drop-with/without-record pair, the consolidation-is-a-drop pin, v1 passing with the check live), gate exit 0 twice. Stays `in-review` for a P2 review pass.
 
 ### Finding on T1.2b: the held-out case was tuned against; T1.2c opened and dispatched, T1.2d recorded (finding by orchestrator `opus-a`, handled by orchestrator `zcode`)
 
@@ -229,6 +239,28 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T6.2 landed: the brain service (orchestrator `opus-a`)
+
+Landed ff-only after a rebase (Opus; gate exit 0 on the branch and on main, Android build included; 32 brain tests). The orchestrator checked that the diff is confined to `brain/`, `docs/brain.md`, the `brain` entry on the workspace members line, the lock entry, and T6.2's phase lines, and that there are no new third-party dependencies (`clap` and `reqwest` at the lab's exact versions).
+
+**The design:** one gated run, from submissions to triage, distil, the clarity-core gate, publish and record.
+- **Traits:** `SubmissionStore`, `Triage`, `Distiller`, `Publisher`, `RunRecorder`, with directory implementations.
+- **Spend:** a `SpendGuard` on the lab's cost guard.
+- **Configuration:** 13 environment variables through one typed loader. A test greps `brain/` for hard-coded ids and paths.
+- **Records:** a run record in the `lab/runs/vN/` shape.
+- **Input contract:** `docs/brain.md` carries the input contract for T6.1 (redacted text only, no device id).
+
+**Findings:**
+- **Five lab API handoffs.** The first, model and location as parameters, blocks a non-Carbon distiller such as Argon at the cutover. Owner: new task **T2.1f**.
+- **The Firestore store and Cloud Storage recorder are unowned.** Owner: new task **T6.2a**.
+- **The raw v1 recordings now fail today's gate**, because T1.1b's marks catch the four families T2.3b removed. The brain's passing test therefore uses a fixture built from v1's 34 families plus one; `definitions/v1.json` itself still passes.
+
+**For the user:**
+- **(a) Carbon approval for automatic runs.** The brain adds `brain/prompts/submissions.md`, and the submission content changes on every run. Rule 5 says every Carbon prompt is approved; the agent suggests approving the template once.
+- **(b) A lighter prompt for the brain.** Pointing it at `lab/prompts` resends about 106 KB of corpus evidence each run (a worst case near US$1.6 per run). A lighter prompt directory is worth deciding before T6.6.
+
+T6.2 stays `in-review` for the P6 review pass.
 
 ### T6.2 claimed (user, orchestrator `opus-a`)
 
