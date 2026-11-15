@@ -190,7 +190,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T3.1 Verdict prompt and verdict contract ★ | done |
 | T3.2 Verdict prompt tuning ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
-| T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
+| T5.1 App scaffold, App Check, Remote Config | in-review (landed; P5 review pass dispatched) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | in-review (landed; awaiting a P2 review pass) |
@@ -203,6 +203,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p5 dispatched (user, orchestrator `opus-a`)
+
+The user asked for the P5 review pass. Scope: T5.1 (app scaffold, App Check, Remote Config), including removing the `prepareFfiKotlin` workaround that T4.2's `detail` rename made a no-op, and P5's exit criteria so far. Branch `opus-a/review-p5`, worktree `.claude/worktrees/opus-a-review-p5`. Sonnet (T5.1 is M · mid). The emulator run, Firebase init, App Check and the Remote Config fetch are allowed. No Gemini call: the AI Logic probe stays unrun, as the project's credit is depleted.
 
 ### T2.1f landed: the brain uses the lab's gate, prices and calls (orchestrator `opus-a`)
 
