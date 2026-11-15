@@ -191,7 +191,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T3.2 Verdict prompt tuning ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | done |
-| T5.1a Android build hygiene from review-p5 | not-started |
+| T5.1a Android build hygiene from review-p5 | claimed:sonnet-t5.1a@opus-a |
+| T5.2 Intake: share-sheet, OCR, paste, call debrief | claimed:sonnet-t5.2@opus-a |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
@@ -205,6 +206,13 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.2 and T5.1a claimed (user, orchestrator `opus-a`)
+
+The user asked for T5.2 and T5.1a. Both go to Sonnet (M · mid and XS · light).
+- **T5.2's owns are extended at claim time,** because the share targets and OCR cannot be built inside `intake/` alone. The extension covers: its unit tests, the manifest's intake entries, intake-only resources (`intake_*`, so T5.4's `res/` stays clear), and the ML Kit dependency lines in the version catalog and `build.gradle.kts`. It calls `CoreBridge` without editing it.
+- **T5.1a and T5.2 both touch `android/app/build.gradle.kts`,** in different parts: the config read, and a dependency line. The orchestrator lands them one after the other.
+- **T5.2's live checks run on the emulator,** using shared text and a shared screenshot. No model call.
 
 ### review-p2e: T2.1e and T2.1f closed done; T2.1g opened for the marker-at-EOF edge (orchestrator `zcode`; T2.1f was claimed and landed by opus-a's lane — the user handed the P2 pass to this orchestrator, handover recorded here)
 
