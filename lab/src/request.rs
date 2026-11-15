@@ -40,10 +40,31 @@ pub const PROMPT_FILE: &str = "distill.md";
 pub const SCHEMA_FILE: &str = "families.schema.json";
 pub const SYSTEM_FILE: &str = "system.md";
 
+/// The lab's default endpoint: [`MODEL`] at [`LOCATION`].
 pub fn endpoint(project: &str) -> String {
+    endpoint_for(project, LOCATION, MODEL)
+}
+
+/// The streaming endpoint of `model` at `location`. `global` is served by
+/// the bare host; a region by its own `{location}-` host.
+pub fn endpoint_for(project: &str, location: &str, model: &str) -> String {
+    let host = if location == "global" {
+        HOST.to_string()
+    } else {
+        format!("{location}-{HOST}")
+    };
     format!(
-        "https://{HOST}/v1/projects/{project}/locations/{LOCATION}/publishers/google/models/{MODEL}:streamGenerateContent?alt=sse"
+        "https://{host}/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:streamGenerateContent?alt=sse"
     )
+}
+
+/// Whether `s` is safe to put in the endpoint path: letters, digits, `.`, `_`
+/// and `-` only. A project, location or model that is not is refused, never
+/// sent.
+pub fn is_path_segment(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 pub struct PromptFiles {

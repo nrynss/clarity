@@ -10,7 +10,7 @@ use clarity_lab::distill::{
     self, Outcome, RequestSpec, RunOptions, gate_file, render_request, run_dir, today_utc,
 };
 use clarity_lab::http::ReqwestHttp;
-use clarity_lab::request::{DEFAULT_MAX_OUTPUT_TOKENS, sha256_hex};
+use clarity_lab::request::{self, DEFAULT_MAX_OUTPUT_TOKENS, sha256_hex};
 use clarity_lab::tune::{self, Slice, TuneOptions};
 
 /// Clarity's lab: writes scam definitions with gemini-4-carbon and gates them.
@@ -267,6 +267,8 @@ fn run() -> Result<ExitCode> {
                 out_dir: out,
                 max_usd,
                 project: project()?,
+                location: request::LOCATION.to_string(),
+                model: request::MODEL.to_string(),
             };
             let http = ReqwestHttp::new()?;
             let tokens = AdcTokens {

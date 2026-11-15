@@ -1782,6 +1782,8 @@ fn send_saves_its_files_and_refuses_a_used_directory() {
         out_dir,
         max_usd,
         project: PROJECT.to_string(),
+        location: request::LOCATION.to_string(),
+        model: request::MODEL.to_string(),
     };
 
     // The guard runs before anything is fetched or sent.
@@ -1872,6 +1874,8 @@ fn send_sends_a_prepared_body_unchanged_and_adds_no_thinking_level() {
         out_dir: root.path().join("runs").join("p1"),
         max_usd: 5.0,
         project: PROJECT.to_string(),
+        location: request::LOCATION.to_string(),
+        model: request::MODEL.to_string(),
     };
     distill::send(&sopts, &http, &FixedToken::new()).unwrap();
     assert_eq!(http.last_body(), body);
@@ -1894,6 +1898,8 @@ fn send_uses_the_same_endpoint_token_and_scrubbing_as_distill() {
         out_dir: out_dir.clone(),
         max_usd: 5.0,
         project: PROJECT.to_string(),
+        location: request::LOCATION.to_string(),
+        model: request::MODEL.to_string(),
     };
     distill::send(&sopts, &http, &FixedToken::new()).unwrap();
     let seen = http.seen.borrow();
@@ -1928,6 +1934,8 @@ fn send_keeps_a_non_200_answer_as_error_json() {
         out_dir: out_dir.clone(),
         max_usd: 5.0,
         project: PROJECT.to_string(),
+        location: request::LOCATION.to_string(),
+        model: request::MODEL.to_string(),
     };
     let err = distill::send(&sopts, &http, &FixedToken::new()).unwrap_err();
     let msg = format!("{err:#}");
@@ -2482,4 +2490,391 @@ fn the_recorded_v1_repair_body_is_what_the_lab_renders_from_the_third_attempt() 
     assert_eq!(body, std::fs::read(v1_run("repair.request.json")).unwrap());
     let recorded = std::fs::read_to_string(v1_run("repair.request.sha256")).unwrap();
     assert_eq!(request::sha256_hex(&body), recorded.trim());
+}
+
+// --- T2.1f: the APIs a second caller needs ---------------------------------------
+
+#[test]
+fn endpoint_for_takes_the_model_and_location_and_endpoint_keeps_the_lab_default() {
+    // The lab's default is unchanged: Carbon at global, the bare host.
+    assert_eq!(
+        request::endpoint("p"),
+        "https://aiplatform.googleapis.com/v1/projects/p/locations/global/publishers/google/models/gemini-4-carbon:streamGenerateContent?alt=sse"
+    );
+    assert_eq!(
+        request::endpoint("p"),
+        request::endpoint_for("p", request::LOCATION, request::MODEL)
+    );
+    // A region has its own host.
+    assert_eq!(
+        request::endpoint_for("p", "somewhere-1", "a-model"),
+        "https://somewhere-1-aiplatform.googleapis.com/v1/projects/p/locations/somewhere-1/publishers/google/models/a-model:streamGenerateContent?alt=sse"
+    );
+    assert!(request::is_path_segment("gemini-4-carbon"));
+    assert!(!request::is_path_segment("a/b"));
+    assert!(!request::is_path_segment("a?b"));
+    assert!(!request::is_path_segment(""));
+}
+
+#[test]
+fn the_price_table_holds_carbons_prices_and_nothing_invented() {
+    let p = cost::prices_for(request::MODEL).unwrap();
+    assert_eq!(p, cost::CARBON_PRICES);
+    assert_eq!(p.input_usd_per_mtok, cost::LIST_INPUT_USD_PER_MTOK);
+    assert_eq!(p.output_usd_per_mtok, cost::LIST_OUTPUT_USD_PER_MTOK);
+    assert_eq!(cost::PRICE_TABLE.len(), 1);
+    // The default entry points are the Carbon ones.
+    assert_eq!(
+        cost::estimate(1000, 100),
+        cost::estimate_with(&p, 1000, 100)
+    );
+    let meta = json!({"promptTokenCount": 10, "candidatesTokenCount": 5, "thoughtsTokenCount": 5});
+    assert_eq!(
+        Usage::from_metadata(&meta),
+        Usage::from_metadata_with(&p, &meta)
+    );
+    // Another entry's prices are used, not Carbon's.
+    let cheap = cost::Prices {
+        input_usd_per_mtok: 1.0,
+        output_usd_per_mtok: 2.0,
+        promo_net_fraction: 1.0,
+    };
+    let e = cost::estimate_with(&cheap, 2_000_000, 1_000_000);
+    assert!((e.worst_case_usd - 3.0).abs() < 1e-9, "{e:?}");
+}
+
+#[test]
+fn a_model_with_no_price_is_refused_before_any_call() {
+    let err = cost::prices_for("a-model-without-a-price").unwrap_err();
+    assert!(
+        format!("{err:#}").contains("a-model-without-a-price"),
+        "{err:#}"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let body = render_request(&opts(dir.path()).spec).unwrap();
+    let http = FakeHttp::default();
+    let tokens = FixedToken::new();
+    let call = distill::call_in_memory(
+        &distill::CallOptions {
+            body: &body,
+            project: PROJECT,
+            location: request::LOCATION,
+            model: "a-model-without-a-price",
+            max_usd: 1000.0,
+        },
+        &http,
+        &tokens,
+    );
+    let msg = format!("{:#}", call.result.unwrap_err());
+    assert!(msg.contains("no list price"), "{msg}");
+    assert_eq!(http.requests(), 0, "nothing was sent");
+    assert_eq!(tokens.calls.get(), 0, "no token was fetched");
+    assert!(call.files.is_empty(), "nothing was recorded");
+
+    // The same through `send`: nothing on disk, nothing sent.
+    let body_path = dir.path().join("b.json");
+    std::fs::write(&body_path, &body).unwrap();
+    let out_dir = dir.path().join("out");
+    let err = distill::send(
+        &distill::SendOptions {
+            body_path,
+            out_dir: out_dir.clone(),
+            max_usd: 1000.0,
+            project: PROJECT.to_string(),
+            location: request::LOCATION.to_string(),
+            model: "a-model-without-a-price".to_string(),
+        },
+        &http,
+        &tokens,
+    )
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("no list price"));
+    assert_eq!(http.requests(), 0);
+    assert!(!out_dir.exists());
+}
+
+#[test]
+fn an_endpoint_part_with_a_slash_is_refused_before_any_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = render_request(&opts(dir.path()).spec).unwrap();
+    let http = FakeHttp::default();
+    let call = distill::call_in_memory(
+        &distill::CallOptions {
+            body: &body,
+            project: PROJECT,
+            location: "global/../x",
+            model: request::MODEL,
+            max_usd: 1000.0,
+        },
+        &http,
+        &FixedToken::new(),
+    );
+    assert!(call.result.is_err());
+    assert_eq!(http.requests(), 0);
+}
+
+#[test]
+fn the_neutral_guard_names_no_cli_flag_and_the_cli_guard_still_does() {
+    let est = cost::estimate(1_000_000, DEFAULT_MAX_OUTPUT_TOKENS);
+    let neutral = cost::check_budget(&est, 0.5).unwrap_err().to_string();
+    assert!(neutral.contains("refusing to send"), "{neutral}");
+    assert!(!neutral.contains("--"), "{neutral}");
+    let cli = cost::guard(&est, 0.5).unwrap_err().to_string();
+    assert!(cli.contains("--max-usd"), "{cli}");
+    let zero = cost::check_budget(&est, 0.0).unwrap_err().to_string();
+    assert!(!zero.contains("--"), "{zero}");
+    assert!(cost::check_budget(&est, f64::NAN).is_err());
+    assert!(cost::check_budget(&est, est.worst_case_usd + 1.0).is_ok());
+}
+
+/// The files of a directory, by name.
+fn dir_files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| {
+            let p = e.unwrap().path();
+            (
+                p.file_name().unwrap().to_string_lossy().into_owned(),
+                std::fs::read(&p).unwrap(),
+            )
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+#[test]
+fn the_in_memory_call_returns_the_files_send_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = render_request(&opts(dir.path()).spec).unwrap();
+    let body_path = dir.path().join("body.json");
+    std::fs::write(&body_path, &body).unwrap();
+
+    let out_dir = dir.path().join("sent");
+    let http = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    distill::send(
+        &distill::SendOptions {
+            body_path,
+            out_dir: out_dir.clone(),
+            max_usd: 5.0,
+            project: PROJECT.to_string(),
+            location: request::LOCATION.to_string(),
+            model: request::MODEL.to_string(),
+        },
+        &http,
+        &FixedToken::new(),
+    )
+    .unwrap();
+
+    let http2 = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    let call = distill::call_in_memory(
+        &distill::CallOptions {
+            body: &body,
+            project: PROJECT,
+            location: request::LOCATION,
+            model: request::MODEL,
+            max_usd: 5.0,
+        },
+        &http2,
+        &FixedToken::new(),
+    );
+    assert!(call.sent());
+    let ok = call.result.as_ref().unwrap();
+    let mut files = call.files.clone();
+    files.sort();
+    assert_eq!(files, dir_files(&out_dir));
+    assert_eq!(ok.request_sha256, request::sha256_hex(&body));
+    assert!(ok.usage.cost_usd_list > 0.0);
+    assert_eq!(ok.response["candidates"][0]["finishReason"], json!("STOP"));
+    // The same request left both times.
+    assert_eq!(http.seen.borrow()[0], http2.seen.borrow()[0]);
+    for (name, bytes) in &call.files {
+        let text = String::from_utf8_lossy(bytes);
+        assert!(!text.contains(TOKEN), "{name} holds the token");
+    }
+}
+
+#[test]
+fn the_in_memory_call_keeps_the_error_body_and_its_guard_says_no_flag() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = render_request(&opts(dir.path()).spec).unwrap();
+    let call = |max_usd: f64, http: &FakeHttp| {
+        distill::call_in_memory(
+            &distill::CallOptions {
+                body: &body,
+                project: PROJECT,
+                location: request::LOCATION,
+                model: request::MODEL,
+                max_usd,
+            },
+            http,
+            &FixedToken::new(),
+        )
+    };
+    // A non-200 answer: error.json is returned, the request is recorded.
+    let http = FakeHttp::with(vec![(400, invalid_argument_body())]);
+    let c = call(5.0, &http);
+    assert!(c.sent());
+    let names: Vec<String> = c.files.iter().map(|(n, _)| n.clone()).collect();
+    assert_eq!(names, ["request.json", "request.sha256", "error.json"]);
+    let msg = format!("{:#}", c.result.unwrap_err());
+    assert!(msg.contains("INVALID_ARGUMENT"), "{msg}");
+    // Over budget: nothing sent, nothing recorded, no CLI flag in the words.
+    let http = FakeHttp::default();
+    let c = call(0.10, &http);
+    assert!(!c.sent() && c.files.is_empty());
+    let msg = format!("{:#}", c.result.unwrap_err());
+    assert!(
+        msg.contains("refusing to send") && !msg.contains("--"),
+        "{msg}"
+    );
+    assert_eq!(http.requests(), 0);
+}
+
+#[test]
+fn wrap_is_shared_and_matches_what_the_lab_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![(200, stream_fixture("ok.sse"))]);
+    let outcome = distill::distill(&opts(dir.path()), &http, &FixedToken::new()).unwrap();
+    let written = std::fs::read_to_string(outcome.definitions_path.unwrap()).unwrap();
+    let parsed: Value = serde_json::from_str(&written).unwrap();
+    let families = parsed["families"].as_array().unwrap().clone();
+    let text = distill::wrap(1, request::MODEL, "2000-01-02", families).unwrap();
+    assert_eq!(text, written);
+    // A family the core's types do not accept is a reason, not a panic.
+    let why = distill::wrap(1, "m", "2000-01-02", vec![json!({"id": "only-an-id"})]).unwrap_err();
+    assert!(
+        why.contains("only-an-id") && why.contains("does not match"),
+        "{why}"
+    );
+}
+
+fn v1_definitions() -> Definitions {
+    Definitions::from_json(&v1_text()).unwrap()
+}
+
+fn gate_defs_real(
+    text: &str,
+    previous: Option<&Definitions>,
+    removed: &[String],
+) -> clarity_core::gate::GateResult {
+    let required = ids::required_ids(&real_prompts()).unwrap();
+    let cases = clarity_core::testset::load_cases(real_testset()).unwrap();
+    let allow = clarity_core::testset::load_allowlist(real_allowlist()).unwrap();
+    distill::gate_defs(
+        text,
+        previous,
+        &distill::IdRules {
+            required: &required,
+            removed,
+        },
+        &allow,
+        &cases,
+    )
+}
+
+#[test]
+fn gate_defs_passes_v1_and_fails_a_missing_required_id() {
+    let r = gate_defs_real(&v1_text(), None, &[]);
+    assert!(r.passed, "{:?}", r.failures);
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .filter(|f| f["id"] != json!("pension"))
+        .collect();
+    let r = gate_defs_real(&v1_with_families(families), None, &[]);
+    assert!(!r.passed);
+    assert_eq!(r.failures.len(), 1, "{:?}", r.failures);
+    assert!(r.failures[0].contains("pension") && r.failures[0].contains("required"));
+}
+
+#[test]
+fn gate_defs_fails_an_unrecorded_dropped_id_and_the_record_excuses_it() {
+    let prev = v1_definitions();
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .filter(|f| f["id"] != json!("gas-water-cut"))
+        .collect();
+    let answer = v1_with_families(families);
+    // No removal record supplied: fail-safe, the drop fails the gate.
+    let r = gate_defs_real(&answer, Some(&prev), &[]);
+    assert!(!r.passed, "{:?}", r.failures);
+    assert_eq!(r.failures.len(), 1, "{:?}", r.failures);
+    assert!(r.failures[0].contains("gas-water-cut") && r.failures[0].contains("dropped"));
+    // Recorded: it passes.
+    let r = gate_defs_real(&answer, Some(&prev), &["gas-water-cut".to_string()]);
+    assert!(r.passed, "{:?}", r.failures);
+    // The same verdict as the file-based gate with no record.
+    let via_files = gate_text(
+        &answer,
+        Some(&repo_root().join("definitions").join("v1.json")),
+        &real_prompts(),
+        None,
+        &real_testset(),
+        &real_allowlist(),
+    )
+    .unwrap();
+    let direct = gate_defs_real(&answer, Some(&prev), &[]);
+    assert_eq!(via_files.failures, direct.failures);
+    assert_eq!(via_files.passed, direct.passed);
+}
+
+#[test]
+fn gate_defs_reports_text_that_does_not_parse_as_a_failure() {
+    let r = gate_defs_real("{\"not\": \"definitions\"}", None, &[]);
+    assert!(!r.passed);
+    assert_eq!(r.failures.len(), 1);
+}
+
+/// A URL and its headers.
+type GetSeen = (String, Vec<(String, String)>);
+
+/// A fake that answers GET and refuses POST.
+struct GetFake {
+    seen: RefCell<Vec<GetSeen>>,
+}
+
+impl Http for GetFake {
+    fn post(&self, _req: &HttpRequest) -> Result<HttpResponse> {
+        panic!("no POST expected")
+    }
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse> {
+        self.seen.borrow_mut().push((
+            url.to_string(),
+            headers
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+        ));
+        Ok(HttpResponse {
+            status: 200,
+            body: b"answer".to_vec(),
+        })
+    }
+}
+
+#[test]
+fn http_get_goes_through_the_trait_and_a_post_only_fake_refuses_it() {
+    let fake = GetFake {
+        seen: RefCell::default(),
+    };
+    let resp = fake
+        .get(
+            "http://metadata.example/token",
+            &[("Metadata-Flavor", "Google")],
+        )
+        .unwrap();
+    assert_eq!((resp.status, resp.body.as_slice()), (200, &b"answer"[..]));
+    assert_eq!(
+        fake.seen.borrow()[0],
+        (
+            "http://metadata.example/token".to_string(),
+            vec![("Metadata-Flavor".to_string(), "Google".to_string())]
+        )
+    );
+    // A POST-only fake takes the default and refuses.
+    let post_only = FakeHttp::default();
+    let err = post_only.get("http://x.example/", &[]).unwrap_err();
+    assert!(err.to_string().contains("does not support GET"), "{err}");
+    assert_eq!(post_only.requests(), 0);
 }

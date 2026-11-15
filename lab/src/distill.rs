@@ -26,19 +26,20 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use clarity_core::definitions::{Definitions, SCHEMA};
+use clarity_core::Allowlist;
+use clarity_core::definitions::{Definitions, Family, SCHEMA};
 use clarity_core::gate::{GateResult, gate};
-use clarity_core::testset::{load_allowlist, load_cases};
+use clarity_core::testset::{Case, load_allowlist, load_cases};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::auth::TokenSource;
-use crate::cost::{Estimate, Usage, estimate, guard};
+use crate::cost::{Estimate, Usage, check_budget, estimate_with, guard, prices_for};
 use crate::http::{Http, HttpRequest};
 use crate::ids::{dropped_unrecorded, missing_required, removed_ids, required_ids};
 use crate::request::{
-    MODEL, endpoint, extract_output, load_prompt_files, parse_families, render_body,
-    render_repair_body, sha256_hex,
+    LOCATION, MODEL, endpoint_for, extract_output, is_path_segment, load_prompt_files,
+    parse_families, render_body, render_repair_body, sha256_hex,
 };
 use crate::secret::scrub_remote;
 use crate::stream::{field_violations, merge_stream};
@@ -70,13 +71,17 @@ pub struct RunOptions {
     pub rerun_approved: Option<String>,
 }
 
-/// The `send` command's inputs: one prepared body, one output directory.
+/// The `send` command's inputs: one prepared body, one output directory, and
+/// the model and location it goes to (the CLI passes [`MODEL`] at
+/// [`LOCATION`]).
 #[derive(Debug, Clone)]
 pub struct SendOptions {
     pub body_path: PathBuf,
     pub out_dir: PathBuf,
     pub max_usd: f64,
     pub project: String,
+    pub location: String,
+    pub model: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -137,19 +142,114 @@ pub fn render_request(spec: &RequestSpec) -> Result<Vec<u8>> {
     )
 }
 
-/// The gate over definitions JSON text. A file that does not parse is a gate
-/// failure with a report, not an error: the caller still gets the report.
+/// The id checks the lab adds around the core's gate (T2.1e), as data: what
+/// the caller knows and the gate does not read from disk.
+#[derive(Debug, Clone, Copy)]
+pub struct IdRules<'a> {
+    /// The required ids of the distill prompt ([`required_ids`]).
+    pub required: &'a [String],
+    /// The family ids a user decided may be dropped from the previous
+    /// version. Empty means none: with a previous version, any id it holds
+    /// that the candidate does not cover then fails the gate, so a caller
+    /// with no removal record is fail-safe.
+    pub removed: &'a [String],
+}
+
+/// Wrap the model's families into the candidate's definitions file text, or
+/// say why they do not make one: a family the core's types do not accept.
+/// The one wrapper of the lab and the brain.
+pub fn wrap(
+    version: u32,
+    generated_by: &str,
+    generated_at: &str,
+    families: Vec<Value>,
+) -> Result<String, String> {
+    let mut parsed: Vec<Family> = Vec::with_capacity(families.len());
+    for (i, f) in families.into_iter().enumerate() {
+        let id = f
+            .get("id")
+            .and_then(Value::as_str)
+            .map_or_else(|| format!("#{}", i + 1), str::to_string);
+        let fam: Family = serde_json::from_value(f)
+            .map_err(|e| format!("family {id} does not match the definitions schema: {e}"))?;
+        parsed.push(fam);
+    }
+    let defs = Definitions {
+        schema: SCHEMA,
+        version,
+        generated_by: generated_by.to_string(),
+        generated_at: generated_at.to_string(),
+        families: parsed,
+    };
+    let mut text = serde_json::to_string_pretty(&defs).map_err(|e| e.to_string())?;
+    text.push('\n');
+    Ok(text)
+}
+
+/// A gate result for a candidate that never reached the gate.
+pub fn not_gated(why: String) -> GateResult {
+    GateResult {
+        passed: false,
+        failures: vec![why],
+        warnings: Vec::new(),
+        report: None,
+        baseline_recall: None,
+    }
+}
+
+/// The gate over definitions JSON text, from data: the one gate of the lab
+/// and the brain. A text that does not parse is a gate failure with a report,
+/// not an error.
 ///
 /// Around the core's gate, two lab checks over the family ids (T2.1e; the
 /// core enforces only 1 to 48 families, not what the prompt demands):
 ///
-/// * every required id of the distill prompt is present — the ids are read
-///   from `distill.md` in `prompts` at gate time, and a variant id that
-///   starts with a required id covers it, per the prompt's variant rule;
+/// * every id in `rules.required` is present — a variant id that starts with
+///   a required id covers it, per the prompt's variant rule;
 /// * with `previous`, every family id the previous version holds is still
-///   covered, unless it is excused by the removal record at `removed` (the
-///   shape of `lab/runs/v1/removed.json`, beside the version's run). Without
-///   a previous the record is not read, so v1's own record does not weigh in.
+///   covered, unless `rules.removed` excuses it.
+pub fn gate_defs(
+    defs_text: &str,
+    previous: Option<&Definitions>,
+    rules: &IdRules<'_>,
+    allowlist: &Allowlist,
+    cases: &[Case],
+) -> GateResult {
+    let defs = match Definitions::from_json(defs_text) {
+        Ok(defs) => defs,
+        Err(e) => return not_gated(e.to_string()),
+    };
+    let ids: Vec<String> = defs.families.iter().map(|f| f.id.clone()).collect();
+    let mut result = gate(defs, previous.cloned(), allowlist, cases);
+    let missing = missing_required(rules.required, &ids);
+    if !missing.is_empty() {
+        result.failures.push(format!(
+            "{} required family id(s) missing: {} (an id that starts with a \
+             required id counts as it)",
+            missing.len(),
+            missing.join(", ")
+        ));
+    }
+    if let Some(prev) = previous {
+        let prev_ids: Vec<String> = prev.families.iter().map(|f| f.id.clone()).collect();
+        let dropped = dropped_unrecorded(&prev_ids, &ids, rules.removed);
+        if !dropped.is_empty() {
+            result.failures.push(format!(
+                "{} previous family id(s) dropped with no removal record: {} \
+                 (record the removal beside the version's run)",
+                dropped.len(),
+                dropped.join(", ")
+            ));
+        }
+    }
+    result.passed = result.failures.is_empty();
+    result
+}
+
+/// [`gate_defs`] from the lab's files. The required ids are read from
+/// `distill.md` in `prompts` at gate time; the removal record at `removed`
+/// (the shape of `lab/runs/v1/removed.json`, beside the version's run) is read
+/// only when there is a `previous`, so v1's own record does not weigh in.
 pub fn gate_text(
     defs_text: &str,
     previous: Option<&Path>,
@@ -171,52 +271,21 @@ pub fn gate_text(
         }
         None => None,
     };
-    let prev_ids: Option<Vec<String>> = prev.as_ref().map(|defs| {
-        defs.families
-            .iter()
-            .map(|family| family.id.clone())
-            .collect()
-    });
     let removals = if previous.is_some() {
         removed_ids(removed)?
     } else {
         Vec::new()
     };
-    match Definitions::from_json(defs_text) {
-        Ok(defs) => {
-            let ids: Vec<String> = defs.families.iter().map(|f| f.id.clone()).collect();
-            let mut result = gate(defs, prev, &allow, &cases);
-            let missing = missing_required(&required, &ids);
-            if !missing.is_empty() {
-                result.failures.push(format!(
-                    "{} required family id(s) missing: {} (an id that starts with a \
-                     required id counts as it)",
-                    missing.len(),
-                    missing.join(", ")
-                ));
-            }
-            if let Some(prev_ids) = prev_ids {
-                let dropped = dropped_unrecorded(&prev_ids, &ids, &removals);
-                if !dropped.is_empty() {
-                    result.failures.push(format!(
-                        "{} previous family id(s) dropped with no removal record: {} \
-                         (record the removal beside the version's run)",
-                        dropped.len(),
-                        dropped.join(", ")
-                    ));
-                }
-            }
-            result.passed = result.failures.is_empty();
-            Ok(result)
-        }
-        Err(e) => Ok(GateResult {
-            passed: false,
-            failures: vec![e.to_string()],
-            warnings: Vec::new(),
-            report: None,
-            baseline_recall: None,
-        }),
-    }
+    Ok(gate_defs(
+        defs_text,
+        prev.as_ref(),
+        &IdRules {
+            required: &required,
+            removed: &removals,
+        },
+        &allow,
+        &cases,
+    ))
 }
 
 /// The `gate` command: a definitions file, JSON report.
@@ -233,28 +302,75 @@ pub fn gate_file(
     gate_text(&text, previous, prompts, removed, testset, allowlist)
 }
 
+/// Where a call's run files go: a directory (`send`, `distill`, `repair`) or
+/// memory ([`call_in_memory`]). The files and their bytes are the same.
+trait Sink {
+    fn put(&mut self, name: &str, bytes: &[u8]) -> Result<()>;
+    /// How an error message names a file it kept.
+    fn kept_as(&self, name: &str) -> String;
+}
+
+struct DirSink<'a>(&'a Path);
+
+impl Sink for DirSink<'_> {
+    fn put(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        write(self.0, name, bytes)
+    }
+    fn kept_as(&self, name: &str) -> String {
+        self.0.join(name).display().to_string()
+    }
+}
+
+#[derive(Default)]
+struct MemSink(Vec<(String, Vec<u8>)>);
+
+impl Sink for MemSink {
+    fn put(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        self.0.push((name.to_string(), bytes.to_vec()));
+        Ok(())
+    }
+    fn kept_as(&self, name: &str) -> String {
+        name.to_string()
+    }
+}
+
+fn put_json(sink: &mut dyn Sink, name: &str, v: &impl Serialize) -> Result<()> {
+    let mut bytes = serde_json::to_vec_pretty(v)?;
+    bytes.push(b'\n');
+    sink.put(name, &bytes)
+}
+
+/// Which model, where, for which project.
+#[derive(Debug, Clone, Copy)]
+struct Target<'a> {
+    project: &'a str,
+    location: &'a str,
+    model: &'a str,
+}
+
 /// One `streamGenerateContent` call. On success the raw response text comes
 /// back scrubbed; the caller saves it before parsing anything. On a non-200
-/// answer the scrubbed body is saved as `{prefix}error.json` under `dir`
+/// answer the scrubbed body is saved as `{prefix}error.json` in `sink`
 /// **before** the error is returned, and the error carries `error.status`,
 /// the message and every `details[].fieldViolations` (field and description)
 /// in full — T2.3's 400 was diagnosable from none of these because nothing
 /// was kept and the message was cut to 300 characters.
-fn call_carbon(
+fn call_model(
     http: &dyn Http,
     tokens: &dyn TokenSource,
-    project: &str,
+    target: &Target<'_>,
     body: &[u8],
-    dir: &Path,
+    sink: &mut dyn Sink,
     prefix: &str,
 ) -> Result<String> {
+    let project = target.project;
     let token = tokens.token()?;
     let mut secrets: Vec<&str> = vec![token.expose(), project];
     let credential_values = tokens.scrub_values();
     secrets.extend(credential_values.iter().map(String::as_str));
     let resp = http
         .post(&HttpRequest {
-            url: endpoint(project),
+            url: endpoint_for(project, target.location, target.model),
             headers: vec![
                 ("Authorization".into(), format!("Bearer {}", token.expose())),
                 ("x-goog-user-project".into(), project.to_string()),
@@ -270,7 +386,7 @@ fn call_carbon(
     if resp.status != 200 {
         let scrubbed = scrub_remote(&text, &secrets);
         let name = format!("{prefix}error.json");
-        write(dir, &name, scrubbed.as_bytes())?;
+        sink.put(&name, scrubbed.as_bytes())?;
         let parsed = error_value(&scrubbed);
         let error = |pointer: &str| {
             parsed
@@ -281,7 +397,8 @@ fn call_carbon(
         };
         let status = error("/error/status");
         let mut msg = format!(
-            "Carbon answered HTTP {} ({status}): {}",
+            "{} answered HTTP {} ({status}): {}",
+            target.model,
             resp.status,
             error("/error/message")
         );
@@ -290,7 +407,7 @@ fn call_carbon(
         }
         msg.push_str(&format!(
             "\n(the whole scrubbed answer is kept as {})",
-            dir.join(&name).display()
+            sink.kept_as(&name)
         ));
         bail!("{msg}");
     }
@@ -438,15 +555,14 @@ fn finish(
     dir: &Path,
     prefix: &str,
 ) -> Result<(GateResult, Option<PathBuf>)> {
-    let wrapped = json!({
-        "schema": SCHEMA,
-        "version": opts.spec.version,
-        "generated_by": MODEL,
-        "generated_at": opts.generated_at,
-        "families": families,
-    });
-    let mut text = serde_json::to_string_pretty(&wrapped)?;
-    text.push('\n');
+    let text = match wrap(opts.spec.version, MODEL, &opts.generated_at, families) {
+        Ok(text) => text,
+        Err(why) => {
+            let result = not_gated(why);
+            write_json(dir, &format!("{prefix}gate.json"), &result)?;
+            return Ok((result, None));
+        }
+    };
     // The removal record beside this version's run, usually absent: it exists
     // only when a user decided a previous version's family may be dropped.
     // Without a previous version the gate does not read it.
@@ -474,37 +590,61 @@ fn finish(
     Ok((result, written))
 }
 
-/// Guard, record the request, send it, and save the stream files under
-/// `prefix`: everything `distill`, `repair` and `send` share. A non-200
-/// answer saves `{prefix}error.json` (in [`call_carbon`]) and is an error.
-fn transmit(
-    project: &str,
+/// What a completed call reports.
+type Transmitted = (Estimate, String, Value, Usage);
+
+/// One call's inputs.
+struct Outgoing<'a> {
+    target: Target<'a>,
     max_usd: f64,
-    http: &dyn Http,
-    tokens: &dyn TokenSource,
-    body: &[u8],
-    dir: &Path,
-    prefix: &str,
-) -> Result<(Estimate, String, Value, Usage)> {
-    let est = estimate(body.len(), max_output_tokens_of(body)?);
-    guard(&est, max_usd)?;
+    /// The guard's wording: the CLI's or the neutral one.
+    budget: fn(&Estimate, f64) -> Result<()>,
+    http: &'a dyn Http,
+    tokens: &'a dyn TokenSource,
+    body: &'a [u8],
+}
+
+/// Guard, record the request, send it, and save the stream files under
+/// `prefix`: everything `distill`, `repair`, `send` and [`call_in_memory`]
+/// share. A model with no price in [`prices_for`], or a project, location or
+/// model that is not a plain path segment, is refused first, before anything
+/// is recorded or sent. A non-200 answer saves `{prefix}error.json` (in
+/// [`call_model`]) and is an error.
+fn transmit(out: &Outgoing<'_>, sink: &mut dyn Sink, prefix: &str) -> Result<Transmitted> {
+    let Outgoing { target, body, .. } = out;
+    for (what, value) in [
+        ("project", target.project),
+        ("location", target.location),
+        ("model", target.model),
+    ] {
+        if !is_path_segment(value) {
+            bail!(
+                "refusing to send: the {what} is empty or has characters an endpoint path cannot hold"
+            );
+        }
+    }
+    let prices = prices_for(target.model)?;
+    let est = estimate_with(&prices, body.len(), max_output_tokens_of(body)?);
+    (out.budget)(&est, out.max_usd)?;
     let sha = sha256_hex(body);
-    write(dir, &format!("{prefix}request.json"), body)?;
-    write(
-        dir,
+    sink.put(&format!("{prefix}request.json"), body)?;
+    sink.put(
         &format!("{prefix}request.sha256"),
         format!("{sha}\n").as_bytes(),
     )?;
 
-    let raw = call_carbon(http, tokens, project, body, dir, prefix)?;
+    let raw = call_model(out.http, out.tokens, target, body, sink, prefix)?;
     // The raw stream first: whatever happens next, the billed answer is kept.
-    write(dir, &format!("{prefix}response.sse"), raw.as_bytes())?;
+    sink.put(&format!("{prefix}response.sse"), raw.as_bytes())?;
     let response = merge_stream(&raw)
         .map_err(|e| anyhow::anyhow!("{e} (the stream is saved as {prefix}response.sse)"))?;
-    write_json(dir, &format!("{prefix}response.json"), &response)?;
-    let usage = Usage::from_metadata(response.get("usageMetadata").unwrap_or(&Value::Null));
-    write_json(
-        dir,
+    put_json(sink, &format!("{prefix}response.json"), &response)?;
+    let usage = Usage::from_metadata_with(
+        &prices,
+        response.get("usageMetadata").unwrap_or(&Value::Null),
+    );
+    put_json(
+        sink,
         &format!("{prefix}usage.json"),
         &json!({
             "usageMetadata": response.get("usageMetadata"),
@@ -524,8 +664,22 @@ fn run_call(
     dir: &Path,
     prefix: &str,
 ) -> Result<Outcome> {
-    let (est, sha, response, usage) =
-        transmit(&opts.project, opts.max_usd, http, tokens, body, dir, prefix)?;
+    let (est, sha, response, usage) = transmit(
+        &Outgoing {
+            target: Target {
+                project: &opts.project,
+                location: LOCATION,
+                model: MODEL,
+            },
+            max_usd: opts.max_usd,
+            budget: guard,
+            http,
+            tokens,
+            body,
+        },
+        &mut DirSink(dir),
+        prefix,
+    )?;
     let text = extract_output(&response)?;
     let families = parse_families(&text)?;
     let (result, written) = finish(opts, families, dir, prefix)?;
@@ -625,12 +779,19 @@ pub fn send(opts: &SendOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Re
         }
     }
     let (est, sha, _response, usage) = transmit(
-        &opts.project,
-        opts.max_usd,
-        http,
-        tokens,
-        &body,
-        &opts.out_dir,
+        &Outgoing {
+            target: Target {
+                project: &opts.project,
+                location: &opts.location,
+                model: &opts.model,
+            },
+            max_usd: opts.max_usd,
+            budget: guard,
+            http,
+            tokens,
+            body: &body,
+        },
+        &mut DirSink(&opts.out_dir),
         "",
     )?;
     Ok(SendOutcome {
@@ -639,6 +800,80 @@ pub fn send(opts: &SendOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Re
         estimate: est,
         usage,
     })
+}
+
+/// One call for a caller that keeps no directory: the brain.
+#[derive(Debug, Clone, Copy)]
+pub struct CallOptions<'a> {
+    pub body: &'a [u8],
+    pub project: &'a str,
+    pub location: &'a str,
+    pub model: &'a str,
+    pub max_usd: f64,
+}
+
+/// What a completed call reports, beside its files.
+#[derive(Debug)]
+pub struct CallSuccess {
+    pub request_sha256: String,
+    pub estimate: Estimate,
+    pub usage: Usage,
+    /// The merged `generateContent` response (also in the files).
+    pub response: Value,
+}
+
+/// A call's run files, in the lab's names (`request.json`, `request.sha256`,
+/// `error.json`, `response.sse`, `response.json`, `usage.json`; whichever the
+/// call got to), and its result. The files are what [`send`] writes to its
+/// directory, byte for byte.
+#[derive(Debug)]
+pub struct CallFiles {
+    pub files: Vec<(String, Vec<u8>)>,
+    pub result: Result<CallSuccess>,
+}
+
+impl CallFiles {
+    /// Whether the request left the machine's guard: the call was recorded
+    /// (and so may be billed), whatever came back.
+    pub fn sent(&self) -> bool {
+        self.files.iter().any(|(name, _)| name == "request.json")
+    }
+}
+
+/// [`send`] without a directory: the same guard (with the neutral wording of
+/// [`check_budget`], no CLI flag), price lookup, token handling and scrubbing,
+/// the files returned in memory — kept even when the call fails.
+pub fn call_in_memory(
+    opts: &CallOptions<'_>,
+    http: &dyn Http,
+    tokens: &dyn TokenSource,
+) -> CallFiles {
+    let mut sink = MemSink::default();
+    let sent = transmit(
+        &Outgoing {
+            target: Target {
+                project: opts.project,
+                location: opts.location,
+                model: opts.model,
+            },
+            max_usd: opts.max_usd,
+            budget: check_budget,
+            http,
+            tokens,
+            body: opts.body,
+        },
+        &mut sink,
+        "",
+    );
+    CallFiles {
+        files: sink.0,
+        result: sent.map(|(estimate, request_sha256, response, usage)| CallSuccess {
+            request_sha256,
+            estimate,
+            usage,
+            response,
+        }),
+    }
 }
 
 /// Today's UTC date as `YYYY-MM-DD`.
