@@ -14,7 +14,9 @@
 //!   characters.
 //! * `lang`: the language the prompt asked for (`en` until P9).
 //!
-//! Every field is required and no other field is allowed. [`parse`] is
+//! Every field is required and no other field is allowed. The object may
+//! come bare or inside exactly one Markdown ```` ```json ```` fence (see
+//! [`parse`]), the form the on-device model answers in. [`parse`] is
 //! strict: anything else is a [`Rejection`], and a rejected answer is treated
 //! as no answer at all ([`finalize`] calls `Assessment::finalize(None)`),
 //! never as REAL. An accepted answer goes through the same
@@ -95,10 +97,12 @@ pub struct ModelVerdict {
 pub enum Rejection {
     /// Longer than [`MAX_ANSWER_BYTES`].
     TooLong,
-    /// Not exactly one JSON object of the contract's shape: bad JSON, a
-    /// trailing or leading non-JSON text (a code fence included), a missing,
-    /// extra or duplicate field, a wrong type, or a verdict or language
-    /// outside its enum.
+    /// Not exactly one JSON object of the contract's shape, bare or in one
+    /// ```` ```json ```` fence: bad JSON, leading or trailing non-JSON text
+    /// (text outside the fence included), two fences, an unclosed fence, a
+    /// fence with another language tag or none, a missing, extra or
+    /// duplicate field, a wrong type, or a verdict or language outside its
+    /// enum.
     Malformed,
     /// `family` is neither [`NO_FAMILY`] nor an id in the loaded definitions.
     UnknownFamily,
@@ -114,7 +118,44 @@ pub enum Rejection {
     FamilyWithReal,
 }
 
+/// The opening line of the one accepted fence, before any trailing spaces.
+const FENCE_OPEN: &str = "```json";
+
+/// The closing line of the one accepted fence, and the marker no fenced
+/// object may contain.
+const FENCE: &str = "```";
+
+/// The JSON text of an answer: the raw text itself when it is not fenced, the
+/// object inside the fence when it is exactly one ```` ```json ```` fence, and
+/// `None` for any other fence.
+///
+/// The accepted fence is: only whitespace, an opening line that is
+/// ```` ```json ```` optionally followed by spaces, a newline, the object, a
+/// newline, a closing line ```` ``` ````, then only whitespace. Nothing about
+/// the object is checked here; that is `serde_json`'s and [`parse`]'s job.
+fn unfenced(raw: &str) -> Option<&str> {
+    let s = raw.trim();
+    if !s.starts_with(FENCE) {
+        return Some(raw);
+    }
+    let (open, rest) = s.split_once('\n')?;
+    let tag = open.strip_prefix(FENCE_OPEN)?;
+    if !tag.chars().all(|c| c == ' ') {
+        return None;
+    }
+    let inner = rest.strip_suffix(FENCE)?.strip_suffix('\n')?;
+    if inner.contains(FENCE) {
+        return None;
+    }
+    Some(inner)
+}
+
 /// Parse and check a raw model answer.
+///
+/// The answer is the bare object (whitespace around it is fine) or the
+/// object inside exactly one ```` ```json ```` fence; every check below
+/// applies to the object either way. The [`MAX_ANSWER_BYTES`] cap counts the
+/// raw text as received, fence included.
 ///
 /// `defs` are the definitions the prompt was built from (`None` when none
 /// are loaded: then only [`NO_FAMILY`] is accepted). `lang` is the
@@ -123,7 +164,8 @@ pub fn parse(raw: &str, defs: Option<&Compiled>, lang: Lang) -> Result<ModelVerd
     if raw.len() > MAX_ANSWER_BYTES {
         return Err(Rejection::TooLong);
     }
-    let w: Wire = serde_json::from_str(raw).map_err(|_| Rejection::Malformed)?;
+    let json = unfenced(raw).ok_or(Rejection::Malformed)?;
+    let w: Wire = serde_json::from_str(json).map_err(|_| Rejection::Malformed)?;
     if w.lang != lang {
         return Err(Rejection::WrongLang);
     }

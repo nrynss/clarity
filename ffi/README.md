@@ -143,8 +143,10 @@ verdict contract through the bindings:
 - a valid model answer, REAL on en-045 (a money request), parses and
   finalizes to ASK through the invariant; a known family id is kept, an
   unknown one is rejected;
-- a malformed answer (a code fence around valid JSON) is no answer:
-  `finalize_model_verdict` gives `finalize(None)` with the `MALFORMED` kind;
+- one ```` ```json ```` fence around valid JSON is accepted like the bare
+  object; a malformed answer (a ```` ```js ```` fence around valid JSON) is no
+  answer: `finalize_model_verdict` gives `finalize(None)` with the
+  `MALFORMED` kind;
 - the cloud-path prompt is redacted (the link's path and the digits are gone),
   the on-device prompt is the message as received;
 - `verdict_json_schema()` equals the schema block in `docs/verdict.md`.
@@ -171,5 +173,6 @@ now `detail`), which the Java transcription alone could not see.
 fixture definitions and the test-set allowlist, pins verdicts for the six
 test-set cases above, the invariant through `finalize`, and redaction
 idempotence. It also covers the verdict contract: a REAL answer on en-045
-finalizes to ASK, a fenced answer is no answer, the cloud prompt is redacted,
-and the schema matches `docs/verdict.md`.
+finalizes to ASK, a json-fenced answer is accepted, text after the fence is
+no answer, the cloud prompt is redacted, and the schema matches
+`docs/verdict.md`.

@@ -817,12 +817,19 @@ public class Smoke {
         eq(REJECTION_UNKNOWN_FAMILY, fin.rejection(), "unknown family rejection kind");
         eq(VERDICT_ASK, fin.verdict(), "unknown family finalizes to the no-answer verdict");
 
-        // A malformed answer (a code fence around valid JSON) is no answer:
-        // finalize(None), with its rejection kind.
+        // One json fence around valid JSON is accepted, like the bare object.
         String fenced = "```json\n" + rawReal + "\n```";
-        Object rejected = parseModelVerdict(fenced, defs, LANG_EN);
-        eq(REJECTION_MALFORMED, rejected, "fenced answer is malformed");
         fin = finalizeModelVerdict(a, fenced, defs, LANG_EN);
+        eq(null, fin.rejection(), "json-fenced answer is accepted");
+        check(fin.answer() != null, "json-fenced answer carries the answer");
+        eq(VERDICT_ASK, fin.verdict(), "json-fenced REAL on en-045 finalizes to ASK");
+
+        // A malformed answer (a js fence around valid JSON) is no answer:
+        // finalize(None), with its rejection kind.
+        String jsFenced = "```js\n" + rawReal + "\n```";
+        Object rejected = parseModelVerdict(jsFenced, defs, LANG_EN);
+        eq(REJECTION_MALFORMED, rejected, "js-fenced answer is malformed");
+        fin = finalizeModelVerdict(a, jsFenced, defs, LANG_EN);
         eq(null, fin.answer(), "malformed answer carries no answer");
         eq(REJECTION_MALFORMED, fin.rejection(), "malformed answer rejection kind");
         eq(finalizeVerdict(a, null), fin.verdict(), "malformed answer finalizes as finalize(None)");

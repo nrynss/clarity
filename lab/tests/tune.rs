@@ -397,8 +397,18 @@ fn a_real_answer_never_clears_a_risky_message() {
 #[test]
 fn rejected_answers_are_no_answer_and_counted_by_kind() {
     let dir = tempfile::tempdir().unwrap();
-    // A code fence around a valid object: the contract rejects it.
+    // One json fence around a valid object is accepted (T5.3c).
     let http = FakeHttp::new(|_, _| ok(&format!("```json\n{}\n```", verdict("FAKE"))));
+    let s = tune::run(&opts(dir.path(), "f", Slice::Tune), &http, &tokens()).unwrap();
+    assert_eq!(s.reports.overall.accepted, s.reports.overall.sent);
+    assert!(s.reports.overall.rejected.is_empty());
+    // Text after the fence: the contract rejects it.
+    let http = FakeHttp::new(|_, _| {
+        ok(&format!(
+            "```json\n{}\n```\nHope this helps!",
+            verdict("FAKE")
+        ))
+    });
     let s = tune::run(&opts(dir.path(), "r", Slice::Tune), &http, &tokens()).unwrap();
     let o = &s.reports.overall;
     assert_eq!(o.accepted, 0);

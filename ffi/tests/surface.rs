@@ -289,11 +289,27 @@ fn a_real_answer_on_en_045_finalizes_to_ask() {
     assert_eq!(f.rejection, None);
 }
 
-/// A code fence around valid JSON is malformed: no answer, `finalize(None)`.
+/// One json fence around valid JSON is accepted (T5.3c), and finalizes like
+/// the bare object.
+#[test]
+fn a_json_fenced_answer_is_accepted() {
+    let a = en_045();
+    let fenced = format!("```json\n{RAW_REAL}\n```");
+    let parsed = parse_model_verdict(fenced.clone(), Some(defs().into()), Lang::En)
+        .expect("a json-fenced answer parses");
+    let bare = parse_model_verdict(RAW_REAL.to_string(), Some(defs().into()), Lang::En).unwrap();
+    assert_eq!(parsed, bare);
+    let f = finalize_model_verdict(a, Some(fenced), Some(defs().into()), Lang::En);
+    assert_eq!(f.verdict, Verdict::Ask);
+    assert_eq!(f.answer, Some(parsed));
+    assert_eq!(f.rejection, None);
+}
+
+/// Text after the fence is malformed: no answer, `finalize(None)`.
 #[test]
 fn a_malformed_answer_is_no_answer() {
     let a = en_045();
-    let fenced = format!("```json\n{RAW_REAL}\n```");
+    let fenced = format!("```json\n{RAW_REAL}\n```\nHope this helps!");
     assert!(matches!(
         parse_model_verdict(fenced.clone(), Some(defs().into()), Lang::En),
         Err(ModelAnswerError::Rejected {

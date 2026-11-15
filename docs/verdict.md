@@ -9,7 +9,10 @@ or judges an answer itself.
 
 ## The answer
 
-One JSON object, exactly these four fields, all required, no others:
+One JSON object, exactly these four fields, all required, no others. It may
+come bare or inside exactly one Markdown ```` ```json ```` fence (see
+[the fence](#the-fence) below); nothing else around it is accepted.
+
 
 | Field | Type | Rule |
 |---|---|---|
@@ -59,6 +62,11 @@ core checks it against the loaded definitions.
 
 ### On the device: the `@Generable` shape
 
+The app does not use on-device structured output (T5.3c): both paths call
+`generateContent`, and the device model's raw text, fenced as it comes, goes
+to core. The shape below is kept as the constraint any future typed call must
+meet.
+
 From T0.4 (`dev-diary/research/firebase.md`, §2), which constrains this
 contract:
 
@@ -104,8 +112,8 @@ data class ModelVerdict(
 
 | Rejection | When |
 |---|---|
-| `too_long` | the raw text is over 2,048 bytes |
-| `malformed` | not exactly one JSON object of this shape: bad JSON, any text around it (a Markdown code fence included; whitespace is fine), a missing, extra or duplicate field, a wrong type (`null` included), a verdict or language outside its enum (`real`, `SAFE`, `EN`, `fr`) |
+| `too_long` | the raw text, as received and fence included, is over 2,048 bytes |
+| `malformed` | not exactly one JSON object of this shape, bare or in the one fence below: bad JSON, any text around it (whitespace is fine), any other fence (text outside it, two fences, an unclosed fence, a fence with another language tag or none, a fence inside the object), a missing, extra or duplicate field, a wrong type (`null` included), a verdict or language outside its enum (`real`, `SAFE`, `EN`, `fr`) |
 | `unknown_family` | `family` is neither `"none"` nor an id in the loaded definitions (case and spaces count; with no definitions loaded only `"none"` passes) |
 | `wrong_lang` | a valid language, but not the one the prompt asked for |
 | `empty_reason` | `reason` empty or only whitespace |
@@ -115,6 +123,29 @@ data class ModelVerdict(
 
 A rejection carries no text from the answer (the answer may echo the
 message).
+
+### The fence
+
+The on-device model answers the right object inside one Markdown code fence
+(T5.3b: 21 of 21 answers on a Pixel 9 Pro). By the user's decision (T5.3c),
+core accepts exactly that fence and no other:
+
+1. only whitespace before the opening line;
+2. an opening line that is ```` ```json ```` (lower case), optionally followed
+   by spaces, and nothing else;
+3. a newline, the object, a newline (JSON whitespace around the object is
+   fine, as it is for the bare object);
+4. a closing line ```` ``` ````;
+5. only whitespace after it.
+
+Everything else that starts with ```` ``` ```` is `malformed`: text before or
+after the fence, text on either fence line, two fences, an unclosed fence, a
+fence with another tag (```` ```js ````, ```` ```json5 ````, ```` ```JSON ````)
+or none (a bare ```` ``` ````; no capture showed one), a tab or CR after the
+tag, a ```` ``` ```` anywhere inside the fenced object, and a fence closed on
+the object's own line. The object inside goes through every check above,
+unchanged, and the byte cap counts the raw text with its fence. The prompt
+still asks for the JSON object only.
 
 **A rejected answer is no answer.** `model_verdict::finalize(assessment, raw,
 defs, lang)` returns `assessment.finalize(None)` for a rejection or a missing

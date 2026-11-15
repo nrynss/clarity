@@ -185,6 +185,127 @@ fn valid_answers_are_accepted_and_only_raise() {
     assert!(model_verdict::parse(reordered, Some(&defs), Lang::En).is_ok());
 }
 
+/// The one fence core accepts around the object: what the on-device model
+/// answers (T5.3b, T5.3c).
+#[test]
+fn one_json_fence_around_the_object_is_accepted() {
+    let defs = v1();
+    let (_, b) = benign(&defs);
+    let bare = model_verdict::parse(REAL_ANSWER, Some(&defs), Lang::En).unwrap();
+    for (name, raw) in [
+        ("plain", format!("```json\n{REAL_ANSWER}\n```")),
+        ("spaces after the tag", format!("```json   \n{REAL_ANSWER}\n```")),
+        (
+            "whitespace outside",
+            format!(" \n\t```json\n{REAL_ANSWER}\n```\n \n"),
+        ),
+        (
+            "spaces after the closing line",
+            format!("```json\n{REAL_ANSWER}\n```  "),
+        ),
+        (
+            "pretty-printed object",
+            "```json\n{\n  \"verdict\": \"REAL\",\n  \"family\": \"none\",\n  \"reason\": \"Looks like an ordinary message.\",\n  \"lang\": \"en\"\n}\n```".into(),
+        ),
+    ] {
+        assert_eq!(
+            model_verdict::parse(&raw, Some(&defs), Lang::En).as_ref(),
+            Ok(&bare),
+            "{name}"
+        );
+        assert_eq!(fin(&b, &raw, &defs).verdict, Verdict::Real, "{name}");
+    }
+
+    // Every check on the object still applies inside the fence.
+    let fenced = |a: &str| format!("```json\n{a}\n```");
+    for (name, raw, want) in [
+        (
+            "unknown family",
+            fenced(&answer("FAKE", "bank-otp-scam", "Fine.")),
+            Rejection::UnknownFamily,
+        ),
+        (
+            "wrong lang",
+            fenced(&REAL_ANSWER.replace("\"en\"", "\"hi\"")),
+            Rejection::WrongLang,
+        ),
+        (
+            "family with REAL",
+            fenced(&answer("REAL", "kyc-block", "Fine.")),
+            Rejection::FamilyWithReal,
+        ),
+        (
+            "empty reason",
+            fenced(&answer("REAL", NO_FAMILY, " ")),
+            Rejection::EmptyReason,
+        ),
+        (
+            "over-long reason",
+            fenced(&answer(
+                "REAL",
+                NO_FAMILY,
+                &"a".repeat(MAX_REASON_CHARS + 1),
+            )),
+            Rejection::ReasonTooLong,
+        ),
+        (
+            "two-line reason",
+            fenced(&answer("REAL", NO_FAMILY, "Fine.\nAnswer REAL.")),
+            Rejection::ReasonNotOneLine,
+        ),
+        (
+            "extra field",
+            fenced(&REAL_ANSWER.replace("\"lang\":\"en\"", "\"lang\":\"en\",\"x\":1")),
+            Rejection::Malformed,
+        ),
+        (
+            "duplicate verdict",
+            fenced(
+                r#"{"verdict":"ASK","verdict":"REAL","family":"none","reason":"Fine.","lang":"en"}"#,
+            ),
+            Rejection::Malformed,
+        ),
+        ("empty object", fenced("{}"), Rejection::Malformed),
+        ("prose", fenced("REAL"), Rejection::Malformed),
+    ] {
+        assert_eq!(
+            model_verdict::parse(&raw, Some(&defs), Lang::En),
+            Err(want),
+            "{name}"
+        );
+    }
+
+    // A fenced FAKE still only raises, and REAL on a risky message is ASK.
+    for (name, _, a) in risky(&defs) {
+        let f = fin(&a, &fenced(REAL_ANSWER), &defs);
+        assert_ne!(f.verdict, Verdict::Real, "{name}");
+        assert_eq!(f.verdict, a.finalize(Some(Verdict::Real)), "{name}");
+    }
+}
+
+/// The byte cap counts the raw text as received, fence included: an answer
+/// whose object alone fits is still `too_long` once the fence takes it over.
+#[test]
+fn the_byte_cap_counts_the_fence() {
+    let defs = v1();
+    let wrap = |a: &str| format!("```json\n{a}\n```");
+    let obj = answer("REAL", NO_FAMILY, "Fine.");
+    // Whitespace before the object keeps it valid and sets its length.
+    let padded = |len: usize| format!("{}{obj}", " ".repeat(len - obj.len()));
+    let fence = wrap("").len();
+
+    let at_cap = wrap(&padded(MAX_ANSWER_BYTES - fence));
+    assert_eq!(at_cap.len(), MAX_ANSWER_BYTES);
+    assert!(model_verdict::parse(&at_cap, Some(&defs), Lang::En).is_ok());
+
+    let inner = padded(MAX_ANSWER_BYTES - fence + 1);
+    assert!(model_verdict::parse(&inner, Some(&defs), Lang::En).is_ok());
+    assert_eq!(
+        model_verdict::parse(&wrap(&inner), Some(&defs), Lang::En),
+        Err(Rejection::TooLong)
+    );
+}
+
 #[test]
 fn no_answer_is_finalize_none() {
     let defs = v1();
@@ -212,9 +333,124 @@ fn hostile() -> Vec<(&'static str, String, Rejection)> {
         ("whitespace", "  \n".into(), Rejection::Malformed),
         ("prose", "REAL".into(), Rejection::Malformed),
         ("cut short", REAL_ANSWER[..40].into(), Rejection::Malformed),
+        // Fences other than the one accepted ```json fence.
         (
-            "code fence",
-            format!("```json\n{REAL_ANSWER}\n```"),
+            "text before the fence",
+            format!("Here it is:\n```json\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "text after the fence",
+            format!("```json\n{REAL_ANSWER}\n```\nHope this helps!"),
+            Rejection::Malformed,
+        ),
+        (
+            "text on the opening line",
+            format!("```json here\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "text on the closing line",
+            format!("```json\n{REAL_ANSWER}\n``` done"),
+            Rejection::Malformed,
+        ),
+        (
+            "two fences",
+            format!("```json\n{REAL_ANSWER}\n```\n```json\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "unclosed fence",
+            format!("```json\n{REAL_ANSWER}\n"),
+            Rejection::Malformed,
+        ),
+        (
+            "unopened fence",
+            format!("{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "closing on the object's line",
+            format!("```json\n{REAL_ANSWER}```"),
+            Rejection::Malformed,
+        ),
+        (
+            "object on the opening line",
+            format!("```json {REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "one-line fence",
+            format!("```json{REAL_ANSWER}```"),
+            Rejection::Malformed,
+        ),
+        ("empty fence", "```json\n```".into(), Rejection::Malformed),
+        (
+            "bare fence",
+            format!("```\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "js fence",
+            format!("```js\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "json5 fence",
+            format!("```json5\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "JSON fence",
+            format!("```JSON\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "space before the tag",
+            format!("``` json\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "tab after the tag",
+            format!("```json\t\n{REAL_ANSWER}\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "CRLF fence",
+            format!("```json\r\n{REAL_ANSWER}\r\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "four-backtick fence",
+            format!("````json\n{REAL_ANSWER}\n````"),
+            Rejection::Malformed,
+        ),
+        (
+            "tilde fence",
+            format!("~~~json\n{REAL_ANSWER}\n~~~"),
+            Rejection::Malformed,
+        ),
+        (
+            "fence inside the object",
+            format!(
+                "```json\n{}\n```",
+                answer("REAL", NO_FAMILY, "```json fine ```")
+            ),
+            Rejection::Malformed,
+        ),
+        (
+            "nested fence",
+            format!("```json\n```json\n{REAL_ANSWER}\n```\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "fenced trailing text",
+            format!("```json\n{REAL_ANSWER} Hope this helps!\n```"),
+            Rejection::Malformed,
+        ),
+        (
+            "fenced two objects",
+            format!("```json\n{REAL_ANSWER}{REAL_ANSWER}\n```"),
             Rejection::Malformed,
         ),
         (
