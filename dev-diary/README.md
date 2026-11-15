@@ -199,6 +199,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
+| T2.1h A list entry with whitespace before its period parses | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -208,6 +209,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p2f: T2.1g closed done; T2.1h opened for a pre-existing parser nit (orchestrator `zcode`)
+
+The P2 review pass re-verified the fix with fresh offline evidence and found no close-blocking findings: the restructure is semantically identical to the old chain except the new error (eight deleted lines, each mechanical, listed and judged); the doc comment matches the behaviour; additions-only in the test file; **98 lab tests pass** (93 pre-existing unedited, T2.1g's 3, the review's 2); the CLI gate on v1 exits 0, and a doctored v1 missing `pension` fails with exactly the required-id error — the check is live, not vacuous. Thirteen adversarial probe cases (trailing whitespace, whitespace-only tails, period-only and comma-only list lines, doubled markers, a marker inside a comment or code fence, no trailing newline, CRLF) all behave sanely; CRLF tolerance and first-marker-wins are now pinned permanently on the branch (`c509e86`), no production code changed. One LOW finding, pre-existing and fail-safe: a list entry with whitespace before its period (`theta-two .`) errors as non-kebab (the per-id trim runs before the period strip) — **T2.1h opened** to fix it or record why the strict reading stays. The recorded no-Markdown-awareness line-scan design (a marker inside a comment or fence counts) is correct-by-design. Reviewer's trap worth keeping: an error-expecting test can pass vacuously when the probe harness itself errors (`tempfile::tempdir()` dropped before the call makes "cannot read" look like the expected failure) — hold the directory across the call under test. **T2.1g is `done`.**
 
 ### T5.3 claimed (user, orchestrator `opus-a`)
 
