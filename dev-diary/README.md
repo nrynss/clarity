@@ -197,7 +197,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3 Hybrid verdict call ★ | in-review (landed; awaiting a P5 review pass; on-device clause unmet, no Nano 4 phone) |
 | T5.3b Device answers that core accepts | in-review (landed; its structured-output path is superseded by T5.3c, the user's Option 1) |
 | T5.3c Core accepts one json fence; device path back to text | claimed:opus-t5.3c@opus-a |
-| T5.5 Personal allowlist and trusted contact | claimed:glm-t5.5@zcode |
+| T5.5 Personal allowlist and trusted contact | in-review (landed; awaiting a P5 review pass) |
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
@@ -213,6 +213,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.5 landed: the personal allowlist and trusted contact (orchestrator `zcode`)
+
+Landed after validation (rebased onto a moving main twice — T5.6's landed definitions wiring and T5.3b's on-device work both went in underneath; the resolved statements read `Allowlist.fromJson(PersonalAllowlist.coreJson()).use { allowlist -> assess(Definitions.current, allowlist, text, null) … }` at both sites, verified by the orchestrator; gate green in the worktree and on main). Local store (SharedPreferences, one JSON document, core's exact shape, fail-safe empty on malformed), the curation screen (typed headers; ContactsContract picker with `READ_CONTACTS` asked in context; trusted contact choose/clear), and the engine wiring (the recorded owns extension). On-device proof on its own AVD, on the combined tree: the allowlisted sender settles REAL (`reason=ALLOWLISTED`, `final=REAL`) under the real v1 pack fetched live by T5.6's delivery, and removing the sender changes the verdict to ASK; the trusted contact survives restart; the full UI cycle (entry, picker with the system dialog, persistence, removal) was driven on the emulator with invented contacts and undiallable numbers only. The proof snapshots the user's document, proves against exactly the test header, and restores (pinned by a test) — its first version failed honestly on-device when user data displaced its assumption, which is the report working as intended. Accepted scoping (the claim's): the MainActivity entry button and a debug-only `allowlist_proof` relay (a non-exported activity cannot be started from adb on API 36), `ClarityApp`'s `PersonalAllowlist.init`, manifest `READ_CONTACTS` + the activity entry, `res/values/allowlist_*`, and `intake/ManifestTest.kt`: `READ_CONTACTS` moved from the forbidden list to a positive pin (requested in both variants) while every SMS, call, audio, storage and contact-write permission stays forbidden — a tightening, verified by the orchestrator. Firestore sync stays a recorded handoff (no auth exists in the app; the whole-document JSON is what a future sync pushes). **T5.5 stays `in-review` for the P5 review pass**, together with T5.6.
 
 ### T5.6 landed: definitions delivery (orchestrator `zcode`)
 
