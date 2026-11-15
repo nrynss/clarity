@@ -41,6 +41,12 @@ More than one orchestrator session may work on this repository at once, sharing 
 - Close a task only after validation and, once a wave lands, the phase's review pass. Closing first and reopening later (as happened with T1.1a and T1.6) is not allowed.
 - Pushing `main` is the user's call, every time.
 
+**One writer on the main checkout at a time.** Every orchestrator shares the same `main` working tree, so landing and diary commits race: one session's uncommitted diary edits can end up inside another's commit. Wrap every write to the main checkout in an exclusive lock, held from the first edit to the commit:
+```
+exec 9>.git/clarity-main.lock && flock -w 300 9   # then edit, merge, gate and commit; the lock drops when the shell exits
+```
+Before editing, `git status --short` must be clean. If it isn't, another session is mid-write: wait, never commit its files. Commit only the paths you edited (`git add <paths>`, never `git add -A dev-diary`).
+
 **Cleanup.**
 - An orchestrator removes only the worktrees and branches of tasks it claimed, and only after `git cherry main <branch>` shows no `+` lines and the worktree is clean.
 - The Claude harness locks a subagent's worktree (`claude agent <id> (pid …)`), and a stopped agent can leave the lock behind. Unlock only when that pid is your own session's process or no longer exists; otherwise ask the user.
