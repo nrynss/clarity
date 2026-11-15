@@ -38,29 +38,30 @@ data class FirebaseValues(
     val storageBucket: String = "",
 )
 
-@Suppress("UNCHECKED_CAST")
+// Typed reads over the parsed JSON: star-projected types need no unchecked cast.
+fun Any?.asMap(): Map<*, *> = this as? Map<*, *> ?: emptyMap<Any?, Any?>()
+
+fun Any?.asList(): List<*> = this as? List<*> ?: emptyList<Any?>()
+
+fun Map<*, *>.string(key: String): String = this[key] as? String ?: ""
+
 fun readFirebaseValues(): FirebaseValues {
     if (!firebaseConfigFile.isFile) {
         logger.lifecycle("clarity: no Firebase client config at the configured path; building without Firebase values")
         return FirebaseValues()
     }
-    val root = JsonSlurper().parse(firebaseConfigFile) as Map<String, Any?>
-    val info = root["project_info"] as? Map<String, Any?> ?: emptyMap()
-    val clients = root["client"] as? List<Map<String, Any?>> ?: emptyList()
+    val root = JsonSlurper().parse(firebaseConfigFile).asMap()
+    val info = root["project_info"].asMap()
     val client =
-        clients.firstOrNull { c ->
-            val ci = c["client_info"] as? Map<String, Any?>
-            val android = ci?.get("android_client_info") as? Map<String, Any?>
-            android?.get("package_name") == packageName
+        root["client"].asList().map { it.asMap() }.firstOrNull { c ->
+            c["client_info"].asMap()["android_client_info"].asMap()["package_name"] == packageName
         } ?: throw GradleException("the Firebase client config has no client for $packageName")
-    val clientInfo = client["client_info"] as Map<String, Any?>
-    val keys = client["api_key"] as? List<Map<String, Any?>> ?: emptyList()
     return FirebaseValues(
-        apiKey = keys.firstOrNull()?.get("current_key") as? String ?: "",
-        appId = clientInfo[appIdKey] as? String ?: "",
-        projectId = info["project_id"] as? String ?: "",
-        projectNumber = info["project_number"] as? String ?: "",
-        storageBucket = info["storage_bucket"] as? String ?: "",
+        apiKey = client["api_key"].asList().firstOrNull().asMap().string("current_key"),
+        appId = client["client_info"].asMap().string(appIdKey),
+        projectId = info.string("project_id"),
+        projectNumber = info.string("project_number"),
+        storageBucket = info.string("storage_bucket"),
     )
 }
 

@@ -109,7 +109,9 @@ scan_secrets() {
 #   JDK 21   $JAVA_HOME, then $HOME/.local/opt/jdk-temurin-21
 #   SDK      $ANDROID_HOME, $ANDROID_SDK_ROOT, then $HOME/Android/Sdk (needs platforms/android-36)
 #   core .so ffi/dist/android/jniLibs/arm64-v8a/ ; built with tools/build-android-lib.sh when
-#            absent and cargo-ndk and the NDK are there, else the section skips
+#            absent or older than its sources (core/, ffi/, the
+#            workspace Cargo files). Absent with no cargo-ndk or NDK skips; stale with
+#            none of them fails
 #   Gradle   android/gradlew, the pinned wrapper. It runs with --offline first, so a warm
 #            Gradle cache (the wrapper distribution and the dependencies in
 #            ~/.gradle) needs no network. If that fails because something is not
@@ -123,7 +125,7 @@ android_skip() {
 }
 
 android_section() {
-    local jdk="" sdk="" d out rc major so
+    local jdk="" sdk="" d out rc major so why
     so=ffi/dist/android/jniLibs/arm64-v8a/libclarity_ffi.so
 
     if [ "${CLARITY_ANDROID:-}" = skip ]; then
@@ -152,12 +154,29 @@ android_section() {
     done
     [ -n "$sdk" ] || { android_skip "no SDK: set ANDROID_HOME to an SDK with platforms/android-36"; return 0; }
 
+    # The .so is build output, so it can be older than the sources it came from. It
+    # is rebuilt when it is absent or when any file it is built from (core/, ffi/ apart
+    # from ffi/dist/, the workspace Cargo files and the pinned toolchain) is newer
+    # than it. Modification time is the test because it needs no stamp file that
+    # could itself go stale, and a checkout that changes a source bumps that file's
+    # time, so switching branches also counts as a change. An absent .so with no
+    # NDK or cargo-ndk skips (a fresh clone); a stale one with no NDK or cargo-ndk
+    # fails, because passing on an out-of-date library would hide a broken build.
+    why=""
     if [ ! -f "$so" ]; then
+        why="absent"
+    elif [ -n "$(find core ffi Cargo.toml Cargo.lock rust-toolchain.toml \
+        -path ffi/dist -prune -o -type f -newer "$so" -print -quit)" ]; then
+        why="stale"
+    fi
+    if [ -n "$why" ]; then
         if command -v cargo >/dev/null 2>&1 && cargo ndk --version >/dev/null 2>&1 &&
             { [ -d "${ANDROID_NDK_HOME:-}" ] || ls -d "$sdk"/ndk/*/ >/dev/null 2>&1; }; then
-            note "building the core library for arm64 (tools/build-android-lib.sh)"
+            note "rebuilding the core library for arm64 ($why; tools/build-android-lib.sh)"
             ANDROID_HOME=$sdk tools/build-android-lib.sh ||
                 fail "tools/build-android-lib.sh failed; the Android build needs its output"
+        elif [ "$why" = stale ]; then
+            fail "android: $so is older than its sources and cannot be rebuilt (cargo-ndk or the NDK is missing); install them or run tools/build-android-lib.sh"
         else
             android_skip "no core library: ffi/dist/android is absent and cargo-ndk or the NDK is missing"
             return 0

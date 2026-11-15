@@ -47,11 +47,13 @@ requires:   [T5.1]
 fixture-ok: yes
 size:       XS · light
 owns:       tools/check.sh (Android section only), tools/build-android-lib.sh, android/app/build.gradle.kts (the config read only)
-status:     claimed:sonnet-t5.1a@opus-a
+status:     in-review
 ```
 From review-p5's low findings. (1) The gate does not rebuild a stale `ffi/dist/android` `.so`, so a stale one passes: rebuild or refuse when the `.so` is older than the ffi or core sources. (2) `tools/build-android-lib.sh`'s last `note` says the app copies jniLibs and the Kotlin bindings into `android/`; it reads them in place since review-p5. (3) `@Suppress("UNCHECKED_CAST")` in `android/app/build.gradle.kts`'s JSON config read: remove it with a typed read.
 
 **Done when:** a stale `.so` is rebuilt or fails the gate (shown by touching a core source); the note is true; the suppression is gone; the gate passes with the Android section running.
+
+**Notes (T5.1a).** The gate's Android section now rebuilds `ffi/dist/android/.../libclarity_ffi.so` through `tools/build-android-lib.sh` when it is absent or when any file under `core/`, `ffi/` (apart from `ffi/dist/`), `Cargo.toml`, `Cargo.lock` or `rust-toolchain.toml` is newer than it. Freshness is the file modification time: it needs no stamp file that could go stale, and a checkout that changes a source bumps that file's time. With the `.so` stale and cargo-ndk or the NDK missing, the gate fails with a message; with it absent (a fresh clone) it still skips, and `CLARITY_ANDROID=required` still fails every skip. The closing note of `build-android-lib.sh` now says the app reads `jniLibs` and compiles `ffi/kotlin` in place. The JSON config read in `android/app/build.gradle.kts` uses star-projected `Map<*, *>` and `List<*>` helpers, so `@Suppress("UNCHECKED_CAST")` is gone; the lookup order, the package-name pick and the split application-id key are unchanged. A modification-time test treats a touched but unchanged source as stale and costs one rebuild; that is the safe direction.
 
 ---
 

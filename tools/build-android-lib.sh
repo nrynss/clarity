@@ -187,4 +187,4 @@ cp -r ffi/kotlin/app "$DIST/kotlin/app"
 
 printf '\nbuilt the Android library for T5.1:\n'
 find "$DIST" -type f | sort
-note "the app copies jniLibs/$ABI/ into android/app/src/main/jniLibs and kotlin/app/clarity/ffi/ into its Kotlin sources, and pins net.java.dev.jna:jna:@aar (>= 5.12.0; 5.17.0 current) — see ffi/README.md and dev-diary/research/firebase.md section 8."
+note "the app reads jniLibs/$ABI/ from $DIST and compiles ffi/kotlin in place (android/app/build.gradle.kts); nothing is copied into android/. It pins net.java.dev.jna:jna:@aar (>= 5.12.0; 5.17.0 current), see ffi/README.md and dev-diary/research/firebase.md section 8."
