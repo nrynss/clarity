@@ -165,7 +165,7 @@ pub enum Slice {
     Tune,
     /// `en-h-NNN` only: scored once, with the final prompt.
     HeldOut,
-    /// Both (the final run).
+    /// Both.
     All,
 }
 
