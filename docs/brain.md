@@ -37,20 +37,20 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   at two bytes a token, the full output cap used, at list price
   (`clarity_lab::cost`). A call that does not fit is not sent and the run
   stops with the `over_budget` outcome. After a call, the list cost its
-  `usageMetadata` reports is charged. A call that ends in an error after its
-  request was written (an error status, a broken stream, a failed token
-  fetch) is charged its worst case. An answer that arrives without
-  `usageMetadata` is charged nothing today, which undercounts the run
-  (review-p6; owner T2.1f).
+  `usageMetadata` reports is charged, at the configured model's list price
+  (`clarity_lab::cost::prices_for`). A call whose request was sent and then
+  ended in an error (an error status, a broken stream) is charged its worst
+  case, and so is an answer that arrives without `usageMetadata`. A call that
+  never left (a failed token fetch) is charged nothing.
 - **Consuming submissions.** After the record is written, the run marks as
   consumed every document it settled: rejected documents, and the accepted
   ones once a model call was sent (published, gate failed, answer unusable,
   call failed after sending, or publish failed), so no batch is ever paid for
   twice. When the guard stopped the run, or it failed before a request was
-  written, the accepted documents stay pending for the next run, and so do
-  documents the per-run cap deferred. "Sent" means the lab wrote
-  `request.json`, which happens just before the token is fetched, so a failed
-  token fetch also consumes the batch (review-p6; owner T2.1f). A failed
+  sent, the accepted documents stay pending for the next run, and so do
+  documents the per-run cap deferred. "Sent" means an HTTP send was attempted
+  (`clarity_lab::distill::CallFiles::sent`), after the token is in hand, so a
+  failed token fetch leaves the batch pending. A failed
   publish consumes it too, and the record keeps the gate report but not the
   candidate file (review-p6; owner T6.4).
 
@@ -159,11 +159,12 @@ over the file it names (a desktop run after `source tools/env.sh`);
 otherwise the runtime's service identity from the metadata server (Cloud
 Run). No key is in the code, the image or the repository.
 
-**The distiller model, for now.** The lab's endpoint and price table are
-fixed to one model at one location (`clarity_lab::request::MODEL` and
-`LOCATION`, Carbon at `global`). Until the lab takes both as parameters
-(Handoffs), the brain refuses at start a configuration that names another
-distiller model or location, rather than send to the lab's.
+**The distiller model.** `CLARITY_BRAIN_DISTILLER_MODEL` and
+`CLARITY_BRAIN_LOCATION` are used as given. The brain refuses at start a model
+that has no entry in the lab's price table (`clarity_lab::cost::PRICE_TABLE`),
+because the cost guard cannot bound a call it has no price for. The table holds
+Carbon only; another model's price (Argon's, at the cutover) is added when the
+user decides it.
 
 ## Running it
 
@@ -213,8 +214,8 @@ applies. The user approved the four fixed prompt files once, by hash:
 and spend). A live run may call Carbon only while all four match; any change
 needs a fresh approval. `brain/tests/prompts.rs` checks the repository's
 copies against that table, but the brain itself does not yet refuse a call
-when the configured files differ (owner T6.5). The live run must not start
-before T2.1f gives the brain the lab's id checks (see Handoffs).
+when the configured files differ (owner T6.5). The brain's gate is the lab's,
+id checks included (T2.1f, see Handoffs).
 
 An HTTP server is not part of the brain: `run` is the whole interface, which
 is what a Cloud Run job, Cloud Scheduler or an Eventarc trigger on new
@@ -291,34 +292,25 @@ gate failure keeps no candidate file; its families are in `response.json`.
 
 ## Handoffs
 
-What the brain needs from `lab/src/` (outside T6.2's owns), and what it does
-until then. **T2.1f** owns all five, and also gives the brain the lab's
-required-id and dropped-id checks through the shared `gate_defs` (item 4):
+Done in T2.1f. What the brain takes from `lab/src/`:
 
-1. **Model and location as parameters.** `request::endpoint(project)` and
-   `distill::SendOptions` fix `request::MODEL` at `request::LOCATION`. Wanted:
-   `request::endpoint_for(project, location, model)` (with `endpoint` calling
-   it) and `SendOptions { location, model, .. }`. Until then the brain
-   refuses any other distiller model or location at start, which blocks the
-   Argon option at the cutover (T6.5).
-2. **A price table per model.** `cost::estimate` and `Usage::from_metadata`
-   use Carbon's list prices; `tune.rs` has the flash-lite prices as its own
-   constants. Wanted: `cost::Prices { input_usd_per_mtok, output_usd_per_mtok }`
-   with `estimate_with` and `Usage::from_metadata_with`, and a lookup by model
-   id. T6.3's triage calls need it for an honest guard.
-3. **A call that returns its files.** `distill::send` writes the run files to
-   a local directory, which the brain reads back into its record. Wanted: the
-   private `transmit`/`call_carbon` as a public function that returns the
-   files (request, sha, raw stream, merged response, usage, or the error
-   body) in memory, so a recorder that is not a directory needs no scratch
-   space. Its guard message names `--max-usd` (the CLI's flag); a neutral
-   wording would suit both.
-4. **One wrapper and gate for both.** The lab's `finish` wraps families with
-   a JSON literal and `gate_text` gates from file paths. The brain builds
-   clarity-core's `Definitions` with serde and calls `clarity_core::gate::gate`
-   directly. Wanted: a public `distill::wrap(version, generated_by,
-   generated_at, families)` and `gate_defs(text, previous: Option<Definitions>,
-   allowlist, cases)` that the lab and the brain share.
-5. **GET on the Http trait.** The metadata server's token is a GET; the
-   lab's `Http` is POST-only, so `identity.rs` has its own one-method trait.
-   An `Http::get` would let both share one fake.
+1. **Model and location are parameters:** `request::endpoint_for(project,
+   location, model)` and `SendOptions { location, model, .. }`. The brain
+   passes `CLARITY_BRAIN_LOCATION` and `CLARITY_BRAIN_DISTILLER_MODEL`.
+2. **A price table per model:** `cost::PRICE_TABLE` and `prices_for(model)`,
+   Carbon only today. A model with no entry is refused at start (the brain)
+   and before any call (the lab): the guard fails closed. `tune.rs` keeps its
+   own flash-lite constants.
+3. **A call that returns its files:** `distill::call_in_memory` returns the
+   run files in memory, and `CallFiles::sent()` says whether an HTTP send was
+   attempted. Its guard (`cost::check_budget`) names no CLI flag. The brain
+   keeps no scratch directory.
+4. **One wrapper and gate for both:** `distill::wrap` and `distill::gate_defs`.
+   The brain's gate equals the lab's: the core's gate, the distill prompt's
+   required ids, and the previous version's dropped-id check. The brain has no
+   removal record, so it supplies none (`candidate::NO_REMOVALS`), and any
+   previous family id the candidate does not cover fails the gate. Excusing a
+   drop in the brain needs a recorded user decision and a way to carry it (a
+   new task, when it is needed).
+5. **GET on the Http trait:** `Http::get` (the default refuses; `ReqwestHttp`
+   implements it). The metadata token is read through it.

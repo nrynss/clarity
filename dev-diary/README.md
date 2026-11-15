@@ -193,7 +193,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
-| T2.1f Lab APIs the brain needs | claimed:sonnet-t2.1f@opus-a |
+| T2.1f Lab APIs the brain needs | in-review (landed; awaiting a P2 review pass) |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -203,6 +203,18 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1f landed: the brain uses the lab's gate, prices and calls (orchestrator `opus-a`)
+
+Landed ff-only at 0cd6cf7 after a rebase onto zcode's review-p1c (no code conflict). The gate exits 0 on main, Android build included, and passed in the worktree before the rebase. The rebase moved only docs, so the code tree is byte-identical to the one the agent gated.
+- **Lab:** `request::endpoint_for(project, location, model)` and `SendOptions { location, model }`. The lab CLI's behaviour is unchanged. A per-model price table (`cost::PRICE_TABLE`, Carbon only; no price was invented) refuses an unpriced model before any token fetch, write or send. `distill::call_in_memory` returns the run files in memory (pinned byte-equal to `send`'s), and `CallFiles::sent()` means an HTTP send was attempted. `cost::check_budget` is a guard that names no flag. One shared `wrap` and `gate_defs`, with T2.1e's required-id and dropped-id checks. `Http::get`.
+- **Brain:** uses every new API; its adapters are gone (no `MetadataGet`, no scratch directory, no direct core gate call). It accepts the configured model and location and refuses a model with no price. It supplies no removal record, so any dropped previous id fails its gate (fail-safe).
+- **review-p6's two T2.1f findings are fixed, with tests:** a failed token fetch is not a send (charged $0, batch left pending), and a sent answer with no usage is charged its worst case.
+- **Tests:** lab 91 (no assertion edited; zero removed lines in `lab/tests/lab.rs`). In the brain tests, the only removed assertions are the old Carbon-only refusal, rewritten to its new meaning: no price, refused; another location, accepted. `reqwest` is dropped from the brain; `Cargo.lock` loses that one line.
+- **Choices to review:** `Http::get` has a default that refuses, rather than being required, so POST-only fakes stay unchanged. The shared `wrap` rejects a family that breaks the schema up front, recorded as a gate failure.
+- docs/brain.md updated by the orchestrator: spend and consume rules, the distiller model, Handoffs (done).
+
+The brain's live path now waits only on T6.5, whose prompt-hash check is among its findings. T2.1f stays `in-review` for a P2 review pass, together with T2.1e.
 
 ### review-p3: T3.1 and T3.2 closed done (orchestrator `zcode`)
 
