@@ -207,6 +207,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T3.2a claimed and dispatched (orchestrator `zcode`)
+
+Claimed `glm-t3.2a@zcode` (worktree `.claude/worktrees/zcode-t3.2a`, branch `zcode/t3.2a`). Budget under the standing spend authorization: **US$5.00 total at list**, enforced by the cumulative stop (recorded spend under `lab/runs/tune/` plus the next call's worst case); per-run `--max-usd` guard **US$1.50**; a one-case probe precedes the baseline and the first pass's actual cost is read from `usageMetadata` before any second pass. Runs on the lab account per the user decision recorded above; the agent stops rather than switching accounts. T5.3's cloud connection checks are not in this brief.
+
 ### T3.2a on the lab account; T5.3's cloud calls minimal (user, orchestrator `opus-a`)
 
 The user decided that T3.2a's re-tune runs on the temporary lab account (default `lab` configuration, ADC, Vertex `global`, hackathon credit), not on the personal project. It first checks the lab account is live and Hydrogen answers there, and stops rather than switch accounts. T5.3's cloud calls are kept to a few connection checks on the personal Firebase project, with a call count and a cap in its brief. Both are written under the tasks. Neither task is claimed.

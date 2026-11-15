@@ -62,7 +62,7 @@ requires:   [T3.2]
 fixture-ok: no
 size:       M · frontier · b
 owns:       lab/src/tune.rs, lab/tests/tune.rs, lab/runs/tune/ (new runs only), dev-diary/research/tuning.md, core/src/prompt.rs (the instruction text and a new cloud output-reserve constant only), core/tests/model_stage.rs (only where it pins that text), docs/verdict.md (the cloud generation config and budget rows only)
-status:     not-started
+status:     claimed:glm-t3.2a@zcode
 ```
 The user chose `gemini-4-hydrogen` (GA, featured by Firebase AI Logic for in-app use) as the app's cloud model instead of `gemini-3.5-flash-lite`. T3.2's results hold for flash-lite only, so the prompt is re-tuned and re-measured on Hydrogen.
 - **What differs.** Hydrogen's lowest thinking level is `LOW`; `MINIMAL` returns HTTP 400. Thinking tokens count against `maxOutputTokens`, so the cloud path needs its own output reserve: measure `thoughtsTokenCount` at `LOW` and set a cloud constant that leaves no answer cut at the cap. Nano's 256-token reserve and the 3,400-token prompt budget stay as they are, because the on-device path does not think. Custom temperature, top-k and top-p are ignored, as before.
