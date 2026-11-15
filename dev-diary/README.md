@@ -196,6 +196,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.2 Intake: share-sheet, OCR, paste, call debrief | in-review (landed; awaiting a P5 review pass) |
 | T5.3 Hybrid verdict call ★ | in-review (landed; awaiting a P5 review pass; on-device clause unmet, no Nano 4 phone) |
 | T5.3b Device answers that core accepts | claimed:opus-t5.3b@opus-a |
+| T5.5 Personal allowlist and trusted contact | claimed:glm-t5.5@zcode |
+| T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
@@ -210,6 +212,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.6 landed: definitions delivery (orchestrator `zcode`)
+
+Landed after validation (rebased onto main mid-flight — T5.3's on-device fixes landed around it without touching the same lines; gate green in the worktree before and after the rebase and on main after the fast-forward; byte-identity of the bundled pack verified by `cmp`; the landed state re-verified read-only over the Remote Config API: the app project's template carries exactly `definitions_pack` (byte-identical v1, sha256 `60a2f81e…`) and `definitions_version` `"1"`, nothing else). On-device (own AVD): the published pack is fetched and adopted, a definition hit reaches a settled FAKE offline through the bundled pack, a corrupt pack is rejected, logged and the current kept (8 JVM tests). **Wrong-project finding for T0.1/T6.5:** `CLARITY_GCP_PROJECT` on the personal configuration is **not** the project the app's client config belongs to on this machine — the agent's first publish landed there by mistake, was rolled back to the empty template it had (rollback verified intact), and the real publish went to the app's project, read from the client config at runtime. Anyone publishing must pick the target the way the app does; the residual state on the gcloud-active project is an enabled `firebaseremoteconfig.googleapis.com` and an empty template version 2. Accepted scoping (the claim's): `Definitions.start` in `ClarityApp.onCreate` — the one process-wide hook no task owns; plus the test sources for the package. **Handoff to T5.3's lane:** `FfiMessageCore(null, …)` in `judgeWithModel` still passes no definitions to prompt assembly and answer validation — settled messages never notice, but `NEEDS_MODEL` messages project and validate against no definitions; the one-argument fix is `Definitions.current`. The live version-gate skip is unit-tested but not yet reachable (one refresh per process); it activates when a periodic refresh lands. **T5.6 stays `in-review` for the P5 review pass.**
 
 ### T5.3 landed: the hybrid verdict call, cloud fallback proved on the emulator (orchestrator `opus-a`)
 
