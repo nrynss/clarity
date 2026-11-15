@@ -97,7 +97,7 @@ For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-
 
 **Done when:** on a Nano 4 phone a residue message is answered on device with the network off; on a phone without Nano it falls back to cloud; a malformed answer finalizes to the floor; the path taken is visible.
 
-**Cloud model (user decision).** `gemini-4-hydrogen`, with the generation config T3.2a measures (thinking `LOW`, its own cloud output reserve), not `gemini-3.5-flash-lite`. The provider is still open: the Gemini Developer API needs AI Studio prepaid credit, while the Vertex provider bills the project's linked Cloud account. Hybrid inference supports both.
+**Cloud model (user decision).** `gemini-4-hydrogen`, with the generation config T3.2a measures (thinking `LOW`, its own cloud output reserve), not `gemini-3.5-flash-lite`. **Provider (user decision): Vertex AI** (Firebase AI Logic's Agent Platform Gemini API backend, `GenerativeBackend.vertexAI(location = "global")`), billed to the personal project's linked Cloud billing account under its INR 1,000 budget alert. The Gemini Developer API is not used, so no AI Studio credit is needed; T5.1's `AiLogicProbe` used the Developer API and moves to Vertex. Not yet checked: whether the Vertex AI API is enabled on the project. If it is not, the agent stops and asks before enabling anything.
 
 **Cloud usage: minimal (user decision).** The cloud path is proved with a handful of calls only, enough to see the call connect and the answer validate and finalize: a few `NeedsModel` test messages, once each. The brief sets a call count and a `$` cap. No volume measurement on the app's path; volume belongs to the lab (T3.2a). These calls run on the personal Firebase project, since the app is tied to it.
 
