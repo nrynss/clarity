@@ -190,5 +190,6 @@ parts leave under 800 tokens for the message. Gated definitions cannot cause
 it; if it ever happens the caller makes no model call and uses
 `finalize(None)`.
 
-Measured over the whole English test set (311 cases, both paths): every
-prompt fits without truncation; the largest is about 2,190 tokens.
+Measured over the whole English test set (312 cases, both paths): every
+prompt fits without truncation; the largest is about 2,190 tokens
+(en-h-061, on-device path).
