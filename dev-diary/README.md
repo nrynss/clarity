@@ -196,7 +196,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
-| T2.1g The required-ids marker with no list after it errors | not-started |
+| T2.1g The required-ids marker with no list after it errors | done |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -206,6 +206,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1g landed: a required-ids marker with no list after it errors (orchestrator `zcode`)
+
+Landed after validation (rebased twice onto a moving main — T5.1a/T5.2 landed mid-flight; gate green in the worktree before and after each rebase, and on main after the fast-forward). The F3 edge from review-p2e: `ids::required_ids` returned `Ok(vec![])` when the marker sentence sat at end-of-file or was followed only by blank lines — a silent empty requirement, the fail-unsafe direction. Now the no-marker case still requires nothing (`the_test_fixture_prompt_carries_no_required_ids` passes unedited) and the marker-without-list case errors, naming the file, in the garbled-list error's style; the doc comment matches the behaviour. Three new tests (96 in `lab/tests/lab.rs`, up from 93 — the brief said 91; review-p2e's two variant pins landed first), additions-only (58 added, 0 deleted), including one pinning that a prompt with a list line still parses its ids. `clarity-lab gate definitions/v1.json` exits 0 with the checks live. **T2.1g is `done`.**
 
 ### T5.2 landed: intake by share, screenshot, paste and debrief (orchestrator `opus-a`)
 

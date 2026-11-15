@@ -241,7 +241,7 @@ requires:   [T2.1e]
 fixture-ok: yes
 size:       XS · light
 owns:       lab/src/ids.rs, lab/tests/lab.rs
-status:     in-review
+status:     done
 ```
 Finding from review-p2e (low): `ids::required_ids` promises "a garbled list is an error, never a silent empty requirement", but a marker sentence at end-of-file — no following non-empty line — returns `Ok(vec![])`, a silent empty requirement, the fail-unsafe direction. A merely deleted list line normally leaves a heading that fails the kebab-case check; the silent case needs truncation exactly after the marker.
 
