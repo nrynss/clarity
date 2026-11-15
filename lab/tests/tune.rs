@@ -11,7 +11,7 @@ use anyhow::Result;
 use clarity_core::definitions::Definitions;
 use clarity_core::engine::Stage;
 use clarity_core::model_verdict::JSON_SCHEMA;
-use clarity_core::prompt::{self, InferencePath};
+use clarity_core::prompt::{self, InferencePath, budget};
 use clarity_core::testset::{load_allowlist, load_cases};
 use clarity_core::{Lang, Message, Verdict, assess};
 use clarity_lab::auth::TokenSource;
@@ -19,8 +19,8 @@ use clarity_lab::http::{Http, HttpRequest, HttpResponse};
 use clarity_lab::request::sha256_hex;
 use clarity_lab::secret::Secret;
 use clarity_lab::tune::{
-    self, MODEL, Part, Slice, TuneOptions, endpoint, generation_config, instruction_text, plan,
-    prompt_hash, render_body, worst_case_usd,
+    self, MAX_OUTPUT_TOKENS, MODEL, Part, Slice, TuneOptions, endpoint, generation_config,
+    instruction_text, plan, prompt_hash, render_body, worst_case_usd,
 };
 use serde_json::{Value, json};
 
@@ -117,7 +117,9 @@ fn opts(root: &Path, run_id: &str, slice: Slice) -> TuneOptions {
         definitions: repo().join("definitions/v1.json"),
         testset: repo().join("testset/messages.jsonl"),
         allowlist: repo().join("testset/allowlist.json"),
-        max_usd: 1.0,
+        // Above the worst case of a full run at the current prices and cap:
+        // these tests exercise run behaviour; the guard has its own tests.
+        max_usd: 10.0,
         budget_usd: 10.0,
         concurrency: 4,
         thinking_level: tune::THINKING_LEVEL.to_string(),
@@ -165,14 +167,28 @@ fn expected(part: Part) -> Vec<(String, Verdict, clarity_core::Assessment, Optio
 // --- the request ---------------------------------------------------------------
 
 #[test]
-fn the_generation_config_is_the_contract_schema_with_a_small_cap_and_minimal_thinking() {
+fn the_generation_config_is_the_contract_schema_with_the_cloud_cap_and_low_thinking() {
     let g = generation_config();
-    assert_eq!(g["maxOutputTokens"], 256);
+    // The cloud cap is core's cloud reserve: the answer plus the thinking
+    // the model may spend against `maxOutputTokens`.
+    assert_eq!(
+        g["maxOutputTokens"],
+        serde_json::to_value(budget::CLOUD_OUTPUT_RESERVE).unwrap()
+    );
+    assert_eq!(g["maxOutputTokens"], MAX_OUTPUT_TOKENS);
     assert_eq!(g["responseMimeType"], "application/json");
     let schema: Value = serde_json::from_str(JSON_SCHEMA).unwrap();
     assert_eq!(g["responseJsonSchema"], schema);
-    assert_eq!(g["thinkingConfig"], json!({"thinkingLevel": "MINIMAL"}));
+    assert_eq!(g["thinkingConfig"], json!({"thinkingLevel": "LOW"}));
     assert_eq!(g.as_object().unwrap().len(), 4, "nothing else is sent");
+}
+
+#[test]
+fn the_prices_are_hydrogen_on_vertex_global() {
+    assert_eq!(tune::INPUT_USD_PER_MTOK, 1.50);
+    assert_eq!(tune::OUTPUT_USD_PER_MTOK, 7.50);
+    // Never Carbon, whatever the model is.
+    assert!(!MODEL.contains("carbon"));
 }
 
 #[test]
@@ -181,11 +197,10 @@ fn the_endpoint_is_the_app_model_on_vertex_global_never_carbon() {
     assert_eq!(
         url,
         format!(
-            "https://aiplatform.googleapis.com/v1/projects/{PROJECT}/locations/global/publishers/google/models/gemini-3.5-flash-lite:generateContent"
+            "https://aiplatform.googleapis.com/v1/projects/{PROJECT}/locations/global/publishers/google/models/gemini-4-hydrogen:generateContent"
         )
     );
     assert!(!url.contains("carbon"));
-    assert!(!MODEL.contains("carbon"));
 }
 
 #[test]
@@ -355,7 +370,7 @@ fn a_run_sends_only_the_model_cases_and_finalizes_every_answer() {
     .unwrap();
     assert_eq!(run["model"], MODEL);
     assert_eq!(run["prompt_hash"], s.prompt_hash.as_str());
-    let per_call = 2000.0 * 0.30 / 1e6 + 40.0 * 2.50 / 1e6;
+    let per_call = 2000.0 * tune::INPUT_USD_PER_MTOK / 1e6 + 40.0 * tune::OUTPUT_USD_PER_MTOK / 1e6;
     assert!((s.cost_usd - per_call * to_send.len() as f64).abs() < 1e-9);
     assert!(
         tune::tune_dir(dir.path())
@@ -476,8 +491,16 @@ fn the_guard_refuses_before_any_token_or_call() {
     assert_eq!(http.calls(), 0);
     assert_eq!(t.0.load(Ordering::SeqCst), 0);
     assert!(!tune::tune_dir(dir.path()).join("g").exists());
-    // The worst case is the floor input plus the full cap at list price.
-    assert!((worst_case_usd(8000) - (4000.0 * 0.30 + 256.0 * 2.50) / 1e6).abs() < 1e-12);
+    // The worst case is the floor input plus the full output cap at list
+    // price: the thinking counts against the cap, so it is all billed.
+    assert!(
+        (worst_case_usd(8000)
+            - (4000.0 * tune::INPUT_USD_PER_MTOK
+                + f64::from(MAX_OUTPUT_TOKENS) * tune::OUTPUT_USD_PER_MTOK)
+                / 1e6)
+            .abs()
+            < 1e-12
+    );
 }
 
 #[test]
@@ -635,17 +658,40 @@ fn another_thinking_level_reaches_the_body_the_hash_and_the_record() {
     let dir = tempfile::tempdir().unwrap();
     let http = FakeHttp::new(|_, _| ok(&verdict("ASK")));
     let mut o = opts(dir.path(), "t", Slice::Tune);
-    o.thinking_level = "LOW".into();
+    o.thinking_level = "HIGH".into();
     let s = tune::run(&o, &http, &tokens()).unwrap();
     let seen = http.seen.lock().unwrap();
     let body: Value = serde_json::from_slice(&seen[0].2).unwrap();
     assert_eq!(
         body["generationConfig"]["thinkingConfig"],
-        json!({"thinkingLevel": "LOW"})
+        json!({"thinkingLevel": "HIGH"})
     );
-    assert_eq!(s.generation_config, tune::generation_config_with("LOW"));
+    assert_eq!(s.generation_config, tune::generation_config_with("HIGH"));
     let ins =
         std::fs::read_to_string(tune::tune_dir(dir.path()).join("t/instruction.txt")).unwrap();
-    assert_eq!(s.prompt_hash, tune::prompt_hash_with(&ins, "LOW"));
+    assert_eq!(s.prompt_hash, tune::prompt_hash_with(&ins, "HIGH"));
     assert_ne!(s.prompt_hash, prompt_hash(&ins));
+}
+
+#[test]
+fn minimal_thinking_is_refused_before_anything_is_sent() {
+    assert!(tune::check_thinking_level(tune::THINKING_LEVEL).is_ok());
+    assert!(tune::check_thinking_level("LOW").is_ok());
+    let err = tune::check_thinking_level("MINIMAL")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("MINIMAL"), "{err}");
+    // A run and a dry-run at MINIMAL refuse before any token or call.
+    let dir = tempfile::tempdir().unwrap();
+    let http = FakeHttp::new(|_, _| panic!("nothing may be sent"));
+    let t = tokens();
+    let mut o = opts(dir.path(), "m", Slice::Tune);
+    o.thinking_level = "MINIMAL".into();
+    let err = tune::run(&o, &http, &t).unwrap_err().to_string();
+    assert!(err.contains("MINIMAL"), "{err}");
+    assert_eq!(http.calls(), 0);
+    assert_eq!(t.0.load(Ordering::SeqCst), 0);
+    assert!(!tune::tune_dir(dir.path()).join("m").exists());
+    let err = tune::dry_run(&o).unwrap_err().to_string();
+    assert!(err.contains("MINIMAL"), "{err}");
 }

@@ -1,5 +1,6 @@
 //! `tune`: the verdict prompt (T3.1) over the English test set on the app's
-//! cloud model, scored after `finalize` against the labels (T3.2).
+//! cloud model, scored after `finalize` against the labels (T3.2; T3.2a
+//! re-tuned it on the current model).
 //!
 //! For every English case the engine assesses the message as the phone does.
 //! Settled cases keep their engine verdict (`finalize(None)`); only the cases
@@ -57,32 +58,35 @@ use crate::secret::scrub_remote;
 
 /// The cloud model of the app's Firebase AI Logic hybrid path (Gemini
 /// Developer API provider, `PREFER_*` modes), called here through Vertex AI.
-/// T5.3 must name the same id. Why this one: `dev-diary/research/tuning.md`.
-pub const MODEL: &str = "gemini-3.5-flash-lite";
+/// T5.3 must name the same id. Why this one: `dev-diary/research/tuning.md`
+/// (the user chose it over flash-lite; T3.2a re-tuned on it).
+pub const MODEL: &str = "gemini-4-hydrogen";
 /// The Gemini Developer API serves models globally only, so the lab calls
 /// Vertex's global endpoint too (the same model on the same footprint).
 pub const LOCATION: &str = "global";
 pub const HOST: &str = "aiplatform.googleapis.com";
-/// The output cap: T3.1's output reserve, the `maxOutputTokens` the app sets
-/// on both paths.
-pub const MAX_OUTPUT_TOKENS: u32 = budget::OUTPUT_TOKENS as u32;
-/// `MINIMAL` is this model's default and its documented setting for
-/// classification and JSON extraction; it keeps thinking out of the 256-token
-/// cap. Sent explicitly so the app (T5.3) can set the same.
-pub const THINKING_LEVEL: &str = "MINIMAL";
+/// The output cap: the cloud path's output reserve, the `maxOutputTokens`
+/// the app sets on the cloud path. The cloud model thinks against this cap
+/// (`budget::CLOUD_OUTPUT_RESERVE` holds the measurement); Nano's on-device
+/// reserve stays `budget::OUTPUT_TOKENS`.
+pub const MAX_OUTPUT_TOKENS: u32 = budget::CLOUD_OUTPUT_RESERVE as u32;
+/// `LOW` is this model's lowest thinking level and is sent explicitly so the
+/// app (T5.3) can set the same. It has no `MINIMAL` level: `MINIMAL` returns
+/// HTTP 400, and [`check_thinking_level`] refuses it before anything is sent.
+pub const THINKING_LEVEL: &str = "LOW";
 
-/// List price per 1M tokens, Vertex AI Standard PayGo, Gemini 3.5 Flash-Lite,
-/// region Global (<https://cloud.google.com/vertex-ai/generative-ai/pricing>);
-/// the Gemini Developer API's paid tier lists the same figures
-/// (<https://ai.google.dev/gemini-api/docs/pricing>). Recorded with the source
-/// in `dev-diary/research/tuning.md`.
-pub const INPUT_USD_PER_MTOK: f64 = 0.30;
+/// List price per 1M tokens, Vertex AI Standard PayGo, Gemini 4 Hydrogen,
+/// region Global (<https://cloud.google.com/vertex-ai/generative-ai/pricing>).
+/// Recorded with the source in `dev-diary/research/tuning.md`.
+pub const INPUT_USD_PER_MTOK: f64 = 1.50;
 /// Output, thinking included ("Text output (response and reasoning)").
-pub const OUTPUT_USD_PER_MTOK: f64 = 2.50;
+pub const OUTPUT_USD_PER_MTOK: f64 = 7.50;
 /// The lab's floor: at least two bytes of body per input token.
 pub const BYTES_PER_INPUT_TOKEN_FLOOR: usize = 2;
-/// T3.2's total budget of actual spend (user decision).
-pub const TASK_BUDGET_USD: f64 = 10.00;
+/// T3.2a's total budget of actual spend at list (user decision), enforced by
+/// the cumulative stop: the spend recorded under `lab/runs/tune/` (earlier
+/// tasks' runs included) plus the next call's worst case must not pass it.
+pub const TASK_BUDGET_USD: f64 = 5.00;
 
 /// The marker where T3.1's instruction ends and the definitions begin.
 const FAMILIES_MARK: &str = "Known scam families";
@@ -113,6 +117,15 @@ pub fn generation_config_with(thinking_level: &str) -> Value {
         "responseJsonSchema": schema,
         "thinkingConfig": {"thinkingLevel": thinking_level},
     })
+}
+
+/// `MINIMAL` is not a level of this model: the API returns HTTP 400 for it.
+/// Refused before a token is fetched or a byte is written.
+pub fn check_thinking_level(thinking_level: &str) -> Result<()> {
+    if thinking_level.eq_ignore_ascii_case("MINIMAL") {
+        bail!("{MODEL} has no MINIMAL thinking level (the API answers HTTP 400); use LOW");
+    }
+    Ok(())
 }
 
 /// The request body for one assembled prompt: one user turn, nothing else.
@@ -722,6 +735,7 @@ pub struct DryRun {
 }
 
 pub fn dry_run(opts: &TuneOptions) -> Result<DryRun> {
+    check_thinking_level(&opts.thinking_level)?;
     let (defs, allow, cases) = load(opts)?;
     let (planned, instruction) = plan(&defs, &allow, &cases, opts.slice, &opts.thinking_level)?;
     let records: Vec<CaseRecord> = planned.iter().map(|p| record(p, None, &defs)).collect();
@@ -764,6 +778,7 @@ pub fn run(
     if !opts.max_usd.is_finite() || opts.max_usd <= 0.0 {
         bail!("--max-usd must be a positive number");
     }
+    check_thinking_level(&opts.thinking_level)?;
     let dir = tune_dir(&opts.root).join(&opts.run_id);
     if dir.exists() {
         bail!(

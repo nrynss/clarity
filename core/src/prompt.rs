@@ -23,7 +23,11 @@
 //! After the output reserve, the SDK's schema instructions and headroom, the
 //! assembled text may take [`budget::PROMPT_TOKEN_BUDGET`] estimated tokens
 //! ([`crate::definitions::estimate_tokens`], which runs at or above real
-//! counts).
+//! counts). The cloud path thinks against its `maxOutputTokens`, so its
+//! output reserve is [`budget::CLOUD_OUTPUT_RESERVE`] instead of
+//! [`budget::OUTPUT_TOKENS`]; the assembled-text budget is the same, and the
+//! cloud request cap is that budget plus the cloud reserve and the same two
+//! allowances.
 //!
 //! A message too long for what is left is **truncated deterministically**:
 //! the first two thirds of the message's share and the last third are kept,
@@ -54,10 +58,18 @@ pub mod budget {
     /// Nano 4's cap on the whole on-device request, read as input plus
     /// output (the stricter of the two documented readings).
     pub const REQUEST_TOKEN_CAP: usize = 4000;
-    /// Reserved for the answer; also the `maxOutputTokens` to configure on
-    /// both paths. Firebase discourages outputs beyond about 256 tokens; a
-    /// full-length answer is under 100.
+    /// Reserved for the answer on the on-device path; also the
+    /// `maxOutputTokens` to configure there. Firebase discourages outputs
+    /// beyond about 256 tokens; a full-length answer is under 100.
     pub const OUTPUT_TOKENS: usize = 256;
+    /// Reserved for the answer on the cloud path, and the `maxOutputTokens`
+    /// to configure there: the cloud model thinks, and its thinking tokens
+    /// count against `maxOutputTokens` (Nano does not think), so the cloud
+    /// reserve is [`OUTPUT_TOKENS`] plus room for thinking at the model's
+    /// lowest level. Measured on `gemini-4-hydrogen` from
+    /// `usageMetadata.thoughtsTokenCount` (T3.2a; the numbers in
+    /// `dev-diary/research/tuning.md`). No answer may be cut at this cap.
+    pub const CLOUD_OUTPUT_RESERVE: usize = 1024;
     /// Reserved for the schema instructions the SDK adds for structured
     /// output (T0.4's estimate; unmeasured until a phone counts it).
     pub const SCHEMA_TOKENS: usize = 150;
