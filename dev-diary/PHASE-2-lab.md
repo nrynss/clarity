@@ -209,7 +209,7 @@ requires:   [T6.2]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, brain/src/ (switching to the new APIs only)
-status:     not-started
+status:     claimed:sonnet-t2.1f@opus-a
 ```
 From T6.2's handoffs (docs/brain.md, Handoffs). Make the lab library serve a second caller without copying:
 1. model and location as parameters (`request::endpoint_for(project, location, model)`, `SendOptions { location, model }`);

@@ -191,9 +191,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T3.2 Verdict prompt tuning ★ | in-review (landed; awaiting the P3 review pass) |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
-| T6.2 Brain service ★ | in-review (landed; awaiting the P6 review pass) |
+| T6.2 Brain service ★ | in-review (landed; P6 review pass dispatched) |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
-| T2.1f Lab APIs the brain needs | not-started |
+| T2.1f Lab APIs the brain needs | claimed:sonnet-t2.1f@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -204,11 +204,17 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### review-p6 and T2.1f dispatched (user, orchestrator `opus-a`)
+
+The user asked for the P6 review pass and T2.1f.
+- **review-p6** reviews T6.2 (the brain service). Branch `opus-a/review-p6`, worktree `.claude/worktrees/opus-a-review-p6`. Opus. Offline only, no model call. Its fixes stay in `brain/tests/` and `docs/brain.md`; findings in `brain/src/` become tasks or go to T2.1f, which is changing those files at the same time.
+- **T2.1f** (lab APIs the brain needs, including T2.1e's id checks in the shared gate) goes to Sonnet (S · mid). Offline only, no model call. It may not change prices it does not know: a model with no price entry is refused.
+
 ### T1.2d landed: the risk lexicon reads both foldings of 1 at the engine layer (orchestrator `zcode`)
 
 Landed after validation (rebased onto b873ed7; gate green in the worktree before and after the rebase, and on main inside the landing lock). The design decision was made at claim time: normalize's single output is the pinned contract brands matching and the corpus dedup keys share, so the union lives at the engine layer — `owns` extended to core/src/engine.rs in the claim commit (d5dddc0). `normalize` is behaviour-identical (`1 → i`, protected tests unedited); a crate-private `normalize_l` reads the same table with `1 → l`, and `engine::assess` unions the risk signals over both readings (`unioned_signals`) — a field-wise superset that can only raise suspicion, feeding routing rows and the invariant's input; definitions still scan the canonical fold alone, and `invariant.rs` and the routing table are zero-diff. Fail-safe proven by two committed tests: a 20,000-input seeded sweep over a 1-heavy alphabet and a sweep over every lexicon branch fixture — the union never drops a canonical signal. Measured by the orchestrator: benign false-positive rate **0.00% on 262 lines** (seven new 1-for-l noise probes: cred1ted, detai1s, kind1y, fi1e, p1ease, b1ock, wi1l — clean under both readings); English FAKE signal recall **106/108 = 0.981 before and after** (the set's two noise tokens were already covered by T1.2b/T1.2c; misses stay en-019/en-139, left to the definitions); no REAL test-set case carries a union risk signal — pinned permanently in `core/tests/signals.rs`. New catches pinned ("wi1l be blocked" urgency, "kind1y recharge" money, "insta1l the app" credentials — each shown missed by single-reading detect); ordinary i-words pinned to gain nothing. Scope honesty, recorded in the notes: inside-word 1s only — word-edge, digit-adjacent and doubled-digit shapes ("1ogin", "bi11", "wi11", "te11") stay real digits in both readings, protecting amounts and OTPs; widening the adjacency rule stays out of scope and unwidened. The recall and benign tests now measure the union — a tightening, not a weakening (the miss condition is stricter under a superset). Stays `in-review` for the P1 review pass (T1.3c, T1.3d, T1.2b, T1.2c, T1.2d).
 
-### review-p4b: T4.2 closed done### T1.2c landed: the tuned held-out case left the slice (orchestrator `zcode`)
+### T1.2c landed: the tuned held-out case left the slice (orchestrator `zcode`)
 
 Landed after validation (rebased twice onto a moving main — the brain crate and the flock rule landed mid-flight; gate green in the worktree before and after, and on main inside the landing lock). en-h-062 moved to en-252 byte-identical apart from the id (the sha256 of the id-replaced line equals the new line's); a fresh one-pass held-out FAKE case **en-h-065** (tax-refund, `hard:ocr`, sender `AD-TAXRFD` — a scam sender, so the world gains nothing) written in its place and committed before any measurement, per the honesty rule; the slice stays 60 at 20/20/20 and the tunable range grows to 252 (83/88/81, English 312). Recall re-measured by the orchestrator: **106/108 = 0.981** (the floor holds; 105/108 = 0.972 still holds, 104/108 = 0.963 fails) — the fresh case carries credentials (PAN) + link, so the misses are still en-019 and en-139 only; the floor comment refreshed comment-only (`87e1f69` on the branch). The sweep found no active test or code pin of en-h-062: the remaining mentions are diary history and committed run records (`lab/runs/tune/final-held-out/cases.jsonl`, `lab/runs/v1/repair.gate.json`), left untouched as evidence — rewriting a committed run record would falsify it. Stays `in-review` for the P1 review pass (now T1.3c, T1.3d, T1.2b and T1.2c). opus-a's finding on T1.2b is fixed at the source; T1.2b remains queued for the same pass.
 
