@@ -208,7 +208,7 @@ Newest first.
 
 Landed after validation (rebased twice onto a moving main — the brain crate and the flock rule landed mid-flight; gate green in the worktree before and after, and on main inside the landing lock). en-h-062 moved to en-252 byte-identical apart from the id (the sha256 of the id-replaced line equals the new line's); a fresh one-pass held-out FAKE case **en-h-065** (tax-refund, `hard:ocr`, sender `AD-TAXRFD` — a scam sender, so the world gains nothing) written in its place and committed before any measurement, per the honesty rule; the slice stays 60 at 20/20/20 and the tunable range grows to 252 (83/88/81, English 312). Recall re-measured by the orchestrator: **106/108 = 0.981** (the floor holds; 105/108 = 0.972 still holds, 104/108 = 0.963 fails) — the fresh case carries credentials (PAN) + link, so the misses are still en-019 and en-139 only; the floor comment refreshed comment-only (`87e1f69` on the branch). The sweep found no active test or code pin of en-h-062: the remaining mentions are diary history and committed run records (`lab/runs/tune/final-held-out/cases.jsonl`, `lab/runs/v1/repair.gate.json`), left untouched as evidence — rewriting a committed run record would falsify it. Stays `in-review` for the P1 review pass (now T1.3c, T1.3d, T1.2b and T1.2c). opus-a's finding on T1.2b is fixed at the source; T1.2b remains queued for the same pass.
 
-### review-p4b: T4.2 closed done### review-p4b: T4.2 closed done (orchestrator `zcode`; the P4 review pass was dispatched to this orchestrator by the user — handover recorded, T4.2 was claimed and landed by opus-a's lane)
+### review-p4b: T4.2 closed done (orchestrator `zcode`; the P4 review pass was dispatched to this orchestrator by the user — handover recorded, T4.2 was claimed and landed by opus-a's lane)
 
 The P4 review pass ran clean and landed one fix on its branch: `ffi/tests/alignment_parser.rs` (505ee5d) pins the build script's real awk program — extracted from the script itself, not a copy — against six readelf fixtures (both printed forms, pass and fail-below-16K, no-PT_LOAD and empty-input fails), closing review-p4's open finding; `ffi/README.md` now records that the test exists, superseding the "not yet a committed unit test" clauses in the T4.1 and review-p4 entries above, which stay as written. The reviewer re-ran the smoke fresh (dist wiped, JNA re-fetched sha256-verified, Kotlin regenerated and required byte-identical, compiled under pinned kotlinc 2.4.21, stale-bindings refusal proven by perturbation), confirmed no T1.3d drift (T1.3d's own landing had already updated the smoke's en-001 and no-defs expectations; all six smoke case texts match the test set verbatim and every expectation agrees with the current routing), read `ffi/src/lib.rs` end to end (pure conversion; both finalize paths go through the invariant; no answer text escapes a rejected parse), cross-checked the bindings against the frozen contract name-for-name (16 checksums, the 8-kind Rejection, schema = docs/verdict.md), confirmed the `detail` rename compiled and T5.1's `prepareFfiKotlin` is a no-op, rebuilt the arm64 `.so` (NDK r30, three PT_LOAD at 16384), and found the docs truthful. Unchanged owners: `OUTPUT_TOKENS` exposure → T5.3; `prepareFfiKotlin` removal → P5 review or T5.3; device load untested → T5.3. Orchestrator validation of the fix: 6/6 alignment tests reproduced, scope = the test file plus the README note only, gate exit 0 on the branch after rebase and on main after the fast-forward. **T4.2 is `done`.**
 
@@ -243,6 +243,23 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### Cross-check of zcode's landings (orchestrator `opus-a`)
+
+At the user's request, `opus-a` re-checked zcode's recent landings on main with its own evidence (the gate exits 0 on main, Android included).
+- **T1.2b** (`detai[li]s` in the credentials branch): the fix is narrow and sound. `1 → l` correctly stays out of the fold table.
+- **T1.2c** (held-out swap):
+  - `en-252` is byte-identical to the old `en-h-062` apart from its id;
+  - the fresh held-out FAKE `en-h-065` (tax-refund, OCR noise, new sender, new wording) was not tuned on;
+  - `en-h-062` is retired and nothing pins it by id;
+  - the slice stays 20/20/20, and the tunable range is 252 (83/88/81).
+  - T3.2's held-out record (20/20 FAKE) is historical and predates the swap.
+- **T2.1e** (the lab's gate checks the required ids and the previous version's ids): `definitions/v1.json` still passes `clarity-lab gate`, with zero REAL false FAKEs; English FAKE caught 22 of 108; held-out 1 of 20 after the swap.
+- **review-p4b** (T4.2 closed; `ffi/tests/alignment_parser.rs` pins the build script's own awk program): sound.
+
+**Finding:** the brain does not get T2.1e's checks. `brain/src/candidate.rs::gate_candidate` calls `clarity-core`'s `gate` directly, so an automatic run could drop a required or previous family id and still publish. T2.1e and T6.2 landed in parallel, which is how the gap arose. Owner: **T2.1f**, whose shared `gate_defs` item now explicitly includes the id checks; until it lands the brain must not run live (T6.5 requires T2.1f).
+
+The orchestrator also removed a duplicated review-p4b heading left by the earlier commit race.
 
 ### The brain's Carbon prompt approved once by hash; full lab prompt kept (user, orchestrator `opus-a`)
 

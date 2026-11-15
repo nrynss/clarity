@@ -96,7 +96,7 @@ status:     not-started
 
 ### T6.5: Deploy and cutover ★
 ```yaml
-requires:   [T6.2, T6.4, T0.5]
+requires:   [T6.2, T6.4, T0.5, T2.1f]
 fixture-ok: no
 size:       M · frontier · b
 owns:       brain/deploy/, docs/brain.md (the deploy and cutover sections)

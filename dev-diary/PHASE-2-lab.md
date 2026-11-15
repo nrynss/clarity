@@ -215,7 +215,7 @@ From T6.2's handoffs (docs/brain.md, Handoffs). Make the lab library serve a sec
 1. model and location as parameters (`request::endpoint_for(project, location, model)`, `SendOptions { location, model }`);
 2. a per-model price table in `cost`;
 3. a public call that returns the run files in memory, and a guard message that does not name a CLI flag;
-4. one shared public `wrap` and `gate_defs`;
+4. one shared public `wrap` and `gate_defs`, which must include T2.1e's required-id and dropped-id checks, so the brain's gate equals the lab's (today `brain/src/candidate.rs` calls `clarity-core`'s `gate` only);
 5. `Http::get`.
 
 Then switch the brain to them and delete its adapters. The first item unblocks a non-Carbon distiller (Argon at the cutover).
