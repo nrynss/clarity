@@ -219,6 +219,10 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
 
+### T1.3d's owns extended (user, orchestrator `opus-a`)
+
+T1.3d's gate failed on three tests outside its owns that pin the old settled stage on the allowlist row: `engine_routes_each_situation` in `core/tests/definitions.rs`, and two tests in `ffi/tests/surface.rs`. The permission check refused the agent's edit, and the orchestrator brought it to the user rather than work around it. The user extended T1.3d's owns to the allowlist stage expectations in those two files only, and the same agent goes back.
+
 ### T1.3d: headers go through the model too (user, orchestrator `opus-a`)
 
 The user extended T1.3c's decision: every allowlisted sender's clean message (header, short code or contact) goes through the model. The floor stays REAL and `finalize(None)` keeps REAL; no allowlist row stays settled. It is a routing-table contract change made on the user's decision, and product.md's REAL row is updated when it lands. Claimed for Sonnet (S · mid), with one re-measurement tune run on en-NNN (budget US$0.50, under the standing spend authorization).

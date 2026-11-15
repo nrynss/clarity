@@ -211,7 +211,7 @@ status:     in-review
 requires:   [T1.3c]
 fixture-ok: yes
 size:       S · mid
-owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run)
+owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run), core/tests/definitions.rs and ffi/tests/surface.rs (the allowlist stage expectations only)
 status:     claimed:claude-sonnet-t1.3d@opus-a
 ```
 **User decision (after T1.3c):** every allowlisted sender's message with no risk signal and no link goes through the model. That now covers bank and utility headers and short codes, not only personal contacts. Floor REAL, `NeedsModel`, and `finalize(None)` keeps REAL, so the model can only raise it. No allowlist row stays settled.
