@@ -198,8 +198,8 @@ the worst call spent 851 counting its answer, and the tail is heavy, so the
 reserve is about 2.4 times the worst call observed and no answer may be cut
 at the cap. Billed on use, so the reserve costs nothing by itself.
 
-The cloud generation config (`T5.3` sends exactly this on the model named in
-`dev-diary/research/tuning.md`):
+The cloud generation config (`T5.3` sends exactly this on `gemini-4-hydrogen`,
+the model named and justified in `dev-diary/research/tuning.md`):
 
 ```json
 {"maxOutputTokens": 2048, "responseMimeType": "application/json",
