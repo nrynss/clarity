@@ -195,6 +195,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
 | T5.2 Intake: share-sheet, OCR, paste, call debrief | in-review (landed; awaiting a P5 review pass) |
 | T5.3 Hybrid verdict call ★ | in-review (landed; awaiting a P5 review pass; on-device clause unmet, no Nano 4 phone) |
+| T5.3b Device answers that core accepts | not-started |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |

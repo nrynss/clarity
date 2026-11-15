@@ -124,6 +124,26 @@ For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-
 
 ---
 
+### T5.3b: Device answers that core accepts
+```yaml
+requires:   [T5.3]
+fixture-ok: no (needs the Pixel 9 Pro on adb)
+size:       M · frontier
+owns:       android/app/src/main/java/**/model/, android/app/src/debug/, android/app/src/test/**/model/, android/app/build.gradle.kts (dependencies only, if a KSP or ML Kit dependency is needed), android/README.md (the device section)
+status:     not-started
+```
+From the T5.3 on-device run: on a Pixel 9 Pro (stock model, said to be Nano 3) with no network, en-015, en-016 and en-005 were answered `path=ON_DEVICE` in 4 to 5 s and all three were `REJECTED rejection=MALFORMED`, so the device model never moves a verdict. `MALFORMED` is serde's refusal: anything but the bare JSON object (a code fence, a leading or trailing sentence, a missing or extra field, a wrong type).
+
+(1) **Find out why.** Add a debug-build-only capture of the raw device answer (in `android/app/src/debug/`, never in `main/` or release): written to the app's private files, read with `adb exec-out run-as`, for test-set messages only, and deleted after. Never logged to logcat. Run the 20 cloud-tuning cases `testset/` marks for T3.2 that route `NEEDS_MODEL`, or as many as fit in a few minutes, and classify each rejection.
+(2) **Fix it inside `model/`, on the device path only.** Candidates, in order of preference: the SDK's on-device structured output (`generateObject` / `@Generable`, with the decoded object re-serialised to the verdict JSON so core still parses and checks every field), or an on-device generation config that the SDK offers (response format, stop sequences, output cap). Measure the accepted share before and after on the same cases.
+(3) **Stop and report, do not edit,** if the fix needs core to accept anything other than the bare object (stripping fences, a lenient parse), a change to the verdict prompt, `docs/verdict.md` or the schema, or Kotlin rewriting the model's text before core sees it. Those are contract changes and the orchestrator's and user's call. The safety invariant is untouched either way: core still finalises every answer.
+
+**Spend and device rules.** No cloud call: every device run is with the phone in airplane mode and Wi-Fi off, which the user switches; check `dumpsys connectivity` shows `Active default network: none` and a ping fails before each run, and stop if not. The phone is the user's own: do not change its settings, install nothing but this app's debug build, and leave its data alone. No message text and no answer text in a commit, a log line or the report beyond the rejection class (quote at most a short structural fragment, such as an opening fence).
+
+**Done when:** the rejection cause is classified on the device for each case run; either a device-path change lifts the accepted share (before/after counts on the same cases, with `MODEL` lines showing `path=ON_DEVICE outcome=ACCEPTED`), or the report shows why no change inside `owns` can and names the contract change it would take; the capture exists only in the debug source set (a test or a `./gradlew :app:assembleRelease` plus a check of the release classes shows it absent); unit tests cover any re-serialisation; the gate passes with the Android section running.
+
+---
+
 ### T5.4: Verdict screen ★
 ```yaml
 requires:   [T5.2]
