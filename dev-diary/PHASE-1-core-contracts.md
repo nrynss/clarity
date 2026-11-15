@@ -177,6 +177,28 @@ Implement exactly these, update the routing table in T1.3 and in `engine.rs`'s d
 
 ---
 
+### T1.3c: Contacts' messages go through the model
+```yaml
+requires:   [T1.3b, T3.2]
+fixture-ok: yes
+size:       S · mid
+owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only, if a routing check changes), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run)
+status:     claimed:claude-sonnet-t1.3c@opus-a
+```
+**User decision (after T3.2):** an allowlisted *personal contact* (a phone number matched in `contacts`) whose message has no risk signal and no link or number is no longer settled. The floor stays REAL, the stage becomes `NeedsModel`, and `finalize(None)` keeps REAL, so a model failure leaves the allowlist's REAL, as decision 1 already does for the link-or-number row. The model can only raise it. An allowlisted **header** (a bank or utility in `senders`), and a number stored under `senders` (a short code), stay settled REAL as today.
+
+**Why:** T3.2 found that 7 of 8 held-out ASK cases finalized REAL without ever reaching the model. They were a contact's odd request (gift cards, "don't call", a changed account), which could come from a hijacked account. On the phone the model is free.
+
+**Done when:**
+- the new row is implemented and tested (contact, no risk, no link: floor REAL, `NeedsModel`, `finalize(None)` REAL, and the model can raise it to ASK or FAKE, never lower);
+- header and short-code rows still settle REAL;
+- the invariant tests pass unchanged, the exhaustive `finalize` test still passes, and the routing table in T1.3, `engine.rs`'s docs and the tests agree;
+- the FFI smoke test passes;
+- one `clarity-lab tune` run on en-NNN only, with T3.2's final prompt, measures the change (the held-out slice is not re-scored);
+- the gate passes.
+
+---
+
 ### T1.4: Redaction
 ```yaml
 requires:   []
