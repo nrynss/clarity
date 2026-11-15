@@ -363,7 +363,7 @@ requires:   [T1.2a]
 fixture-ok: yes
 size:       S · light
 owns:       core/src/signals.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
-status:     not-started
+status:     claimed:glm-t1.2b@zcode
 ```
 Owner of the English lexicon findings that arrive between T1.2a's close and P9 (T9.1 owns the files but must leave English unchanged until then). Opened with one finding attached from T1.5a's close:
 

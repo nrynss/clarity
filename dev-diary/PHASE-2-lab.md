@@ -193,7 +193,7 @@ requires:   [T2.3]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs
-status:     not-started
+status:     claimed:glm-t2.1e@zcode
 ```
 From review-p2c: the core enforces only 1 to 48 families, not the prompt's 36 to 42 or its 22 required ids. The lab's gate step should also fail an answer that misses a required id, and for vN+1 one that drops a vN id unless the removal is recorded.
 

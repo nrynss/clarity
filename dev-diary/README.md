@@ -170,7 +170,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.3d Allowlisted headers go through the model too | claimed:claude-sonnet-t1.3d@opus-a |
 | T1.3c Contacts' messages go through the model | in-review (landed; awaiting the P1 review pass) |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
-| T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
+| T1.2b English lexicon and normalize follow-ups | claimed:glm-t1.2b@zcode (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T4.1 uniffi bindings and the Android library ★ | done |
@@ -184,7 +184,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3a Probe ladder for the 400 ★ | done |
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
-| T2.1e The lab checks the answer's ids | not-started |
+| T2.1e The lab checks the answer's ids | claimed:glm-t2.1e@zcode |
 | T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
 | T3.2 Verdict prompt tuning ★ | in-review (landed; awaiting the P3 review pass) |
 | T4.2 Bindings follow the verdict contract | in-review (landed; awaiting the P4 review pass) |
