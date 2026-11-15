@@ -32,20 +32,28 @@ const REQUIRED_MARKER: &str = "are required, each with exactly this id";
 
 /// The required family ids of the distill prompt in `prompts`. A prompt
 /// without the required-ids sentence (the lab's test fixtures) requires
-/// nothing; a sentence whose list is missing or garbled is an error, never a
-/// silent empty list.
+/// nothing; a sentence with no non-empty line after it, or a garbled list
+/// line, is an error, never a silent empty list.
 pub fn required_ids(prompts: &Path) -> Result<Vec<String>> {
     let path = prompts.join(PROMPT_FILE);
     let text = std::fs::read_to_string(&path)
         .with_context(|| format!("cannot read {}", path.display()))?;
-    let list = text
+    let mut lines = text
         .lines()
-        .skip_while(|line| !line.contains(REQUIRED_MARKER))
-        .skip(1)
-        .map(str::trim)
-        .find(|line| !line.is_empty());
-    let Some(list) = list else {
+        .skip_while(|line| !line.contains(REQUIRED_MARKER));
+    // The first line past `skip_while` is the marker line itself. Without it
+    // the prompt carries no required-ids sentence and requires nothing; with
+    // it, a prompt that stops before any list line is an error — a silent
+    // empty requirement would fail the answer nothing, the unsafe direction.
+    if lines.next().is_none() {
         return Ok(Vec::new());
+    }
+    let list = lines.map(str::trim).find(|line| !line.is_empty());
+    let Some(list) = list else {
+        bail!(
+            "{} announces required family ids but no list line follows the sentence",
+            path.display()
+        );
     };
     let ids: Vec<String> = list
         .split(',')

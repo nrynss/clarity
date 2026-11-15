@@ -241,11 +241,13 @@ requires:   [T2.1e]
 fixture-ok: yes
 size:       XS · light
 owns:       lab/src/ids.rs, lab/tests/lab.rs
-status:     claimed:glm-t2.1g@zcode
+status:     in-review
 ```
 Finding from review-p2e (low): `ids::required_ids` promises "a garbled list is an error, never a silent empty requirement", but a marker sentence at end-of-file — no following non-empty line — returns `Ok(vec![])`, a silent empty requirement, the fail-unsafe direction. A merely deleted list line normally leaves a heading that fails the kebab-case check; the silent case needs truncation exactly after the marker.
 
 **Done when:** a prompt whose marker sentence has no following list fails with an error (test); every existing ids test passes unchanged; the gate passes.
+
+**Notes.** All offline, gate green, nothing sent. `required_ids` now reads the marker line first: no marker in the prompt still returns an empty list (the lab's fixture prompts require nothing, so `the_test_fixture_prompt_carries_no_required_ids` passes unchanged), but a marker whose following non-empty line never comes — the file ending at the marker line, or only blank and whitespace-only lines after it — is the same kind of error as the garbled list: `<prompts>/distill.md announces required family ids but no list line follows the sentence`, naming the file. The garbled-list handling itself is untouched (a non-list line still fails the kebab-case check; a period-only line still fails the empty check), and the doc comment now states the behaviour exactly: a prompt without the sentence requires nothing; a sentence with no non-empty line after it, or a garbled list line, is an error, never a silent empty list. Three tests appended to `lab/tests/lab.rs` (93 before, 96 after — the brief's 91 predates review-p2e's two pinned variant tests; `git diff --numstat` on the file shows 58 added, 0 deleted, additions only): `a_prompt_truncated_right_after_the_marker_line_errors` (the error names the file and the missing list), `a_marker_followed_only_by_blank_lines_errors_too`, and `a_marker_with_a_list_line_still_parses_its_ids` (the temp-prompt harness of the two error tests proven sound: marker + list line parses the ids and strips the final period). **Evidence:** `./tools/check.sh` exit 0 in the worktree (fmt, clippy `-D warnings`, the whole workspace suite incl. the Android section, secret scan); `cargo run -q -p clarity-lab --bin clarity-lab -- gate definitions/v1.json` exit 0, `passed: true`, zero REAL false FAKEs, with the required-ids check live.
 
 ---
 

@@ -2946,3 +2946,61 @@ fn a_removal_record_does_not_excuse_a_missing_required_id() {
         r.failures
     );
 }
+
+// --- T2.1g: the required-ids marker with no list after it ------------------------
+
+#[test]
+fn a_prompt_truncated_right_after_the_marker_line_errors() {
+    // review-p2e's finding: with the marker sentence at end-of-file,
+    // `required_ids` used to return an empty requirement — the gate would
+    // demand nothing of an answer that was meant to carry the required
+    // families. The error names the file and the missing list, in the style
+    // of the garbled-list one.
+    let dir = tempfile::tempdir().unwrap();
+    let prompts = dir.path().join("prompts");
+    std::fs::create_dir_all(&prompts).unwrap();
+    std::fs::write(
+        prompts.join("distill.md"),
+        "These family ids are required, each with exactly this id:\n",
+    )
+    .unwrap();
+    let err = ids::required_ids(&prompts).unwrap_err();
+    assert!(
+        err.to_string().contains("distill.md") && err.to_string().contains("no list line follows"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_marker_followed_only_by_blank_lines_errors_too() {
+    // Blank and whitespace-only lines after the sentence are not a list: the
+    // same error as the truncated prompt, never a silent empty requirement.
+    let dir = tempfile::tempdir().unwrap();
+    let prompts = dir.path().join("prompts");
+    std::fs::create_dir_all(&prompts).unwrap();
+    std::fs::write(
+        prompts.join("distill.md"),
+        "These family ids are required, each with exactly this id:\n\n   \n\t\n",
+    )
+    .unwrap();
+    assert!(ids::required_ids(&prompts).is_err());
+}
+
+#[test]
+fn a_marker_with_a_list_line_still_parses_its_ids() {
+    // The temp-prompt harness of the two error tests, proven sound: the same
+    // prompt with the list present parses the ids, and strips the sentence's
+    // final period.
+    let dir = tempfile::tempdir().unwrap();
+    let prompts = dir.path().join("prompts");
+    std::fs::create_dir_all(&prompts).unwrap();
+    std::fs::write(
+        prompts.join("distill.md"),
+        "These family ids are required, each with exactly this id:\n  kyc-block, otp-hijack.\n",
+    )
+    .unwrap();
+    assert_eq!(
+        ids::required_ids(&prompts).unwrap(),
+        ["kyc-block", "otp-hijack"].map(String::from)
+    );
+}
