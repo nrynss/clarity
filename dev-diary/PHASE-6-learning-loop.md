@@ -28,7 +28,7 @@ requires:   [T2.1, T2.3, T1.6]
 fixture-ok: yes
 size:       L · frontier
 owns:       brain/, Cargo.toml (the workspace member line only), docs/brain.md
-status:     not-started
+status:     claimed:claude-opus-t6.2@opus-a
 ```
 A Rust service (a new workspace member) that reuses `clarity-lab`'s library and `clarity-core`'s gate; no logic is copied. It runs on Cloud Run (or Cloud Functions if T0.4's notes show that is simpler), scales to zero, and is woken by a schedule or by new submissions.
 - **Configuration, never constants:** GCP project, model ids (distiller and triage), location, Remote Config target and budget limits come from the environment. Credentials are the runtime's service identity (ADC); no key in code, image or repository.
