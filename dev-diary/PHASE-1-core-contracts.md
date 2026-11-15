@@ -435,10 +435,10 @@ Finding from orchestrator opus-a on T1.2b: the credentials fix (`detai[li]s`) wa
 requires:   []
 fixture-ok: yes
 size:       S · light
-owns:       core/src/normalize.rs, core/src/signals.rs, core/tests/benign/, core/tests/signals.rs
-status:     not-started
+owns:       core/src/normalize.rs, core/src/signals.rs, core/src/engine.rs, core/tests/benign/, core/tests/signals.rs
+status:     claimed:glm-t1.2d@zcode
 ```
-Optional, low priority; opened from opus-a's review of T1.2b so the finding has an owner. T1.2b's fix covers only the "details" phrases; other 1-for-l OCR misreads ("bi11", "a1ert") are still missed. A more general approach runs the risk lexicon on both foldings of "1" (as i and as l) and takes the union of the signals — fail-safe, since it can only raise suspicion — but it needs a benign-corpus false-positive check and touches engine.rs or normalize.rs. First decision to record: candidate readings in normalize (a two-fold union) versus a second matching pass in engine; if the engine layer is chosen, the orchestrator extends `owns` to core/src/engine.rs first.
+Optional, low priority; opened from opus-a's review of T1.2b so the finding has an owner. T1.2b's fix covers only the "details" phrases; other 1-for-l OCR misreads ("bi11", "a1ert") are still missed. A more general approach runs the risk lexicon on both foldings of "1" (as i and as l) and takes the union of the signals — fail-safe, since it can only raise suspicion — but it needs a benign-corpus false-positive check. **Decision made at claim time (orchestrator zcode, 2026-11-15, user dispatched the task): the union lives at the engine layer** — normalize's single output is a pinned contract shared with brands matching and the corpus dedup keys, so it gains a second reading rather than changing shape, and the engine unions the risk signals over both readings. `owns` is extended to core/src/engine.rs for exactly that union (the task text pre-authorised this extension).
 
 **Done when:** the decision is recorded; if pursued, the union is proven fail-safe by test and the benign false-positive rate stays 0; if rejected, the reasoning is recorded and the residual stays named in the notes.
 

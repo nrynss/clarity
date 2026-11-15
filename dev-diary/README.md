@@ -172,7 +172,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | in-review (landed; awaiting the P1 review pass) |
 | T1.2c Move the tuned held-out case out of the slice | in-review (landed; awaiting the P1 review pass) |
-| T1.2d Read the risk lexicon on both foldings of 1 (optional) | not-started |
+| T1.2d Read the risk lexicon on both foldings of 1 (optional) | claimed:glm-t1.2d@zcode |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T4.1 uniffi bindings and the Android library ★ | done |
