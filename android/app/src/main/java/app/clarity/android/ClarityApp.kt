@@ -11,7 +11,7 @@ class ClarityApp : Application() {
             Log.w(BootChecks.TAG, "firebase: not configured in this build (no client values); running without it")
             return
         }
-        AppAttestation.install(this, app)
+        AppAttestation.install(app)
         Log.i(BootChecks.TAG, "firebase: initialised; app-check provider=${AppAttestation.PROVIDER}")
     }
 }

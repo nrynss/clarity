@@ -1,6 +1,5 @@
 package app.clarity.android
 
-import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
@@ -13,8 +12,7 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 object AppAttestation {
     const val PROVIDER = "play-integrity"
 
-    @Suppress("UNUSED_PARAMETER")
-    fun install(context: Context, app: FirebaseApp) {
+    fun install(app: FirebaseApp) {
         FirebaseAppCheck.getInstance(app)
             .installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
     }

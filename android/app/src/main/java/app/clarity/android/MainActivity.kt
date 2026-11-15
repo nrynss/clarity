@@ -27,7 +27,7 @@ class MainActivity : androidx.activity.ComponentActivity() {
 
         lifecycleScope.launch {
             show(BootChecks.bridge())
-            show(BootChecks.firebaseStatus(this@MainActivity, app))
+            show(BootChecks.firebaseStatus(app))
             if (app != null) {
                 show(BootChecks.appCheck(app))
                 show(BootChecks.remoteConfig(app))

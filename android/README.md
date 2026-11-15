@@ -33,12 +33,11 @@ cd android
 `app/build/outputs/apk/debug/`. `:app:assembleRelease` builds too (unsigned; R8 on, with the
 keep rules in `app/proguard-rules.pro`).
 
-The app takes its Kotlin bindings from the committed `ffi/kotlin/` and its `.so` from
-`ffi/dist/android/`; neither is copied into `android/`. The generated bindings do not compile
-as committed (uniffi's error classes declare `val message`, which clashes with
-`Throwable.message`), so `prepareFfiKotlin` copies them into `app/build/generated/ffi-kotlin`
-with that one identifier renamed. The real fix is a one-word rename in `ffi/src/lib.rs`; once it
-lands the rename matches nothing and the copy is verbatim.
+The app compiles the committed bindings in `ffi/kotlin/` in place (a source directory in
+`app/build.gradle.kts`) and takes its `.so` from `ffi/dist/android/`; neither is copied into
+`android/`. (An earlier scaffold copied the bindings with one identifier renamed, to work
+around uniffi's `val message` clash with `Throwable.message`; T4.2 renamed the field to
+`detail` in `ffi/src/lib.rs`, and that step is gone.)
 
 ## The Firebase client config stays outside the repository
 

@@ -115,12 +115,12 @@ android {
     }
 
     // The core, consumed from where ffi/README.md says: the committed Kotlin bindings
-    // (package app.clarity.ffi, via prepareFfiKotlin below) and the arm64 .so that
-    // tools/build-android-lib.sh lays out under ffi/dist/android/. Neither is committed
-    // under android/.
+    // (package app.clarity.ffi, compiled in place from ffi/kotlin) and the arm64 .so that
+    // tools/build-android-lib.sh lays out under ffi/dist/android/. Neither is copied
+    // into android/.
     sourceSets {
         getByName("main") {
-            kotlin.directories.add(layout.buildDirectory.dir("generated/ffi-kotlin").get().asFile.path)
+            kotlin.directories.add(rootProject.file("../ffi/kotlin").path)
             jniLibs.directories.add("../../ffi/dist/android/jniLibs")
         }
     }
@@ -132,23 +132,6 @@ android {
 
 kotlin {
     jvmToolchain(21)
-}
-
-// The committed bindings (ffi/kotlin) do not compile as generated: uniffi 0.32.2 emits
-// `val message` on the error classes Io and Json, which clashes with Throwable.message.
-// The fix belongs in ffi/src/lib.rs (rename the field); until it lands, the bindings are
-// copied into the build directory with that one identifier renamed (a consistent
-// rename: the wire format is positional). Once the field is renamed upstream this
-// filter matches nothing and the copy is verbatim.
-val prepareFfiKotlin = tasks.register<Sync>("prepareFfiKotlin") {
-    from(rootProject.file("../ffi/kotlin")) {
-        filter { line -> line.replace("`message`", "`detail`") }
-    }
-    into(layout.buildDirectory.dir("generated/ffi-kotlin"))
-}
-
-tasks.configureEach {
-    if (name.startsWith("compile") && name.endsWith("Kotlin")) dependsOn(prepareFfiKotlin)
 }
 
 dependencies {

@@ -137,10 +137,10 @@ android_section() {
             break
         fi
     done
-    [ -n "$jdk" ] || { android_skip "no SDK: no JDK found, set JAVA_HOME to a JDK 21"; return 0; }
+    [ -n "$jdk" ] || { android_skip "no JDK 21 found: set JAVA_HOME"; return 0; }
     major=$("$jdk/bin/java" -version 2>&1 | sed -n '1s/.*version "\([0-9]*\).*/\1/p')
     if [ -z "$major" ] || [ "$major" -lt 21 ]; then
-        android_skip "no SDK: the JDK at JAVA_HOME is not 21 or newer"
+        android_skip "the JDK found is older than 21: set JAVA_HOME"
         return 0
     fi
 

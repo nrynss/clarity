@@ -1,6 +1,5 @@
 package app.clarity.android
 
-import android.content.Context
 import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
@@ -61,7 +60,6 @@ object BootChecks {
             report(false, "ai-logic", "${e.javaClass.simpleName}: ${e.message?.take(160)}")
         }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun firebaseStatus(context: Context, app: FirebaseApp?): String =
+    fun firebaseStatus(app: FirebaseApp?): String =
         report(app != null, "firebase-init", if (app != null) "default app initialised" else "no client values in this build")
 }

@@ -16,8 +16,8 @@ import java.io.File
 object AppAttestation {
     const val PROVIDER = "debug"
 
-    fun install(context: Context, app: FirebaseApp) {
-        DevSecretHandoff.apply(context, app)
+    fun install(app: FirebaseApp) {
+        DevSecretHandoff.apply(app.applicationContext, app)
         FirebaseAppCheck.getInstance(app)
             .installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
     }
