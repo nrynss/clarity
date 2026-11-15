@@ -170,10 +170,40 @@ fn row_3_risk_signal_is_ask_and_needs_the_model() {
     }
 }
 
+/// T1.3d: no allowlist row is settled. Floor REAL, `NeedsModel`, a missing
+/// answer leaves REAL, and the model can only raise the verdict.
+fn assert_allowlisted_asks_the_model(a: &clarity_core::engine::Assessment, what: &str) {
+    assert_eq!(
+        route(a),
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+        "{what}"
+    );
+    assert!(a.allowlisted.is_some(), "{what}");
+    assert!(a.hits.is_empty(), "{what}");
+    assert_eq!(a.finalize(None), Verdict::Real, "{what}");
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real, "{what}");
+    assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask, "{what}");
+    assert_eq!(a.finalize(Some(Verdict::Fake)), Verdict::Fake, "{what}");
+}
+
 #[test]
-fn row_4_allowlisted_header_or_short_code_with_no_risk_link_or_number_is_real_and_settled() {
-    // T1.3c: only a header or a number stored under `senders`; a personal
-    // contact is row 4b.
+fn row_4_allowlisted_header_with_no_risk_link_or_number_is_real_but_needs_the_model() {
+    // T1.3d (the user's decision, replacing the earlier "settled"
+    // assertions): a spoofed header in a real thread, or a genuine bill that
+    // the rubric labels ASK, must reach the model.
+    for (text, sender) in [
+        (BANK_ALERT, BANK),
+        (BANK_ALERT, "AX-ZEPHBK"),
+        (BANK_ALERT, "zephbk"),
+    ] {
+        let a = run(text, Some(sender));
+        assert!(!a.signals.any_caution() && !a.signals.any_risk());
+        assert_allowlisted_asks_the_model(&a, &format!("{text} from {sender}"));
+    }
+}
+
+#[test]
+fn row_4a_allowlisted_short_code_with_no_risk_link_or_number_is_real_but_needs_the_model() {
     let with_short_code = Allowlist {
         senders: vec!["ZEPHBK".into(), "56767".into()],
         contacts: vec![CONTACT.into()],
@@ -186,52 +216,24 @@ fn row_4_allowlisted_header_or_short_code_with_no_risk_link_or_number_is_real_an
             sender: Some("56767"),
         },
     );
-    assert_eq!(
-        route(&a),
-        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
-    );
-    assert_eq!(a.finalize(None), Verdict::Real);
-    for (text, sender) in [
-        (BANK_ALERT, BANK),
-        (BANK_ALERT, "AX-ZEPHBK"),
-        (BANK_ALERT, "zephbk"),
-    ] {
-        let a = run(text, Some(sender));
-        assert!(!a.signals.any_caution(), "{text}: {:?}", a.signals);
-        assert_eq!(
-            route(&a),
-            (Verdict::Real, Stage::Settled, Reason::Allowlisted),
-            "{text} from {sender}"
-        );
-        assert!(a.allowlisted.is_some());
-        assert!(a.hits.is_empty());
-    }
+    assert!(!a.signals.any_caution() && !a.signals.any_risk());
+    assert_allowlisted_asks_the_model(&a, "short code");
 }
 
 #[test]
 fn row_4b_a_personal_contact_with_no_risk_link_or_number_is_real_but_needs_the_model() {
     // T1.3c: a contact's account can be hijacked, and its odd request (gift
-    // cards, "don't call", a changed account) carries no signal. The floor
-    // stays REAL and a missing answer leaves it REAL; the model can only
-    // raise it.
+    // cards, "don't call", a changed account) carries no signal.
     for sender in [CONTACT, "01234 56789", "0123456789", "+910123456789"] {
         let a = run(NOTHING, Some(sender));
         assert!(!a.signals.any_caution() && !a.signals.any_risk());
-        assert_eq!(
-            route(&a),
-            (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
-            "{sender}"
-        );
+        assert_allowlisted_asks_the_model(&a, sender);
         assert_eq!(
             a.allowlisted,
             Some(clarity_core::allowlist::SenderKey::Phone(
                 "0123456789".into()
             ))
         );
-        assert_eq!(a.finalize(None), Verdict::Real, "{sender}");
-        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real);
-        assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask);
-        assert_eq!(a.finalize(Some(Verdict::Fake)), Verdict::Fake);
     }
 }
 
@@ -322,7 +324,7 @@ fn no_definitions_still_routes_signals_allowlist_and_benign() {
     );
     assert_eq!(
         route(&none(BANK_ALERT, Some(BANK))),
-        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted)
     );
     assert_eq!(
         route(&none(LINK_ONLY, None)),
@@ -466,11 +468,10 @@ fn a_benign_unknown_message_is_ask_when_the_model_gives_no_answer() {
     assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask);
     assert_eq!(a.finalize(Some(Verdict::Fake)), Verdict::Fake);
 
-    // The change must not leak into other rows: the settled allowlist row
-    // keeps REAL with no answer (the allowlisted-link row is pinned in the
-    // row 5 test above).
+    // The change must not leak into other rows: an allowlisted header keeps
+    // REAL with no answer (T1.3d: it is asked, but a missing answer leaves REAL).
     let a = run(BANK_ALERT, Some(BANK));
-    assert_eq!((a.floor, a.stage), (Verdict::Real, Stage::Settled));
+    assert_eq!((a.floor, a.stage), (Verdict::Real, Stage::NeedsModel));
     assert_eq!(a.finalize(None), Verdict::Real);
 }
 

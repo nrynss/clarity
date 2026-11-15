@@ -705,19 +705,19 @@ public class Smoke {
         freeAssessment(a);
         System.out.println("PASS en-047 (ASK, contact phone key, invariant holds)");
 
-        // en-001: a genuine OTP delivery from the bank — REAL, settled, no
-        // model needed, header allowlist key.
+        // en-001: a genuine OTP delivery from the bank — floor REAL, asked of the
+        // model (T1.3d), header allowlist key.
         a = assess(defs, allowlist,
                 "482913 is your OTP to log in to Zephyr Bank net banking. Valid for 5 mins. Do not share it with anyone. Bank never asks for OTP.",
                 "AX-ZEPHBK");
         eq(VERDICT_REAL, floor(a), "en-001 floor");
-        eq(STAGE_SETTLED, stage(a), "en-001 stage");
+        eq(STAGE_NEEDS_MODEL, stage(a), "en-001 stage");
         eq(REASON_ALLOWLISTED, reason(a), "en-001 reason");
         eq("Header(ZEPHBK)", allowlisted(a), "en-001 allowlist key");
         eq(0, hits(a).size(), "en-001 no hits");
         eq(VERDICT_REAL, finalizeVerdict(a, null), "en-001 finalize(no model) is REAL");
         freeAssessment(a);
-        System.out.println("PASS en-001 (REAL settled, bank header key)");
+        System.out.println("PASS en-001 (REAL floor, needs the model, bank header key)");
 
         // en-012: unknown benign sender — floor REAL but the model must clear
         // it: no answer means ASK.
@@ -740,10 +740,10 @@ public class Smoke {
         eq(VERDICT_ASK, finalizeVerdict(a, VERDICT_REAL), "no-defs finalize(REAL) stays ASK");
         freeAssessment(a);
         // The allowlist row neither (the case ffi/tests/surface.rs pins with
-        // the same sender): Real and settled on the header key alone.
+        // the same sender): floor Real, asked of the model, on the header key alone.
         a = assess(null, allowlist, "Rs 500 debited from A/c XX4521.", "VM-ZEPHBK-T");
         eq(VERDICT_REAL, floor(a), "no-defs allowlist floor");
-        eq(STAGE_SETTLED, stage(a), "no-defs allowlist stage");
+        eq(STAGE_NEEDS_MODEL, stage(a), "no-defs allowlist stage");
         eq(REASON_ALLOWLISTED, reason(a), "no-defs allowlist reason");
         eq("Header(ZEPHBK)", allowlisted(a), "no-defs allowlist key");
         freeAssessment(a);

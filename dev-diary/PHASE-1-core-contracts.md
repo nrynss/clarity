@@ -123,13 +123,11 @@ The personal allowlist (SMS sender headers matched without operator prefix or ca
 | medium or high family hit | FAKE | settled |
 | low family hit | ASK | model |
 | risk signal | ASK | model |
-| allowlisted header or short code, no risk, no link or number | REAL | settled |
-| allowlisted personal contact (number in `contacts`), no risk, no link or number | REAL | model |
-| allowlisted sender, link or phone number | REAL | model |
+| allowlisted sender (header, short code or contact), no risk, with or without a link or number | REAL | model |
 | unknown sender, link or phone number | ASK | model |
 | unknown sender, nothing at all | REAL | model |
 
-*T1.3b updated this table: the allowlist row now splits by link or number presence, and `finalize` with no model answer returns ASK on the benign row (see T1.3b's notes). T1.3c split the settled allowlist row again: a personal contact is asked too.*
+*T1.3b updated this table: the allowlist row now splits by link or number presence, and `finalize` with no model answer returns ASK on the benign row (see T1.3b's notes). T1.3c split the settled allowlist row again: a personal contact is asked too. T1.3d merged the allowlist rows: every allowlisted sender is floor REAL, `NeedsModel`, and no allowlist row is settled.*
 
 Known gaps in the draft:
 - An allowlisted sender with a link settles REAL. Decide whether a link from your own bank needs the model.
@@ -212,7 +210,7 @@ requires:   [T1.3c]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run), core/tests/definitions.rs and ffi/tests/surface.rs (the allowlist stage expectations only)
-status:     claimed:claude-sonnet-t1.3d@opus-a
+status:     in-review
 ```
 **User decision (after T1.3c):** every allowlisted sender's message with no risk signal and no link goes through the model. That now covers bank and utility headers and short codes, not only personal contacts. Floor REAL, `NeedsModel`, and `finalize(None)` keeps REAL, so the model can only raise it. No allowlist row stays settled.
 
@@ -225,6 +223,14 @@ status:     claimed:claude-sonnet-t1.3d@opus-a
 - the FFI smoke test passes, with only its stage expectations updated (for example `en-001`);
 - one `clarity-lab tune` run on en-NNN only, with T3.2's final prompt, measures the change, and held-out is not re-scored;
 - the gate passes.
+
+**Notes.**
+- *Code.* `engine.rs`'s allowlist arm is now `(REAL, NeedsModel, Allowlisted)` with no condition; the `from_contact` and `any_caution` branching is gone and the module docs and table agree with the T1.3 table. `Allowlist::matches_with_source` and `AllowSource` stay (`allowlist.rs` untouched): the engine no longer uses them, they are public API and have a unit test, so there is no dead-code warning. `invariant.rs` and its tests are untouched; `finalize` is unchanged.
+- *Tests.* `core/tests/engine.rs`: the old "settled" assertions for a header, a short code and the no-definitions bank alert were reworked to the new contract (floor REAL, `NeedsModel`, `finalize(None)` REAL, `Some(Real)` REAL, `Some(Ask)` ASK, `Some(Fake)` FAKE) through one shared helper, with a test each for a header (row 4), a short code (row 4a) and a contact (row 4b). Changing those assertions is the user's decision, not a weakened test. The exhaustive finalize test passes unchanged.
+- *FFI.* `ffi/smoke/Smoke.java`: `en-001` and the no-definitions allowlist case now expect `NEEDS_MODEL`; the final verdict with no answer is still REAL. The smoke test passes (`JAVA_HOME=~/.local/opt/jdk-temurin-21 ffi/smoke/run-smoke.sh`).
+- *Outside `owns`, found by the gate.* Three tests pin the old settled stage and fail until updated: `engine_routes_each_situation` in `core/tests/definitions.rs` (line 572), and `en_001_genuine_otp_from_bank_is_real_settled` and `no_definitions_still_routes_signals_and_the_allowlist` in `ffi/tests/surface.rs` (lines 183 and 236). Each needs only `Stage::Settled` changed to `Stage::NeedsModel` on the allowlisted row. They were not edited (outside `owns`); handoff to their owners or the orchestrator.
+- *Measurement.* See "Re-measurement after T1.3d" in `research/tuning.md`: dry run 175 to 231 sent; live run `t13d` US$0.1650. REAL cases finalized ASK: 0 of 83; no REAL went FAKE. ASK finalized REAL: 18 to 19. All 10 settled genuine bills now reach the model and it clears every one, so the count of ASK cases finalized REAL did not fall; the structural gain is that no allowlisted message skips the model.
+- *product.md handoff (orchestrator to propose to the user):* the Verdicts table's REAL row should read: "an allowlisted sender (header, short code or personal contact) whose message the model does not raise (a model failure leaves REAL), or a message the model cleared. An unknown message the model never checked is ASK."
 
 ---
 

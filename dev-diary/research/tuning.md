@@ -469,3 +469,65 @@ Model-stage cases only, after:
 The 10 remaining settled ASK cases (`en-046`, `en-178`, `en-182`, `en-184`,
 `en-202`, `en-206`, `en-207`, `en-222`, `en-235`, `en-245`) come from
 allowlisted headers or short codes, which the user's decision leaves settled.
+
+## Re-measurement after T1.3d (allowlisted headers go through the model)
+
+Run `t13d`: `en-NNN` only (the held-out slice was not re-scored), T3.2's final
+prompt unchanged (hash `ff6359a1...2739bee`), `gemini-3.5-flash-lite`,
+`MINIMAL` thinking, `--max-usd 0.50`. The engine change: no allowlist row is
+settled any more. A header or short code with no risk signal and no link or
+number is now floor REAL, `NeedsModel`, like a contact.
+
+- Offline `tune --dry-run`: 231 cases go to the model, up from 175 (+56). The
+  worst-case estimate was US$0.4301.
+- Live: 231 sent, 231 accepted, no rejection, 453,262 prompt and 11,609
+  candidate tokens, **US$0.165001**; running total US$1.142815 of US$10.00.
+- REAL cases finalized ASK (the friction cost): **0** of 83. All 70
+  allowlisted REAL cases (46 of them newly sent) stayed REAL. REAL went FAKE:
+  0. FAKE recall 87/87. ASK on REAL: 0.
+- **ASK finalized REAL: 19, against 18 after T1.3c.** The change did not
+  reduce it. All 10 genuine bills that were settled (`en-046`, `en-178`,
+  `en-182`, `en-184`, `en-202`, `en-206`, `en-207`, `en-222`, `en-235`,
+  `en-245`) now reach the model, and the model answers REAL on every one of
+  them, so they finalize REAL as before. The rubric's ASK on a genuine EMI or
+  premium notice is a judgement the prompt does not make. The extra case is
+  run-to-run noise (`en-197`, benign row, ASK to REAL).
+- Of the 19: 13 are allowlisted-row cases the model cleared (10 formerly
+  settled, 3 already sent in `t13c`), 6 are benign-row cases the model cleared.
+- Of the 56 newly sent cases: 46 REAL (all stayed REAL) and 10 ASK (all
+  finalized REAL).
+- Run-to-run noise against `t13c`, same prompt: `en-185` ASK to FAKE, `en-197`
+  ASK to REAL, `en-230` FAKE to ASK. ASK finalized FAKE: 6, unchanged.
+
+Before (`t13c`, 175 sent), `en-NNN`:
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 83 | 0 | 0 |
+| ASK | 18 | 57 | 6 |
+| FAKE | 0 | 0 | 87 |
+
+After (`t13d`, 231 sent):
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 83 | 0 | 0 |
+| ASK | 19 | 56 | 6 |
+| FAKE | 0 | 0 | 87 |
+
+Model-stage cases only, after (the 20 FAKE cases with a definition hit stay
+settled and are not sent):
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 83 | 0 | 0 |
+| ASK | 19 | 56 | 6 |
+| FAKE | 0 | 0 | 67 |
+
+What T1.3d buys is structural, not measured on this slice: no allowlist row is
+settled, so a spoofed header or a hijacked sender's odd request is seen by the
+model, and a model failure still leaves REAL. The zero friction (no REAL went
+ASK) shows the model does not over-flag genuine allowlisted traffic. It also
+shows that the ASK-labelled cases finalized REAL are the model's reading of
+genuine notices, not a routing gap; closing them is a prompt or rubric
+decision (a user call), not an engine one.
