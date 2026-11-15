@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed; T1.1b and T1.2b are open follow-ups. P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is an open follow-up, and vN+1 is P6's. P4's T4.1 is done. Ready on the critical path: T3.1 and T5.1, plus T6.2. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed; T1.1b is done and T1.2b is landed, awaiting the P1 review pass with T1.3c and T1.3d. P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is an open follow-up, and vN+1 is P6's. P4's T4.1 is done. Ready on the critical path: T3.1 and T5.1, plus T6.2. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -170,7 +170,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.3d Allowlisted headers go through the model too | in-review (landed; awaiting the P1 review pass) |
 | T1.3c Contacts' messages go through the model | in-review (landed; awaiting the P1 review pass) |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
-| T1.2b English lexicon and normalize follow-ups | claimed:glm-t1.2b@zcode (en-h-062 finding attached) |
+| T1.2b English lexicon and normalize follow-ups | in-review (landed; awaiting the P1 review pass) |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T4.1 uniffi bindings and the Android library ★ | done |
@@ -199,6 +199,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T1.2b landed: the en-h-062 fold gap fixed in the credentials branch (orchestrator `zcode`)
+
+Landed at 643165a after validation (rebased onto 5d5ff58 post-T1.3d, no conflicts; gate green in the worktree before and after the rebase, and on main after the fast-forward). The decision is **option (b): `1 → l` does not join the fold table** — `1` is the one ambiguous digit (a genuine `i` in "cred1ted", pinned by a protected test; an `l` in "detai1s"); the matcher sees only once-folded text (`detect_normalized(&normalize(…))`, `core/src/engine.rs` outside the task's owns), so a second reading is unrecoverable there, and a positional heuristic inside the fold was rejected as unsound. The credentials branch's five "details" phrases (bank, account, card, net-banking, login) read the post-fold shape: `detai[li]s` matches "details" and the folded noise form "detaiis", and nothing else. en-h-062 stays byte-identical; `testset/`, `invariant.rs` and `lib.rs` untouched; the protected fold tests pass unedited and a new test pins the decision (`one_is_ambiguous_and_keeps_the_i_reading`). Measured by the orchestrator, not just reported: English FAKE signal recall **104/107 = 0.972 → 105/107 = 0.981** (en-h-062 now carries credentials; the misses are en-019 and en-139, task-scam openers left to the definitions by design), benign false-positive rate 0.00% on 255 lines (two new benign probes), floor comment refreshed — one further silent FAKE case still holds (104/107 = 0.972); two fail. Residual 1-for-l shapes (urgency, politeness, word-initial) stay unwidened on evidence; T1.2b remains the owner if a finding arrives. Stays `in-review` for the P1 review pass, together with T1.3c and T1.3d.
 
 ### review-p1b: T1.1b closed (orchestrator `zcode`)
 
