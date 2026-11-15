@@ -154,5 +154,15 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
 
+    // On-device OCR for shared screenshots (T5.2): the bundled Latin model, not the Play-services download.
+    implementation(libs.mlkit.text.recognition)
+
     testImplementation(libs.junit)
+}
+
+// The manifest test (intake/ManifestTest) reads the merged debug and release manifests, so the
+// unit-test task builds both first.
+tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn("processDebugMainManifest", "processReleaseMainManifest")
+    systemProperty("clarity.manifestDir", layout.buildDirectory.dir("intermediates/merged_manifest").get().asFile.path)
 }

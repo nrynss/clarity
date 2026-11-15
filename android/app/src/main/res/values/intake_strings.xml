@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intake_title">Check a message</string>
+    <string name="intake_message_label">A message you received</string>
+    <string name="intake_message_hint">Paste or type the message here</string>
+    <string name="intake_paste">Paste</string>
+    <string name="intake_check">Check this message</string>
+    <string name="intake_debrief_label">After a call</string>
+    <string name="intake_debrief_hint">What did the caller want? Type it in your own words</string>
+    <string name="intake_debrief_button_label">Check what the caller said</string>
+    <string name="intake_working">Checking...</string>
+    <string name="intake_no_text">There was no text to check.</string>
+    <string name="intake_unsupported">Clarity can check shared text and screenshots only.</string>
+    <string name="intake_unreadable">That image could not be read.</string>
+    <string name="intake_clipboard_empty">The clipboard has no text.</string>
+    <string name="intake_result_format">Verdict: %1$s\nStage: %2$s\nReason: %3$s\nFamilies: %4$s</string>
+</resources>

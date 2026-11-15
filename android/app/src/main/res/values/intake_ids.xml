@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="intake_message" type="id" />
+    <item name="intake_debrief" type="id" />
+    <item name="intake_paste_button" type="id" />
+    <item name="intake_check_button" type="id" />
+    <item name="intake_debrief_button" type="id" />
+    <item name="intake_status" type="id" />
+    <item name="intake_result" type="id" />
+</resources>
