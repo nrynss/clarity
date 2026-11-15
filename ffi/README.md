@@ -121,7 +121,10 @@ T5.1 copies `jniLibs/arm64-v8a/` into `android/app/src/main/jniLibs/` and the
 Kotlin sources into its source set, pins the JNA `@aar`, and adds ProGuard
 keep rules for `com.sun.jna.**` and `app.clarity.ffi.**`. The script also
 verifies every ELF `LOAD` segment is 16 KB-aligned (Android 15+) with the
-NDK's `llvm-readelf`.
+NDK's `llvm-readelf`. That check's parser has a committed unit test
+(`ffi/tests/alignment_parser.rs`): it extracts the script's real parser and
+runs it against both of llvm-readelf's output formats, a sub-16384 alignment
+and an output with no `PT_LOAD` record at all.
 
 ## The JVM smoke test
 
