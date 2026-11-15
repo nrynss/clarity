@@ -401,6 +401,41 @@ T1.2a tuned the lexicon against four held-out cases: FAKE `en-h-024`, `en-h-031`
 
 ---
 
+### T1.2c: Move the tuned held-out case out of the slice
+```yaml
+requires:   []
+fixture-ok: yes
+size:       XS · light
+owns:       testset/, core/tests/signals.rs (the recall-floor comment only)
+status:     claimed:glm-t1.2c@zcode
+```
+Finding from orchestrator opus-a on T1.2b: the credentials fix (`detai[li]s`) was written to catch en-h-062, a held-out case, so the case is no longer unseen and every future held-out number would include a case the lexicon was fitted to — the same slip T1.2a made and T1.5a undid. The fix itself is judged sound and stays. As T1.5a did:
+
+- Move en-h-062 to en-252: text, label and note byte-identical, only the id changes.
+- Hand-write a fresh held-out FAKE case in its place (next free held-out id): tax-refund family or kind, OCR noise, different wording, not seen by any tuning step — written in one pass and left exactly as written, per the honesty rule. If it carries no signal, that is an honest result to record; never reword it to trip the lexicon.
+- Keep the slice at 20/20/20; the tunable range grows to 252.
+- Re-measure English FAKE signal recall on the new set and report it against the 0.97 floor (105/107 today; the margin tolerates one more silent FAKE case).
+- Sweep for active pins of the en-h-062 id: core/tests, lab/tests (tune held-out separation). The T3.2 held-out record in `research/tuning.md` and the diary notes stay as history. The recall-floor comment in `core/tests/signals.rs` is T1.2b's refreshed line — its id reference and margin arithmetic follow the swap (comment only; owns extended for exactly that, no code).
+- The safety invariant is untouched; Hindi and Malayalam are untouched.
+
+**Done when:** none of the en-h-062 text carries an `en-h-` id; the moved line is byte-identical apart from the id; the slice is still 60 at 20/20/20; recall is re-measured and reported against the floor; no active test or code pins en-h-062; the gate passes.
+
+---
+
+### T1.2d: Read the risk lexicon on both foldings of 1 (optional follow-up)
+```yaml
+requires:   []
+fixture-ok: yes
+size:       S · light
+owns:       core/src/normalize.rs, core/src/signals.rs, core/tests/benign/, core/tests/signals.rs
+status:     not-started
+```
+Optional, low priority; opened from opus-a's review of T1.2b so the finding has an owner. T1.2b's fix covers only the "details" phrases; other 1-for-l OCR misreads ("bi11", "a1ert") are still missed. A more general approach runs the risk lexicon on both foldings of "1" (as i and as l) and takes the union of the signals — fail-safe, since it can only raise suspicion — but it needs a benign-corpus false-positive check and touches engine.rs or normalize.rs. First decision to record: candidate readings in normalize (a two-fold union) versus a second matching pass in engine; if the engine layer is chosen, the orchestrator extends `owns` to core/src/engine.rs first.
+
+**Done when:** the decision is recorded; if pursued, the union is proven fail-safe by test and the benign false-positive rate stays 0; if rejected, the reasoning is recorded and the residual stays named in the notes.
+
+---
+
 ### T1.6: Gate and evaluation
 ```yaml
 requires:   [T1.1]

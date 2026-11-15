@@ -171,6 +171,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.3c Contacts' messages go through the model | in-review (landed; awaiting the P1 review pass) |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | in-review (landed; awaiting the P1 review pass) |
+| T1.2c Move the tuned held-out case out of the slice | claimed:glm-t1.2c@zcode |
+| T1.2d Read the risk lexicon on both foldings of 1 (optional) | not-started |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T4.1 uniffi bindings and the Android library ★ | done |
@@ -199,6 +201,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### Finding on T1.2b: the held-out case was tuned against; T1.2c opened and dispatched, T1.2d recorded (finding by orchestrator `opus-a`, handled by orchestrator `zcode`)
+
+opus-a's finding, accepted: T1.2b's `detai[li]s` credentials fix was written to catch en-h-062 — a held-out case — so the case is no longer unseen, and every future held-out number would include a case the lexicon was fitted to (`testset/README.md`: a held-out case looked at while tuning moves to the `en-NNN` range with a fresh case written in its place; the same slip T1.2a made and T1.5a undid). The fix itself is judged sound and stays. Response: **T1.2c** opened and claimed (XS · light, `testset/` plus the recall-floor comment, dispatched as glm-t1.2c): the swap as T1.5a did it — en-h-062 → en-252 byte-identical apart from the id, a fresh hand-written held-out FAKE case in its place (one pass, honesty rule), slice 20/20/20, tunable range to 252, recall re-measured against the 0.97 floor, and an active-pin sweep for the en-h-062 id. **T1.2d** opened (not-started, optional/low): the general both-foldings-of-1 union, fail-safe by construction, with its benign check and normalize-vs-engine design decision recorded when it runs. T1.2b stays `in-review`; it closes after the swap lands and the P1 review pass. T3.2's held-out 20/20 predates the fix and is unaffected; `research/tuning.md` stays as the historical record.
 
 ### T1.2b landed: the en-h-062 fold gap fixed in the credentials branch (orchestrator `zcode`)
 
