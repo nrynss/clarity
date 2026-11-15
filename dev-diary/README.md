@@ -167,7 +167,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
 | T1.1b Tripwire gaps Carbon found | done |
-| T1.3c Contacts' messages go through the model | claimed:claude-sonnet-t1.3c@opus-a |
+| T1.3c Contacts' messages go through the model | in-review (landed; awaiting the P1 review pass) |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | not-started (en-h-062 finding attached) |
 | T1.7 Distillation corpus ★ | done |
@@ -217,6 +217,26 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T1.3c landed; product.md's REAL row follows (orchestrator `opus-a`)
+
+Landed ff-only after a rebase (Sonnet; gate exit 0 on the branch and on main, Android build included; the FFI smoke test passes). The orchestrator checked: `invariant.rs`, its tests, `testset.rs` and `ffi/` are untouched; the diff is confined to the task's paths; the new run files scan clean.
+
+**The change:**
+- `Allowlist::matches_with_source` tells a contact match from a sender match; `matches` returns what it did before.
+- A contact with no risk and no link is floor REAL, `NeedsModel`, and `finalize(None)` REAL.
+- Headers and short codes stay settled.
+- The routing table in PHASE-1, `engine.rs`'s docs and the tests agree.
+
+**Re-measured on en-NNN only** (T3.2's final prompt; held-out not re-scored):
+- 175 cases sent, up from 145.
+- No REAL case went FAKE, and FAKE recall stays 87 of 87.
+- ASK cases finalized REAL fall from 20 to 18. Of the 30 newly sent contact cases, 3 ASK were caught.
+- **Spend:** US$0.1248; T3.2's total is now US$0.9778 of US$10.00.
+
+**product.md's REAL row now reads:** an allowlisted header or short code, or a message the model cleared; a personal contact's message is REAL unless the model raises it (a model failure leaves REAL); an unknown unchecked message is ASK. The user approved the decision, and the wording follows it.
+
+**Finding for the user:** 10 of the remaining 18 ASK cases finalized REAL come from allowlisted headers or short codes, which are still settled without the model. They are now the largest block of unsafe REALs. T1.3c stays `in-review` for the P1 review pass.
 
 ### T1.3c: contacts' messages go through the model (user, orchestrator `opus-a`)
 

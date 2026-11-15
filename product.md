@@ -14,7 +14,7 @@ Three-way, never binary:
 
 | Verdict | Comes from | Action |
 |---|---|---|
-| **REAL** | Personal allowlist match, or a benign-looking message the model checked and did not flag — nothing else (no model answer means ASK) | none |
+| **REAL** | An allowlisted bank or utility header (or short code), or a message the model checked and did not flag — nothing else. A personal contact's message is REAL unless the model raises it (a model failure leaves REAL); an unknown message the model never checked is ASK | none |
 | **FAKE** | A definition matched (named, explained in the user's language) | Block & report |
 | **ASK SOMEONE** | Unsure; treated as suspicious | One tap forwards to a trusted contact |
 
