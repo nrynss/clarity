@@ -12,7 +12,7 @@ requires:   [T1.3, T2.3]
 fixture-ok: yes
 size:       M · frontier
 owns:       core/src/prompt.rs, core/src/model_verdict.rs, core/tests/model_stage.rs, docs/verdict.md
-status:     in-review
+status:     done
 ```
 - **Prompt assembly** in core (English; P9 adds Hindi and Malayalam): the definitions projection, the message (redacted where the path is cloud), the engine's floor and signals, and the instruction to answer in the verdict schema. Deterministic and within the budget T0.4 measured for Nano 4.
 - **The verdict schema:** a small JSON object (verdict, family id or none, one-line reason, with a language field so P9 needs no schema change) usable as structured output on both the on-device and cloud paths.
@@ -40,7 +40,7 @@ requires:   [T3.1, T1.5]
 fixture-ok: no
 size:       M · frontier · b
 owns:       lab/src/tune.rs, lab/src/main.rs and lab/src/lib.rs (the tune wiring only), lab/tests/tune.rs, lab/runs/tune/, dev-diary/research/tuning.md, core/src/prompt.rs (the instruction text only) and core/tests/model_stage.rs (only where it pins that text)
-status:     in-review
+status:     done
 ```
 A `clarity-lab tune` command that runs the verdict prompt over the test set on a cheap cloud model (the closest available stand-in for Nano 4; record which and why), and reports the final verdict after `finalize` against the labels. Iterate on the prompt and schema at volume here, so on the phone they are only checked, not developed. Never Carbon. The held-out slice (T1.5) is scored only once, at the end.
 
@@ -58,5 +58,5 @@ A `clarity-lab tune` command that runs the verdict prompt over the test set on a
 
 ## Exit criteria
 
-- [ ] The verdict contract is frozen and documented.
-- [ ] The tuned prompt's numbers on the held-out slice are recorded; any accuracy claim in the video cites them.
+- [x] The verdict contract is frozen and documented.
+- [x] The tuned prompt's numbers on the held-out slice are recorded; any accuracy claim in the video cites them.

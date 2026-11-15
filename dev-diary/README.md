@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c closed T1.3c, T1.3d, T1.2b, T1.2c and T1.2d). P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is landed, awaiting a P2 review pass, and vN+1 is P6's. P3 is landed: T3.1 and T3.2 await the P3 review pass. P4 is done (T4.1 and T4.2, T4.2 closed by review-p4b). T6.2 is done (review-p6; its findings are owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f claimed). T5.1 is landed, awaiting a P5 review pass. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c closed T1.3c, T1.3d, T1.2b, T1.2c and T1.2d). P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is landed, awaiting a P2 review pass, and vN+1 is P6's. P3 is done: T3.1 and T3.2 are closed by review-p3. P4 is done (T4.1 and T4.2, T4.2 closed by review-p4b). T6.2 is done (review-p6; its findings are owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f claimed). T5.1 is landed, awaiting a P5 review pass. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -187,8 +187,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
 | T2.1e The lab checks the answer's ids | in-review (landed; awaiting a P2 review pass) |
-| T3.1 Verdict prompt and verdict contract ★ | in-review (landed; awaiting the P3 review pass) |
-| T3.2 Verdict prompt tuning ★ | in-review (landed; awaiting the P3 review pass) |
+| T3.1 Verdict prompt and verdict contract ★ | done |
+| T3.2 Verdict prompt tuning ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
 | T6.2 Brain service ★ | done |
@@ -203,6 +203,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p3: T3.1 and T3.2 closed done (orchestrator `zcode`)
+
+The P3 review pass re-verified every Done-when clause with fresh evidence and found no structural findings. The verdict contract is agreed name-for-name across `docs/verdict.md` (pinned to `JSON_SCHEMA` by a test that parses the doc), core and the FFI surface (the 8-kind `Rejection`, the `detail` field); forty-plus hostile answer shapes and prompt injections all finalize to the floor, every rejection arm calls `finalize(None)`, and `invariant::enforce` ends the path — no model answer reaches REAL on a risky message; the budget arithmetic reproduces (3,400 cap, message ≥ 800 at the worst gated projection, largest prompt ~2,190 with none of the 312 cases truncating on either path, the 92,592-character probe at ~3,397); `instruction()` recomputes to `ff6359a1…`, equal to i07, i08 and final-held-out; every confusion matrix and the spend reproduce offline from `lab/runs/tune/` to the cent (US$0.853050 over 1,195 calls, all HTTP 200 on `gemini-3.5-flash-lite`); the held-out slice was scored exactly once, no earlier run recorded an `en-h-` id, and no Carbon call exists anywhere in the records; the never-re-send rule and the `--max-usd` worst-case guard are enforced in code before any token is fetched, pinned by tests. T5.3 must use the same model id and generation config, as the notes already record. Branch fix landed: the `Slice::All` doc comment corrected (`ed141d3`; this pass's `docs/verdict.md` count fix was subsumed by review-p1c's fuller line, landed first). Both exit criteria are ticked; the video-citation obligation they name is P8's to satisfy. **T3.1 and T3.2 are `done`; P3 is closed.**
 
 ### review-p1c: T1.3c, T1.3d, T1.2b, T1.2c and T1.2d closed done (orchestrator `zcode`)
 
