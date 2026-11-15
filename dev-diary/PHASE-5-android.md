@@ -130,7 +130,7 @@ requires:   [T5.3]
 fixture-ok: no (needs the Pixel 9 Pro on adb)
 size:       M · frontier
 owns:       android/app/src/main/java/**/model/, android/app/src/debug/, android/app/src/test/**/model/, android/app/build.gradle.kts (dependencies only, if a KSP or ML Kit dependency is needed), android/README.md (the device section)
-status:     not-started
+status:     claimed:opus-t5.3b@opus-a
 ```
 From the T5.3 on-device run: on a Pixel 9 Pro (stock model, said to be Nano 3) with no network, en-015, en-016 and en-005 were answered `path=ON_DEVICE` in 4 to 5 s and all three were `REJECTED rejection=MALFORMED`, so the device model never moves a verdict. `MALFORMED` is serde's refusal: anything but the bare JSON object (a code fence, a leading or trailing sentence, a missing or extra field, a wrong type).
 
