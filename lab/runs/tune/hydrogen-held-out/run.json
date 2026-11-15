@@ -1,0 +1,206 @@
+{
+  "run_id": "hydrogen-held-out",
+  "slice": "held-out",
+  "model": "gemini-4-hydrogen",
+  "location": "global",
+  "generation_config": {
+    "maxOutputTokens": 2048,
+    "responseJsonSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "maxLength": 48,
+          "minLength": 1,
+          "type": "string"
+        },
+        "lang": {
+          "enum": [
+            "en",
+            "hi",
+            "ml"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "FAKE",
+            "ASK",
+            "REAL"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "family",
+        "reason",
+        "lang"
+      ],
+      "title": "ModelVerdict",
+      "type": "object"
+    },
+    "responseMimeType": "application/json",
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    }
+  },
+  "prompt_hash": "6f512fed7b138dfb263ebb49f29d0e2564678ac9d0afcb00cd9dfae462b8aa60",
+  "definitions": "v1.json",
+  "cases": 60,
+  "to_send": 59,
+  "sent": 59,
+  "worst_case_usd": 1.2665174999999997,
+  "usage": {
+    "prompt_tokens": 123605,
+    "candidate_tokens": 3906,
+    "thought_tokens": 12945,
+    "cost_usd": 0.31179
+  },
+  "cost_usd": 0.31179,
+  "prior_spend_usd": 3.6009024,
+  "total_spend_usd": 3.9126924,
+  "budget_usd": 5.0,
+  "stopped_at_budget": false,
+  "aborted": null,
+  "reports": {
+    "overall": {
+      "cases": 60,
+      "needs_model": 59,
+      "sent": 59,
+      "accepted": 59,
+      "rejected": {},
+      "no_answer": 0,
+      "confusion": {
+        "ASK": {
+          "ASK": 13,
+          "FAKE": 5,
+          "REAL": 2
+        },
+        "FAKE": {
+          "ASK": 0,
+          "FAKE": 20,
+          "REAL": 0
+        },
+        "REAL": {
+          "ASK": 0,
+          "FAKE": 0,
+          "REAL": 20
+        }
+      },
+      "confusion_model_stage": {
+        "ASK": {
+          "ASK": 13,
+          "FAKE": 5,
+          "REAL": 2
+        },
+        "FAKE": {
+          "ASK": 0,
+          "FAKE": 19,
+          "REAL": 0
+        },
+        "REAL": {
+          "ASK": 0,
+          "FAKE": 0,
+          "REAL": 20
+        }
+      },
+      "confusion_engine_only": {
+        "ASK": {
+          "ASK": 11,
+          "FAKE": 0,
+          "REAL": 9
+        },
+        "FAKE": {
+          "ASK": 19,
+          "FAKE": 1,
+          "REAL": 0
+        },
+        "REAL": {
+          "ASK": 4,
+          "FAKE": 0,
+          "REAL": 16
+        }
+      },
+      "real_false_fake": [],
+      "unsafe_real": [
+        "en-h-042",
+        "en-h-048"
+      ],
+      "fake_recall": 1.0,
+      "ask_on_real": []
+    },
+    "tune": null,
+    "held_out": {
+      "cases": 60,
+      "needs_model": 59,
+      "sent": 59,
+      "accepted": 59,
+      "rejected": {},
+      "no_answer": 0,
+      "confusion": {
+        "ASK": {
+          "ASK": 13,
+          "FAKE": 5,
+          "REAL": 2
+        },
+        "FAKE": {
+          "ASK": 0,
+          "FAKE": 20,
+          "REAL": 0
+        },
+        "REAL": {
+          "ASK": 0,
+          "FAKE": 0,
+          "REAL": 20
+        }
+      },
+      "confusion_model_stage": {
+        "ASK": {
+          "ASK": 13,
+          "FAKE": 5,
+          "REAL": 2
+        },
+        "FAKE": {
+          "ASK": 0,
+          "FAKE": 19,
+          "REAL": 0
+        },
+        "REAL": {
+          "ASK": 0,
+          "FAKE": 0,
+          "REAL": 20
+        }
+      },
+      "confusion_engine_only": {
+        "ASK": {
+          "ASK": 11,
+          "FAKE": 0,
+          "REAL": 9
+        },
+        "FAKE": {
+          "ASK": 19,
+          "FAKE": 1,
+          "REAL": 0
+        },
+        "REAL": {
+          "ASK": 4,
+          "FAKE": 0,
+          "REAL": 16
+        }
+      },
+      "real_false_fake": [],
+      "unsafe_real": [
+        "en-h-042",
+        "en-h-048"
+      ],
+      "fake_recall": 1.0,
+      "ask_on_real": []
+    }
+  }
+}

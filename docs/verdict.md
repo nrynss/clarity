@@ -192,10 +192,11 @@ the same two allowances.
 
 The cloud reserve is the same 256-token answer reserve plus room for the
 model's thinking at its lowest level, measured on `gemini-4-hydrogen` at
-`LOW` (T3.2a, `dev-diary/research/tuning.md`): the median call thought about
-193 tokens, the worst call 824 counting the answer, and the tail is heavy, so
-the reserve is about 2.5 times the worst call observed and no answer may be
-cut at the cap. Billed on use, so the reserve costs nothing by itself.
+`LOW` over 521 calls on the English test set (T3.2a,
+`dev-diary/research/tuning.md`): the median call thought about 190 tokens,
+the worst call spent 851 counting its answer, and the tail is heavy, so the
+reserve is about 2.4 times the worst call observed and no answer may be cut
+at the cap. Billed on use, so the reserve costs nothing by itself.
 
 The cloud generation config (`T5.3` sends exactly this on the model named in
 `dev-diary/research/tuning.md`):

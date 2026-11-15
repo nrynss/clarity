@@ -531,3 +531,255 @@ ASK) shows the model does not over-flag genuine allowlisted traffic. It also
 shows that the ASK-labelled cases finalized REAL are the model's reading of
 genuine notices, not a routing gap; closing them is a prompt or rubric
 decision (a user call), not an engine one.
+
+## Re-tuning on `gemini-4-hydrogen` (T3.2a)
+
+The user chose `gemini-4-hydrogen` (GA, featured by Firebase AI Logic for
+in-app use) as the app's cloud model instead of flash-lite. T3.2's numbers
+hold for flash-lite only, so the prompt was re-tuned and re-measured here on
+Hydrogen, exactly as T3.2 did: a one-case probe, a baseline pass of the whole
+`en-NNN` range on T3.2's final instruction (byte-identical, verified by
+recomputing the prompt hash from i07's instruction under the new model and
+config), iterations only where the matrix needed them, and the held-out
+slice once at the end. **T5.3 must name `gemini-4-hydrogen` and send the
+measured cloud generation config** (in `docs/verdict.md`, "On the cloud
+path").
+
+**Config.** `maxOutputTokens` `budget::CLOUD_OUTPUT_RESERVE` (2,048), 
+`responseMimeType` `application/json` with `model_verdict::JSON_SCHEMA` as
+`responseJsonSchema`, `thinkingConfig.thinkingLevel` `LOW`, no temperature
+(the model ignores it), no system instruction: the prompt is the single user
+turn, as on the phone. `LOW` is Hydrogen's lowest thinking level; `MINIMAL`
+returns HTTP 400 on this model and the lab refuses it before any call.
+Hydrogen thinks on every call and its thinking tokens count against
+`maxOutputTokens`.
+
+**Price** (list, per 1M tokens, Vertex AI Standard PayGo, region Global):
+**US$1.50 input, US$7.50 output (response and reasoning)**. Source: Vertex AI
+pricing, <https://cloud.google.com/vertex-ai/generative-ai/pricing>. Costs
+below are list price from `usageMetadata` (thoughts billed as output).
+Hydrogen is not in `cost::PRICE_TABLE`; that table gates the brain's
+distiller only, and a Hydrogen distiller is not a decision anyone has made.
+
+**The output reserve.** Nano's 256-token reserve (`budget::OUTPUT_TOKENS`)
+and the 3,400-token prompt budget are unchanged: the on-device path does not
+think. T3.1's arithmetic carries over with the output side replaced: the
+request cap stays Nano's 4,000, and **the cloud request cap becomes 3,400 +
+2,048 + 150 + 194 = 5,792** (`docs/verdict.md`, "On the cloud path").
+
+Measured at `LOW` over all 521 Hydrogen calls of this task (tuning slice and
+held-out): the median call thought 191 tokens (mean 225), the 95th percentile
+448, and the worst call spent **851 tokens counting its answer** (796
+thoughts + 55 answer, `en-218` in `hydrogen-f4`). The tail is heavy: one call
+in eight thought at least twice the median. The baseline ran at an interim
+cap of 1,024 and nothing was cut there (worst 824), but a 200-token margin
+over the observed worst is not enough to promise an uncut answer on the final
+runs, so **`CLOUD_OUTPUT_RESERVE` is 2,048**: about 2.4 times the worst call
+observed, leaving that call about 1,200 tokens of room. Billed on use, the
+reserve costs nothing by itself. Answers stay tiny (mean 65, max 87 tokens).
+
+**The per-run guard and the chunking.** The guard's worst case per call rose
+with the prices and the cap: each body at the lab's two-bytes-a-token floor
+plus the full 2,048-token cap at list price is up to US$0.0216, so a full
+`en-NNN` pass has a worst case of US$4.96 — the US$1.50 per-run guard cannot
+hold it. Each pass therefore went out as consecutive run records over
+contiguous id ranges of the test set (`--testset`), each dry-run first and
+each under US$1.26 worst case; the matrices below are combined from the run
+records, and every case id is in the records' `cases.jsonl`. The task's
+cumulative stop was `--budget-usd 5.00` over all recorded spend under
+`lab/runs/tune/` (earlier tasks' runs included): recorded spend plus the next
+call's worst case must not pass US$5.00.
+
+The `en-NNN` slice is now 252 cases (en-252 joined through T1.3's honesty
+chain; an engine-settled FAKE), 231 of them `NeedsModel`; the held-out slice
+is 60 cases, 59 `NeedsModel`. The baseline chunks' id ranges stopped at
+en-251, so the baseline matrices below cover 251 of the 252 (the missing
+en-252 is an engine-settled FAKE counted in the final-config pass).
+
+**The prompt hash** covers the instruction text, the model id and the
+generation config as before, so the same instruction has two hashes here:
+`2c5adb93…` at the interim 1,024 cap (probe and baseline) and `6f512fed…` at
+the final 2,048 cap (final pass and held-out). The instruction text is
+T3.2's i07 byte-identical; no iteration changed it.
+
+### Iterations
+
+| run | prompt hash | cap | cases | sent | REAL false FAKE | FAKE recall | ASK or FAKE finalized REAL (model stage) | ASK→FAKE | ASK on REAL | cost (US$) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| probe (`hydrogen-probe`) | `2c5adb93…` | 1,024 | 1 | 1 | 0 | — | 0 | 0 | 0 | 0.004261 |
+| baseline (`hydrogen-b1..b3`) | `2c5adb93…` | 1,024 | 251 | 230 | 0 | 87/87 | 10 (10) | 3 | 3 | 1.226023 |
+| final pass (`hydrogen-f1..f4`) | `6f512fed…` | 2,048 | 252 | 231 | 0 | 88/88 | 11 (11) | 3 | 2 | 1.227803 |
+| held-out (`hydrogen-held-out`) | `6f512fed…` | 2,048 | 60 | 59 | 0 | 20/20 | 2 (2) | 5 | 0 | 0.311790 |
+
+No iteration of the instruction was needed or made: Hydrogen's matrix on
+T3.2's text is at least as good as flash-lite's final (`t13d` had 19 ASK
+finalized REAL where Hydrogen has 10–11), the invariant holds everywhere, and
+the budget did not allow another full pass to be measured.
+
+**The probe** (run `hydrogen-probe`, en-208, the smallest `NeedsModel` case):
+one call, HTTP 200, `modelVersion gemini-4-hydrogen`, STOP, 2,076 prompt /
+52 candidate / 101 thought tokens, US$0.0042615. The account was live and
+the model answered under the new config. en-208 is one of the two
+look-alike-header cases (T3.2's finding 2); it finalized REAL here too.
+
+### Per-run detail
+
+Generated from each run's `run.json`; the baseline chunks' matrices combine
+into the baseline row above.
+
+#### hydrogen-probe
+
+- prompt hash `2c5adb933384faa01036bd7ca2d99f794fa521be9b5fc1c158e4ee65507d745c`; cap 1,024; 1 case, 1 sent, 1 accepted, rejected none
+- usage 2,076 prompt, 52 candidate, 101 thought tokens; **US$0.004261**; running total US$1.147076 of US$5.00
+
+#### hydrogen-b1 (en-001..en-084)
+
+- prompt hash `2c5adb93…`; cap 1,024; 84 cases, 79 sent, 79 accepted, rejected none, none cut at the cap
+- usage 165,444 prompt, 5,059 candidate, 15,302 thought tokens; worst call 813 of the cap; **US$0.400873**; running total US$1.547950
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 38 | 2 | 0 |
+| ASK | 1 | 9 | 0 |
+| FAKE | 0 | 0 | 34 |
+
+#### hydrogen-b2 (en-085..en-169)
+
+- prompt hash `2c5adb93…`; cap 1,024; 85 cases, 74 sent, 74 accepted, rejected none, none cut
+- usage 154,963 prompt, 4,762 candidate, 12,959 thought tokens; worst call 468; **US$0.365352**; running total US$1.913302
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 42 | 1 | 0 |
+| ASK | 0 | 0 | 0 |
+| FAKE | 0 | 0 | 42 |
+
+#### hydrogen-b3 (en-170..en-251)
+
+- prompt hash `2c5adb93…`; cap 1,024; 81 cases, 77 sent, 77 accepted, rejected none, none cut
+- usage 161,267 prompt, 4,935 candidate, 24,118 thought tokens; worst call 824; **US$0.459798**; running total US$2.373100
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 0 | 0 | 0 |
+| ASK | 8 | 59 | 3 |
+| FAKE | 0 | 0 | 11 |
+
+#### hydrogen-f1 (en-001..en-063)
+
+- prompt hash `6f512fed7b138dfb263ebb49f29d0e2564678ac9d0afcb00cd9dfae462b8aa60`; cap 2,048; 63 cases, 58 sent, 58 accepted, rejected none, none cut
+- usage 121,496 prompt, 3,842 candidate, 11,619 thought tokens; worst call 572; **US$0.298202**; running total US$2.671301
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 18 | 1 | 0 |
+| ASK | 1 | 9 | 0 |
+| FAKE | 0 | 0 | 34 |
+
+#### hydrogen-f2 (en-064..en-121)
+
+- prompt hash `6f512fed…`; cap 2,048; 58 cases, 58 sent, 58 accepted, rejected none, none cut
+- usage 121,250 prompt, 3,582 candidate, 8,853 thought tokens; worst call 514; **US$0.275138**; running total US$2.946439
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 57 | 1 | 0 |
+| ASK | 0 | 0 | 0 |
+| FAKE | 0 | 0 | 0 |
+
+#### hydrogen-f3 (en-122..en-192)
+
+- prompt hash `6f512fed…`; cap 2,048; 71 cases, 58 sent, 58 accepted, rejected none, none cut
+- usage 121,679 prompt, 3,874 candidate, 12,606 thought tokens; worst call 517; **US$0.306118**; running total US$3.252557
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 6 | 0 | 0 |
+| ASK | 3 | 11 | 1 |
+| FAKE | 0 | 0 | 50 |
+
+#### hydrogen-f4 (en-193..en-252)
+
+- prompt hash `6f512fed…`; cap 2,048; 60 cases, 57 sent, 57 accepted, rejected none, none cut (the worst call of the whole task, 851 of the cap, is here)
+- usage 119,325 prompt, 3,726 candidate, 18,855 thought tokens; worst call 851; **US$0.348345**; running total US$3.600902
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 0 | 0 | 0 |
+| ASK | 7 | 47 | 2 |
+| FAKE | 0 | 0 | 4 |
+
+#### hydrogen-held-out (the held-out slice, once, final prompt)
+
+- prompt hash `6f512fed…`; cap 2,048; 60 cases, 59 sent, 59 accepted, rejected none, none cut
+- usage 123,605 prompt, 3,906 candidate, 12,945 thought tokens; worst call 760; **US$0.311790**; running total US$3.912692 of US$5.00
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 20 | 0 | 0 |
+| ASK | 2 | 13 | 5 |
+| FAKE | 0 | 0 | 20 |
+
+model-stage cases only (59 of 60; the one settled case is a FAKE with a
+definition hit):
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 20 | 0 | 0 |
+| ASK | 2 | 13 | 5 |
+| FAKE | 0 | 0 | 19 |
+
+### The held-out result (once, final prompt)
+
+Run `hydrogen-held-out`, 60 `en-h-NNN` cases, 59 sent, 59 accepted, no
+rejection, no answer cut at the cap, US$0.311790.
+
+- **REAL false FAKE: 0. FAKE recall 20/20** (engine alone 1/20 under
+  the current routing: `en-h-032`, a definition-hit FAKE, is the only
+  settled case). **ASK on REAL: 0.**
+- **ASK finalized REAL: 2** (`en-h-042`, `en-h-048`), both at the model
+  stage — genuine notices the rubric labels ASK, the same class T3.2 held
+  out on (`en-h-048` again). ASK finalized FAKE: 5 (fail-safe direction).
+
+### Findings
+
+1. **The prompt transfers unchanged.** T3.2's i07 instruction on Hydrogen:
+   zero REAL false FAKEs, full FAKE recall (88/88 tuning, 20/20 held out),
+   ASK on REAL 2 of 83 on the tuning slice and 0 of 20 held out, and fewer
+   ASK cases cleared than flash-lite managed (10–11 against t13d's 19).
+   Hydrogen is the more suspicious reader of the two; the fail-safe side
+   improved without any new rule.
+2. **The friction moved, slightly and fail-safely.** Two or three REAL cases
+   per pass finalize ASK: allowlisted bank OTP *notices* (`en-064`, `en-101`)
+   and an appointment reminder asking to reply C to cancel (`en-001`,
+   `en-006`). The instruction's hard line "an OTP or code … never REAL" is
+   read broadly by Hydrogen: a notice about a code is treated like a ask for
+   one. That is the safe direction (a genuine notice is asked about once
+   more, never a scam cleared); softening the line trades against the
+   invariant's redundancy and was not attempted.
+3. **The ASK-finalized-REAL class is the same as T3.2's.** The ten genuine
+   bills (`en-046`, `en-178`, `en-182`, `en-184`, `en-202`, `en-206`,
+   `en-235`), the two look-alike headers (`en-208`, `en-209` — the sender is
+   still not in the prompt) and two benign-row notices (`en-218`, `en-233`)
+   are the model's reading of genuine traffic; closing them is a rubric or
+   definitions decision, as T3.2 already recorded.
+4. **The thinking budget is the cloud's new constraint.** Hydrogen thinks on
+   every call (median 191 tokens at `LOW`, worst 796), the tail is heavy, and
+   thinking counts against `maxOutputTokens`. A cloud reserve set from the
+   median would cut answers; 2,048 covers the worst observed call about 2.4
+   times over, and with `responseJsonSchema` every one of the 521 answers
+   parsed — no code fence, no extra field, no wrong language, no cut.
+5. **Run-to-run noise is a few cells.** Same instruction, cap 1,024 → 2,048:
+   four verdicts changed among the 231 sent cases (`en-001` REAL→ASK,
+   `en-006`, `en-064`, `en-184` ASK→REAL), every one in the direction its
+   cell's story already told.
+
+### Spend
+
+**US$2.769878 at list** over 9 runs and 521 calls (probe US$0.004261,
+baseline US$1.226023 over three runs, final pass US$1.227803 over four runs,
+held-out US$0.311790). Recorded spend under `lab/runs/tune/` including
+T3.2's and the T1.3 re-measurements: **US$3.912692 of the US$5.00 budget**.
+The cumulative stop never fired; no run aborted; no run was re-sent; no
+`en-h-` case was sent before the held-out run (checked across all run
+records).

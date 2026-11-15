@@ -67,12 +67,13 @@ pub mod budget {
     /// count against `maxOutputTokens` (Nano does not think), so the cloud
     /// reserve is [`OUTPUT_TOKENS`] plus room for thinking at the model's
     /// lowest level. Measured on `gemini-4-hydrogen` at `LOW` over the whole
-    /// English tuning slice (T3.2a; the numbers in
-    /// `dev-diary/research/tuning.md`): the median call thought about 193
-    /// tokens and the worst call 824 counting the answer, so 2,048 leaves
-    /// the worst call more than 1,200 tokens of room; the tail is heavy (one
-    /// call in 79 thought three times the median), and no answer may be cut
-    /// at this cap. Billed on use, so the reserve costs nothing by itself.
+    /// English tuning slice and the held-out slice, 521 calls (T3.2a; the
+    /// numbers in `dev-diary/research/tuning.md`): the median call thought
+    /// about 190 tokens and the worst call spent 851 counting its answer,
+    /// so 2,048 leaves that worst call about 1,200 tokens of room; the tail
+    /// is heavy (one call in eight thought at least twice the median), and
+    /// no answer may be cut at this cap. Billed on use, so the reserve
+    /// costs nothing by itself.
     pub const CLOUD_OUTPUT_RESERVE: usize = 2048;
     /// Reserved for the schema instructions the SDK adds for structured
     /// output (T0.4's estimate; unmeasured until a phone counts it).
