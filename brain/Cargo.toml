@@ -16,11 +16,9 @@ clarity-lab = { path = "../lab" }
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
-# Both at clarity-lab's versions and features, so the lock gains no crate.
-# clap: the `run` subcommand. reqwest: the one GET the lab's POST-only Http
-# trait cannot make, the metadata server's service-identity token.
+# At clarity-lab's version and features, so the lock gains no crate.
+# clap: the `run` subcommand.
 clap = { version = "4.6.7", features = ["derive"] }
-reqwest = { version = "0.13.4", default-features = false, features = ["blocking", "json", "rustls"] }
 
 [dev-dependencies]
 # Both already in the lock through clarity-lab's dev-dependencies.

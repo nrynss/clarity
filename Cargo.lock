@@ -314,7 +314,6 @@ dependencies = [
  "clarity-core",
  "clarity-lab",
  "regex",
- "reqwest",
  "serde",
  "serde_json",
  "tempfile",

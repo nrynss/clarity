@@ -3,10 +3,11 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 
-use clarity_brain::identity::{METADATA_TOKEN_URL, MetadataGet, MetadataTokens};
+use clarity_brain::identity::{METADATA_TOKEN_URL, MetadataTokens};
 use clarity_brain::submission::{RawSubmission, Stage, accept};
 use clarity_core::redact;
 use clarity_lab::auth::TokenSource;
+use clarity_lab::http::{Http, HttpRequest, HttpResponse};
 use serde_json::{Value, json};
 
 fn repo() -> PathBuf {
@@ -156,8 +157,12 @@ struct FakeMetadata {
     seen: RefCell<Vec<Seen>>,
 }
 
-impl MetadataGet for FakeMetadata {
-    fn get(&self, url: &str, headers: &[(&str, &str)]) -> anyhow::Result<(u16, Vec<u8>)> {
+impl Http for FakeMetadata {
+    fn post(&self, _req: &HttpRequest) -> anyhow::Result<HttpResponse> {
+        panic!("the metadata server is only ever read")
+    }
+
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> anyhow::Result<HttpResponse> {
         self.seen.borrow_mut().push((
             url.to_string(),
             headers
@@ -165,14 +170,17 @@ impl MetadataGet for FakeMetadata {
                 .map(|(k, v)| (k.to_string(), v.to_string()))
                 .collect(),
         ));
-        Ok(self.answer.clone())
+        Ok(HttpResponse {
+            status: self.answer.0,
+            body: self.answer.1.clone(),
+        })
     }
 }
 
 #[test]
 fn the_service_identity_comes_from_the_metadata_server() {
     let src = MetadataTokens {
-        get: FakeMetadata {
+        http: FakeMetadata {
             answer: (
                 200,
                 br#"{"access_token":"fake-access","expires_in":3599,"token_type":"Bearer"}"#
@@ -182,7 +190,7 @@ fn the_service_identity_comes_from_the_metadata_server() {
         },
     };
     assert_eq!(src.token().unwrap().expose(), "fake-access");
-    let seen = src.get.seen.borrow();
+    let seen = src.http.seen.borrow();
     assert_eq!(seen[0].0, METADATA_TOKEN_URL);
     assert!(
         seen[0]
@@ -194,7 +202,7 @@ fn the_service_identity_comes_from_the_metadata_server() {
 #[test]
 fn a_metadata_error_says_the_status_and_nothing_from_the_body() {
     let src = MetadataTokens {
-        get: FakeMetadata {
+        http: FakeMetadata {
             answer: (403, b"forbidden: echo-of-something-private".to_vec()),
             seen: RefCell::new(Vec::new()),
         },
@@ -203,7 +211,7 @@ fn a_metadata_error_says_the_status_and_nothing_from_the_body() {
     assert!(e.contains("403"));
     assert!(!e.contains("echo-of-something-private"));
     let empty = MetadataTokens {
-        get: FakeMetadata {
+        http: FakeMetadata {
             answer: (200, b"{}".to_vec()),
             seen: RefCell::new(Vec::new()),
         },

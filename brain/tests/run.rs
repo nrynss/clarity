@@ -85,9 +85,6 @@ impl Scratch {
     pub fn record(&self) -> PathBuf {
         self.records().join(RUN_ID)
     }
-    pub fn work(&self) -> PathBuf {
-        self.tmp.path().join("work")
-    }
 
     pub fn file(&self, name: &str) -> Vec<u8> {
         std::fs::read(self.record().join(name))
@@ -141,12 +138,8 @@ impl Scratch {
         run_id: &str,
     ) -> RunReport {
         let tokens = NoCredential;
-        // One scratch directory per run, as main.rs does: the lab's send
-        // refuses a directory that already holds a request.
-        let work = self.work().join(run_id);
         {
-            let distiller =
-                LabDistiller::new(cfg, http, &tokens, &work).expect("the distiller builds");
+            let distiller = LabDistiller::new(cfg, http, &tokens).expect("the distiller builds");
             let store = DirSubmissionStore::new(self.submissions());
             let publisher = DirPublisher {
                 seed: Some(repo().join("definitions")),
@@ -540,19 +533,18 @@ fn no_raw_unredacted_text_reaches_a_run_record() {
 
 #[test]
 fn a_distiller_for_another_model_or_location_is_refused() {
+    // A model with no price entry is refused; another location is a
+    // parameter now and is accepted.
     let http = ReplayHttp::new(200, Vec::new());
     let mut cfg = config(5.0);
     cfg.distiller_model = "some-other-model".to_string();
-    let err = LabDistiller::new(&cfg, &http, &NoCredential, Path::new("unused"))
+    let err = LabDistiller::new(&cfg, &http, &NoCredential)
         .err()
         .expect("refused");
-    assert!(
-        err.to_string()
-            .contains("not the one the lab's request path calls")
-    );
+    assert!(err.to_string().contains("no list price"), "{err}");
     let mut cfg = config(5.0);
     cfg.location = "elsewhere".to_string();
-    assert!(LabDistiller::new(&cfg, &http, &NoCredential, Path::new("unused")).is_err());
+    assert!(LabDistiller::new(&cfg, &http, &NoCredential).is_ok());
 }
 
 #[test]
