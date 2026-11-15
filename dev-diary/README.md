@@ -195,7 +195,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
 | T5.2 Intake: share-sheet, OCR, paste, call debrief | in-review (landed; awaiting a P5 review pass) |
 | T5.3 Hybrid verdict call ★ | in-review (landed; awaiting a P5 review pass; on-device clause unmet, no Nano 4 phone) |
-| T5.3b Device answers that core accepts | claimed:opus-t5.3b@opus-a |
+| T5.3b Device answers that core accepts | in-review (landed; the fix is debug-only until the release registration and R8 rules land; decision pending on the fence) |
 | T5.5 Personal allowlist and trusted contact | claimed:glm-t5.5@zcode |
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
