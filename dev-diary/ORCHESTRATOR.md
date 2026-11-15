@@ -161,6 +161,22 @@ anything unmet, and anything surprising.
 - **No secret is ever printed.** Check for leaks with `grep -rlF -- "$VALUE"`, which prints only file names, with the value loaded and never echoed.
 - **Every live (`b`) task carries a budget and a guard in its brief.** Run one case first, check its cost from `usageMetadata`, and stop and report if it goes over. The orchestrator keeps the running spend in the handoff log.
 - **Carbon:** every prompt sent to `gemini-4-carbon` is shown to the user and approved before the call, quoted verbatim in the brief.
+- **The brain's automatic Carbon runs (user decision).** Each automatic run sends a different body, so per-prompt approval cannot work. The user approved the brain's **fixed prompt files once, by hash**:
+
+  | File | sha256 |
+  |---|---|
+  | `brain/prompts/submissions.md` | `02d14837b7d10d1bd2d7676ebcbfdbe8b78774988459c9d87222e7ae8f4c58e6` |
+  | `lab/prompts/system.md` | `16180718f80a6291d6821168a6ddc742737acf3e2f2b9c6ec7f59939e31037e5` |
+  | `lab/prompts/distill.md` | `138057a51be255a880f03fa15d7609f43b22a1e29a1796eef4aae968ca7512fd` |
+  | `lab/prompts/families.schema.json` | `c5d7655826f787d7d4d9e5387cfaf2898b69ee6cb5e707f09a450bf4d35a1eb0` |
+
+  How it works:
+  - An automatic brain run may call Carbon only while all four files match these hashes. The brain should check this before calling; T6.5 wires the check if T6.2 does not.
+  - The variable parts, the previous definitions and the redacted submissions, are data.
+  - Each run is capped by `CLARITY_BRAIN_MAX_USD_PER_RUN`.
+  - Any change to a fixed file needs a fresh approval.
+  - Lab CLI runs from a terminal still need per-prompt approval.
+  - The user chose the full lab prompt for the brain: no slimmed prompt and no delta output.
 - **Never let a lab account roll into paid usage.** A budget alert is set on every project Carbon runs in (T0.1).
 - **Anything outward is the user's call:** pushing, creating a remote, making the repository public, publishing the video or APK, submitting, or a spend beyond the brief's budget. Ask first, every time.
 
