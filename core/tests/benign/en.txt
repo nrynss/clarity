@@ -267,3 +267,5 @@ Your Zephyr Bank debit card PIN was changed successfully at 6:02 PM.
 Your water bill payment of Rs 220 is received. - City Water Board
 Your property tax receipt for this year has been generated. - City Corporation
 Your net banking password was changed successfully. - Zephyr Bank
+The courier will confirm the delivery detaiis with you on the call.
+She asked for the meeting details so she could write the minutes.

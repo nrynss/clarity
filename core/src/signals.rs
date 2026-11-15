@@ -12,7 +12,10 @@
 //! them a request. Noun uses that look like requests ("pay slip", "promo
 //! code") are removed first. Text is normalized before matching, so OCR noise
 //! that writes digits inside words ("acc0unt", "t0day", "BL0CKED") is read
-//! as the words it stands for (see [`normalize`]).
+//! as the words it stands for (see [`normalize`]). The fold reads `1` as `i`
+//! and cannot also read it as `l`, so a 1-for-l misread ("bank detai1s")
+//! reaches the patterns as an extra `i` where the word has its `l`; the
+//! credential branch's details phrases read that letter in either reading.
 
 use std::sync::OnceLock;
 
@@ -173,7 +176,13 @@ fn lexicon() -> &'static Lexicon {
             r"(ഷെയർ|അയക്ക|അയച്ചു തര|പറയ|പറഞ്ഞു തര|നൽക|തരൂ|തരിക|തരണം|കൈമാറ)",
         ]),
         credentials: re(&[
-            r"\b(password|passcode|mpin|m-pin|cvv|cvc|net ?banking (details|credentials)|login (details|id|credentials)|user ?id|kyc|aadhaar|aadhar|pan card|pan number|bank details|account details|card details|card number|account number|account no|debit card number|credit card number|expiry date)\b",
+            // A screenshot misreads 'l' as 1 ("bank detai1s") and the fold
+            // reads that digit as 'i', so the noise reaches the patterns as
+            // an extra 'i' where the word has its 'l'. The details phrases
+            // read that letter as either reading: "details" and the folded
+            // noise form "detaiis" both match. The fold itself stays
+            // single-reading because 1 is also a genuine 'i' ("cred1ted").
+            r"\b(password|passcode|mpin|m-pin|cvv|cvc|net ?banking (detai[li]s|credentials)|login (detai[li]s|id|credentials)|user ?id|kyc|aadhaar|aadhar|pan card|pan number|bank detai[li]s|account detai[li]s|card detai[li]s|card number|account number|account no|debit card number|credit card number|expiry date)\b",
             r"\b(atm|upi|card|secret)\s+pin\b",
             r"\bpin\s+(number|no|code)\b",
             r"\b(share|send|tell|give|enter|provide|confirm|type)\s+(me\s+)?(your|ur)\s+pin\b",
