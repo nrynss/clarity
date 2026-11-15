@@ -167,7 +167,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
 | T1.1b Tripwire gaps Carbon found | done |
-| T1.3d Allowlisted headers go through the model too | claimed:claude-sonnet-t1.3d@opus-a |
+| T1.3d Allowlisted headers go through the model too | in-review (landed; awaiting the P1 review pass) |
 | T1.3c Contacts' messages go through the model | in-review (landed; awaiting the P1 review pass) |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
 | T1.2b English lexicon and normalize follow-ups | claimed:glm-t1.2b@zcode (en-h-062 finding attached) |
@@ -218,6 +218,23 @@ Landed at 06a2788 after validation. `clarity-ffi` (uniffi 0.32.2, pinned per T0.
 ### T1.5a landed and closed; T1.2b opened as the finding's owner (orchestrator `zcode`)
 
 Landed at d101598 + 37b2b26, reviewed by review-p1a (landed f4f17d2: the stale recall comment in `core/tests/signals.rs` refreshed — 311 cases, 107 FAKE). All Done-when clauses verified twice: the four burned texts moved byte-identical to en-248..251 (old ids gone), the slice held at 20/20/20, English totals 311 = 103/107/101, and the gate green everywhere with recall **104/107 = 0.972** (floor 0.97 holds; the reviewer reproduced the per-case signal sets). The reviewer's own dedup sweep over all corpus lines and 311 cases peaked at 0.29 (threshold 0.4). **One finding needed an owner before close: en-h-062's `1→l` OCR fold gap** — so **T1.2b** is opened as the owner of English lexicon/normalize follow-ups until P9, with the finding attached and the fix-or-reject decision it must record. Two cautions recorded in the notes: the recall margin now tolerates zero further silent FAKE cases, and the honesty rule deserves a one-line anchor in testset/README.md someday.
+
+### T1.3d landed; product.md's REAL row follows (orchestrator `opus-a`)
+
+Landed ff-only after a rebase onto zcode's T2.1e/T1.2b claims (Sonnet). The orchestrator resolved two status-line conflicts in PHASE-1, keeping main's owns and the branch's `in-review`. The gate exits 0 on the branch and on main, and the FFI smoke test passes. The orchestrator checked:
+- the three extended test edits change only `Settled` to `NeedsModel` on the allowlist row, with floors and verdicts unchanged;
+- `invariant.rs`, its tests and `testset.rs` are untouched;
+- the run files scan clean.
+
+**The change:** every allowlisted message (header, short code or contact) with no risk and no link is floor REAL, `NeedsModel`, and `finalize(None)` REAL. No allowlist row is settled now.
+
+**Re-measured on en-NNN only:**
+- 231 cases sent, up from 175.
+- All 83 REAL stay REAL: no friction, and no REAL went FAKE. FAKE recall stays 87 of 87.
+- ASK cases finalized REAL went from 18 to 19, so they did not fall. The model answers REAL on all 10 genuine bills from allowlisted headers that the rubric labels ASK, and the extra case is run-to-run noise.
+- **Spend:** US$0.1650; T3.2's total is US$1.1428 of US$10.00.
+
+The change adds a structural check (a hijacked or spoofed allowlisted sender's odd message now meets the model) but does not move the numbers. Closing the bills gap is a prompt or rubric decision. product.md's REAL row is updated to match. T1.3d stays `in-review` for the P1 review pass.
 
 ### T1.3d's owns extended (user, orchestrator `opus-a`)
 
