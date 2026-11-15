@@ -308,6 +308,9 @@ trait Sink {
     fn put(&mut self, name: &str, bytes: &[u8]) -> Result<()>;
     /// How an error message names a file it kept.
     fn kept_as(&self, name: &str) -> String;
+    /// Called right before the HTTP request is made, after the token is in
+    /// hand: from here the request may be billed.
+    fn posting(&mut self) {}
 }
 
 struct DirSink<'a>(&'a Path);
@@ -322,11 +325,18 @@ impl Sink for DirSink<'_> {
 }
 
 #[derive(Default)]
-struct MemSink(Vec<(String, Vec<u8>)>);
+struct MemSink {
+    files: Vec<(String, Vec<u8>)>,
+    posted: bool,
+}
 
 impl Sink for MemSink {
+    fn posting(&mut self) {
+        self.posted = true;
+    }
+
     fn put(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
-        self.0.push((name.to_string(), bytes.to_vec()));
+        self.files.push((name.to_string(), bytes.to_vec()));
         Ok(())
     }
     fn kept_as(&self, name: &str) -> String {
@@ -368,6 +378,7 @@ fn call_model(
     let mut secrets: Vec<&str> = vec![token.expose(), project];
     let credential_values = tokens.scrub_values();
     secrets.extend(credential_values.iter().map(String::as_str));
+    sink.posting();
     let resp = http
         .post(&HttpRequest {
             url: endpoint_for(project, target.location, target.model),
@@ -830,13 +841,17 @@ pub struct CallSuccess {
 pub struct CallFiles {
     pub files: Vec<(String, Vec<u8>)>,
     pub result: Result<CallSuccess>,
+    attempted: bool,
 }
 
 impl CallFiles {
-    /// Whether the request left the machine's guard: the call was recorded
-    /// (and so may be billed), whatever came back.
+    /// Whether an HTTP send was attempted, so the request may have left the
+    /// machine and may be billed, whatever came back. `request.json` is
+    /// recorded before the token is fetched, so its presence does not say
+    /// this: a refused guard, a missing price or a failed token fetch
+    /// attempt no send and leave this false.
     pub fn sent(&self) -> bool {
-        self.files.iter().any(|(name, _)| name == "request.json")
+        self.attempted
     }
 }
 
@@ -866,7 +881,8 @@ pub fn call_in_memory(
         "",
     );
     CallFiles {
-        files: sink.0,
+        files: sink.files,
+        attempted: sink.posted,
         result: sent.map(|(estimate, request_sha256, response, usage)| CallSuccess {
             request_sha256,
             estimate,

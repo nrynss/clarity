@@ -24,6 +24,8 @@ pub mod identity;
 pub mod publish;
 pub mod record;
 pub mod run;
+#[cfg(test)]
+mod sent_tests;
 pub mod spend;
 pub mod submission;
 pub mod triage;

@@ -2878,3 +2878,35 @@ fn http_get_goes_through_the_trait_and_a_post_only_fake_refuses_it() {
     assert!(err.to_string().contains("does not support GET"), "{err}");
     assert_eq!(post_only.requests(), 0);
 }
+
+struct FailingToken;
+
+impl TokenSource for FailingToken {
+    fn token(&self) -> Result<Secret> {
+        anyhow::bail!("no credential here")
+    }
+}
+
+#[test]
+fn a_failed_token_fetch_is_not_a_send() {
+    // request.json is recorded before the token is fetched, so the file's
+    // presence says nothing about whether a request left; `sent` does.
+    let dir = tempfile::tempdir().unwrap();
+    let body = render_request(&opts(dir.path()).spec).unwrap();
+    let http = FakeHttp::default();
+    let call = distill::call_in_memory(
+        &distill::CallOptions {
+            body: &body,
+            project: PROJECT,
+            location: request::LOCATION,
+            model: request::MODEL,
+            max_usd: 5.0,
+        },
+        &http,
+        &FailingToken,
+    );
+    assert!(call.result.is_err());
+    assert!(!call.sent());
+    assert_eq!(http.requests(), 0);
+    assert!(call.files.iter().any(|(n, _)| n == "request.json"));
+}

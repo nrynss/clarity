@@ -246,9 +246,16 @@ impl Distiller for LabDistiller<'_> {
                 };
             }
         };
-        guard.charge(&outcome.usage);
-        call.charged_usd = outcome.usage.cost_usd_list;
-        call.usage = Some(outcome.usage);
+        if reports_usage(&outcome.response) {
+            guard.charge(&outcome.usage);
+            call.charged_usd = outcome.usage.cost_usd_list;
+            call.usage = Some(outcome.usage);
+        } else {
+            // Sent and answered, but no usage to bill from: charge the worst
+            // case, as for any sent call that cannot be priced.
+            guard.charge_worst_case(&est);
+            call.charged_usd = est.worst_case_usd;
+        }
         call.request_sha256 = Some(outcome.request_sha256);
         let result = read_families(&outcome.response).map_err(DistilFailure::Answer);
         Distillation {
@@ -256,6 +263,15 @@ impl Distiller for LabDistiller<'_> {
             result,
         }
     }
+}
+
+/// Whether the response reports usage: a real answer always counts its prompt
+/// tokens, so a missing `usageMetadata` or `promptTokenCount` means none.
+fn reports_usage(response: &Value) -> bool {
+    response
+        .pointer("/usageMetadata/promptTokenCount")
+        .and_then(Value::as_u64)
+        .is_some_and(|n| n > 0)
 }
 
 /// The families of a merged response, through the lab's own output
