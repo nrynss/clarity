@@ -1,5 +1,6 @@
 package app.clarity.android.allowlist
 
+import app.clarity.android.definitions.Definitions
 import app.clarity.ffi.Allowlist
 import app.clarity.ffi.Reason
 import app.clarity.ffi.Stage
@@ -7,15 +8,16 @@ import app.clarity.ffi.Verdict
 import app.clarity.ffi.assess
 
 /**
- * The T5.5 Done-when proof, run on the device against the real core: the repository's
- * allowlist makes an allowlisted sender's clean message settle REAL, and removing the
- * sender changes the verdict. Everything here is invented (the synthetic bank of
- * [app.clarity.android.CoreBridge], a clean message, no real contact). The user's
- * document is snapshotted and restored: during the proof the senders are exactly the
- * test header and then none, so the result never depends on what the user curated
- * (a header such as VM-ZEPHBK-S canonicalises to the test header, and the core would
- * still match after the removal). Contacts stay: a contact's number cannot match a
- * header sender, the core matches headers against `senders` only.
+ * The T5.5 Done-when proof, run on the device against the real core, with the delivered
+ * definitions pack in the call ([Definitions.current], T5.6 — the intake statement
+ * exactly): the repository's allowlist makes an allowlisted sender's clean message
+ * settle REAL, and removing the sender changes the verdict. Everything here is invented
+ * (the synthetic bank of [app.clarity.android.CoreBridge], a clean message, no real
+ * contact). The user's document is snapshotted and restored: during the proof the
+ * senders are exactly the test header and then none, so the result never depends on
+ * what the user curated (a header such as VM-ZEPHBK-S canonicalises to the test header,
+ * and the core would still match after the removal). Contacts stay: a contact's number
+ * cannot match a header sender, the core matches headers against `senders` only.
  *
  * Routing is core's: an allowlisted sender with no family hit and no risk signal floors
  * REAL, routes NEEDS_MODEL (the model can only raise it, T1.3d), and `finalize(null)` is
@@ -86,7 +88,7 @@ object AllowlistProof {
         lines: MutableList<String>,
     ): Boolean {
         Allowlist.fromJson(repository.coreJson()).use { allowlist ->
-            assess(null, allowlist, CLEAN_MESSAGE, SENDER_AS_SENT).use { a ->
+            assess(Definitions.current, allowlist, CLEAN_MESSAGE, SENDER_AS_SENT).use { a ->
                 val matched = a.allowlisted() != null
                 val ok =
                     matched == expectMatched &&
