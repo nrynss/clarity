@@ -1,6 +1,7 @@
 package app.clarity.android.intake
 
 import android.util.Log
+import app.clarity.android.definitions.Definitions
 import app.clarity.android.model.FfiMessageCore
 import app.clarity.android.model.ModelRecord
 import app.clarity.android.model.VerdictModels
@@ -43,8 +44,9 @@ fun interface TextEngine {
 
 /**
  * The core through the FFI, the same calls [app.clarity.android.CoreBridge] makes (its
- * `probe` is fixed to one synthetic message, so it cannot take a text). No definitions
- * pack yet (T5.6) and an empty allowlist (T5.5). Between `assess` and `finalize`, a message
+ * `probe` is fixed to one synthetic message, so it cannot take a text). The definitions
+ * pack is the delivered one ([app.clarity.android.definitions.Definitions.current], T5.6);
+ * the allowlist is still empty (T5.5). Between `assess` and `finalize`, a message
  * routed to the model goes to [VerdictModels.stage] (T5.3), which asks the hybrid model with
  * core's prompt and finalizes the raw answer in core. The safety invariant is applied in the
  * core; nothing here can move a verdict towards REAL.
@@ -60,7 +62,7 @@ object CoreTextEngine : TextEngine {
 
     override suspend fun judgeWithModel(source: IntakeSource, text: String): IntakeResult {
         Allowlist.fromJson(EMPTY_ALLOWLIST).use { allowlist ->
-            assess(null, allowlist, text, null).use { assessment ->
+            assess(Definitions.current, allowlist, text, null).use { assessment ->
                 val decision = VerdictModels.stage.decide(FfiMessageCore(null, assessment, text))
                 val r = result(source, text, assessment, decision.verdict, decision.record)
                 Log.i(VerdictModels.TAG, decision.record.logLine(r.stage, r.floor, r.verdict))
@@ -70,7 +72,7 @@ object CoreTextEngine : TextEngine {
     }
 
     private inline fun <T> withAssessment(text: String, block: (Assessment) -> T): T =
-        Allowlist.fromJson(EMPTY_ALLOWLIST).use { allowlist -> assess(null, allowlist, text, null).use(block) }
+        Allowlist.fromJson(EMPTY_ALLOWLIST).use { allowlist -> assess(Definitions.current, allowlist, text, null).use(block) }
 
     private fun result(source: IntakeSource, text: String, a: Assessment, verdict: Verdict, record: ModelRecord) =
         IntakeResult(
