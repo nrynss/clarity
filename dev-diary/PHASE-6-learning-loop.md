@@ -28,7 +28,7 @@ requires:   [T2.1, T2.3, T1.6]
 fixture-ok: yes
 size:       L · frontier
 owns:       brain/, Cargo.toml (the workspace member line only), docs/brain.md
-status:     in-review
+status:     done
 ```
 A Rust service (a new workspace member) that reuses `clarity-lab`'s library and `clarity-core`'s gate; no logic is copied. It runs on Cloud Run (or Cloud Functions if T0.4's notes show that is simpler), scales to zero, and is woken by a schedule or by new submissions.
 - **Configuration, never constants:** GCP project, model ids (distiller and triage), location, Remote Config target and budget limits come from the environment. Credentials are the runtime's service identity (ADC); no key in code, image or repository.
@@ -73,12 +73,14 @@ Offline tests with fakes for every outside call, like T2.1's.
 requires:   [T6.2, T6.1]
 fixture-ok: yes
 size:       S · mid
-owns:       brain/src/submission.rs, brain/src/record.rs, brain/tests/
+owns:       brain/src/submission.rs, brain/src/record.rs, brain/src/run.rs (the consumed list and record-failure handling only), brain/tests/
 status:     not-started
 ```
 T6.2 left the cloud backends unowned. Add a Firestore `SubmissionStore` (reads T6.1's documents, marks them consumed as `DirSubmissionStore` does) and a Cloud Storage `RunRecorder` (same files as `DirRecorder`), both behind the existing traits, with configuration from the environment and the runtime's service identity.
 
 **Done when:** offline tests against faked Firestore and Cloud Storage APIs show the same run behaviour as the directory backends; no project id or bucket is hard-coded; the gate passes.
+
+**From review-p6.** (1) `run.json`'s `consumed` lists raw submission ids, so an invalid id that `rejected` shows as `<invalid id>` appears verbatim; a Firestore document id is caller-chosen, so list only validated ids. (2) A record write that fails after a publish leaves the batch pending, so the next run pays again and publishes v(N+1) from the same batch: the Cloud Storage recorder needs a retry, or the run must mark the batch consumed once a version is published. (3) Run ids are per second and `DirRecorder` refuses a second run in the same second. (4) `record.rs`'s doc comment names T6.5 as the Cloud Storage recorder's owner; it is this task. `run.rs` is shared with T6.3 and T6.4, so these three run one at a time.
 
 ---
 
@@ -87,12 +89,14 @@ T6.2 left the cloud backends unowned. Add a Firestore `SubmissionStore` (reads T
 requires:   [T6.2, T6.1]
 fixture-ok: yes
 size:       M · mid
-owns:       brain/src/triage.rs, brain/tests/triage.rs
+owns:       brain/src/triage.rs, brain/src/run.rs (triage outcomes and the render-failure rule only), brain/tests/triage.rs
 status:     not-started
 ```
 Drop submissions the current definitions already catch; cluster the rest with the configured triage model; pass only genuinely new clusters to the distiller, in one batch per run.
 
 **Done when:** a recorded batch with known duplicates and two new scams yields exactly the two new clusters (offline test).
+
+**From review-p6.** A triage error or over-budget becomes `failed("triage")`, never `over_budget`; a failing triage's calls are dropped from the record though the guard was charged for them; `Dropped.reason` is a free `String` where docs/brain.md promises a fixed set. A deterministic render failure (a cluster naming an unknown submission) is `failed("distil call")` with the batch pending, so it repeats every run: treat it as a settled failure.
 
 ---
 
@@ -101,12 +105,14 @@ Drop submissions the current definitions already catch; cluster the rest with th
 requires:   [T6.2, T5.6]
 fixture-ok: yes
 size:       M · mid
-owns:       brain/src/publish.rs, brain/tests/publish.rs
+owns:       brain/src/publish.rs, brain/src/run.rs (the publish-failure path only), brain/tests/publish.rs
 status:     not-started
 ```
 **User decision: auto-publish, with rollback.** A version that passes the gate is published to Remote Config (and the Firestore pack if T5.6 uses one) with its version number; the previous published version is kept. A `rollback` command republishes the previous version in one step and records who rolled back and why. The phone side (T5.6) already rejects a pack that fails core validation, so a broken publish cannot reach users.
 
 **Done when:** publish and rollback each have an offline test against a faked Remote Config API; rollback restores the previous version exactly; every publish and rollback leaves a record.
+
+**From review-p6.** A publish that fails consumes the batch, and the record keeps `gate.json` but not the gated candidate, so a version that passed is lost and never retried: keep the candidate in the record and leave the batch retryable. `Outcome::Published.target` holds the publish directory's absolute path, which would enter a committed record from a desktop run: record a target name, not a path.
 
 ---
 
@@ -115,7 +121,7 @@ status:     not-started
 requires:   [T6.2, T6.4, T0.5, T2.1f]
 fixture-ok: no
 size:       M · frontier · b
-owns:       brain/deploy/, docs/brain.md (the deploy and cutover sections)
+owns:       brain/deploy/, brain/src/config.rs and brain/src/distiller.rs (the prompt-hash check only), docs/brain.md (the deploy and cutover sections)
 status:     not-started
 ```
 Deploy the brain on the lab project first and prove one live run end to end with Carbon, inside a budget the user sets. Write the cutover runbook and, at the cutover (T0.1), redeploy to the user's personal project: Blaze plan with a hard budget alert (user decision), the service at zero instances between runs, credentials as the service identity.
@@ -123,6 +129,8 @@ Deploy the brain on the lab project first and prove one live run end to end with
 **At the cutover, the distiller model is Carbon or Argon (user decision).** Before switching, confirm which of the two the personal account can call, at which location, and its price, and record it; the user picks between them with those numbers. Re-run one live run on the personal project.
 
 **Done when:** one live run has passed on the lab project and, after the cutover, on the personal project; the runbook redeploys from a clean checkout; the budget alert exists; the spend is in the handoff log.
+
+**From review-p6.** The brain does not check the four fixed prompt files against ORCHESTRATOR.md's approved hashes before a Carbon call; `CLARITY_BRAIN_PROMPTS` and `CLARITY_BRAIN_SUBMISSIONS_PROMPT` can point anywhere. Add the check (refuse the call on any mismatch) with an offline test. `brain/tests/prompts.rs` already pins the repository copies.
 
 ---
 

@@ -191,7 +191,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T3.2 Verdict prompt tuning ★ | in-review (landed; awaiting the P3 review pass) |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | in-review (landed; awaiting the P5 review pass) |
-| T6.2 Brain service ★ | in-review (landed; P6 review pass dispatched) |
+| T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | claimed:sonnet-t2.1f@opus-a |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
@@ -203,6 +203,21 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p6: T6.2 closed (orchestrator `opus-a`)
+
+The review re-verified T6.2 offline (no model call, no network) and landed ff-only at 7d5e694; the gate exits 0 on main, Android build included. The orchestrator re-ran the brain's tests on the branch (all pass; 39 brain tests, 32 before).
+- **Done-when, with the reviewer's evidence:** a full run on recorded submissions and a recorded answer publishes a gated v2 with a complete record, and the lab's own gate (T2.1e's id checks included) also passes that v2; four gate-failure tests publish nothing; the hard-coding scan holds, all 13 variables are required, have no defaults and are never echoed.
+- **Landed from the review:** tests for the error-status, cut-off-answer, resend and per-run-cap outcomes (no batch paid for twice); `brain/tests/prompts.rs`, which parses ORCHESTRATOR.md's approval table and checks the four fixed prompt files' sha256 against it; a check that docs/brain.md names exactly the loader's variables. docs/brain.md drift fixed: the re-gate command needs `--bin clarity-lab`; the approval rule is now once-by-hash with the runtime check owed by T6.5; the spend, consume and exit-code rules as the code behaves; owners updated.
+- **Findings and owners:**
+  - medium, **T2.1f**: a failed token fetch counted as sent (charged the worst case, consumed the batch); an answer with no `usageMetadata` was charged $0. Sent to the T2.1f agent mid-task; its fixes are on its branch, not yet landed.
+  - medium, **T6.4**: a failed publish consumes the batch and keeps no candidate; low: an absolute path in `Published.target`.
+  - medium, **T6.5**: no runtime check of the four prompt hashes before a Carbon call.
+  - low, **T6.3**: triage outcomes and records; a deterministic render failure that repeats every run.
+  - low, **T6.2a**: raw ids in `consumed`; a failed record write after a publish makes the next run pay again; per-second run ids; a stale owner in `record.rs`'s comment.
+- Each finding is written under its task in the phase file. T6.2a, T6.3 and T6.4 now each own a named slice of `brain/src/run.rs`, so they run one at a time; T6.5 owns the prompt-hash check in `config.rs` and `distiller.rs`.
+
+**T6.2 is `done`.**
 
 ### review-p6 and T2.1f dispatched (user, orchestrator `opus-a`)
 
