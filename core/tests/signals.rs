@@ -98,13 +98,13 @@ fn benign_false_positive_rate() {
 // --- FAKE-set recall --------------------------------------------------------
 
 /// Floor on the share of English FAKE cases that carry any risk signal.
-/// Measured on the full 311-case English set (107 FAKE) at 105/107: en-019
+/// Measured on the full 312-case English set (108 FAKE) at 106/108: en-019
 /// and en-139 (task-scam openers that ask for nothing yet) are left to the
 /// definitions on purpose. The third miss T1.5a recorded (en-h-062, "bank
 /// detai1s" behind the 1-for-l OCR fold) is closed by the credential branch
-/// reading the post-fold shape; the held-out case itself is untouched. One
-/// further silent FAKE case still holds (104/107 = 0.972); two
-/// (103/107 = 0.963) fail the floor.
+/// reading the post-fold shape; the case now lives in the tunable range as
+/// en-252 (T1.2c). One further silent FAKE case still holds (105/108 =
+/// 0.972); two (104/108 = 0.963) fail the floor.
 const MIN_FAKE_SIGNAL_RECALL: f64 = 0.97;
 
 #[test]
