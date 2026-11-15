@@ -193,7 +193,7 @@ requires:   [T2.3]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs
-status:     in-review
+status:     done
 ```
 From review-p2c: the core enforces only 1 to 48 families, not the prompt's 36 to 42 or its 22 required ids. The lab's gate step should also fail an answer that misses a required id, and for vN+1 one that drops a vN id unless the removal is recorded.
 
@@ -209,7 +209,7 @@ requires:   [T6.2]
 fixture-ok: yes
 size:       S · mid
 owns:       lab/src/, lab/tests/lab.rs, brain/src/ (switching to the new APIs only), brain/tests/contract.rs and brain/tests/run.rs (following the new APIs only), brain/Cargo.toml (dropping the unused reqwest)
-status:     in-review
+status:     done
 ```
 From T6.2's handoffs (docs/brain.md, Handoffs). Make the lab library serve a second caller without copying:
 1. model and location as parameters (`request::endpoint_for(project, location, model)`, `SendOptions { location, model }`);
@@ -232,6 +232,20 @@ Then switch the brain to them and delete its adapters. The first item unblocks a
 **Review fixes (P6).** `CallFiles::sent()` now means an HTTP send was attempted (the sink is told right before the POST, after the token is in hand), not that `request.json` exists: the lab records the request before fetching the token, so a failed token fetch used to read as sent. The brain uses it, so a token or auth failure before any send charges nothing and leaves the accepted submissions pending. A sent answer whose `usageMetadata` carries no `promptTokenCount` is charged its worst case (and the call record's `usage` is `None`), as the code comment and docs/brain.md promise. Tests: `a_failed_token_fetch_is_not_a_send` in `lab/tests/lab.rs`, and `brain/src/sent_tests.rs` (a `#[cfg(test)]` module, since `brain/tests/` is not this task's): token failure charges $0 and leaves sub-0001 to sub-0003 unconsumed in a whole run, a sent answer with no usage is charged `estimate.worst_case_usd`, and one with usage is charged what it reported.
 
 Brain: `LabDistiller::new(cfg, http, tokens)` takes the configured model and location, refuses a model with no price (`prices_for`) and calls `call_in_memory`; the scratch `work_dir`, `collect_files`, `CALL_FILES`, `candidate::wrap`/`not_gated`, `MetadataGet` and `ReqwestMetadata` are deleted, and `SpendGuard` uses `check_budget`. Tests in `lab/tests/lab.rs`: `endpoint_for`, the price table and the unpriced model refusal (call and `send`), the neutral guard, in-memory files equal to `send`'s, `wrap`, `gate_defs` on a missing required id and on an unrecorded dropped id, `Http::get`. The four existing `SendOptions { .. }` literals in `lab/tests/lab.rs` gained the two new fields; no assertion changed. **Open for the orchestrator:** `brain/tests/contract.rs` (uses `MetadataGet` and `MetadataTokens { get }`) and `brain/tests/run.rs` (`LabDistiller::new` takes three arguments; the "another model or location is refused" test now holds only for a model with no price) need the small edits in the report; they are outside this task's owns.
+
+---
+
+### T2.1g: The required-ids marker with no list after it errors
+```yaml
+requires:   [T2.1e]
+fixture-ok: yes
+size:       XS · light
+owns:       lab/src/ids.rs, lab/tests/lab.rs
+status:     not-started
+```
+Finding from review-p2e (low): `ids::required_ids` promises "a garbled list is an error, never a silent empty requirement", but a marker sentence at end-of-file — no following non-empty line — returns `Ok(vec![])`, a silent empty requirement, the fail-unsafe direction. A merely deleted list line normally leaves a heading that fails the kebab-case check; the silent case needs truncation exactly after the marker.
+
+**Done when:** a prompt whose marker sentence has no following list fails with an error (test); every existing ids test passes unchanged; the gate passes.
 
 ---
 
@@ -321,6 +335,6 @@ Record in the task notes: tokens in and out, the cost, the gate report on the En
 
 ## Exit criteria
 
-- [x] Definitions v1 is committed and passes the gate (T2.3). Review p2c: `clarity-lab gate definitions/v1.json` exits 0, zero REAL false FAKEs, the report byte-identical to `repair.gate.json`; `lab/tests/lab.rs` now runs the gate on the shipped file.
+- [x] Definitions v1 is committed and passes the gate (T2.3). Review p2c: `clarity-lab gate definitions/v1.json` exits 0, zero REAL false FAKEs, the report byte-identical to `repair.gate.json` at that snapshot (later landings — T1.2c's swap, T1.3c/T1.3d's routing, T2.3b's removals — changed the report; review-p2e re-verified the substance); `lab/tests/lab.rs` now runs the gate on the shipped file.
 - [ ] The lab can write vN+1 from the same commands on a later account (P6). Offline only so far: `prompt --version 2 --previous definitions/v1.json` renders; no later account has been used.
 - [x] Every Carbon call made in this phase was approved and its spend recorded. Review p2c: six calls (T2.3's four, T2.3a's p1 and p9), each approval on the handoff log, by hash, in a commit before the one that records its send; each cost recomputed from its `usageMetadata` at `cost.rs`'s rates (totals in `research/carbon.md`).

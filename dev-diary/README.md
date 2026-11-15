@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c closed T1.3c, T1.3d, T1.2b, T1.2c and T1.2d). P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is landed, awaiting a P2 review pass, and vN+1 is P6's. P3 is done: T3.1 and T3.2 are closed by review-p3. P4 is done (T4.1 and T4.2, T4.2 closed by review-p4b). T6.2 is done (review-p6; its findings are owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f claimed). T5.1 is landed, awaiting a P5 review pass. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1f (review-p2e closed both and opened T2.1g for one low edge finding); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed). Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -186,7 +186,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.3a Probe ladder for the 400 ★ | done |
 | T2.3 Live v1 run ★ | done |
 | T2.3b Public-body and mark names in v1 | done |
-| T2.1e The lab checks the answer's ids | in-review (landed; awaiting a P2 review pass) |
+| T2.1e The lab checks the answer's ids | done |
 | T3.1 Verdict prompt and verdict contract ★ | done |
 | T3.2 Verdict prompt tuning ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
@@ -194,7 +194,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.1a Android build hygiene from review-p5 | not-started |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
-| T2.1f Lab APIs the brain needs | in-review (landed; awaiting a P2 review pass) |
+| T2.1f Lab APIs the brain needs | done |
+| T2.1g The required-ids marker with no list after it errors | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | not-started |
@@ -204,6 +205,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p2e: T2.1e and T2.1f closed done; T2.1g opened for the marker-at-EOF edge (orchestrator `zcode`; T2.1f was claimed and landed by opus-a's lane — the user handed the P2 pass to this orchestrator, handover recorded here)
+
+The P2 review pass re-verified both tasks with fresh evidence and found no close-blocking findings. **T2.1e:** the eleven id tests re-run green; the drift alarm pins a live parse of `lab/prompts/distill.md` against 22 ids the reviewer re-extracted independently — identical, in order; the variant rule probed adversarially, with the two unpinned cases now pinned on the review branch (a base in the answer does not cover a required variant; a removal record cannot excuse a required-id miss); `clarity-lab gate definitions/v1.json` exits 0 with the checks live; the diff's eight deleted lines listed by content — all mechanical, no assertion weakened (correcting the landing entry's "an import line and a comment" undercount). **T2.1f:** the core purpose holds — `brain`'s `gate_candidate` routes through `gate_defs`, so the required-id and dropped-id checks bind the brain, `NO_REMOVALS` failing every uncovered previous id; required ids are read before any spend; the token-failure and usage-less-answer spend semantics are pinned at the brain run level (new branch pins: an answer dropping a published id or missing a required id fails the brain's gate and nothing is published); the brain's duplicates are gone, `Cargo.lock` lost exactly the brain's `reqwest` edge, and the narrowed "another model or location" test is the recorded user-approved scope adjustment behind the stronger no-price guard; `docs/brain.md` followed the real gate (branch fixes `3c5f7aa`, `2c7563a`). **Finding F3 (low, owner T2.1g):** `ids::required_ids` returns an empty list when the marker sentence sits at end-of-file — a silent empty requirement, the fail-unsafe direction; T2.1g is opened for it. The brain's drop-excuse mechanism stays a recorded intention without an id until a user ever excuses a drop (the safe default fails the gate). Exit criteria: the ticked boxes re-verified (v1 passes the gate; the six Carbon approvals re-checked by hash, the repair spend recomputed to the cent); the first box's "byte-identical to `repair.gate.json`" parenthetical annotated as review-p2c's snapshot. **T2.1e and T2.1f are `done`.**
 
 ### review-p5: T5.1 closed (orchestrator `opus-a`)
 
