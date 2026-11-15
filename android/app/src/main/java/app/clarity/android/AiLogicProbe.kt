@@ -1,37 +1,22 @@
 package app.clarity.android
 
+import app.clarity.android.model.ModelConfig
+import app.clarity.android.model.VerdictModels
 import com.google.firebase.FirebaseApp
-import com.google.firebase.ai.InferenceMode
-import com.google.firebase.ai.OnDeviceConfig
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.PublicPreviewAPI
-import com.google.firebase.Firebase
 
 /**
- * One tiny Firebase AI Logic call, to confirm the Gemini Developer API provider answers
- * for this project and App Check lets the request through. Not the verdict call (T5.3
- * owns that, with the prompt from core): a fixed three-word prompt, cloud only, no user
- * text. Only ever started on request (MainActivity, debug builds).
+ * The AI Logic probe, moved to the verdict model (T5.3): it builds the real hybrid model
+ * (Vertex AI backend at [ModelConfig.LOCATION], [ModelConfig.CLOUD_MODEL], PREFER_ON_DEVICE,
+ * core's reserves and schema) and runs its on-device check (status, download, warm-up). It
+ * sends no prompt and spends nothing: T5.1's one-off cloud "Reply OK" call is retired, since
+ * the verdict call itself now proves the cloud path. Only ever started on request
+ * (MainActivity, debug builds).
  */
 object AiLogicProbe {
-    /** The cloud model named by research/firebase.md section 7 (free-tier Flash-Lite). */
-    const val CLOUD_MODEL = "gemini-3.5-flash-lite"
-    const val PROMPT = "Reply OK"
+    data class Outcome(val onDevice: String, val reserves: ModelConfig.OutputReserves)
 
-    data class Outcome(val inferenceSource: String, val reply: String)
-
-    @OptIn(PublicPreviewAPI::class)
     suspend fun run(app: FirebaseApp): Outcome {
-        val model =
-            Firebase.ai(app, GenerativeBackend.googleAI()).generativeModel(
-                CLOUD_MODEL,
-                onDeviceConfig = OnDeviceConfig(mode = InferenceMode.ONLY_IN_CLOUD),
-            )
-        val response = model.generateContent(PROMPT)
-        return Outcome(
-            inferenceSource = response.inferenceSource.toString(),
-            reply = response.text.orEmpty().trim().take(40),
-        )
+        VerdictModels.forApp(app)
+        return Outcome(onDevice = VerdictModels.prepare(), reserves = ModelConfig.OutputReserves.fromCore())
     }
 }

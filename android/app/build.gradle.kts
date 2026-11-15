@@ -139,6 +139,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.ai)
     implementation(libs.firebase.ai.ondevice)
+    // The verdict call's cloud schema (T5.3): AI Logic's JsonSchema type exposes kotlinx JSON, and
+    // core's schema string is read with it. Already on the run-time classpath through firebase-ai.
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.firebase.appcheck)
     implementation(libs.firebase.config)
 

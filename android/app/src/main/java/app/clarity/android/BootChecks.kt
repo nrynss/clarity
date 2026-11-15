@@ -1,6 +1,7 @@
 package app.clarity.android
 
 import android.util.Log
+import app.clarity.android.model.ModelConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import kotlinx.coroutines.tasks.await
@@ -55,7 +56,12 @@ object BootChecks {
     suspend fun aiLogic(app: FirebaseApp): String =
         try {
             val o = AiLogicProbe.run(app)
-            report(true, "ai-logic", "model=${AiLogicProbe.CLOUD_MODEL} source=${o.inferenceSource} reply=${o.reply}")
+            report(
+                true,
+                "ai-logic",
+                "backend=vertex(agent-platform) location=${ModelConfig.LOCATION} model=${ModelConfig.CLOUD_MODEL} " +
+                    "mode=${ModelConfig.MODE_NAME} max_output cloud=${o.reserves.cloud} device=${o.reserves.onDevice} ${o.onDevice}",
+            )
         } catch (e: Throwable) {
             report(false, "ai-logic", "${e.javaClass.simpleName}: ${e.message?.take(160)}")
         }

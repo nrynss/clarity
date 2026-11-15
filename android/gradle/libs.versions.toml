@@ -5,6 +5,9 @@ agp = "9.5.1"
 kotlin = "2.4.21"
 firebase-bom = "35.2.0"
 firebase-ai-ondevice = "16.0.0-beta08"
+# The JSON library firebase-ai 18.2.0 already brings at run time; on the compile classpath
+# because the SDK's structured-output schema type (JsonSchema) exposes it (T5.3).
+kotlinx-serialization-json = "1.8.1"
 jna = "5.17.0"
 coroutines = "1.11.0"
 androidx-activity = "1.13.0"
@@ -17,6 +20,7 @@ kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", v
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
 firebase-ai = { module = "com.google.firebase:firebase-ai" }
 firebase-ai-ondevice = { module = "com.google.firebase:firebase-ai-ondevice", version.ref = "firebase-ai-ondevice" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization-json" }
 firebase-appcheck = { module = "com.google.firebase:firebase-appcheck" }
 firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug" }
 firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
