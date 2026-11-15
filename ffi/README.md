@@ -117,8 +117,8 @@ ffi/dist/android/jniLibs/arm64-v8a/libclarity_ffi.so
 ffi/dist/android/kotlin/app/clarity/ffi/clarity_ffi.kt
 ```
 
-T5.1 copies `jniLibs/arm64-v8a/` into `android/app/src/main/jniLibs/` and the
-Kotlin sources into its source set, pins the JNA `@aar`, and adds ProGuard
+The app (T5.1, as changed by review-p5) copies neither: its source set reads
+`ffi/dist/android/jniLibs` and compiles `ffi/kotlin` in place. It pins the JNA `@aar`, and adds ProGuard
 keep rules for `com.sun.jna.**` and `app.clarity.ffi.**`. The script also
 verifies every ELF `LOAD` segment is 16 KB-aligned (Android 15+) with the
 NDK's `llvm-readelf`. That check's parser has a committed unit test

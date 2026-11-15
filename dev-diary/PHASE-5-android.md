@@ -12,7 +12,7 @@ requires:   [T0.5, T4.1]
 fixture-ok: no
 size:       M · mid
 owns:       android/, tools/check.sh (Android section only)
-status:     in-review
+status:     done
 ```
 Kotlin app with pinned Firebase SDK versions; App Check (Play Integrity, debug token from the keyring for debug builds); Remote Config fetch; the core `.so` and bindings from T4.1. `google-services.json` supplied locally, never committed. The gate gains the Android build and unit tests.
 
@@ -38,6 +38,20 @@ Kotlin app with pinned Firebase SDK versions; App Check (Play Integrity, debug t
 - **Checked and true.** Pinned versions match the notes (catalog and wrapper); `minSdk` 26, `targetSdk` and `compileSdk` 36; the debug and release APKs are `arm64-v8a` only; the release manifest's only permissions are `INTERNET`, `ACCESS_NETWORK_STATE`, the AICore bind permission from `firebase-ai-ondevice` and the SDK's own non-exported-receiver permission (no SMS, call or contacts); the release dex holds no `DevSecretHandoff`, no debug provider and no `AiLogicProbe` (Play Integrity is present), and `run-as` cannot reach a release build; `assembleRelease` builds with R8; `--offline` works from the warm `~/.gradle` (clean build and tests); the gate section skips cleanly with no JDK or SDK, and fails with `CLARITY_ANDROID=required`.
 - **Fixed on this branch.** `prepareFfiKotlin` is removed: the app compiles `ffi/kotlin` in place (README and build comments updated). The two `@Suppress("UNUSED_PARAMETER")` in the app are gone (the unused `Context` parameters were dropped). The gate's skip message for a missing JDK no longer says "no SDK".
 - **Findings, with owners.** (1) Low, T4.x (new small task on `tools/` and `ffi/README.md`): `tools/build-android-lib.sh` (its last note) and `ffi/README.md` still say the app copies `jniLibs` and the bindings into `android/`; it compiles them in place. (2) Low, T5.3 (next to touch `android/`): the gate does not rebuild a stale `ffi/dist/android` `.so`; a worktree with a stale one passes. (3) Low, T8.2: the Firebase API key is in the release `BuildConfig` (normal for a client key); restrict it by package and signing certificate in the console. (4) Low, T5.6: `@Suppress("UNCHECKED_CAST")` remains in `app/build.gradle.kts` for the JSON config read. (5) Untested: `DevSecretHandoff` (needs a `Context`; proved only on the emulator, and depends on the SDK's private store name, README says so), the Play Integrity path (needs Google Play), the gate's online-retry branch, and any physical device or Nano; the unit tests cover only config values, defaults and the synthetic text. Owners: T5.3 for device and Nano, T8.2 for Play Integrity.
+
+---
+
+### T5.1a: Android build hygiene from review-p5
+```yaml
+requires:   [T5.1]
+fixture-ok: yes
+size:       XS · light
+owns:       tools/check.sh (Android section only), tools/build-android-lib.sh, android/app/build.gradle.kts (the config read only)
+status:     not-started
+```
+From review-p5's low findings. (1) The gate does not rebuild a stale `ffi/dist/android` `.so`, so a stale one passes: rebuild or refuse when the `.so` is older than the ffi or core sources. (2) `tools/build-android-lib.sh`'s last `note` says the app copies jniLibs and the Kotlin bindings into `android/`; it reads them in place since review-p5. (3) `@Suppress("UNCHECKED_CAST")` in `android/app/build.gradle.kts`'s JSON config read: remove it with a typed read.
+
+**Done when:** a stale `.so` is rebuilt or fails the gate (shown by touching a core source); the note is true; the suppression is gone; the gate passes with the Android section running.
 
 ---
 

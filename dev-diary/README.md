@@ -190,7 +190,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T3.1 Verdict prompt and verdict contract ★ | done |
 | T3.2 Verdict prompt tuning ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
-| T5.1 App scaffold, App Check, Remote Config | in-review (landed; P5 review pass dispatched) |
+| T5.1 App scaffold, App Check, Remote Config | done |
+| T5.1a Android build hygiene from review-p5 | not-started |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | in-review (landed; awaiting a P2 review pass) |
@@ -203,6 +204,23 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p5: T5.1 closed (orchestrator `opus-a`)
+
+The review re-verified T5.1 on the emulator `clarity-api36` (no physical device) and landed ff-only at bd7b6d1. The gate exits 0 on main with the Android section running.
+- **Done-when, with the reviewer's evidence:**
+  - A fresh debug install starts and passes core-bridge, firebase-init, App Check (debug provider, token fetched, the secret pushed by the documented keyring-to-adb route and never printed) and the Remote Config fetch.
+  - The gate builds the app.
+  - `git grep --untracked -F` for every Firebase value and the debug secret finds nothing; file counts only were printed.
+- **Also confirmed:** the pinned versions; minSdk 26 and targetSdk 36; arm64 only; no SMS, call or contacts permission; no debug code in the release dex (`assembleRelease` with R8); `--offline` from a warm cache; a clean skip with no SDK, and a failure under `CLARITY_ANDROID=required`. No Gemini or AI Logic call was made.
+- **Landed from the review:** `prepareFfiKotlin` removed, so the app compiles `ffi/kotlin` in place. Two `@Suppress` were removed by deleting unused parameters, and the gate's missing-JDK skip message is reworded. The orchestrator corrected `ffi/README.md`, which still said the app copies the `.so` and the bindings.
+- **Findings, all low, and owners:**
+  - A stale `.so` is not rebuilt by the gate; the build script's last note is stale; an `@Suppress` remains in the build script's config read. Owner: new **T5.1a** (XS · light).
+  - The client API key should be restricted in the console; Play Integrity is untested off Play. Owner: **T8.2**, notes added.
+  - Device and Nano paths are untested. Owner: **T5.3**.
+- **P5 exit criteria:** neither is true yet. The demo story needs T5.2 to T5.5. AI Logic called at runtime needs T5.3, and the AI Studio credit.
+
+**T5.1 is `done`.** T5.2, T5.5 and T5.6 are ready. T5.3 is ready apart from the AI Studio credit.
 
 ### review-p5 dispatched (user, orchestrator `opus-a`)
 

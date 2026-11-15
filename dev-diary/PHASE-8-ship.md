@@ -32,6 +32,8 @@ A signed release APK (keystore from the keyring, never committed) and the App Ch
 
 **Done when:** the APK installs on a clean phone and gets verdicts; signing material appears in no file.
 
+**From review-p5.** The Firebase client API key is in the release `BuildConfig`, which is normal for a client key: restrict it in the console to the package and the release signing certificate (the user does this). Play Integrity cannot be tested off Google Play, so prove App Check with the release build here.
+
 ---
 
 ### T8.3: Demo video ★
