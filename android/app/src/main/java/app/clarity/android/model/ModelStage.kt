@@ -123,7 +123,7 @@ class ModelStage(
         }
         backoff.answered()
 
-        // The raw text goes to core as it came, empty or not: core decides what it is. A reply
+        // The answer text goes to core as it came, empty or not: core decides what it is. A reply
         // with no text at all is no answer (core's finalize(None)).
         val finalized = core.finalize(reply.text)
         val outcome =
@@ -134,7 +134,7 @@ class ModelStage(
             }
         return ModelDecision(
             finalized.verdict,
-            ModelRecord(outcome, reply.path, finalized.rejection, reply.usage, millis = millis),
+            ModelRecord(outcome, reply.path, finalized.rejection, reply.usage, millis = millis, form = reply.form),
         )
     }
 

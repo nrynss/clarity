@@ -10,7 +10,10 @@ import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceSource
 import com.google.firebase.ai.OnDeviceModelStatus
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerateContentResponse
+import com.google.firebase.ai.type.GenerateObjectResponse
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.JsonSchema
 import com.google.firebase.ai.type.PublicPreviewAPI
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,10 +26,12 @@ import kotlinx.coroutines.launch
  * where AICore has it, otherwise, or on any on-device failure, the cloud), the Vertex AI
  * (Agent Platform) backend at [ModelConfig.LOCATION], cloud model [ModelConfig.CLOUD_MODEL].
  *
- * It uses `generateContent`, not `generateObject`: on the device `generateObject` returns the
- * decoded object with an empty text part (firebase-ai 18.2.0), and the contract needs the raw
- * answer text in core. The cloud call carries core's schema as structured output; the
- * on-device call relies on the prompt's own answer rules, and core rejects anything else.
+ * Where the build registers the on-device verdict shape ([DeviceVerdict.registered]), it calls
+ * `generateObject` (T5.3b): on the device ML Kit generates and decodes the object, which is
+ * re-serialised to the verdict JSON for core ([AnswerForm.OBJECT]), because Nano's own text
+ * wraps the object in a code fence that core rejects; in the cloud the call is the T5.3 one
+ * (the same config and schema) and the cloud's raw text goes to core. Otherwise it calls
+ * `generateContent`, and the raw text goes to core from either path.
  */
 @OptIn(PublicPreviewAPI::class)
 class HybridVerdictModel(app: FirebaseApp, reserves: ModelConfig.OutputReserves, schemaJson: String) : VerdictModel {
@@ -37,17 +42,47 @@ class HybridVerdictModel(app: FirebaseApp, reserves: ModelConfig.OutputReserves,
             onDeviceConfig = ModelConfig.onDeviceConfig(reserves),
         )
 
+    private val objectSchema: JsonSchema<DeviceVerdict_MlKitCompanion>? =
+        if (DeviceVerdict.registered) DeviceVerdict.objectSchema(schemaJson) else null
+
     override suspend fun ask(prompt: String): ModelReply {
-        val response = model.generateContent(prompt)
-        val path =
-            when (response.inferenceSource) {
-                InferenceSource.ON_DEVICE -> AnswerPath.ON_DEVICE
-                InferenceSource.IN_CLOUD -> AnswerPath.CLOUD
-                else -> AnswerPath.NONE
+        val reply =
+            when (val schema = objectSchema) {
+                null -> textReply(model.generateContent(prompt))
+                else -> objectReply(model.generateObject(schema, prompt))
             }
-        val usage = response.usageMetadata?.let { TokenUsage(it.promptTokenCount, it.candidatesTokenCount ?: 0, it.thoughtsTokenCount) }
-        return ModelReply(response.text, path, usage)
+        return reply.also { VerdictModels.tap?.replied(it) }
     }
+
+    private fun textReply(response: GenerateContentResponse): ModelReply = ModelReply(response.text, path(response), usage(response))
+
+    /**
+     * On the device the response has no text, only the decoded object ([AnswerForm.OBJECT]);
+     * from the cloud it is the model's own JSON text, as with `generateContent`.
+     */
+    private fun objectReply(r: GenerateObjectResponse<DeviceVerdict_MlKitCompanion>): ModelReply {
+        val path = path(r.response)
+        if (path != AnswerPath.ON_DEVICE) return textReply(r.response)
+        // getObject reads the decoded instance; with none it would try to decode the (empty) text
+        // with a serializer this class does not have, which is no answer.
+        val decoded: Any? =
+            try {
+                r.getObject(0)
+            } catch (e: RuntimeException) {
+                null
+            }
+        return ModelReply(DeviceVerdict.answerJson(decoded), path, usage(r.response), AnswerForm.OBJECT)
+    }
+
+    private fun path(response: GenerateContentResponse): AnswerPath =
+        when (response.inferenceSource) {
+            InferenceSource.ON_DEVICE -> AnswerPath.ON_DEVICE
+            InferenceSource.IN_CLOUD -> AnswerPath.CLOUD
+            else -> AnswerPath.NONE
+        }
+
+    private fun usage(response: GenerateContentResponse): TokenUsage? =
+        response.usageMetadata?.let { TokenUsage(it.promptTokenCount, it.candidatesTokenCount ?: 0, it.thoughtsTokenCount) }
 
     /**
      * research/firebase.md section 9 item 8: requests never trigger the on-device model's
@@ -91,6 +126,10 @@ object VerdictModels {
 
     @Volatile
     private var prepareStarted = false
+
+    /** The debug build's raw-reply capture (`src/debug/`); null in release. */
+    @Volatile
+    var tap: ReplyTap? = null
 
     /** The last start-up preparation's status line, for the probe. */
     @Volatile

@@ -197,6 +197,37 @@ class ModelStageTest {
     }
 
     @Test
+    fun aReserialisedDeviceObjectGoesToCoreAsTextAndIsRecordedAsAnObject() {
+        // The on-device structured output (T5.3b): the decoded object, re-serialised, is what
+        // core parses; a REAL answer on a risk message still finalizes through core to ASK.
+        val obj = DeviceVerdict.answerJson(
+            DeviceVerdict_MlKitCompanion().apply {
+                verdict = "REAL"
+                family = "none"
+                reason = "Looks like a normal bank notice."
+                lang = "en"
+            },
+        )
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, answers = mapOf(realJson to accepted(Verdict.ASK, Verdict.REAL)))
+        val d = runBlocking { stage(FakeModel { ModelReply(obj, AnswerPath.ON_DEVICE, null, AnswerForm.OBJECT) }).decide(core) }
+        assertEquals(listOf<String?>(realJson), core.received)
+        assertEquals(Verdict.ASK, d.verdict)
+        assertEquals(ModelOutcome.ACCEPTED, d.record.outcome)
+        assertEquals(AnswerForm.OBJECT, d.record.form)
+        assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains(" path=ON_DEVICE outcome=ACCEPTED "))
+        assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains(" answer=OBJECT "))
+    }
+
+    @Test
+    fun aDeviceReplyWithNoObjectIsNoAnswer() {
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val d = runBlocking { stage(FakeModel { ModelReply(null, AnswerPath.ON_DEVICE, null, AnswerForm.OBJECT) }).decide(core) }
+        assertEquals(ModelOutcome.NO_ANSWER, d.record.outcome)
+        assertEquals(Verdict.ASK, d.verdict)
+        assertEquals(listOf<String?>(null), core.received)
+    }
+
+    @Test
     fun theRecordReachesTheIntakeResult() {
         val record = ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, usage = TokenUsage(1, 2, 3))
         val engine =
@@ -254,7 +285,7 @@ class ModelStageTest {
             ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, usage = TokenUsage(prompt = 1000, output = 50, thoughts = 150), millis = 1234)
         val line = record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, Verdict.FAKE)
         assertEquals(
-            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED rejection=- failure=- ms=1234 " +
+            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED rejection=- failure=- answer=- ms=1234 " +
                 "prompt_tokens=1000 output_tokens=50 thought_tokens=150 cost_usd=0.003000",
             line,
         )

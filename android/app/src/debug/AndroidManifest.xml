@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Debug builds only (T5.3b): installs the raw-answer capture at process start. Not
+         exported; it serves no data, its onCreate only sets the tap. Release has no such entry. -->
+    <application>
+        <provider
+            android:name=".model.RawAnswerCaptureInstaller"
+            android:authorities="app.clarity.android.rawanswercapture"
+            android:exported="false" />
+    </application>
+</manifest>
