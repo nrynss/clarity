@@ -123,12 +123,13 @@ The personal allowlist (SMS sender headers matched without operator prefix or ca
 | medium or high family hit | FAKE | settled |
 | low family hit | ASK | model |
 | risk signal | ASK | model |
-| allowlisted sender, no risk, no link or number | REAL | settled |
+| allowlisted header or short code, no risk, no link or number | REAL | settled |
+| allowlisted personal contact (number in `contacts`), no risk, no link or number | REAL | model |
 | allowlisted sender, link or phone number | REAL | model |
 | unknown sender, link or phone number | ASK | model |
 | unknown sender, nothing at all | REAL | model |
 
-*T1.3b updated this table: the allowlist row now splits by link or number presence, and `finalize` with no model answer returns ASK on the benign row (see T1.3b's notes).*
+*T1.3b updated this table: the allowlist row now splits by link or number presence, and `finalize` with no model answer returns ASK on the benign row (see T1.3b's notes). T1.3c split the settled allowlist row again: a personal contact is asked too.*
 
 Known gaps in the draft:
 - An allowlisted sender with a link settles REAL. Decide whether a link from your own bank needs the model.
@@ -183,7 +184,7 @@ requires:   [T1.3b, T3.2]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only, if a routing check changes), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run)
-status:     claimed:claude-sonnet-t1.3c@opus-a
+status:     in-review
 ```
 **User decision (after T3.2):** an allowlisted *personal contact* (a phone number matched in `contacts`) whose message has no risk signal and no link or number is no longer settled. The floor stays REAL, the stage becomes `NeedsModel`, and `finalize(None)` keeps REAL, so a model failure leaves the allowlist's REAL, as decision 1 already does for the link-or-number row. The model can only raise it. An allowlisted **header** (a bank or utility in `senders`), and a number stored under `senders` (a short code), stay settled REAL as today.
 
@@ -196,6 +197,12 @@ status:     claimed:claude-sonnet-t1.3c@opus-a
 - the FFI smoke test passes;
 - one `clarity-lab tune` run on en-NNN only, with T3.2's final prompt, measures the change (the held-out slice is not re-scored);
 - the gate passes.
+
+**Notes.**
+- *Code.* `allowlist.rs` gained `AllowSource { Contact, Sender }` and `Allowlist::matches_with_source`; `matches` now delegates to it and returns the same value, so every existing allowlist test is unchanged (one test added). A number in both lists counts as a contact, the cautious reading. In `assess` the allowlist arm picks `NeedsModel` when `signals.any_caution() || from_contact`. `Reason` is unchanged (`Allowlisted`), `Assessment` has no new field, `invariant.rs` and its tests are untouched, `finalize` is unchanged (`finalize(None)` is the floor, REAL).
+- *Tests.* `core/tests/engine.rs`: row 4 now covers headers and a short code only (settled); new row 4b covers contact numbers in four formats (floor REAL, `NeedsModel`, `finalize(None)` REAL, `Some(Ask)` ASK, `Some(Fake)` FAKE, `Some(Real)` REAL); the picked-contact assertion in the display-name test moved from settled to `NeedsModel`. The exhaustive finalize test is unchanged because the reason space did not change. `testset.rs` floors pass unchanged. `ffi/smoke/` pins no contact-stage expectation (en-047 has a risk signal), so it is untouched; the smoke test passes.
+- *Measurement.* See "Re-measurement after T1.3c" in `research/tuning.md`: dry run 145 to 175 sent; live run `t13c` US$0.1248; ASK finalized REAL 20 to 18; no REAL case went ASK or FAKE.
+- *product.md handoff (orchestrator to propose to the user):* the Verdicts table's REAL row should read: "an allowlisted header or short code, or a message the model cleared. A personal contact's message is REAL only if the model does not raise it (a model failure leaves REAL); an unknown message the model never checked is ASK."
 
 ---
 

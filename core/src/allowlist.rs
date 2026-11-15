@@ -71,6 +71,15 @@ pub fn sender_key(raw: &str) -> Option<SenderKey> {
     (!header.is_empty()).then_some(SenderKey::Header(header))
 }
 
+/// Which list an allowlist match came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AllowSource {
+    /// A personal contact: a number matched in `contacts`.
+    Contact,
+    /// A sender: a header, or a number stored under `senders` (a short code).
+    Sender,
+}
+
 impl Allowlist {
     /// The allowlist entry this sender matches, if any.
     ///
@@ -79,19 +88,25 @@ impl Allowlist {
     /// still matches): a `contacts` entry is a number, and a display name is
     /// not an identity, so it can never make a message REAL.
     pub fn matches(&self, sender: &str) -> Option<SenderKey> {
+        self.matches_with_source(sender).map(|(key, _)| key)
+    }
+
+    /// Like [`Allowlist::matches`], and says which list matched. A number in
+    /// both lists counts as a contact, the more cautious reading (T1.3c).
+    pub fn matches_with_source(&self, sender: &str) -> Option<(SenderKey, AllowSource)> {
         let key = sender_key(sender)?;
-        let hit = match &key {
-            SenderKey::Phone(_) => self
-                .contacts
-                .iter()
-                .chain(self.senders.iter())
-                .any(|entry| sender_key(entry).as_ref() == Some(&key)),
-            SenderKey::Header(_) => self
-                .senders
-                .iter()
-                .any(|entry| sender_key(entry).as_ref() == Some(&key)),
+        let found = |list: &[String]| {
+            list.iter()
+                .any(|entry| sender_key(entry).as_ref() == Some(&key))
         };
-        hit.then_some(key)
+        let source = match &key {
+            SenderKey::Phone(_) if found(&self.contacts) => AllowSource::Contact,
+            SenderKey::Phone(_) | SenderKey::Header(_) if found(&self.senders) => {
+                AllowSource::Sender
+            }
+            _ => return None,
+        };
+        Some((key, source))
     }
 }
 
@@ -340,6 +355,22 @@ mod tests {
         };
         assert_eq!(a.matches("0123456789"), phone("0123456789"));
         assert_eq!(a.matches("VM-ZEPHBK-S"), None);
+    }
+
+    #[test]
+    fn the_match_says_whether_it_came_from_contacts_or_senders() {
+        let a = Allowlist {
+            senders: vec!["ZEPHBK".into(), "56767".into(), "+91 01234 99999".into()],
+            contacts: vec!["+91 01234 56789".into(), "+91 01234 99999".into()],
+        };
+        let src = |s: &str| a.matches_with_source(s).map(|(_, src)| src);
+        assert_eq!(src("0123456789"), Some(AllowSource::Contact));
+        assert_eq!(src("AX-ZEPHBK"), Some(AllowSource::Sender));
+        assert_eq!(src("56767"), Some(AllowSource::Sender));
+        // in both lists: the cautious reading
+        assert_eq!(src("0123499999"), Some(AllowSource::Contact));
+        assert_eq!(src("0123400000"), None);
+        assert_eq!(src("Mom"), None);
     }
 
     #[test]

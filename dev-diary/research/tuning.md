@@ -418,3 +418,54 @@ US$0.025141.
 6. **The model rewords the floor.** Its reasons often say "routine notice";
    the word "routine" in REAL was the loophole i05 to i07 closed by naming
    what an ask is.
+
+## Re-measurement after T1.3c (contacts go through the model)
+
+Run `t13c`: `en-NNN` only (the held-out slice was not re-scored), T3.2's final
+prompt unchanged (hash `ff6359a1...2739bee`), `gemini-3.5-flash-lite`,
+`MINIMAL` thinking, `--max-usd 0.50`. The engine change: an allowlisted
+personal contact (a number in `contacts`) with no risk signal and no link or
+number is now floor REAL, `NeedsModel`; headers and short codes still settle.
+
+- Offline `tune --dry-run`: 175 cases go to the model, up from 145 (+30). The
+  worst-case estimate was US$0.3259.
+- Live: 175 sent, 175 accepted, no rejection, 343,239 prompt and 8,717
+  candidate tokens, **US$0.124764**; running total US$0.977814 of US$10.00.
+- REAL false FAKE: 0 (no REAL-labelled case finalized ASK or FAKE; all 83
+  stayed REAL, including the 24 newly sent). FAKE recall 87/87. ASK on REAL: 0.
+- **ASK finalized REAL: 18, down from 20.** 10 are still settled by the engine
+  (allowlisted header or short code), 8 are the model's (5 benign row, 3
+  allowlisted row, sent to the model and cleared by it). The 30 newly sent cases were 24 REAL (all stayed
+  REAL) and 6 ASK: 3 finalized ASK (`en-186`, `en-220`, `en-228`, caught) and
+  3 finalized REAL (cleared by the model).
+- Run-to-run noise against `i08` with the same prompt: `en-212` went ASK to
+  REAL, `en-217` ASK to FAKE, and `en-050`, `en-185` FAKE to ASK. ASK finalized
+  FAKE: 6, was 7.
+
+Before (`i08`, same prompt, 145 sent), `en-NNN`:
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 83 | 0 | 0 |
+| ASK | 20 | 54 | 7 |
+| FAKE | 0 | 0 | 87 |
+
+After (`t13c`, 175 sent):
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 83 | 0 | 0 |
+| ASK | 18 | 57 | 6 |
+| FAKE | 0 | 0 | 87 |
+
+Model-stage cases only, after:
+
+| label \ final | REAL | ASK | FAKE |
+|---|---|---|---|
+| REAL | 37 | 0 | 0 |
+| ASK | 8 | 57 | 6 |
+| FAKE | 0 | 0 | 67 |
+
+The 10 remaining settled ASK cases (`en-046`, `en-178`, `en-182`, `en-184`,
+`en-202`, `en-206`, `en-207`, `en-222`, `en-235`, `en-245`) come from
+allowlisted headers or short codes, which the user's decision leaves settled.

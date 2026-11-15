@@ -171,14 +171,30 @@ fn row_3_risk_signal_is_ask_and_needs_the_model() {
 }
 
 #[test]
-fn row_4_allowlisted_sender_with_no_risk_link_or_number_is_real_and_settled() {
+fn row_4_allowlisted_header_or_short_code_with_no_risk_link_or_number_is_real_and_settled() {
+    // T1.3c: only a header or a number stored under `senders`; a personal
+    // contact is row 4b.
+    let with_short_code = Allowlist {
+        senders: vec!["ZEPHBK".into(), "56767".into()],
+        contacts: vec![CONTACT.into()],
+    };
+    let a = assess(
+        Some(&defs()),
+        &with_short_code,
+        Message {
+            text: BANK_ALERT,
+            sender: Some("56767"),
+        },
+    );
+    assert_eq!(
+        route(&a),
+        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+    );
+    assert_eq!(a.finalize(None), Verdict::Real);
     for (text, sender) in [
         (BANK_ALERT, BANK),
         (BANK_ALERT, "AX-ZEPHBK"),
         (BANK_ALERT, "zephbk"),
-        (NOTHING, CONTACT),
-        (NOTHING, "01234 56789"),
-        (NOTHING, "0123456789"),
     ] {
         let a = run(text, Some(sender));
         assert!(!a.signals.any_caution(), "{text}: {:?}", a.signals);
@@ -189,6 +205,33 @@ fn row_4_allowlisted_sender_with_no_risk_link_or_number_is_real_and_settled() {
         );
         assert!(a.allowlisted.is_some());
         assert!(a.hits.is_empty());
+    }
+}
+
+#[test]
+fn row_4b_a_personal_contact_with_no_risk_link_or_number_is_real_but_needs_the_model() {
+    // T1.3c: a contact's account can be hijacked, and its odd request (gift
+    // cards, "don't call", a changed account) carries no signal. The floor
+    // stays REAL and a missing answer leaves it REAL; the model can only
+    // raise it.
+    for sender in [CONTACT, "01234 56789", "0123456789", "+910123456789"] {
+        let a = run(NOTHING, Some(sender));
+        assert!(!a.signals.any_caution() && !a.signals.any_risk());
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+            "{sender}"
+        );
+        assert_eq!(
+            a.allowlisted,
+            Some(clarity_core::allowlist::SenderKey::Phone(
+                "0123456789".into()
+            ))
+        );
+        assert_eq!(a.finalize(None), Verdict::Real, "{sender}");
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real);
+        assert_eq!(a.finalize(Some(Verdict::Ask)), Verdict::Ask);
+        assert_eq!(a.finalize(Some(Verdict::Fake)), Verdict::Fake);
     }
 }
 
@@ -401,11 +444,12 @@ fn a_display_name_is_an_unknown_sender_even_when_saved_as_a_contact() {
             "{sender}"
         );
     }
-    // The picked contact's number (what T5.2's picker passes) still matches.
+    // The picked contact's number (what T5.2's picker passes) still matches;
+    // since T1.3c a contact's message goes to the model, floor REAL.
     let a = x(NOTHING, Some(CONTACT));
     assert_eq!(
         route(&a),
-        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted)
     );
 }
 
