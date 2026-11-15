@@ -189,7 +189,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1e The lab checks the answer's ids | done |
 | T3.1 Verdict prompt and verdict contract ★ | done |
 | T3.2 Verdict prompt tuning ★ | done |
-| T3.2a Re-tune the verdict prompt on gemini-4-hydrogen ★ | in-review (landed; awaiting a P3 review pass) |
+| T3.2a Re-tune the verdict prompt on gemini-4-hydrogen ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | done |
 | T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
@@ -209,6 +209,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p3b: T3.2a closed done (orchestrator `zcode`)
+
+The P3 review pass re-verified the landing entirely offline, replaying the records: **521 calls and US$2.7698775 recomputed per call** from `usageMetadata` at 1.50/7.50 (cumulative US$3.9126924 of US$5.00, exact); the **no-cut proof per case** — all 290 sent answers at both caps end `STOP` with one complete four-field JSON object; the **byte-identical instruction transfer proven from live code** (all ten `instruction.txt` files share one sha256; the two recorded prompt hashes explained by the cap change alone; a HEAD dry-run recomputes the final hash); the **invariant checked across all 20 recorded runs** — 0 violations, 0 rejections in 521 calls, every REAL-finalized case a benign/allowlisted floor; held-out discipline (`en-h-` in exactly one run); **zero duplicate request bodies** among the nine hydrogen runs (the tree's 175 duplicate bodies are T3.2's documented history); `check_thinking_level` fires before any token or byte (tested with a panicking fake); `cost.rs` zero-diff; every deleted line a mechanical constant swap. Four doc-wording findings fixed in the close commit (the 851-token worst call is `en-229`, not `en-218`; the baseline row is now the three chunks alone — 250 cases, 230 sent, ASK finalized REAL 9 — with the probe counted separately in a note; seven of T3.2's ten bills finalized REAL this pass and the eleven are enumerated exactly; en-252's honesty chain is T1.2c's), plus a note that the two held-out 60-case sets differ by T1.2c's swap. Branch fix: `docs/verdict.md`'s cloud config line names `gemini-4-hydrogen` outright, so T5.3's handoff is self-contained. **T3.2a is `done`.**
 
 ### review-p2f: T2.1g closed done; T2.1h opened for a pre-existing parser nit (orchestrator `zcode`)
 

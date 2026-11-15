@@ -570,7 +570,7 @@ request cap stays Nano's 4,000, and **the cloud request cap becomes 3,400 +
 Measured at `LOW` over all 521 Hydrogen calls of this task (tuning slice and
 held-out): the median call thought 191 tokens (mean 225), the 95th percentile
 448, and the worst call spent **851 tokens counting its answer** (796
-thoughts + 55 answer, `en-218` in `hydrogen-f4`). The tail is heavy: one call
+thoughts + 55 answer, `en-229` in `hydrogen-f4`). The tail is heavy: one call
 in eight thought at least twice the median. The baseline ran at an interim
 cap of 1,024 and nothing was cut there (worst 824), but a 200-token margin
 over the observed worst is not enough to promise an uncut answer on the final
@@ -590,7 +590,7 @@ cumulative stop was `--budget-usd 5.00` over all recorded spend under
 `lab/runs/tune/` (earlier tasks' runs included): recorded spend plus the next
 call's worst case must not pass US$5.00.
 
-The `en-NNN` slice is now 252 cases (en-252 joined through T1.3's honesty
+The `en-NNN` slice is now 252 cases (en-252 joined through T1.2c's honesty
 chain; an engine-settled FAKE), 231 of them `NeedsModel`; the held-out slice
 is 60 cases, 59 `NeedsModel`. The baseline chunks' id ranges stopped at
 en-251, so the baseline matrices below cover 251 of the 252 (the missing
@@ -607,11 +607,13 @@ T3.2's i07 byte-identical; no iteration changed it.
 | run | prompt hash | cap | cases | sent | REAL false FAKE | FAKE recall | ASK or FAKE finalized REAL (model stage) | ASK→FAKE | ASK on REAL | cost (US$) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | probe (`hydrogen-probe`) | `2c5adb93…` | 1,024 | 1 | 1 | 0 | — | 0 | 0 | 0 | 0.004261 |
-| baseline (`hydrogen-b1..b3`) | `2c5adb93…` | 1,024 | 251 | 230 | 0 | 87/87 | 10 (10) | 3 | 3 | 1.226023 |
+| baseline (`hydrogen-b1..b3`) | `2c5adb93…` | 1,024 | 250 | 230 | 0 | 87/87 | 9 (9) | 3 | 3 | 1.226023 |
 | final pass (`hydrogen-f1..f4`) | `6f512fed…` | 2,048 | 252 | 231 | 0 | 88/88 | 11 (11) | 3 | 2 | 1.227803 |
 | held-out (`hydrogen-held-out`) | `6f512fed…` | 2,048 | 60 | 59 | 0 | 20/20 | 2 (2) | 5 | 0 | 0.311790 |
 
-No iteration of the instruction was needed or made: Hydrogen's matrix on
+The row is the three chunks alone; the probe's case (`en-208`, the same cap
+and hash) finalized REAL, so counting it with the baseline gives 251 cases,
+231 sent, ASK finalized REAL 10. No iteration of the instruction was needed or made: Hydrogen's matrix on
 T3.2's text is at least as good as flash-lite's final (`t13d` had 19 ASK
 finalized REAL where Hydrogen has 10–11), the invariant holds everywhere, and
 the budget did not allow another full pass to be measured.
@@ -740,6 +742,8 @@ rejection, no answer cut at the cap, US$0.311790.
 - **ASK finalized REAL: 2** (`en-h-042`, `en-h-048`), both at the model
   stage — genuine notices the rubric labels ASK, the same class T3.2 held
   out on (`en-h-048` again). ASK finalized FAKE: 5 (fail-safe direction).
+  Not cell-for-cell comparable with T3.2's held-out table: T1.2c swapped
+  `en-h-062` for `en-h-065` between the two campaigns.
 
 ### Findings
 
@@ -757,12 +761,14 @@ rejection, no answer cut at the cap, US$0.311790.
    one. That is the safe direction (a genuine notice is asked about once
    more, never a scam cleared); softening the line trades against the
    invariant's redundancy and was not attempted.
-3. **The ASK-finalized-REAL class is the same as T3.2's.** The ten genuine
-   bills (`en-046`, `en-178`, `en-182`, `en-184`, `en-202`, `en-206`,
-   `en-235`), the two look-alike headers (`en-208`, `en-209` — the sender is
-   still not in the prompt) and two benign-row notices (`en-218`, `en-233`)
-   are the model's reading of genuine traffic; closing them is a rubric or
-   definitions decision, as T3.2 already recorded.
+3. **The ASK-finalized-REAL class is the same as T3.2's, one smaller.** Seven
+   of the ten genuine bills (`en-046`, `en-178`, `en-182`, `en-184`,
+   `en-202`, `en-206`, `en-235`; `en-207`, `en-222` and `en-245` finalized
+   ASK this pass), the two look-alike headers (`en-208`, `en-209` — the
+   sender is still not in the prompt) and two benign-row notices (`en-218`,
+   `en-233`) are the final pass's eleven, the model's reading of genuine
+   traffic; closing them is a rubric or definitions decision, as T3.2
+   already recorded.
 4. **The thinking budget is the cloud's new constraint.** Hydrogen thinks on
    every call (median 191 tokens at `LOW`, worst 796), the tail is heavy, and
    thinking counts against `maxOutputTokens`. A cloud reserve set from the
