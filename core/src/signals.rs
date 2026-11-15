@@ -12,10 +12,18 @@
 //! them a request. Noun uses that look like requests ("pay slip", "promo
 //! code") are removed first. Text is normalized before matching, so OCR noise
 //! that writes digits inside words ("acc0unt", "t0day", "BL0CKED") is read
-//! as the words it stands for (see [`normalize`]). The fold reads `1` as `i`
-//! and cannot also read it as `l`, so a 1-for-l misread ("bank detai1s")
-//! reaches the patterns as an extra `i` where the word has its `l`; the
-//! credential branch's details phrases read that letter in either reading.
+//! as the words it stands for (see [`normalize`]).
+//!
+//! `1` is the one digit the fold cannot settle: one reading turns it into
+//! `i` ("cred1ted"), the other into `l` ("detai1s"). [`normalize`] keeps the
+//! single canonical `i` output, and this module matches one already-folded
+//! text; the engine runs the lexicon once per reading and unions the two
+//! signal sets with [`Signals::union`], so a 1-for-l misread ("bank
+//! detai1s" → "details") reaches the patterns under its own reading and the
+//! union can only add signals, never drop one. The credential branch's
+//! details phrases also read the canonical fold's post-fold residue ("detaiis"
+//! as well as "details"), which keeps a single-reading caller of
+//! [`detect`] honest.
 
 use std::sync::OnceLock;
 
@@ -51,6 +59,23 @@ impl Signals {
     /// Weaker signals that stop a message being treated as benign.
     pub fn any_caution(&self) -> bool {
         self.link || self.phone_number
+    }
+
+    /// Field-wise union of the signals found under two readings of the same
+    /// text: a signal is on if either reading found it. The union is a
+    /// superset of both inputs, so it can only raise suspicion — never lower
+    /// it — which is the property the engine relies on when it reads the
+    /// ambiguous `1` both ways and feeds the result to the invariant
+    /// (`engine::assess`).
+    pub(crate) fn union(self, other: Signals) -> Signals {
+        Signals {
+            money: self.money || other.money,
+            otp: self.otp || other.otp,
+            credentials: self.credentials || other.credentials,
+            urgency: self.urgency || other.urgency,
+            link: self.link || other.link,
+            phone_number: self.phone_number || other.phone_number,
+        }
     }
 
     pub fn names(&self) -> Vec<&'static str> {

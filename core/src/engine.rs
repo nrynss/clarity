@@ -27,13 +27,20 @@
 //! here": when the model stage is needed but no answer comes back,
 //! [`Assessment::finalize`] returns the floor, except on that benign row,
 //! where an unchecked unknown message is ASK.
+//!
+//! The signal set of rows 3 and of the invariant is read on both foldings of
+//! the ambiguous `1` — the canonical fold and a second reading where `1`
+//! reads as `l` — and unioned (see `unioned_signals`), so it can only grow:
+//! the second reading catches a 1-for-l OCR misread ("detai1s" → "details",
+//! "wi1l" → "will") without ever removing a signal the canonical fold found.
+//! Definitions still scan the canonical fold alone.
 
 use serde::Serialize;
 
 use crate::allowlist::{Allowlist, SenderKey};
 use crate::definitions::{Compiled, Hit, Severity};
 use crate::invariant::enforce;
-use crate::normalize::normalize;
+use crate::normalize::{normalize, normalize_l};
 use crate::signals::{Signals, detect_normalized};
 use crate::verdict::Verdict;
 
@@ -96,9 +103,26 @@ impl Assessment {
     }
 }
 
+/// The engine's risk-signal input: the lexicon run on both foldings of the
+/// ambiguous `1`, unioned. The canonical reading folds `1 → i`
+/// ([`normalize`]); the second folds it as `l` ([`normalize_l`]), so a
+/// 1-for-l OCR misread reaches the lexicon under its own reading
+/// ("detai1s" → "details", "wi1l" → "will") instead of as an extra `i`.
+/// [`Signals::union`] is a superset of the canonical reading's signals — it
+/// can only raise suspicion, never lower it — so routing and the invariant
+/// see an input that only grows. Definitions keep scanning the canonical
+/// fold alone: its single output is the contract brands matching and the
+/// corpus dedup keys share, and a definition phrase is written in ordinary
+/// words, not in OCR noise.
+fn unioned_signals(text: &str, norm: &str) -> Signals {
+    let canonical = detect_normalized(norm);
+    let l_reading = detect_normalized(&normalize_l(text));
+    canonical.union(l_reading)
+}
+
 pub fn assess(defs: Option<&Compiled>, allowlist: &Allowlist, msg: Message<'_>) -> Assessment {
     let norm = normalize(msg.text);
-    let signals = detect_normalized(&norm);
+    let signals = unioned_signals(msg.text, &norm);
     let allowlisted = msg.sender.and_then(|s| allowlist.matches(s));
     let hits = defs.map(|d| d.scan(&norm, msg.sender)).unwrap_or_default();
 

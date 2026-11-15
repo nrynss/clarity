@@ -31,20 +31,21 @@ pub fn prep(s: &str) -> String {
 /// never rewritten.
 ///
 /// `1` is the one ambiguous digit: a screenshot confuses it with both `i`
-/// ("cred1ted") and `l` ("detai1s"). The fold keeps the single `i` reading —
-/// dropping it would hide genuine 1-for-i noise — so a 1-for-l misread
-/// normalizes to an extra `i` where the word has its `l` ("detai1s" reads as
-/// "detaiis"). The fold cannot recover that, but the matcher can read the
-/// shape where it matters: the signal lexicon's credential branch
-/// (`signals.rs`) matches the "details" phrases at that letter position in
-/// either reading.
-fn digit_as_letter(prev: char, digit: char, next: char) -> Option<char> {
+/// ("cred1ted") and `l` ("detai1s"). No single reading can recover both, so
+/// `one` says what a `1` between two letters reads as on this pass: `i` for
+/// the canonical fold ([`normalize`]) and `l` for the second reading
+/// ([`normalize_l`]), which the engine runs beside the canonical one and
+/// unions the risk signals over. Every other digit reads the same on both
+/// passes, and the both-sides rule does not change either, so the two
+/// readings differ only inside words, on the `1`s a screenshot could have
+/// drawn for either letter.
+fn digit_as_letter(prev: char, digit: char, next: char, one: char) -> Option<char> {
     if !prev.is_ascii_alphabetic() || !next.is_ascii_alphabetic() {
         return None;
     }
     Some(match digit {
         '0' => 'o',
-        '1' => 'i',
+        '1' => one,
         '3' => 'e',
         '4' => 'a',
         '5' => 's',
@@ -57,7 +58,36 @@ fn digit_as_letter(prev: char, digit: char, next: char) -> Option<char> {
 /// Canonical form of message text for matching: [`prep`], lowercase,
 /// digits inside words read as the letters they stand for, whitespace
 /// collapsed to single spaces.
+///
+/// The `1`-between-letters fold keeps its single `i` reading: dropping it
+/// would hide genuine 1-for-i noise ("cred1ted"), and this one output is a
+/// pinned contract shared with brands matching and the corpus dedup keys,
+/// so its shape does not change. A 1-for-l misread therefore reaches this
+/// output as an extra `i` where the word has its `l` ("detai1s" reads as
+/// "detaiis"); the engine recovers the other reading on top of it — see
+/// `normalize_l` and `engine::assess`.
 pub fn normalize(s: &str) -> String {
+    fold(s, 'i')
+}
+
+/// The second reading of the ambiguous `1`: exactly the same fold as
+/// [`normalize`] — same table, same both-sides-letters rule, same prep —
+/// but a `1` between two letters reads as `l`, the other shape a screenshot
+/// draws for it ("detai1s" reads "details", "b1ocked" reads "blocked",
+/// "cred1ted" reads the non-word "credlted"). Only the engine's risk-signal
+/// pass consumes it ([`crate::engine`]): brands matching, definitions and
+/// the corpus dedup keys keep reading [`normalize`]'s single output.
+///
+/// The rule is unchanged, so the readings differ only on a `1` that has a
+/// letter on each side. A digit at a word edge or next to another digit is
+/// real in both readings: amounts ("Rs 100"), masked accounts and OTP codes
+/// read identically, and word-initial forms ("1ogin") stay out of reach of
+/// both.
+pub(crate) fn normalize_l(s: &str) -> String {
+    fold(s, 'l')
+}
+
+fn fold(s: &str, one: char) -> String {
     let lowered = prep(s).to_lowercase();
     let chars: Vec<char> = lowered.chars().collect();
     let mut mapped = String::with_capacity(lowered.len());
@@ -65,7 +95,7 @@ pub fn normalize(s: &str) -> String {
         if c.is_ascii_digit() && i > 0 {
             let prev = chars[i - 1];
             let next = chars.get(i + 1).copied().unwrap_or(' ');
-            if let Some(letter) = digit_as_letter(prev, c, next) {
+            if let Some(letter) = digit_as_letter(prev, c, next, one) {
                 mapped.push(letter);
                 continue;
             }
@@ -135,5 +165,27 @@ mod tests {
             normalize("Rs 3,600.00 cred1ted to A/c XX452l"),
             "rs 3,600.00 credited to a/c xx452l"
         );
+    }
+
+    #[test]
+    fn the_second_reading_folds_one_as_l() {
+        // The engine's second reading: the same rule, only `1` reads `l`.
+        assert_eq!(normalize_l("detai1s"), "details");
+        assert_eq!(normalize_l("a1ert"), "alert");
+        assert_eq!(normalize_l("b1ocked"), "blocked");
+        assert_eq!(normalize_l("p1ease"), "please");
+        // The both-sides rule is unchanged, so word edges, digit neighbours
+        // and punctuation keep the digit real in both readings.
+        assert_eq!(normalize_l("bi11"), "bi11");
+        assert_eq!(normalize_l("1ogin"), "1ogin");
+        assert_eq!(normalize_l("Rs 100"), "rs 100");
+        assert_eq!(normalize_l("A/c XX4521"), "a/c xx4521");
+        assert_eq!(normalize_l("482913 is your OTP"), "482913 is your otp");
+        // Every other digit reads as before on both passes.
+        assert_eq!(normalize_l("acc0unt"), "account");
+        assert_eq!(normalize_l("s3curity"), "security");
+        // And the canonical reading is exactly what it was.
+        assert_eq!(normalize("detai1s"), "detaiis");
+        assert_eq!(normalize("b1ocked"), "biocked");
     }
 }
