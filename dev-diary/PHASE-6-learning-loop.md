@@ -52,6 +52,20 @@ Offline tests with fakes for every outside call, like T2.1's.
 
 ---
 
+### T6.2a: Firestore submissions and Cloud Storage run records
+```yaml
+requires:   [T6.2, T6.1]
+fixture-ok: yes
+size:       S · mid
+owns:       brain/src/submission.rs, brain/src/record.rs, brain/tests/
+status:     not-started
+```
+T6.2 left the cloud backends unowned. Add a Firestore `SubmissionStore` (reads T6.1's documents, marks them consumed as `DirSubmissionStore` does) and a Cloud Storage `RunRecorder` (same files as `DirRecorder`), both behind the existing traits, with configuration from the environment and the runtime's service identity.
+
+**Done when:** offline tests against faked Firestore and Cloud Storage APIs show the same run behaviour as the directory backends; no project id or bucket is hard-coded; the gate passes.
+
+---
+
 ### T6.3: Triage and clustering
 ```yaml
 requires:   [T6.2, T6.1]

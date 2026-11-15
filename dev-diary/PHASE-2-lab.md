@@ -203,6 +203,27 @@ From review-p2c: the core enforces only 1 to 48 families, not the prompt's 36 to
 
 ---
 
+### T2.1f: Lab APIs the brain needs
+```yaml
+requires:   [T6.2]
+fixture-ok: yes
+size:       S · mid
+owns:       lab/src/, lab/tests/lab.rs, brain/src/ (switching to the new APIs only)
+status:     not-started
+```
+From T6.2's handoffs (docs/brain.md, Handoffs). Make the lab library serve a second caller without copying:
+1. model and location as parameters (`request::endpoint_for(project, location, model)`, `SendOptions { location, model }`);
+2. a per-model price table in `cost`;
+3. a public call that returns the run files in memory, and a guard message that does not name a CLI flag;
+4. one shared public `wrap` and `gate_defs`;
+5. `Http::get`.
+
+Then switch the brain to them and delete its adapters. The first item unblocks a non-Carbon distiller (Argon at the cutover).
+
+**Done when:** the lab's existing tests and every recorded run still pass unchanged; the brain uses each new API and its own duplicates are gone; the brain accepts a configured model and location; the gate passes.
+
+---
+
 ### T2.2: Distillation prompt and response schema
 ```yaml
 requires:   [T1.1, T1.7]
