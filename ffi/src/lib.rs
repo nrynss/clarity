@@ -13,6 +13,9 @@
 //! prompt (`assemble_prompt`), parse and finalize a raw answer
 //! (`parse_model_verdict`, `finalize_model_verdict`), and the answer's JSON
 //! Schema (`verdict_json_schema`). Every one of them delegates to the core.
+//! T5.3 adds the two answer reserves the app configures as `maxOutputTokens`
+//! (`output_tokens` on the device, `cloud_output_reserve` in the cloud), read
+//! from `prompt::budget` so Kotlin never carries the numbers itself.
 //!
 //! Version pins and the build steps for the Android `arm64-v8a` library are
 //! in `dev-diary/research/firebase.md` section 8 and `ffi/README.md`.
@@ -25,7 +28,9 @@ use clarity_core::engine::{Reason as CoreReason, Stage as CoreStage};
 use clarity_core::model_verdict::{
     Finalized as CoreFinalized, ModelVerdict as CoreModelVerdict, Rejection as CoreRejection,
 };
-use clarity_core::prompt::{InferencePath as CoreInferencePath, Prompt as CorePrompt, PromptError};
+use clarity_core::prompt::{
+    InferencePath as CoreInferencePath, Prompt as CorePrompt, PromptError, budget,
+};
 use clarity_core::verdict::Lang as CoreLang;
 use clarity_core::{
     Allowlist as CoreAllowlist, Assessment as CoreAssessment, Compiled as CoreCompiled,
@@ -620,6 +625,25 @@ pub fn finalize_model_verdict(
 #[uniffi::export]
 pub fn verdict_json_schema() -> String {
     clarity_core::model_verdict::JSON_SCHEMA.to_string()
+}
+
+// Both reserves are small constants; the casts below cannot truncate.
+const _: () = assert!(budget::OUTPUT_TOKENS <= u32::MAX as usize);
+const _: () = assert!(budget::CLOUD_OUTPUT_RESERVE <= u32::MAX as usize);
+
+/// `prompt::budget::OUTPUT_TOKENS`: the answer reserve on the on-device path,
+/// and the `maxOutputTokens` to configure there (`docs/verdict.md`, "Budget").
+#[uniffi::export]
+pub fn output_tokens() -> u32 {
+    budget::OUTPUT_TOKENS as u32
+}
+
+/// `prompt::budget::CLOUD_OUTPUT_RESERVE`: the answer reserve on the cloud
+/// path, thinking included, and the cloud `maxOutputTokens`
+/// (`docs/verdict.md`, "On the cloud path").
+#[uniffi::export]
+pub fn cloud_output_reserve() -> u32 {
+    budget::CLOUD_OUTPUT_RESERVE as u32
 }
 
 uniffi::setup_scaffolding!();

@@ -679,7 +679,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_clarity_ffi_checksum_func_assess(
     ): Int
+    external fun uniffi_clarity_ffi_checksum_func_cloud_output_reserve(
+    ): Int
     external fun uniffi_clarity_ffi_checksum_func_finalize_model_verdict(
+    ): Int
+    external fun uniffi_clarity_ffi_checksum_func_output_tokens(
     ): Int
     external fun uniffi_clarity_ffi_checksum_func_parse_model_verdict(
     ): Int
@@ -763,8 +767,12 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_clarity_ffi_fn_func_assess(`defs`: RustBuffer.ByValue,`allowlist`: Long,`text`: RustBuffer.ByValue,`sender`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_clarity_ffi_fn_func_cloud_output_reserve(uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     external fun uniffi_clarity_ffi_fn_func_finalize_model_verdict(`assessment`: Long,`raw`: RustBuffer.ByValue,`defs`: RustBuffer.ByValue,`lang`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_clarity_ffi_fn_func_output_tokens(uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     external fun uniffi_clarity_ffi_fn_func_parse_model_verdict(`raw`: RustBuffer.ByValue,`defs`: RustBuffer.ByValue,`lang`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_clarity_ffi_fn_func_redact(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -896,7 +904,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_clarity_ffi_checksum_func_assess() and 0xFFFF) != 11758) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_clarity_ffi_checksum_func_cloud_output_reserve() and 0xFFFF) != 47763) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_clarity_ffi_checksum_func_finalize_model_verdict() and 0xFFFF) != 16021) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_clarity_ffi_checksum_func_output_tokens() and 0xFFFF) != 28938) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_clarity_ffi_checksum_func_parse_model_verdict() and 0xFFFF) != 43626) {
@@ -1093,6 +1107,29 @@ private class JavaLangRefCleanable(
     val cleanable: java.lang.ref.Cleaner.Cleanable
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
+    override fun lift(value: Int): UInt {
+        return value.toUInt()
+    }
+
+    override fun read(buf: ByteBuffer): UInt {
+        return lift(buf.getInt())
+    }
+
+    override fun lower(value: UInt): Int {
+        return value.toInt()
+    }
+
+    override fun allocationSize(value: UInt) = 4UL
+
+    override fun write(value: UInt, buf: ByteBuffer) {
+        buf.putInt(value.toInt())
+    }
 }
 
 /**
@@ -3317,6 +3354,21 @@ public object FfiConverterSequenceTypeHit: FfiConverterRustBuffer<List<Hit>> {
     
 
         /**
+         * `prompt::budget::CLOUD_OUTPUT_RESERVE`: the answer reserve on the cloud
+         * path, thinking included, and the cloud `maxOutputTokens`
+         * (`docs/verdict.md`, "On the cloud path").
+         */ fun `cloudOutputReserve`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_func_cloud_output_reserve(
+    
+        _status)
+}
+    )
+    }
+    
+
+        /**
          * The final verdict for a message the model was asked about. `raw` is the
          * model's answer text, or `None` when the call failed, was refused or was
          * never made. A rejected answer is treated as no answer; an accepted one is
@@ -3332,6 +3384,20 @@ public object FfiConverterSequenceTypeHit: FfiConverterRustBuffer<List<Hit>> {
         FfiConverterOptionalString.lower(`raw`),
         FfiConverterOptionalTypeCompiledDefinitions.lower(`defs`),
         FfiConverterTypeLang.lower(`lang`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * `prompt::budget::OUTPUT_TOKENS`: the answer reserve on the on-device path,
+         * and the `maxOutputTokens` to configure there (`docs/verdict.md`, "Budget").
+         */ fun `outputTokens`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_func_output_tokens(
+    
+        _status)
 }
     )
     }

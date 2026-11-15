@@ -8,7 +8,8 @@ use std::sync::Arc;
 use clarity_ffi::{
     Allowlist, Assessment, ClarityFfiError, CompiledDefinitions, InferencePath, Lang,
     ModelAnswerError, Reason, Rejection, SenderKey, Severity, Stage, Verdict, assemble_prompt,
-    assess, finalize_model_verdict, parse_model_verdict, redact, verdict_json_schema,
+    assess, cloud_output_reserve, finalize_model_verdict, output_tokens, parse_model_verdict,
+    redact, verdict_json_schema,
 };
 
 fn repo_root(relative: &str) -> String {
@@ -359,4 +360,18 @@ fn the_json_schema_matches_the_contract_doc() {
         .and_then(|b| b.strip_suffix("```"))
         .expect("json fence");
     assert_eq!(body.trim(), verdict_json_schema().trim());
+}
+
+/// The two answer reserves the app sets as `maxOutputTokens` are core's
+/// budget constants, and the numbers `docs/verdict.md` documents.
+#[test]
+fn the_output_reserves_are_cores_budget() {
+    use clarity_core::prompt::budget;
+    assert_eq!(output_tokens() as usize, budget::OUTPUT_TOKENS);
+    assert_eq!(
+        cloud_output_reserve() as usize,
+        budget::CLOUD_OUTPUT_RESERVE
+    );
+    assert_eq!(output_tokens(), 256);
+    assert_eq!(cloud_output_reserve(), 2048);
 }

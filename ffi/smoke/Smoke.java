@@ -60,7 +60,9 @@ public class Smoke {
 
     static native int uniffi_clarity_ffi_checksum_func_assemble_prompt();
     static native int uniffi_clarity_ffi_checksum_func_assess();
+    static native int uniffi_clarity_ffi_checksum_func_cloud_output_reserve();
     static native int uniffi_clarity_ffi_checksum_func_finalize_model_verdict();
+    static native int uniffi_clarity_ffi_checksum_func_output_tokens();
     static native int uniffi_clarity_ffi_checksum_func_parse_model_verdict();
     static native int uniffi_clarity_ffi_checksum_func_redact();
     static native int uniffi_clarity_ffi_checksum_func_verdict_json_schema();
@@ -122,6 +124,9 @@ public class Smoke {
             UniffiRustCallStatus err);
     static native RustBuffer.ByValue uniffi_clarity_ffi_fn_func_verdict_json_schema(
             UniffiRustCallStatus err);
+    // u32 crosses as a plain 32-bit int (the Kotlin lifts it to UInt).
+    static native int uniffi_clarity_ffi_fn_func_output_tokens(UniffiRustCallStatus err);
+    static native int uniffi_clarity_ffi_fn_func_cloud_output_reserve(UniffiRustCallStatus err);
 
     static native RustBuffer.ByValue ffi_clarity_ffi_rustbuffer_alloc(
             long size, UniffiRustCallStatus err);
@@ -596,6 +601,20 @@ public class Smoke {
         return liftString(out);
     }
 
+    static long outputTokens() {
+        UniffiRustCallStatus status = new UniffiRustCallStatus();
+        int out = uniffi_clarity_ffi_fn_func_output_tokens(status);
+        check(status);
+        return Integer.toUnsignedLong(out);
+    }
+
+    static long cloudOutputReserve() {
+        UniffiRustCallStatus status = new UniffiRustCallStatus();
+        int out = uniffi_clarity_ffi_fn_func_cloud_output_reserve(status);
+        check(status);
+        return Integer.toUnsignedLong(out);
+    }
+
     static void freeAssessment(long a) {
         UniffiRustCallStatus status = new UniffiRustCallStatus();
         uniffi_clarity_ffi_fn_free_assessment(a, status);
@@ -637,7 +656,11 @@ public class Smoke {
                 "checksum parse_model_verdict");
         eq(14113, uniffi_clarity_ffi_checksum_func_verdict_json_schema() & 0xFFFF,
                 "checksum verdict_json_schema");
-        System.out.println("PASS contract version and 16 API checksums match the generated Kotlin");
+        eq(28938, uniffi_clarity_ffi_checksum_func_output_tokens() & 0xFFFF,
+                "checksum output_tokens");
+        eq(47763, uniffi_clarity_ffi_checksum_func_cloud_output_reserve() & 0xFFFF,
+                "checksum cloud_output_reserve");
+        System.out.println("PASS contract version and 18 API checksums match the generated Kotlin");
 
         long defs = loadDefinitions(
                 root.resolve("core/tests/fixtures/defs_small.json").toString());
@@ -842,6 +865,12 @@ public class Smoke {
         String docSchema = block.substring("```json".length(), block.length() - 3).trim();
         eq(docSchema, schema.trim(), "verdict JSON Schema matches docs/verdict.md");
         System.out.println("PASS verdict JSON Schema matches docs/verdict.md");
+
+        // The two answer reserves the app sets as maxOutputTokens (docs/verdict.md:
+        // 256 on the device, 2,048 in the cloud), read from core's budget.
+        eq(256L, outputTokens(), "on-device output reserve (budget::OUTPUT_TOKENS)");
+        eq(2048L, cloudOutputReserve(), "cloud output reserve (budget::CLOUD_OUTPUT_RESERVE)");
+        System.out.println("PASS output reserves: on device 256, cloud 2048, from core's budget");
 
         System.out.println("SMOKE TEST PASSED");
     }
