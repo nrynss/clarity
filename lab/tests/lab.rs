@@ -2910,3 +2910,39 @@ fn a_failed_token_fetch_is_not_a_send() {
     assert_eq!(http.requests(), 0);
     assert!(call.files.iter().any(|(n, _)| n == "request.json"));
 }
+
+#[test]
+fn a_base_id_does_not_cover_a_required_variant() {
+    // The variant rule is one-way in both checks (review-p2e): a base in the
+    // answer does not cover a required variant, exactly as a base does not
+    // continue a previous variant — consolidation is a drop, never a cover.
+    let variant = ["digital-arrest-parcel".to_string()];
+    let base = ["digital-arrest".to_string()];
+    assert_eq!(ids::missing_required(&variant, &base), variant.to_vec());
+    assert_eq!(
+        ids::dropped_unrecorded(&variant, &base, &[]),
+        variant.to_vec()
+    );
+}
+
+#[test]
+fn a_removal_record_does_not_excuse_a_missing_required_id() {
+    // Only the prompt can change the required set (review-p2e): a family a
+    // removal record excuses from the continuity check is still required, so
+    // an answer without it fails the gate on the required check even with the
+    // record supplied.
+    let families: Vec<Value> = v1_families()
+        .into_iter()
+        .filter(|f| f["id"] != json!("pension"))
+        .collect();
+    let answer = v1_with_families(families);
+    let r = gate_defs_real(&answer, Some(&v1_definitions()), &["pension".to_string()]);
+    assert!(!r.passed, "{:?}", r.failures);
+    assert!(
+        r.failures
+            .iter()
+            .any(|f| f.contains("pension") && f.contains("required")),
+        "{:?}",
+        r.failures
+    );
+}

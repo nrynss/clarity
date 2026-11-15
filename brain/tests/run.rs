@@ -570,6 +570,70 @@ fn a_version_that_calls_a_real_message_fake_fails_the_gate() {
     assert!(!s.published().join("v2.json").exists());
 }
 
+#[test]
+fn an_answer_that_drops_a_published_family_id_fails_the_brains_gate() {
+    // The cross-check finding T2.1f closes: the brain's gate is the lab's, so
+    // a candidate that drops a family id the published version holds cannot
+    // publish. The brain supplies no removal record (`NO_REMOVALS`), so the
+    // drop always fails. `gas-water-cut` fires nowhere on the test set and is
+    // not one of the prompt's required ids, so the drop is the only failure.
+    let s = Scratch::fixtures();
+    let families: Vec<Value> = v1()["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["id"] != serde_json::json!("gas-water-cut"))
+        .cloned()
+        .collect();
+    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(families)));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(
+        failures[0].contains("gas-water-cut") && failures[0].contains("dropped"),
+        "{}",
+        failures[0]
+    );
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    // Answered and billed: the batch is not paid for again.
+    assert_eq!(consumed(&s), all_fixture_ids());
+}
+
+#[test]
+fn an_answer_missing_a_required_id_fails_the_brains_gate() {
+    // The required-id half of the lab's gate, live in the brain's run:
+    // `pension` is one of the distill prompt's 22 required ids and fires
+    // nowhere, so dropping it adds the required failure (and, against the
+    // published version as previous, the dropped failure too).
+    let s = Scratch::fixtures();
+    let families: Vec<Value> = v1()["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["id"] != serde_json::json!("pension"))
+        .cloned()
+        .collect();
+    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(families)));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(failures.len(), 2, "{failures:?}");
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.contains("pension") && f.contains("required")),
+        "{failures:?}"
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.contains("pension") && f.contains("dropped")),
+        "{failures:?}"
+    );
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+}
+
 /// A triage that spends, as T6.3's model calls will: it charges the guard
 /// before handing every submission on in one cluster.
 struct SpendingTriage {
@@ -753,9 +817,9 @@ fn the_per_run_cap_takes_the_oldest_and_leaves_the_rest_pending() {
 
 #[test]
 fn the_published_version_also_passes_the_labs_gate() {
-    // The brain's gate is clarity-core's alone today (T2.1f makes it the
-    // lab's). The version the fixture run publishes must already pass the
-    // lab's gate, required and dropped ids included, so the two agree here.
+    // The brain's gate is the lab's (T2.1f). The version the fixture run
+    // publishes must also pass the lab's file-based gate, required and
+    // dropped ids included, so the two agree here.
     let s = Scratch::fixtures();
     let cfg = config(5.0);
     let (report, _) = s.run(&cfg, v2_answer());
