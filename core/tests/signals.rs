@@ -5,13 +5,18 @@
 //! * The English FAKE cases of the test set: how many carry any risk signal?
 //!   A miss costs safety only when no definition matches either.
 //! * A positive and a negative case for every English lexicon branch.
+//!
+//! The measurements run over the engine's signal input (`assess`): the
+//! lexicon read on both foldings of the ambiguous `1` and unioned. That
+//! union is a superset of the single-reading [`detect`], so every number
+//! here is what routing and the invariant actually see.
 
 use std::path::PathBuf;
 
 use clarity_core::brands;
 use clarity_core::signals::{Signals, detect};
 use clarity_core::testset::load_cases;
-use clarity_core::{Lang, Verdict};
+use clarity_core::{Allowlist, Lang, Message, Verdict, assess};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -27,17 +32,28 @@ fn benign() -> Vec<String> {
         .collect()
 }
 
+/// The engine's risk-signal input: what routing and the invariant see. No
+/// definitions and an empty allowlist, so `signals` is exactly the lexicon
+/// run on both foldings of `1` and unioned — a superset of the canonical
+/// fold's [`detect`].
+fn engine_signals(text: &str) -> Signals {
+    assess(None, &Allowlist::default(), Message { text, sender: None }).signals
+}
+
 fn hits(lines: &[String], pick: impl Fn(&Signals) -> bool) -> Vec<String> {
     lines
         .iter()
         .filter_map(|l| {
-            let s = detect(l);
+            let s = engine_signals(l);
             pick(&s).then(|| format!("{:?}: {l}", s.names()))
         })
         .collect()
 }
 
 // --- benign corpus ----------------------------------------------------------
+//
+// Measured through the engine (`assess`), so every line exercises the
+// both-foldings-of-1 union the routing and the invariant actually see.
 
 #[test]
 fn benign_corpus_is_big_enough_and_unique() {
@@ -97,7 +113,9 @@ fn benign_false_positive_rate() {
 
 // --- FAKE-set recall --------------------------------------------------------
 
-/// Floor on the share of English FAKE cases that carry any risk signal.
+/// Floor on the share of English FAKE cases that carry any risk signal,
+/// measured over the engine's unioned signals (the lexicon on both foldings
+/// of `1`; a superset of the canonical fold's, so the floor only tightens).
 /// Measured on the full 312-case English set (108 FAKE) at 106/108: en-019
 /// and en-139 (task-scam openers that ask for nothing yet) are left to the
 /// definitions on purpose. The third miss T1.5a recorded (en-h-062, "bank
@@ -117,7 +135,7 @@ fn english_fake_signal_recall() {
     assert!(!fakes.is_empty());
     let missed: Vec<String> = fakes
         .iter()
-        .filter(|c| !detect(&c.text).any_risk())
+        .filter(|c| !engine_signals(&c.text).any_risk())
         .map(|c| format!("{}: {}", c.id, c.text))
         .collect();
     let recall = 1.0 - missed.len() as f64 / fakes.len() as f64;
@@ -133,6 +151,127 @@ fn english_fake_signal_recall() {
         recall >= MIN_FAKE_SIGNAL_RECALL,
         "FAKE cases with no risk signal:\n{}",
         missed.join("\n")
+    );
+}
+
+// --- the engine's both-foldings-of-1 union ----------------------------------
+
+/// Signals the canonical fold found but the engine's union dropped: always
+/// empty, or the union would be able to lower suspicion.
+fn union_losses(std: &Signals, un: &Signals) -> Vec<&'static str> {
+    std.names()
+        .into_iter()
+        .filter(|n| !un.names().contains(n))
+        .collect()
+}
+
+/// The safety property, over arbitrary inputs: for any text the engine's
+/// unioned signal set is a superset of the canonical fold's — the second
+/// reading (`1` as `l`) can only add signals, never drop one, so the
+/// invariant's input only grows. A seeded LCG over an alphabet heavy in
+/// letters, `1` and word punctuation, so letter-1-letter shapes occur often.
+#[test]
+fn the_union_is_a_superset_over_arbitrary_inputs() {
+    const ALPHABET: &[char] = &[
+        'a', 'b', 'c', 'd', 'e', 'g', 'h', 'i', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's', 't', 'u',
+        'w', 'y', '0', '1', '3', '5', ' ', '.', ',', ':', '!',
+    ];
+    let mut state: u64 = 0x541d_924f_3c03_88a5;
+    let mut next = move || {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        state
+    };
+    for _ in 0..20_000 {
+        let len = 1 + (next() % 14) as usize;
+        let text: String = (0..len)
+            .map(|_| ALPHABET[(next() % ALPHABET.len() as u64) as usize])
+            .collect();
+        let std = detect(&text);
+        let losses = union_losses(&std, &engine_signals(&text));
+        assert!(losses.is_empty(), "the union lost {losses:?} on {text:?}");
+    }
+}
+
+/// The systematic half of the property: over every branch fixture above
+/// (positive and negative), the union keeps every signal the canonical fold
+/// found, and every positive fixture still fires through the engine.
+#[test]
+fn the_union_is_a_superset_over_the_branch_fixtures() {
+    for (branch, pick, yes, no) in BRANCHES {
+        for t in [yes, no] {
+            let losses = union_losses(&detect(t), &engine_signals(t));
+            assert!(losses.is_empty(), "{branch}: lost {losses:?} on {t:?}");
+        }
+        assert!(
+            pick(&engine_signals(yes)),
+            "{branch}: the positive stopped firing through the engine: {yes:?}"
+        );
+    }
+}
+
+/// The catches the second reading adds. Each hides behind a 1-for-l misread
+/// that the canonical fold turns into an extra `i` ("wiil be biocked",
+/// "kindiy recharge", "instail the app"), so the single-reading `detect`
+/// misses it; the engine's l-reading folds the word back and the union
+/// carries the signal into routing and the invariant.
+#[test]
+fn the_l_reading_catches_what_the_i_reading_misses() {
+    let t = "Your account wi1l be blocked today.";
+    assert!(
+        !detect(t).urgency,
+        "{t:?}: the canonical fold already catches it"
+    );
+    assert!(engine_signals(t).urgency);
+
+    let t = "Kind1y recharge to continue.";
+    assert!(!detect(t).money);
+    assert!(engine_signals(t).money);
+
+    let t = "Insta1l this app to get the refund.";
+    assert!(!detect(t).credentials);
+    assert!(engine_signals(t).credentials);
+}
+
+/// Ordinary i-words gain nothing: the l-reading of their noise form is a
+/// non-word that matches nothing, so the union equals the canonical signal
+/// set. "detai1s" fires under both readings (the details phrases read the
+/// post-fold residue), so the union adds nothing there either.
+#[test]
+fn ordinary_i_words_gain_nothing_under_the_union() {
+    // en-111's genuine alert: "cred1ted" reads "credited" (canonical) and
+    // "credlted" (l-reading); neither carries a signal.
+    let t = "Rs 3,600.00 cred1ted to A/c XX452l";
+    assert_eq!(detect(t), engine_signals(t), "{t:?}");
+    let t = "482913 is your OTP. Do not share it with anyone.";
+    assert_eq!(detect(t), engine_signals(t), "{t:?}");
+    let t = "Verify your bank detai1s to complete the update.";
+    assert!(detect(t).credentials);
+    assert_eq!(detect(t), engine_signals(t), "{t:?}");
+}
+
+/// The union's stop condition, pinned: no REAL-labelled case of the test set
+/// may carry a risk signal under the engine's union. (The single-reading
+/// half of this hygiene contract lives in `core/tests/testset.rs`.) If this
+/// fails, the second reading has reached a genuine message and the change
+/// goes back to the orchestrator — it must not be widened or silenced.
+#[test]
+fn real_labels_carry_no_risk_signal_under_the_union() {
+    let cases = load_cases(root().join("../testset/messages.jsonl")).expect("test set loads");
+    let bad: Vec<String> = cases
+        .into_iter()
+        .filter(|c| c.label == Verdict::Real)
+        .filter_map(|c| {
+            engine_signals(&c.text)
+                .any_risk()
+                .then(|| format!("{} {}: {}", c.lang.code(), c.id, c.text))
+        })
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "REAL cases with a union risk signal:\n{}",
+        bad.join("\n")
     );
 }
 

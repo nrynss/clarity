@@ -269,3 +269,15 @@ Your property tax receipt for this year has been generated. - City Corporation
 Your net banking password was changed successfully. - Zephyr Bank
 The courier will confirm the delivery detaiis with you on the call.
 She asked for the meeting details so she could write the minutes.
+
+# 1-for-l OCR noise (T1.2d): the engine reads every line on both foldings of
+# the ambiguous 1 and unions the signals. None of these asks for anything
+# under either reading: the l-reading folds the noise back ("detai1s" to
+# "details", "wi1l" to "will") and must still stay clean.
+Rs 3,600.00 cred1ted to your savings account today.
+Your detai1s were updated at the branch; no action is needed.
+Kind1y note that your billing address has changed to the new flat.
+Send the fi1e to the office printer before lunch.
+P1ease find the invoice for last month attached below.
+The b1ock association meeting is on Saturday morning.
+The property wi1l be transferred to her name after registration.
