@@ -169,9 +169,9 @@ fn en_047_contact_asking_for_money_is_ask_and_stays_ask() {
 }
 
 /// en-001: a genuine OTP delivery from the allowlisted bank sender — floor
-/// REAL, settled, and it stays REAL with no model answer.
+/// REAL, asked of the model (T1.3d), and it stays REAL with no model answer.
 #[test]
-fn en_001_genuine_otp_from_bank_is_real_settled() {
+fn en_001_genuine_otp_from_bank_is_real_and_needs_the_model() {
     let a = assess(
         Some(defs().into()),
         allowlist().into(),
@@ -180,7 +180,7 @@ fn en_001_genuine_otp_from_bank_is_real_settled() {
     );
     assert_eq!(
         run(&a),
-        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted)
     );
     assert_eq!(
         a.allowlisted(),
@@ -233,7 +233,7 @@ fn no_definitions_still_routes_signals_and_the_allowlist() {
     );
     assert_eq!(
         run(&b),
-        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted)
     );
 }
 

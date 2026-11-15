@@ -571,7 +571,7 @@ fn engine_routes_each_situation() {
     let x = a("Rs 500 debited from A/c XX4521.", Some("VM-ZEPHBK-T"));
     assert_eq!(
         (x.floor, x.stage, x.reason),
-        (Verdict::Real, Stage::Settled, Reason::Allowlisted)
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted)
     );
 
     let x = a("Mega sale! http://sale.example", Some("VK-OFFERS"));
