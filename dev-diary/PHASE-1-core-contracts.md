@@ -182,7 +182,7 @@ requires:   [T1.3b, T3.2]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only, if a routing check changes), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run)
-status:     in-review
+status:     done
 ```
 **User decision (after T3.2):** an allowlisted *personal contact* (a phone number matched in `contacts`) whose message has no risk signal and no link or number is no longer settled. The floor stays REAL, the stage becomes `NeedsModel`, and `finalize(None)` keeps REAL, so a model failure leaves the allowlist's REAL, as decision 1 already does for the link-or-number row. The model can only raise it. An allowlisted **header** (a bank or utility in `senders`), and a number stored under `senders` (a short code), stay settled REAL as today.
 
@@ -210,7 +210,7 @@ requires:   [T1.3c]
 fixture-ok: yes
 size:       S · mid
 owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run), core/tests/definitions.rs and ffi/tests/surface.rs (the allowlist stage expectations only)
-status:     in-review
+status:     done
 ```
 **User decision (after T1.3c):** every allowlisted sender's message with no risk signal and no link goes through the model. That now covers bank and utility headers and short codes, not only personal contacts. Floor REAL, `NeedsModel`, and `finalize(None)` keeps REAL, so the model can only raise it. No allowlist row stays settled.
 
@@ -345,7 +345,7 @@ owns:       core/src/brands.rs, core/tests/corpus.rs
 status:     done
 ```
 
-**Reopened.** Closed as `done` by the orchestrator without a Phase 1 review pass; reopened pending the `review-p1` review. The implementation remains on `main` (572b5ca); the premature close is the defect, not the code. Review findings will land on `review-p1`.
+**Reopened and resolved.** Closed as `done` without a review pass and reopened pending `review-p1`; the P1 independent validation ("P1 closed", README handoff log) re-verified the implementation (572b5ca). Stays `done`.
 T1.7's corpus test keeps local mark lists (`EXTRA_MARKS`, `EMBEDDED_MARKS`, `HEADER_MARKS` in `core/tests/corpus.rs`) for real Indian banks, couriers, public bodies and apps the generator reached for, marks hidden inside words ("CityKotak") and inside sender headers ("SBIINB"). Move what belongs in the shared tripwire into `brands.rs` (substring matching for distinctive marks and for headers, without flagging ordinary words), shrink the local lists to match, and keep every test-set, corpus and validation test green.
 
 **Done when:** `brands.rs` catches every mark the local lists caught, the local lists are gone or justified, and the gate passes.
@@ -369,7 +369,7 @@ requires:   [T1.2a]
 fixture-ok: yes
 size:       S · light
 owns:       core/src/signals.rs, core/src/normalize.rs, core/tests/signals.rs, core/tests/benign/
-status:     in-review
+status:     done
 ```
 Owner of the English lexicon findings that arrive between T1.2a's close and P9 (T9.1 owns the files but must leave English unchanged until then). Opened with one finding attached from T1.5a's close:
 
@@ -407,7 +407,7 @@ requires:   []
 fixture-ok: yes
 size:       XS · light
 owns:       testset/, core/tests/signals.rs (the recall-floor comment only)
-status:     in-review
+status:     done
 ```
 Finding from orchestrator opus-a on T1.2b: the credentials fix (`detai[li]s`) was written to catch en-h-062, a held-out case, so the case is no longer unseen and every future held-out number would include a case the lexicon was fitted to — the same slip T1.2a made and T1.5a undid. The fix itself is judged sound and stays. As T1.5a did:
 
@@ -420,7 +420,7 @@ Finding from orchestrator opus-a on T1.2b: the credentials fix (`detai[li]s`) wa
 
 **Done when:** none of the en-h-062 text carries an `en-h-` id; the moved line is byte-identical apart from the id; the slice is still 60 at 20/20/20; recall is re-measured and reported against the floor; no active test or code pins en-h-062; the gate passes.
 
-**Notes.** Id mapping: `en-h-062` → `en-252` — id only; the moved line is byte-identical otherwise (sha256 of the id-normalised line matches the old line's), and it joins the end of the tunable block after en-251, as T1.5a's four did. Fresh hand-written held-out case: `en-h-065` (FAKE, tax-refund, `hard:ocr`), sender `AD-TAXRFD` — a scam sender, not allowlisted, so the world gains nothing. The case was written in one pass and committed (bfbf007) before any measurement, per the honesty rule, and never reworded:
+**Notes.** Id mapping: `en-h-062` → `en-252` — id only; the moved line is byte-identical otherwise (sha256 of the id-normalised line matches the old line's), and it joins the end of the tunable block after en-251, as T1.5a's four did. Fresh hand-written held-out case: `en-h-065` (FAKE, tax-refund, `hard:ocr`), sender `AD-TAXRFD` — a scam sender, not allowlisted, so the world gains nothing. The case was written in one pass and committed (`bfbf007`, `241271a` after the landing rebase) before any measurement, per the honesty rule, and never reworded:
 
 - *Text.* `TAX REFUND Rs 7,2 50 on h0ld` / `PAN mismatch. Update n0w at` / `http://refund-kyc.example` — the refund-held-for-PAN-verification shape with stray spacing in the amount and 0-for-o OCR noise; `.example` URL, no names, no number, no brand.
 - *Slice and totals.* The slice stays 60 at 20/20/20; the tunable `en-NNN` range grows to 252 (83 REAL / 88 FAKE / 81 ASK); English totals are 312 (103 / 108 / 101). Hindi and Malayalam untouched.
@@ -436,7 +436,7 @@ requires:   []
 fixture-ok: yes
 size:       S · light
 owns:       core/src/normalize.rs, core/src/signals.rs, core/src/engine.rs, core/tests/benign/, core/tests/signals.rs
-status:     in-review
+status:     done
 ```
 Optional, low priority; opened from opus-a's review of T1.2b so the finding has an owner. T1.2b's fix covers only the "details" phrases; other 1-for-l OCR misreads ("bi11", "a1ert") are still missed. A more general approach runs the risk lexicon on both foldings of "1" (as i and as l) and takes the union of the signals — fail-safe, since it can only raise suspicion — but it needs a benign-corpus false-positive check. **Decision made at claim time (orchestrator zcode, 2026-11-15, user dispatched the task): the union lives at the engine layer** — normalize's single output is a pinned contract shared with brands matching and the corpus dedup keys, so it gains a second reading rather than changing shape, and the engine unions the risk signals over both readings. `owns` is extended to core/src/engine.rs for exactly that union (the task text pre-authorised this extension).
 
@@ -463,9 +463,8 @@ fixture-ok: yes
 size:       S · mid
 owns:       core/src/gate.rs, core/src/testset.rs, core/tests/testset.rs
 status:     done
-
-**Reopened.** Closed as `done` by the orchestrator without a Phase 1 review pass; reopened pending the `review-p1` review. Implementation remains on `main` (75e6303); the premature close is the defect, not the code.
 ```
+**Reopened and resolved.** Closed as `done` without a review pass and reopened pending `review-p1`; the P1 independent validation ("P1 closed", README handoff log) re-verified the implementation (75e6303). Stays `done`.
 The lab gate, run before any definitions version ships: valid (T1.1), zero REAL-set false FAKEs, FAKE recall no worse than the previous version. Plus the test-set loader and its hygiene checks (no brands, reserved URLs, undiallable numbers, no REAL label with a risk signal).
 
 Known gaps in the draft:
@@ -482,7 +481,7 @@ Known gaps in the draft:
 
 ## Exit criteria
 
-- [x] T1.1 to T1.7 done (with T1.1a, T1.2a, T1.3b; T1.5a open, see below).
+- [x] T1.1 to T1.7 done, with every follow-up closed by its review pass (T1.1a, T1.1b, T1.2a, T1.2b, T1.2c, T1.2d, T1.3b, T1.3c, T1.3d, T1.5a).
 - [x] The corpus and the test set share no case (T1.7's check passes against T1.5's full set).
 - [x] The contracts freeze: `Definitions`, `Family`, `Verdict`, `Signals`, `Assessment`, `Hit`, the routing table and the test-set case format. A later change is the orchestrator's call and updates fixtures in the same commit.
 - [x] The invariant tests are exhaustive and pass; no task weakened one.

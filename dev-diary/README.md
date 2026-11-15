@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed; T1.1b is done and T1.2b is landed, awaiting the P1 review pass with T1.3c and T1.3d. P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is landed, awaiting a P2 review pass, and vN+1 is P6's. P4 is done (T4.1 and T4.2, T4.2 closed by review-p4b). Ready on the critical path: T3.1 and T5.1, plus T6.2. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c closed T1.3c, T1.3d, T1.2b, T1.2c and T1.2d). P2 is done: definitions v1 (34 Carbon-written families) is on main and passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107); T2.1e is landed, awaiting a P2 review pass, and vN+1 is P6's. P3 is landed: T3.1 and T3.2 await the P3 review pass. P4 is done (T4.1 and T4.2, T4.2 closed by review-p4b). T6.2 is done (review-p6; its findings are owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f claimed). T5.1 is landed, awaiting a P5 review pass. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -167,12 +167,12 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.5 Test set ★ | done |
 | T1.6 Gate and evaluation | done |
 | T1.1b Tripwire gaps Carbon found | done |
-| T1.3d Allowlisted headers go through the model too | in-review (landed; awaiting the P1 review pass) |
-| T1.3c Contacts' messages go through the model | in-review (landed; awaiting the P1 review pass) |
+| T1.3d Allowlisted headers go through the model too | done |
+| T1.3c Contacts' messages go through the model | done |
 | T1.5a Replace held-out cases the lexicon was tuned on | done |
-| T1.2b English lexicon and normalize follow-ups | in-review (landed; awaiting the P1 review pass) |
-| T1.2c Move the tuned held-out case out of the slice | in-review (landed; awaiting the P1 review pass) |
-| T1.2d Read the risk lexicon on both foldings of 1 (optional) | in-review (landed; awaiting the P1 review pass) |
+| T1.2b English lexicon and normalize follow-ups | done |
+| T1.2c Move the tuned held-out case out of the slice | done |
+| T1.2d Read the risk lexicon on both foldings of 1 (optional) | done |
 | T1.7 Distillation corpus ★ | done |
 | T1.1a Brand tripwire absorbs the corpus lists | done |
 | T4.1 uniffi bindings and the Android library ★ | done |
@@ -203,6 +203,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### review-p1c: T1.3c, T1.3d, T1.2b, T1.2c and T1.2d closed done (orchestrator `zcode`)
+
+The P1 review pass re-verified every Done-when clause with fresh evidence and found no structural findings; all five tasks are `done` and P1's queue is empty. Verified by the pass, and spot-checked by the orchestrator: the final routing (every allowlist row — header, short code, contact — floor REAL, `NeedsModel`, `finalize(None)` REAL, a model answer only raising or confirming; rows 4/4a/4b) with `invariant.rs` and its exhaustive tests zero-diff and byte-identical across all five landings; T1.3d's three stage assertions outside its original owns matching the recorded user extension exactly; the FFI smoke test re-run fresh (passed; `en-001` and the no-defs case at `NEEDS_MODEL`); t13c/t13d replayed offline, every number in `research/tuning.md` reproducing (145→175→231 sent; US$0.1248 and US$0.1650; REAL finalized ASK 0 of 83; no REAL went FAKE); the honesty chain (en-252 byte-identical to en-h-062 apart from the id, sha256-verified; en-h-065 committed before any measurement and never reworded; no active pin of en-h-062; slice 20/20/20; tunable range 252); and the T1.2d union engine-layer-only (`pub(crate)`), fail-safe by its two sweeps (20,000 seeded inputs, the branch fixtures), no REAL case carrying a union signal, amounts and OTPs protected in both readings. Re-measured on main by the orchestrator too: English FAKE signal recall 106/108 = 0.981 (misses en-019 and en-139, left to the definitions), benign 0.00% on 262 lines. Branch fix landed: `docs/verdict.md`'s prompt-fit line refreshed to the 312-case set (95f7ad1). Diary drift fixed in the same commit: the P1 exit-criteria box's stale parenthetical, T1.1a and T1.6's unresolved "Reopened" paragraphs (both resolved by the P1 independent validation), and T1.2c's pre-rebase commit hash annotated.
 
 ### T2.1f's owns extended (user, orchestrator `opus-a`)
 
