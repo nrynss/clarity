@@ -146,8 +146,8 @@ Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English un
 requires:   [T5.1]
 fixture-ok: yes
 size:       M · mid
-owns:       android/app/src/main/java/**/allowlist/
-status:     not-started
+owns:       android/app/src/main/java/**/allowlist/, android/app/src/main/java/**/intake/IntakeEngine.kt (the CoreTextEngine allowlist wiring only — the two `Allowlist.fromJson` sites and the `EMPTY_ALLOWLIST` constant)
+status:     claimed:glm-t5.5@zcode
 ```
 Curate bank sender ids and real contacts in a few minutes (pick from contacts, type a header); choose the trusted contact. Stored locally, synced to Firestore under the user's account if signed in.
 
@@ -162,8 +162,8 @@ Curate bank sender ids and real contacts in a few minutes (pick from contacts, t
 requires:   [T5.1, T2.3]
 fixture-ok: no
 size:       S · mid
-owns:       android/app/src/main/java/**/definitions/
-status:     not-started
+owns:       android/app/src/main/java/**/definitions/, android/app/src/main/java/**/intake/IntakeEngine.kt (the CoreTextEngine definitions wiring only — the `assess` first argument at its two sites), android/app/src/main/res/raw/definitions_v1.json (the bundled pack, byte-identical to definitions/v1.json)
+status:     claimed:glm-t5.6@zcode
 ```
 The app ships with definitions v1 bundled, and updates from Remote Config (or the Firestore pack, per T0.4). A pack that fails core validation is ignored and the current one kept.
 
