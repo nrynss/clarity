@@ -3004,3 +3004,39 @@ fn a_marker_with_a_list_line_still_parses_its_ids() {
         ["kyc-block", "otp-hijack"].map(String::from)
     );
 }
+
+#[test]
+fn a_list_after_the_marker_parses_with_crlf_line_endings() {
+    // A prompt written with Windows line endings parses the same: `lines`
+    // strips the `\r`, so the list line is ids, not ids plus a carriage
+    // return that would fail the kebab-case check.
+    let dir = tempfile::tempdir().unwrap();
+    let prompts = dir.path().join("prompts");
+    std::fs::create_dir_all(&prompts).unwrap();
+    std::fs::write(
+        prompts.join("distill.md"),
+        "These family ids are required, each with exactly this id:\r\n  kyc-block, otp-hijack.\r\n",
+    )
+    .unwrap();
+    assert_eq!(
+        ids::required_ids(&prompts).unwrap(),
+        ["kyc-block", "otp-hijack"].map(String::from)
+    );
+}
+
+#[test]
+fn with_two_marker_sentences_the_first_owns_the_list() {
+    // The marker search stops at the first sentence carrying it; the second
+    // is more text. Deterministic, and fail-safe: a prompt whose first
+    // marker's list line is garbled errors even if a well-formed pair
+    // follows later.
+    let dir = tempfile::tempdir().unwrap();
+    let prompts = dir.path().join("prompts");
+    std::fs::create_dir_all(&prompts).unwrap();
+    std::fs::write(
+        prompts.join("distill.md"),
+        "These family ids are required, each with exactly this id:\n  kyc-block.\n\nThese 3 are required, each with exactly this id:\n  otp-hijack.\n",
+    )
+    .unwrap();
+    assert_eq!(ids::required_ids(&prompts).unwrap(), ["kyc-block"]);
+}
