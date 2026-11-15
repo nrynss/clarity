@@ -149,3 +149,37 @@ fn the_binary_stops_at_start_on_a_missing_configuration() {
     }
     assert!(out.stdout.is_empty());
 }
+
+/// The variables `docs/brain.md` names in its tables and in the dry-run
+/// example, against the loader's own lists, so the reference cannot drift.
+#[test]
+fn docs_brain_md_lists_exactly_the_variables_the_loader_reads() {
+    let md = std::fs::read_to_string(repo().join("docs/brain.md")).unwrap();
+    let mut tables: Vec<&str> = md
+        .lines()
+        .filter_map(|l| l.strip_prefix("| `"))
+        .filter_map(|l| l.split('`').next())
+        .filter(|v| v.starts_with("CLARITY_"))
+        .collect();
+    tables.sort();
+    let mut expected: Vec<&str> = VARS
+        .iter()
+        .chain(LOCAL_VARS.iter())
+        .map(|(v, _)| *v)
+        .collect();
+    expected.sort();
+    assert_eq!(tables, expected, "the Configuration tables");
+
+    let mut exported: Vec<&str> = md
+        .lines()
+        .filter_map(|l| l.strip_prefix("export "))
+        .filter_map(|l| l.split('=').next())
+        .collect();
+    exported.sort();
+    let mut required: Vec<&str> = VARS.iter().map(|(v, _)| *v).collect();
+    required.sort();
+    assert_eq!(
+        exported, required,
+        "the dry-run example sets every variable"
+    );
+}

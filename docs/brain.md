@@ -36,15 +36,23 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   case is checked against what is left of it: the whole request body as input
   at two bytes a token, the full output cap used, at list price
   (`clarity_lab::cost`). A call that does not fit is not sent and the run
-  stops with the `over_budget` outcome. After a call, its actual list cost is
-  charged; a call that was sent but reported no usage is charged its worst
-  case.
+  stops with the `over_budget` outcome. After a call, the list cost its
+  `usageMetadata` reports is charged. A call that ends in an error after its
+  request was written (an error status, a broken stream, a failed token
+  fetch) is charged its worst case. An answer that arrives without
+  `usageMetadata` is charged nothing today, which undercounts the run
+  (review-p6; owner T2.1f).
 - **Consuming submissions.** After the record is written, the run marks as
   consumed every document it settled: rejected documents, and the accepted
-  ones once a model call was sent (published, gate failed, answer unusable or
-  call failed after sending), so no batch is ever paid for twice. When the
-  guard stopped the run, or it failed before a request left, the accepted
-  documents stay pending for the next run.
+  ones once a model call was sent (published, gate failed, answer unusable,
+  call failed after sending, or publish failed), so no batch is ever paid for
+  twice. When the guard stopped the run, or it failed before a request was
+  written, the accepted documents stay pending for the next run, and so do
+  documents the per-run cap deferred. "Sent" means the lab wrote
+  `request.json`, which happens just before the token is fetched, so a failed
+  token fetch also consumes the batch (review-p6; owner T2.1f). A failed
+  publish consumes it too, and the record keeps the gate report but not the
+  candidate file (review-p6; owner T6.4).
 
 ## Input contract
 
@@ -105,8 +113,9 @@ T1.4's list in `dev-diary/PHASE-1-core-contracts.md`.
 - **A run record** for every run, below.
 - **The process exit code**: `0` when the run published or found nothing
   new, `1` when it recorded any other outcome (gate failed, over budget,
-  failed), `2` when it could not start or could not write its record (for
-  example a missing configuration). On stdout: a JSON summary with the run
+  failed), `2` when it could not start, could not write its record, or wrote
+  it but could not mark the submissions consumed (for example a missing
+  configuration). On stdout: a JSON summary with the run
   id, where the record is, the outcome and the spend.
 
 ## Configuration
@@ -133,8 +142,9 @@ echoed.
 | `CLARITY_BRAIN_TESTSET` | The gate's test set (`testset/messages.jsonl`). |
 | `CLARITY_BRAIN_ALLOWLIST` | The gate's allowlist (`testset/allowlist.json`). |
 
-Until T6.4 and the Firestore and Cloud Storage backends land, `run` (not
-`--dry-run`) uses directory backends, which need three more:
+Until T6.4's Remote Config publisher and T6.2a's Firestore store and Cloud
+Storage recorder land, `run` (not `--dry-run`) uses directory backends, which
+need three more:
 
 | Variable | Meaning |
 |---|---|
@@ -189,14 +199,22 @@ With `answer-v2.sse` (v1's families plus one for the fixtures' water-board
 scam) the run publishes `v2` under `/tmp/brain-dry-run/published/` and exits
 0. With `--response lab/runs/v1/response.sse` (T2.3's answer that named
 third-party marks) the gate fails, nothing is published, and it exits 1.
-`--published` is read only.
+`--published` is read only. Use an empty `--out` each time: versions already
+under `--out/published/` count as published, so a second run into the same
+directory writes `v3`.
 
 **A live run** calls the configured distiller and spends up to the ceiling:
 `source tools/env.sh`, set the variables above (with real limits) and the
 three directory variables, then `cargo run -p clarity-brain -- run`. The
 brain's submissions section is part of the Carbon prompt, so AGENTS.md rule 5
-applies: the user approves `brain/prompts/submissions.md` (and the prompt
-directory used) before any live run.
+applies. The user approved the four fixed prompt files once, by hash:
+`brain/prompts/submissions.md` and the lab's `system.md`, `distill.md` and
+`families.schema.json` (the table is in `dev-diary/ORCHESTRATOR.md`, Secrets
+and spend). A live run may call Carbon only while all four match; any change
+needs a fresh approval. `brain/tests/prompts.rs` checks the repository's
+copies against that table, but the brain itself does not yet refuse a call
+when the configured files differ (owner T6.5). The live run must not start
+before T2.1f gives the brain the lab's id checks (see Handoffs).
 
 An HTTP server is not part of the brain: `run` is the whole interface, which
 is what a Cloud Run job, Cloud Scheduler or an Eventarc trigger on new
@@ -209,7 +227,7 @@ A record is one directory (or prefix) per run, named by its run id
 
 | File | When | What |
 |---|---|---|
-| `request.json`, `request.sha256` | the distil call was sent | The exact body and its hash. The only file that holds submission text (redacted), because it is what the model read. |
+| `request.json`, `request.sha256` | the distil call passed the guard (written just before the token fetch and the send) | The exact body and its hash. The only file that holds submission text (redacted), because it is what the model read. |
 | `response.sse` | an answer came | The raw stream, scrubbed of the token and the project. |
 | `response.json` | the stream merged | One `generateContent` response. |
 | `usage.json` | an answer came | `usageMetadata`, the estimate and the actual cost. |
@@ -240,19 +258,22 @@ A record is one directory (or prefix) per run, named by its run id
 
 To check a run by hand: `outcome.kind` says what happened; for a gate
 failure, `gate.json`'s `failures` say why; `spend.spent_usd` is the run's
-cost at list price; re-gating `vN.json` with
-`cargo run -p clarity-lab -- gate <file> --previous definitions/v<N-1>.json`
-reproduces `gate.json`'s verdict.
+cost at list price. A published run's `vN.json` can be re-gated with
+`cargo run -p clarity-lab --bin clarity-lab -- gate <file> --previous definitions/v<N-1>.json`.
+That gate is stricter than the brain's today: it adds T2.1e's required-id
+and dropped-id checks, which the brain skips until T2.1f. A pass there agrees
+with `gate.json`, but a lab failure on ids does not show in `gate.json`. A
+gate failure keeps no candidate file; its families are in `response.json`.
 
 ## Traits, and who implements them
 
 | Trait | File | Here | To come |
 |---|---|---|---|
-| `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore` | A Firestore store: reads `submissions` (typed values converted to the plain JSON above), keeps consumed ids outside the documents (for example a `brain_consumed/{id}` collection written by the service identity), so a document stays exactly what the phone wrote. |
+| `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore` | **T6.2a**: a Firestore store: reads `submissions` (typed values converted to the plain JSON above), keeps consumed ids outside the documents (for example a `brain_consumed/{id}` collection written by the service identity), so a document stays exactly what the phone wrote. |
 | `Triage` (`triage`) | `triage.rs` | `PassThroughTriage`: every accepted submission in one cluster | **T6.3**: drop what the current definitions catch, cluster the rest with `CLARITY_BRAIN_TRIAGE_MODEL`, pass only new clusters on, one batch per run; check the `SpendGuard` before each model call and return each call as a `CallRecord` (with a file prefix such as `triage.`). |
 | `Distiller` (`distil`) | `distiller.rs` | `LabDistiller`, on the lab's request path | (the lab handoffs below) |
 | `Publisher` (`current`, `publish`) | `publish.rs` | `DirPublisher` | **T6.4**: Remote Config, writing the pack and its version to the two configured parameters, keeping the previous version, plus `rollback` with its own record. |
-| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` | A Cloud Storage recorder for the deployed service, same files under the run id. |
+| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` | **T6.2a**: a Cloud Storage recorder for the deployed service, same files under the run id. |
 
 - **T6.1** writes documents in the shape above, from a consent screen that
   shows exactly `text`, with Firestore rules that allow create only, from App
@@ -264,13 +285,15 @@ reproduces `gate.json`'s verdict.
   option T0.4's notes show), sets every variable above in the job, gives it a
   service identity with only the roles it needs (Vertex AI user, Firestore,
   Remote Config, the record bucket), wires the schedule or the Firestore
-  trigger, and sets the budget alert. The Firestore store and Cloud Storage
-  recorder need an owner: they live in `brain/src/`, outside T6.5's owns.
+  trigger, and sets the budget alert. It also makes the brain refuse a Carbon
+  call when a fixed prompt file's hash differs from the approved one.
+- **T6.2a** adds the Firestore store and the Cloud Storage recorder.
 
 ## Handoffs
 
 What the brain needs from `lab/src/` (outside T6.2's owns), and what it does
-until then:
+until then. **T2.1f** owns all five, and also gives the brain the lab's
+required-id and dropped-id checks through the shared `gate_defs` (item 4):
 
 1. **Model and location as parameters.** `request::endpoint(project)` and
    `distill::SendOptions` fix `request::MODEL` at `request::LOCATION`. Wanted:

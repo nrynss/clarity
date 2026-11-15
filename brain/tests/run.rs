@@ -127,10 +127,26 @@ impl Scratch {
         triage: &dyn Triage,
     ) -> (RunReport, ReplayHttp) {
         let http = ReplayHttp::new(200, answer);
+        let report = self.run_http(cfg, &http, triage, RUN_ID);
+        (report, http)
+    }
+
+    /// One run as [`Scratch::run_with`], over any replayed answer (a non-200
+    /// status included) and under any run id, so a store can be run twice.
+    pub fn run_http(
+        &self,
+        cfg: &Config,
+        http: &ReplayHttp,
+        triage: &dyn Triage,
+        run_id: &str,
+    ) -> RunReport {
         let tokens = NoCredential;
-        let report = {
+        // One scratch directory per run, as main.rs does: the lab's send
+        // refuses a directory that already holds a request.
+        let work = self.work().join(run_id);
+        {
             let distiller =
-                LabDistiller::new(cfg, &http, &tokens, &self.work()).expect("the distiller builds");
+                LabDistiller::new(cfg, http, &tokens, &work).expect("the distiller builds");
             let store = DirSubmissionStore::new(self.submissions());
             let publisher = DirPublisher {
                 seed: Some(repo().join("definitions")),
@@ -150,14 +166,13 @@ impl Scratch {
                 cfg,
                 &services,
                 &RunSettings {
-                    run_id: RUN_ID.to_string(),
+                    run_id: run_id.to_string(),
                     started_at: STARTED_AT.to_string(),
                     dry_run: false,
                 },
             )
             .expect("the run records")
-        };
-        (report, http)
+        }
     }
 }
 
@@ -608,4 +623,159 @@ fn the_spend_guard_counts_what_the_run_already_spent() {
     assert!(report.record.outcome.published());
     assert!(report.record.spend.spent_usd > 0.5);
     assert!(report.record.spend.spent_usd <= 5.0);
+}
+
+fn all_fixture_ids() -> Vec<String> {
+    let mut all: Vec<String> = ACCEPTED
+        .iter()
+        .chain(&REJECTED)
+        .map(|s| s.to_string())
+        .collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn a_call_answered_with_an_error_is_failed_consumed_and_charged_its_worst_case() {
+    // The request left and was answered with a 400: it may be billed, so the
+    // batch is not sent again, and the guard is charged the call's worst case.
+    let s = Scratch::fixtures();
+    let error = br#"{"error":{"code":400,"message":"Request contains an invalid argument.","status":"INVALID_ARGUMENT"}}"#;
+    let http = ReplayHttp::new(400, error.to_vec());
+    let report = s.run_http(&config(5.0), &http, &PassThroughTriage, RUN_ID);
+    assert_eq!(http.calls(), 1);
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a failed call, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "distil call");
+    assert!(reason.contains("INVALID_ARGUMENT"), "{reason}");
+    let run = s.run_json();
+    assert_eq!(run["outcome"]["kind"], "failed");
+    let call = &run["calls"][0];
+    assert_eq!(call["sent"], true);
+    assert!(call["usage"].is_null());
+    let worst = call["estimate"]["worst_case_usd"].as_f64().unwrap();
+    assert!(worst > 0.0);
+    assert_eq!(call["charged_usd"].as_f64().unwrap(), worst);
+    assert_eq!(run["spend"]["spent_usd"].as_f64().unwrap(), worst);
+    assert!(s.record().join("error.json").exists(), "the error is kept");
+    assert!(s.record().join("request.json").exists());
+    assert!(!s.record().join("response.sse").exists());
+    assert!(run["gate"].is_null(), "the run never reached the gate");
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    assert_eq!(consumed(&s), all_fixture_ids());
+}
+
+#[test]
+fn an_answer_cut_off_before_stop_is_failed_charged_and_consumed() {
+    // Answered and billed, but not a clean STOP: the families are not used,
+    // the actual usage is charged and the batch is not paid for again.
+    let s = Scratch::fixtures();
+    let answer = String::from_utf8(answer_with(&v1()["families"]))
+        .unwrap()
+        .replace(r#""finishReason":"STOP""#, r#""finishReason":"MAX_TOKENS""#);
+    assert!(answer.contains("MAX_TOKENS"), "the fixture is cut off");
+    let (report, http) = s.run(&config(5.0), answer.clone().into_bytes());
+    assert_eq!(http.calls(), 1);
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a failed answer, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "distil answer");
+    assert!(reason.contains("MAX_TOKENS"), "{reason}");
+    let merged = merge_stream(&answer).unwrap();
+    let usage = Usage::from_metadata(&merged["usageMetadata"]);
+    assert!(usage.cost_usd_list > 0.0);
+    assert_eq!(report.record.calls[0].charged_usd, usage.cost_usd_list);
+    assert_eq!(report.record.spend.spent_usd, usage.cost_usd_list);
+    assert_eq!(
+        s.file("response.sse"),
+        answer.as_bytes(),
+        "the answer is kept"
+    );
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    assert!(!s.record().join("v2.json").exists());
+    assert_eq!(consumed(&s), all_fixture_ids());
+}
+
+#[test]
+fn a_settled_batch_is_never_sent_again_and_a_stopped_one_is() {
+    let s = Scratch::fixtures();
+
+    // The guard stops the first run: nothing sent, the batch stays pending.
+    let http = ReplayHttp::new(200, v2_answer());
+    let first = s.run_http(&config(0.50), &http, &PassThroughTriage, "run-1");
+    assert!(matches!(first.record.outcome, Outcome::OverBudget { .. }));
+    assert_eq!(http.calls(), 0);
+
+    // The next run, with room, sends that same batch and publishes.
+    let http = ReplayHttp::new(200, v2_answer());
+    let second = s.run_http(&config(5.0), &http, &PassThroughTriage, "run-2");
+    assert!(
+        second.record.outcome.published(),
+        "{:?}",
+        second.record.outcome
+    );
+    assert_eq!(http.calls(), 1);
+    let sent: Vec<&str> = second
+        .record
+        .inputs
+        .accepted
+        .iter()
+        .map(|a| a.id.as_str())
+        .collect();
+    assert_eq!(sent, ACCEPTED);
+    assert_eq!(consumed(&s), all_fixture_ids());
+
+    // A third run finds nothing pending: no call, nothing published, and the
+    // version the second run published is the one phones still have.
+    let http = ReplayHttp::new(200, v2_answer());
+    let third = s.run_http(&config(5.0), &http, &PassThroughTriage, "run-3");
+    assert_eq!(http.calls(), 0, "a settled batch is not paid for twice");
+    assert!(matches!(third.record.outcome, Outcome::NothingNew { .. }));
+    assert_eq!(third.record.inputs.pending, 0);
+    assert_eq!(third.record.published_before, Some(2));
+    assert!(!s.published().join("v3.json").exists());
+}
+
+#[test]
+fn the_per_run_cap_takes_the_oldest_and_leaves_the_rest_pending() {
+    // Oldest first by created_at: sub-0001 to sub-0004 fit under a cap of
+    // four (sub-0004 is rejected); sub-0005 is deferred, not consumed.
+    let s = Scratch::fixtures();
+    let mut cfg = config(5.0);
+    cfg.max_submissions_per_run = 4;
+    let (report, _) = s.run(&cfg, v2_answer());
+    assert!(report.record.outcome.published());
+    let inputs = &report.record.inputs;
+    assert_eq!(inputs.pending, 5);
+    assert_eq!(inputs.deferred, 1);
+    let rejected: Vec<&str> = inputs.rejected.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(rejected, ["sub-0004"]);
+    assert_eq!(
+        consumed(&s),
+        ["sub-0001", "sub-0002", "sub-0003", "sub-0004"]
+    );
+    let run = s.run_json();
+    assert_eq!(run["inputs"]["deferred"], 1);
+}
+
+#[test]
+fn the_published_version_also_passes_the_labs_gate() {
+    // The brain's gate is clarity-core's alone today (T2.1f makes it the
+    // lab's). The version the fixture run publishes must already pass the
+    // lab's gate, required and dropped ids included, so the two agree here.
+    let s = Scratch::fixtures();
+    let cfg = config(5.0);
+    let (report, _) = s.run(&cfg, v2_answer());
+    assert!(report.record.outcome.published());
+    let r = clarity_lab::distill::gate_file(
+        &s.published().join("v2.json"),
+        Some(&repo().join("definitions/v1.json")),
+        &cfg.prompts,
+        None,
+        &cfg.testset,
+        &cfg.allowlist,
+    )
+    .expect("the lab's gate runs");
+    assert!(r.passed, "{:?}", r.failures);
 }
