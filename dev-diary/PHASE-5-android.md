@@ -135,6 +135,8 @@ Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English un
 
 **Done when:** each verdict renders in English, with strings in resources so P9 only adds translations; the forward opens the chosen contact with the message; the source of the verdict is shown.
 
+**From T5.3.** Show `IntakeResult.model.path` (`ON_DEVICE`, `CLOUD` or `NONE`) and the outcome. `IntakePipeline.typed` bridges to the suspend model stage with `runBlocking` because `IntakeActivity` and T5.2's pipeline test were outside T5.3's owns: make it `suspend` here, since this task replaces the intake screen.
+
 **From T5.2.** Plug the verdict screen in at `IntakeSeam.presenter` (`present(host, IntakeResult)`). Remove `IntakeActivity`'s temporary LAUNCHER entry when the home screen takes over. Intake strings are in `res/values/intake_strings.xml`.
 
 ---

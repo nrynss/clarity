@@ -54,6 +54,10 @@ The verdict contract (T4.2, `core/src/prompt.rs`, `core/src/model_verdict.rs`,
 - `verdict_json_schema()` → `String`: `model_verdict::JSON_SCHEMA`, the same
   object `docs/verdict.md` carries (a test checks it). Pass it as the
   structured-output schema on the cloud path.
+- `output_tokens()` → `UInt` (256) and `cloud_output_reserve()` → `UInt`
+  (2048): core's `prompt::budget::OUTPUT_TOKENS` and `CLOUD_OUTPUT_RESERVE`,
+  the `maxOutputTokens` for the on-device and the cloud path (T5.3; the cloud
+  model thinks against its cap, Nano does not).
 - `Lang` (`EN | HI | ML`): what the prompt asks the answer's `lang` to be
   (`EN` until P9); pass `Prompt.lang` to `parse_model_verdict` and
   `finalize_model_verdict`.
@@ -131,7 +135,7 @@ and an output with no `PT_LOAD` record at all.
 `ffi/smoke/Smoke.java` is a plain-Java transcription of the generated
 bindings' JNA layer (same symbols, same structs, same serialization), so it
 needs only a JDK and the JNA jar. It asserts the uniffi contract version and
-all 16 API checksums the Kotlin asserts, loads the fixture definitions and the
+all 18 API checksums the Kotlin asserts, loads the fixture definitions and the
 test-set allowlist, checks `assess`/`finalize`/`redact` on test-set cases
 against the same verdicts `ffi/tests/surface.rs` pins, and then checks the
 verdict contract through the bindings:

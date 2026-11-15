@@ -194,7 +194,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.1 App scaffold, App Check, Remote Config | done |
 | T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
 | T5.2 Intake: share-sheet, OCR, paste, call debrief | in-review (landed; awaiting a P5 review pass) |
-| T5.3 Hybrid verdict call ★ | claimed:opus-t5.3@opus-a |
+| T5.3 Hybrid verdict call ★ | in-review (landed; awaiting a P5 review pass; on-device clause unmet, no Nano 4 phone) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
@@ -209,6 +209,26 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.3 landed: the hybrid verdict call, cloud fallback proved on the emulator (orchestrator `opus-a`)
+
+Landed ff-only at a6b464f after a rebase onto 8c19ea2. The gate exits 0 in the worktree and on main, with the Android section running and the FFI smoke test passing.
+- **What it does.** `NeedsModel` messages only: core's cloud (redacted) prompt goes to Firebase AI Logic hybrid inference.
+  - `PREFER_ON_DEVICE`, with the Vertex AI backend at `global`. In firebase-ai 18.2.0 that backend is `GenerativeBackend.agentPlatform`; there is no `vertexAI`.
+  - Model `gemini-4-hydrogen`, thinking `LOW`. `maxOutputTokens` comes from core through two new FFI functions: 2048 for the cloud, 256 on device.
+  - The raw answer goes unchanged to `finalize_model_verdict`. A timeout, exception, empty reply or rejected answer finalizes to the floor. A settled message never calls the model. Kotlin never reads the answer's verdict, which the orchestrator checked in `ModelStage`.
+  - `IntakeResult.model` records the path (`ON_DEVICE`, `CLOUD` or `NONE`), the outcome, the token counts and the time.
+  - BUSY or quota errors back off for 30 s, doubling up to 10 min. The on-device model is checked, downloaded and warmed up at intake start, in the foreground only.
+- **Evidence.**
+  - On the emulator, the on-device model is `UNAVAILABLE` and the SDK falls back to the cloud. 19 new JVM tests with a fake core; the invariant itself stays proven against the real core in `surface.rs` and the smoke test (18 checksums). `assembleRelease` builds; no leaks found.
+  - **Cloud spend:** 3 calls of the 6 allowed, **US$0.010440** at list, against the US$0.25 cap, on the personal project. en-015 ASK → FAKE, en-005 REAL → REAL, en-016 ASK → FAKE (pasted). All answers were accepted, and nothing was retried.
+- **Unmet:** "answered on device with the network off on a Nano 4 phone". No phone is available; the steps to prove it are under T5.3.
+- **Choices to review.**
+  - On device the call uses `generateContent`, not `generateObject`: the SDK's object API returns no raw text, so core could not check the answer. The device path therefore relies on the prompt's answer rules, and core rejects anything else.
+  - The SDK's schema type cannot carry string lengths or `additionalProperties`, so the cloud gets the schema without them; core still enforces them.
+  - `AiLogicProbe` no longer sends a prompt.
+  - `kotlinx-serialization-json` is now a compile dependency; it was already on the runtime classpath. No KSP.
+- **Follow-ups:** `ffi/README.md` is updated by the orchestrator (18 checksums, the two functions). `typed` should become `suspend` in T5.4, noted under T5.4. A settled message cannot be shown on the emulator until T5.5 and T5.6 supply the allowlist and definitions.
 
 ### review-p3b: T3.2a closed done (orchestrator `zcode`)
 
