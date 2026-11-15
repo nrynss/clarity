@@ -87,7 +87,7 @@ Share target for text and images from chat apps and Messages; on-device OCR (ML 
 
 ### T5.3: Hybrid verdict call ★
 ```yaml
-requires:   [T5.1, T4.2, T3.2]
+requires:   [T5.1, T4.2, T3.2, T3.2a]
 fixture-ok: no
 size:       M · frontier · b
 owns:       android/app/src/main/java/**/model/
@@ -96,6 +96,8 @@ status:     not-started
 For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-device preference and cloud fallback, structured output in the verdict schema, the answer validated and finalized in core. The app records which path answered (on device or cloud) so the verdict screen and the video can show it. Settled messages never call the model.
 
 **Done when:** on a Nano 4 phone a residue message is answered on device with the network off; on a phone without Nano it falls back to cloud; a malformed answer finalizes to the floor; the path taken is visible.
+
+**Cloud model (user decision).** `gemini-4-hydrogen`, with the generation config T3.2a measures (thinking `LOW`, its own cloud output reserve), not `gemini-3.5-flash-lite`. The provider is still open: the Gemini Developer API needs AI Studio prepaid credit, while the Vertex provider bills the project's linked Cloud account. Hybrid inference supports both.
 
 **From T5.2.** The model call goes between `assess` and `finalize` in `intake/IntakeEngine.kt`'s `CoreTextEngine.judge`, which is synchronous today on `Dispatchers.Default`; making it suspend makes the pipeline's typed path suspend too. Moving the core calls behind `CoreBridge` (an `assess(text)` there) is open and fits here.
 

@@ -56,6 +56,25 @@ A `clarity-lab tune` command that runs the verdict prompt over the test set on a
 
 ---
 
+### T3.2a: Re-tune the verdict prompt on gemini-4-hydrogen ★
+```yaml
+requires:   [T3.2]
+fixture-ok: no
+size:       M · frontier · b
+owns:       lab/src/tune.rs, lab/tests/tune.rs, lab/runs/tune/ (new runs only), dev-diary/research/tuning.md, core/src/prompt.rs (the instruction text and a new cloud output-reserve constant only), core/tests/model_stage.rs (only where it pins that text), docs/verdict.md (the cloud generation config and budget rows only)
+status:     not-started
+```
+The user chose `gemini-4-hydrogen` (GA, featured by Firebase AI Logic for in-app use) as the app's cloud model instead of `gemini-3.5-flash-lite`. T3.2's results hold for flash-lite only, so the prompt is re-tuned and re-measured on Hydrogen.
+- **What differs.** Hydrogen's lowest thinking level is `LOW`; `MINIMAL` returns HTTP 400. Thinking tokens count against `maxOutputTokens`, so the cloud path needs its own output reserve: measure `thoughtsTokenCount` at `LOW` and set a cloud constant that leaves no answer cut at the cap. Nano's 256-token reserve and the 3,400-token prompt budget stay as they are, because the on-device path does not think. Custom temperature, top-k and top-p are ignored, as before.
+- **Price** (Vertex, global, Standard, per 1M tokens): US$1.50 input, US$7.50 output (response and reasoning), from <https://cloud.google.com/vertex-ai/generative-ai/pricing>. Keep it in `tune.rs`, as flash-lite's was. Do not add Hydrogen to `cost::PRICE_TABLE`: that table gates the brain's distiller model, and a Hydrogen distiller is not a decision anyone has made.
+- **Method.** As T3.2: one baseline pass on the `en-NNN` range with T3.2's final prompt (hash `ff6359a1`) under the new config; iterate on the instruction only where Hydrogen's confusion matrix needs it, within the budget; then the held-out slice once, at the end. No REAL false FAKE, and no REAL from a case with a risk signal (the invariant).
+- **Spend.** The brief carries the budget and the `--max-usd` guard. A full `en-NNN` pass was about 285k prompt tokens on flash-lite, so roughly US$0.75 on Hydrogen with `LOW` thinking. Check the first pass's cost from `usageMetadata` before any second pass.
+- **T5.3 names** `gemini-4-hydrogen` and the measured cloud generation config.
+
+**Done when:** `research/tuning.md` holds Hydrogen's baseline and each iteration's prompt hash, config and confusion matrix, and the held-out result; the cloud output reserve is a constant in core and in `docs/verdict.md`, with no answer cut at the cap on the final runs; the final prompt is in T3.1's code; the gate passes; spend is in the handoff log.
+
+---
+
 ## Exit criteria
 
 - [x] The verdict contract is frozen and documented.

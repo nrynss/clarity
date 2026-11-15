@@ -207,6 +207,16 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T3.2a opened: the app's cloud model is gemini-4-hydrogen (user, orchestrator `opus-a`)
+
+The user chose `gemini-4-hydrogen` over `gemini-3.5-flash-lite` for the app's cloud fallback and asked for a re-tune. The user asked for the task to be written but not claimed. The orchestrator checked the public docs:
+- Hydrogen is GA, featured by Firebase AI Logic, and supported by both providers and by hybrid inference. On Vertex it serves `global`, `us` and `eu`.
+- Its lowest thinking level is `LOW`, and `MINIMAL` returns 400.
+- Price (Standard, global) is US$1.50 in / US$7.50 out per 1M tokens, against flash-lite's US$0.30 / US$2.50.
+- No model named "Helix" was found in the AI Logic, Gemini API or Vertex model lists.
+
+**T3.2a** (M · frontier · b, not-started) re-tunes and re-measures, including a cloud output reserve for `LOW` thinking. Nano's 256-token reserve is unchanged. T5.3 now requires T3.2a. The provider question for T5.3 (AI Studio credit, or Vertex billing) is still open.
+
 ### T2.1g landed: a required-ids marker with no list after it errors (orchestrator `zcode`)
 
 Landed after validation (rebased twice onto a moving main — T5.1a/T5.2 landed mid-flight; gate green in the worktree before and after each rebase, and on main after the fast-forward). The F3 edge from review-p2e: `ids::required_ids` returned `Ok(vec![])` when the marker sentence sat at end-of-file or was followed only by blank lines — a silent empty requirement, the fail-unsafe direction. Now the no-marker case still requires nothing (`the_test_fixture_prompt_carries_no_required_ids` passes unedited) and the marker-without-list case errors, naming the file, in the garbled-list error's style; the doc comment matches the behaviour. Three new tests (96 in `lab/tests/lab.rs`, up from 93 — the brief said 91; review-p2e's two variant pins landed first), additions-only (58 added, 0 deleted), including one pinning that a prompt with a list line still parses its ids. `clarity-lab gate definitions/v1.json` exits 0 with the checks live. **T2.1g is `done`.**
