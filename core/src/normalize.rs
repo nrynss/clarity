@@ -29,6 +29,15 @@ pub fn prep(s: &str) -> String {
 /// digit at a word edge or next to another digit or punctuation is a real
 /// digit, so amounts, phone numbers, masked accounts and OTP codes are
 /// never rewritten.
+///
+/// `1` is the one ambiguous digit: a screenshot confuses it with both `i`
+/// ("cred1ted") and `l` ("detai1s"). The fold keeps the single `i` reading —
+/// dropping it would hide genuine 1-for-i noise — so a 1-for-l misread
+/// normalizes to an extra `i` where the word has its `l` ("detai1s" reads as
+/// "detaiis"). The fold cannot recover that, but the matcher can read the
+/// shape where it matters: the signal lexicon's credential branch
+/// (`signals.rs`) matches the "details" phrases at that letter position in
+/// either reading.
 fn digit_as_letter(prev: char, digit: char, next: char) -> Option<char> {
     if !prev.is_ascii_alphabetic() || !next.is_ascii_alphabetic() {
         return None;
@@ -98,6 +107,18 @@ mod tests {
         assert_eq!(normalize("Y0ur p0ints w0rth"), "your points worth");
         assert_eq!(normalize("cred1ted"), "credited");
         assert_eq!(normalize("s3curity"), "security");
+    }
+
+    #[test]
+    fn one_is_ambiguous_and_keeps_the_i_reading() {
+        // The same digit shape carries both origins: an 'i' misread as 1
+        // ("cred1ted") and an 'l' misread as 1 ("detai1s"). The fold cannot
+        // tell them apart and keeps the i reading for both, so the l-shaped
+        // residue ("detaiis") reaches the matcher as an extra i, not as the
+        // digit and not as an l. The credential branch of the signal lexicon
+        // reads that residue; the fold itself must stay single-reading.
+        assert_eq!(normalize("cred1ted"), "credited");
+        assert_eq!(normalize("detai1s"), "detaiis");
     }
 
     #[test]
