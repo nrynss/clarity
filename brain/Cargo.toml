@@ -1,0 +1,28 @@
+[package]
+name = "clarity-brain"
+description = "Clarity's brain: turns consented, redacted submissions into the next definitions version, gated by clarity-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "clarity-brain"
+path = "src/main.rs"
+
+[dependencies]
+clarity-core = { path = "../core" }
+clarity-lab = { path = "../lab" }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+# Both at clarity-lab's versions and features, so the lock gains no crate.
+# clap: the `run` subcommand. reqwest: the one GET the lab's POST-only Http
+# trait cannot make, the metadata server's service-identity token.
+clap = { version = "4.6.7", features = ["derive"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["blocking", "json", "rustls"] }
+
+[dev-dependencies]
+# Both already in the lock through clarity-lab's dev-dependencies.
+tempfile = "3.27.0"
+regex.workspace = true

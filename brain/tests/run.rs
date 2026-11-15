@@ -1,0 +1,611 @@
+//! Whole runs, offline: the repository's own gate inputs and prompts, the
+//! fixture submissions copied into a scratch directory, `definitions/` as the
+//! published version, and the dry-run fakes (a recorded model answer from
+//! `lab/runs/v1/`, no credential, no network).
+
+use std::path::{Path, PathBuf};
+
+use clarity_brain::config::Config;
+use clarity_brain::distiller::LabDistiller;
+use clarity_brain::dry::{NoCredential, ReplayHttp};
+use clarity_brain::publish::DirPublisher;
+use clarity_brain::record::DirRecorder;
+use clarity_brain::run::{RunReport, RunSettings, Services, run_once};
+use clarity_brain::submission::DirSubmissionStore;
+use clarity_brain::triage::{PassThroughTriage, Triage};
+use tempfile::TempDir;
+
+pub const PROJECT: &str = "brain-test-project";
+pub const RUN_ID: &str = "run-test";
+pub const STARTED_AT: &str = "2026-11-15T09:00:00Z";
+
+pub fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the brain sits in the workspace")
+        .to_path_buf()
+}
+
+pub fn brain_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+/// A real recording: T2.3's v1 answers under `lab/runs/v1/`.
+pub fn recording(name: &str) -> Vec<u8> {
+    std::fs::read(repo().join("lab/runs/v1").join(name)).expect("the v1 recording is committed")
+}
+
+pub fn config(max_usd: f64) -> Config {
+    let repo = repo();
+    Config {
+        project: PROJECT.to_string(),
+        location: clarity_lab::request::LOCATION.to_string(),
+        distiller_model: clarity_lab::request::MODEL.to_string(),
+        triage_model: "test-triage-model".to_string(),
+        remote_config: clarity_brain::config::RemoteConfigTarget {
+            pack_parameter: "definitions_pack".to_string(),
+            version_parameter: "definitions_version".to_string(),
+        },
+        max_usd_per_run: max_usd,
+        max_output_tokens: clarity_lab::request::DEFAULT_MAX_OUTPUT_TOKENS,
+        max_submissions_per_run: 50,
+        prompts: repo.join("lab/prompts"),
+        submissions_prompt: brain_dir().join("prompts/submissions.md"),
+        testset: repo.join("testset/messages.jsonl"),
+        allowlist: repo.join("testset/allowlist.json"),
+    }
+}
+
+pub struct Scratch {
+    pub tmp: TempDir,
+}
+
+impl Scratch {
+    /// The fixture submissions, copied so a run can mark them consumed.
+    pub fn fixtures() -> Scratch {
+        let tmp = tempfile::tempdir().expect("a scratch directory");
+        let subs = tmp.path().join("submissions");
+        std::fs::create_dir_all(&subs).unwrap();
+        for e in std::fs::read_dir(brain_dir().join("tests/fixtures/submissions")).unwrap() {
+            let p = e.unwrap().path();
+            std::fs::copy(&p, subs.join(p.file_name().unwrap())).unwrap();
+        }
+        Scratch { tmp }
+    }
+
+    pub fn submissions(&self) -> PathBuf {
+        self.tmp.path().join("submissions")
+    }
+    pub fn published(&self) -> PathBuf {
+        self.tmp.path().join("published")
+    }
+    pub fn records(&self) -> PathBuf {
+        self.tmp.path().join("records")
+    }
+    pub fn record(&self) -> PathBuf {
+        self.records().join(RUN_ID)
+    }
+    pub fn work(&self) -> PathBuf {
+        self.tmp.path().join("work")
+    }
+
+    pub fn file(&self, name: &str) -> Vec<u8> {
+        std::fs::read(self.record().join(name))
+            .unwrap_or_else(|_| panic!("the record holds {name}"))
+    }
+
+    pub fn run_json(&self) -> serde_json::Value {
+        serde_json::from_slice(&self.file("run.json")).expect("run.json is JSON")
+    }
+
+    /// Every file of the record and of the published directory, as text.
+    pub fn everything_written(&self) -> Vec<(PathBuf, String)> {
+        let mut out = Vec::new();
+        for dir in [self.record(), self.published()] {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in entries {
+                let p = e.unwrap().path();
+                let text = String::from_utf8_lossy(&std::fs::read(&p).unwrap()).into_owned();
+                out.push((p, text));
+            }
+        }
+        out
+    }
+
+    /// One run against `definitions/` as the published version, the scratch
+    /// submissions, and `answer` as every model call's response.
+    pub fn run(&self, cfg: &Config, answer: Vec<u8>) -> (RunReport, ReplayHttp) {
+        self.run_with(cfg, answer, &PassThroughTriage)
+    }
+
+    pub fn run_with(
+        &self,
+        cfg: &Config,
+        answer: Vec<u8>,
+        triage: &dyn Triage,
+    ) -> (RunReport, ReplayHttp) {
+        let http = ReplayHttp::new(200, answer);
+        let tokens = NoCredential;
+        let report = {
+            let distiller =
+                LabDistiller::new(cfg, &http, &tokens, &self.work()).expect("the distiller builds");
+            let store = DirSubmissionStore::new(self.submissions());
+            let publisher = DirPublisher {
+                seed: Some(repo().join("definitions")),
+                dir: self.published(),
+            };
+            let recorder = DirRecorder {
+                root: self.records(),
+            };
+            let services = Services {
+                store: &store,
+                triage,
+                distiller: &distiller,
+                publisher: &publisher,
+                recorder: &recorder,
+            };
+            run_once(
+                cfg,
+                &services,
+                &RunSettings {
+                    run_id: RUN_ID.to_string(),
+                    started_at: STARTED_AT.to_string(),
+                    dry_run: false,
+                },
+            )
+            .expect("the run records")
+        };
+        (report, http)
+    }
+}
+
+/// An SSE stream with one chunk answering `families`, closed cleanly.
+pub fn answer_with(families: &serde_json::Value) -> Vec<u8> {
+    let text = serde_json::json!({"families": families}).to_string();
+    let chunk = serde_json::json!({
+        "candidates": [{"content": {"role": "model", "parts": [{"text": text}]}, "finishReason": "STOP"}],
+        "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 500, "totalTokenCount": 1500},
+    });
+    format!("data: {chunk}\n\n").into_bytes()
+}
+
+/// The new family the fixture submissions call for.
+pub fn water_family() -> serde_json::Value {
+    serde_json::json!({
+        "id": "water-reconnection-fee",
+        "name": {"en": "Fake water cut-off notice"},
+        "impersonates": "water board",
+        "severity": "medium",
+        "asks_for": ["money", "link_click"],
+        "phrases": ["water connection will be cut", "reconnection charge", "water supply stops"],
+        "regex": [],
+        "sender_patterns": [],
+        "min_hits": 2,
+        "explanation": {"en": "Water boards do not cut supply over a text that asks for payment by link."},
+        "action": {"en": "Do not pay through the link. Check with the water board's own office."}
+    })
+}
+
+/// `tests/fixtures/answer-v2.sse`: a two-chunk stream built from v1's
+/// families (as T2.3b left them) plus [`water_family`], what a distil call
+/// on the fixture submissions should return.
+pub fn v2_answer() -> Vec<u8> {
+    std::fs::read(brain_dir().join("tests/fixtures/answer-v2.sse")).expect("the fixture answer")
+}
+
+#[test]
+fn the_v2_fixture_answer_is_v1_plus_the_water_family() {
+    let merged = clarity_lab::stream::merge_stream(&String::from_utf8(v2_answer()).unwrap())
+        .expect("a valid stream");
+    let text = clarity_lab::request::extract_output(&merged).expect("a clean STOP");
+    let families = clarity_lab::request::parse_families(&text).unwrap();
+    let mut expected = v1()["families"].as_array().unwrap().clone();
+    expected.push(water_family());
+    assert_eq!(families, expected);
+}
+
+pub fn v1() -> serde_json::Value {
+    serde_json::from_str(&std::fs::read_to_string(repo().join("definitions/v1.json")).unwrap())
+        .unwrap()
+}
+
+use clarity_brain::record::Outcome;
+use clarity_core::Definitions;
+use clarity_lab::cost::Usage;
+use clarity_lab::stream::merge_stream;
+use serde_json::Value;
+
+/// The accepted fixtures (sub-0001 to sub-0003) and the two that break the
+/// contract (sub-0004 carries a device id, sub-0005 has no consent).
+const ACCEPTED: [&str; 3] = ["sub-0001", "sub-0002", "sub-0003"];
+const REJECTED: [&str; 2] = ["sub-0004", "sub-0005"];
+
+fn consumed(s: &Scratch) -> Vec<String> {
+    let text = std::fs::read_to_string(s.submissions().join("consumed.jsonl")).unwrap_or_default();
+    let mut ids: Vec<String> = text
+        .lines()
+        .map(|l| {
+            serde_json::from_str::<Value>(l).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    ids.sort();
+    ids
+}
+
+fn ids(list: &Value) -> Vec<String> {
+    list.as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_full_run_on_a_recorded_answer_publishes_a_gated_version_and_records_it() {
+    let s = Scratch::fixtures();
+    let cfg = config(5.0);
+    let answer = v2_answer();
+    let (report, http) = s.run(&cfg, answer.clone());
+
+    // Published: v2, above definitions/v1.json, gated.
+    assert_eq!(
+        report.record.outcome,
+        Outcome::Published {
+            version: 2,
+            target: format!("directory {}", s.published().display()),
+        }
+    );
+    assert_eq!(http.calls(), 1, "one distil call");
+    let published = std::fs::read_to_string(s.published().join("v2.json")).unwrap();
+    let defs = Definitions::from_json(&published).expect("the published version loads");
+    assert_eq!(defs.version, 2);
+    assert_eq!(defs.generated_by, clarity_lab::request::MODEL);
+    assert_eq!(defs.generated_at, STARTED_AT);
+    defs.clone()
+        .compile()
+        .expect("the published version compiles");
+    let v1 = Definitions::from_json(&v1().to_string()).unwrap();
+    for f in &v1.families {
+        assert!(
+            defs.families.iter().any(|g| g.id == f.id),
+            "v2 keeps {}",
+            f.id
+        );
+    }
+    assert!(
+        defs.families
+            .iter()
+            .any(|f| f.id == "water-reconnection-fee")
+    );
+
+    // The record: the lab's run files, the gate report, run.json and the
+    // version itself, byte for byte what was published.
+    for name in [
+        "request.json",
+        "request.sha256",
+        "response.sse",
+        "response.json",
+        "usage.json",
+        "gate.json",
+        "run.json",
+        "v2.json",
+    ] {
+        assert!(s.record().join(name).exists(), "the record holds {name}");
+    }
+    assert_eq!(s.file("v2.json"), published.as_bytes());
+    assert_eq!(
+        s.file("response.sse"),
+        answer,
+        "the answer is kept as received"
+    );
+    let gate: Value = serde_json::from_slice(&s.file("gate.json")).unwrap();
+    assert_eq!(gate["passed"], true);
+    assert!(
+        gate["report"]["real_false_fake"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(gate["baseline_recall"].is_number(), "recall compared to v1");
+
+    // The request carried the new submissions (redacted) and v1's families.
+    let request = String::from_utf8(s.file("request.json")).unwrap();
+    assert!(request.contains("## New submissions"));
+    assert!(request.contains("water-desk.example/[PATH]"));
+    assert!(request.contains("Previous definitions (version 1)"));
+    assert!(
+        !request.contains("parcel-hold.example"),
+        "rejected documents are not sent"
+    );
+
+    // run.json: inputs by id, model, usage, cost, gate and outcome.
+    let run = s.run_json();
+    assert_eq!(run["outcome"]["kind"], "published");
+    assert_eq!(run["published_before"], 1);
+    assert_eq!(run["candidate_version"], 2);
+    assert_eq!(
+        run["config"]["distiller_model"],
+        clarity_lab::request::MODEL
+    );
+    assert_eq!(ids(&run["inputs"]["accepted"]), ACCEPTED);
+    assert_eq!(ids(&run["inputs"]["rejected"]), REJECTED);
+    let merged = merge_stream(std::str::from_utf8(&answer).unwrap()).unwrap();
+    let expected = Usage::from_metadata(&merged["usageMetadata"]);
+    assert!(expected.cost_usd_list > 0.0);
+    let call = &run["calls"][0];
+    assert_eq!(call["label"], "distil");
+    assert_eq!(call["sent"], true);
+    assert_eq!(call["usage"]["cost_usd_list"], expected.cost_usd_list);
+    assert_eq!(run["spend"]["spent_usd"], expected.cost_usd_list);
+    assert_eq!(run["gate"]["passed"], true);
+    for (path, content) in s.everything_written() {
+        assert!(
+            !content.contains(PROJECT),
+            "{} holds the project id",
+            path.display()
+        );
+    }
+
+    // Every document the run settled is consumed, after the record.
+    let mut all: Vec<String> = ACCEPTED
+        .iter()
+        .chain(&REJECTED)
+        .map(|s| s.to_string())
+        .collect();
+    all.sort();
+    assert_eq!(consumed(&s), all);
+}
+
+#[test]
+fn a_gate_failure_publishes_nothing_and_records_why() {
+    // T2.3's third answer, a real recording: the gate failed it on
+    // third-party marks then, and fails it on more now (T1.1b).
+    let s = Scratch::fixtures();
+    let (report, http) = s.run(&config(5.0), recording("response.sse"));
+    assert_eq!(http.calls(), 1);
+    let Outcome::GateFailed { version, failures } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(*version, 2);
+    assert!(
+        failures.iter().any(|f| f.contains("third-party mark")),
+        "{failures:?}"
+    );
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    assert!(
+        !s.record().join("v2.json").exists(),
+        "no version in the record"
+    );
+    let gate: Value = serde_json::from_slice(&s.file("gate.json")).unwrap();
+    assert_eq!(gate["passed"], false);
+    let run = s.run_json();
+    assert_eq!(run["outcome"]["kind"], "gate_failed");
+    assert!(!run["outcome"]["failures"].as_array().unwrap().is_empty());
+    // Answered and billed: the batch is not sent again.
+    assert_eq!(consumed(&s).len(), ACCEPTED.len() + REJECTED.len());
+}
+
+#[test]
+fn a_version_that_loses_recall_fails_the_gate() {
+    // v1's first three families only: valid, but FAKE recall falls below v1.
+    let s = Scratch::fixtures();
+    let fewer = Value::Array(v1()["families"].as_array().unwrap()[..3].to_vec());
+    let (report, _) = s.run(&config(5.0), answer_with(&fewer));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert!(
+        failures.iter().any(|f| f.contains("FAKE recall fell")),
+        "{failures:?}"
+    );
+    assert!(!s.published().join("v2.json").exists());
+}
+
+#[test]
+fn an_answer_that_is_not_families_publishes_nothing() {
+    let s = Scratch::fixtures();
+    let bad = serde_json::json!([{"id": "only-an-id"}]);
+    let (report, _) = s.run(&config(5.0), answer_with(&bad));
+    assert!(matches!(report.record.outcome, Outcome::GateFailed { .. }));
+    assert!(!s.published().join("v2.json").exists());
+    let run = s.run_json();
+    assert!(
+        run["outcome"]["failures"][0]
+            .as_str()
+            .unwrap()
+            .contains("does not match the definitions schema")
+    );
+}
+
+#[test]
+fn the_spend_guard_stops_the_run_before_a_call_over_the_ceiling() {
+    // The distil body's worst case (the full 65,536-token output cap at list
+    // price alone is about $1.31) is far over a $0.50 ceiling.
+    let s = Scratch::fixtures();
+    let (report, http) = s.run(&config(0.50), recording("repair.response.sse"));
+    assert_eq!(http.calls(), 0, "nothing was sent");
+    let Outcome::OverBudget { reason } = &report.record.outcome else {
+        panic!(
+            "expected the guard to stop the run, got {:?}",
+            report.record.outcome
+        );
+    };
+    assert!(reason.contains("refusing to send"), "{reason}");
+    assert!(!s.published().join("v2.json").exists());
+    let run = s.run_json();
+    assert_eq!(run["outcome"]["kind"], "over_budget");
+    assert_eq!(run["calls"][0]["sent"], false);
+    assert!(
+        run["calls"][0]["estimate"]["worst_case_usd"]
+            .as_f64()
+            .unwrap()
+            > 0.50
+    );
+    assert_eq!(run["spend"]["spent_usd"], 0.0);
+    assert!(
+        !s.record().join("request.json").exists(),
+        "no request was written"
+    );
+    // Nothing spent on them: the accepted submissions wait for the next run.
+    let mut rejected: Vec<String> = REJECTED.iter().map(|s| s.to_string()).collect();
+    rejected.sort();
+    assert_eq!(consumed(&s), rejected);
+}
+
+#[test]
+fn a_run_with_nothing_new_calls_no_model() {
+    let s = Scratch::fixtures();
+    for id in ACCEPTED {
+        std::fs::remove_file(s.submissions().join(format!("{id}.json"))).unwrap();
+    }
+    let (report, http) = s.run(&config(5.0), v2_answer());
+    assert_eq!(http.calls(), 0);
+    assert!(matches!(report.record.outcome, Outcome::NothingNew { .. }));
+    assert!(!s.published().join("v2.json").exists());
+    assert_eq!(s.run_json()["outcome"]["kind"], "nothing_new");
+}
+
+#[test]
+fn no_raw_unredacted_text_reaches_a_run_record() {
+    // A document that breaks the contract by sending raw text: an
+    // undiallable number, an e-mail, an OTP and a per-victim link.
+    let s = Scratch::fixtures();
+    let raw = [
+        "0123456789",
+        "helpdesk@mail.example",
+        "482913",
+        "verify?id=AB12CD34",
+    ];
+    let text = format!(
+        "Your water supply stops today. Call {} or mail {}, share OTP {} and pay at https://pay.example/{}",
+        raw[0], raw[1], raw[2], raw[3]
+    );
+    let doc = serde_json::json!({
+        "schema": 1, "text": text, "verdict": "ASK", "stage": "settled",
+        "definitions_version": 1, "lang": "en", "channel": "sms",
+        "consent": {"accepted": true, "screen": 1}, "created_at": "2026-11-15T08:30:00Z",
+    });
+    std::fs::write(s.submissions().join("sub-raw.json"), doc.to_string()).unwrap();
+
+    let (report, _) = s.run(&config(5.0), v2_answer());
+    assert!(report.record.outcome.published());
+    let written = s.everything_written();
+    assert!(written.len() > 5);
+    for (path, content) in &written {
+        for r in raw {
+            assert!(
+                !content.contains(r),
+                "{} holds raw text the redaction removes",
+                path.display()
+            );
+        }
+    }
+    // The model was sent the brain's redaction of it, flagged in run.json.
+    let request = String::from_utf8(s.file("request.json")).unwrap();
+    assert!(request.contains("Call [NUMBER] or mail [EMAIL]"));
+    let run = s.run_json();
+    let entry = run["inputs"]["accepted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == "sub-raw")
+        .cloned()
+        .expect("sub-raw is accepted");
+    assert_eq!(entry["redaction_changed"], true);
+    // run.json names submissions by id: no text at all, redacted or not.
+    let run_text = String::from_utf8(s.file("run.json")).unwrap();
+    assert!(!run_text.contains("water supply stops today"));
+    assert!(!run_text.contains("water connection will be cut"));
+}
+
+#[test]
+fn a_distiller_for_another_model_or_location_is_refused() {
+    let http = ReplayHttp::new(200, Vec::new());
+    let mut cfg = config(5.0);
+    cfg.distiller_model = "some-other-model".to_string();
+    let err = LabDistiller::new(&cfg, &http, &NoCredential, Path::new("unused"))
+        .err()
+        .expect("refused");
+    assert!(
+        err.to_string()
+            .contains("not the one the lab's request path calls")
+    );
+    let mut cfg = config(5.0);
+    cfg.location = "elsewhere".to_string();
+    assert!(LabDistiller::new(&cfg, &http, &NoCredential, Path::new("unused")).is_err());
+}
+
+#[test]
+fn a_version_that_calls_a_real_message_fake_fails_the_gate() {
+    // A family whose two phrases sit in the test set's genuine OTP message
+    // (en-001) calls it FAKE: one such case fails the whole version.
+    let s = Scratch::fixtures();
+    let mut families = v1()["families"].as_array().unwrap().clone();
+    let mut fam = water_family();
+    fam["id"] = Value::from("otp-lookalike");
+    fam["phrases"] = serde_json::json!(["valid for 5 mins", "do not share it with anyone"]);
+    families.push(fam);
+    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(families)));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.contains("REAL message(s) called FAKE") && f.contains("en-001")),
+        "{failures:?}"
+    );
+    assert!(!s.published().join("v2.json").exists());
+}
+
+/// A triage that spends, as T6.3's model calls will: it charges the guard
+/// before handing every submission on in one cluster.
+struct SpendingTriage {
+    usd: f64,
+}
+
+impl Triage for SpendingTriage {
+    fn name(&self) -> &str {
+        "spending-test-triage"
+    }
+
+    fn triage(
+        &self,
+        submissions: &[clarity_brain::submission::Submission],
+        current: Option<&clarity_core::Compiled>,
+        guard: &mut clarity_brain::spend::SpendGuard,
+    ) -> anyhow::Result<clarity_brain::triage::TriageOutcome> {
+        guard.charge(&Usage {
+            cost_usd_list: self.usd,
+            ..Usage::default()
+        });
+        PassThroughTriage.triage(submissions, current, guard)
+    }
+}
+
+#[test]
+fn the_spend_guard_counts_what_the_run_already_spent() {
+    // $5 covers the distil call's worst case on its own, but not after the
+    // triage stage has spent $4 of it.
+    let s = Scratch::fixtures();
+    let (report, http) = s.run_with(&config(5.0), v2_answer(), &SpendingTriage { usd: 4.0 });
+    assert_eq!(http.calls(), 0, "the distil call was not sent");
+    assert!(matches!(report.record.outcome, Outcome::OverBudget { .. }));
+    let run = s.run_json();
+    assert_eq!(run["spend"]["spent_usd"], 4.0);
+    assert_eq!(run["config"]["triage"], "spending-test-triage");
+    assert!(!s.published().join("v2.json").exists());
+
+    // With less spent first, the same run goes ahead.
+    let s = Scratch::fixtures();
+    let (report, http) = s.run_with(&config(5.0), v2_answer(), &SpendingTriage { usd: 0.5 });
+    assert_eq!(http.calls(), 1);
+    assert!(report.record.outcome.published());
+    assert!(report.record.spend.spent_usd > 0.5);
+    assert!(report.record.spend.spent_usd <= 5.0);
+}

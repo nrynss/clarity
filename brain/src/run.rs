@@ -1,0 +1,347 @@
+//! One run: read new submissions, triage, distil, wrap and gate, publish,
+//! record. Every outcome is recorded, and only a version that passed the gate
+//! is ever handed to the publisher.
+//!
+//! Submissions are marked consumed only after the record is written, and only
+//! when the run reached a decision that spent or settled them: a publish, a
+//! gate failure, an unusable answer, a call that was sent and failed (it may
+//! be billed, so the batch is never paid for twice), nothing new, or a
+//! rejected document. A run the guard stopped, or one that failed before a
+//! request left, leaves its accepted submissions pending for the next run.
+
+use anyhow::{Context, Result};
+use clarity_core::Definitions;
+use clarity_core::testset::{load_allowlist, load_cases};
+use clarity_lab::secret::scrub;
+use serde_json::Value;
+
+use crate::candidate::{gate_candidate, not_gated, wrap};
+use crate::config::Config;
+use crate::distiller::{DistilFailure, DistilRequest, Distiller};
+use crate::publish::Publisher;
+use crate::record::{
+    GATE_FILE, Inputs, Outcome, RECORD_FORMAT, RUN_FILE, RecordFile, RecordedConfig, RunRecord,
+    RunRecorder,
+};
+use crate::spend::SpendGuard;
+use crate::submission::{SubmissionStore, accept};
+use crate::triage::Triage;
+
+/// The outside world of one run, every part behind a trait.
+pub struct Services<'a> {
+    pub store: &'a dyn SubmissionStore,
+    pub triage: &'a dyn Triage,
+    pub distiller: &'a dyn Distiller,
+    pub publisher: &'a dyn Publisher,
+    pub recorder: &'a dyn RunRecorder,
+}
+
+pub struct RunSettings {
+    /// Names the record: ASCII letters, digits, `-` and `_`.
+    pub run_id: String,
+    /// RFC 3339 UTC (`YYYY-MM-DDThh:mm:ssZ`); also the candidate's
+    /// `generated_at`.
+    pub started_at: String,
+    pub dry_run: bool,
+}
+
+#[derive(Debug)]
+pub struct RunReport {
+    pub record: RunRecord,
+    /// Where the recorder put the record.
+    pub location: String,
+}
+
+struct Run<'a> {
+    cfg: &'a Config,
+    svc: &'a Services<'a>,
+    rec: RunRecord,
+    files: Vec<RecordFile>,
+    guard: SpendGuard,
+    /// Ids to consume once the record is written.
+    consume: Vec<String>,
+}
+
+/// Run once. An `Err` means the record itself could not be written (or the
+/// store could not mark what the run consumed); every other failure is an
+/// outcome in the record.
+pub fn run_once(cfg: &Config, svc: &Services<'_>, settings: &RunSettings) -> Result<RunReport> {
+    let mut run = Run {
+        cfg,
+        svc,
+        rec: RunRecord {
+            record_format: RECORD_FORMAT,
+            run_id: settings.run_id.clone(),
+            started_at: settings.started_at.clone(),
+            dry_run: settings.dry_run,
+            config: RecordedConfig {
+                location: cfg.location.clone(),
+                distiller_model: cfg.distiller_model.clone(),
+                triage_model: cfg.triage_model.clone(),
+                triage: svc.triage.name().to_string(),
+                remote_config: cfg.remote_config.clone(),
+                max_usd_per_run: cfg.max_usd_per_run,
+                max_output_tokens: cfg.max_output_tokens,
+                max_submissions_per_run: cfg.max_submissions_per_run,
+            },
+            published_before: None,
+            candidate_version: None,
+            inputs: Inputs::default(),
+            triage: None,
+            calls: Vec::new(),
+            spend: SpendGuard::new(cfg.max_usd_per_run),
+            gate: None,
+            outcome: Outcome::NothingNew {
+                reason: String::new(),
+            },
+            consumed: Vec::new(),
+        },
+        files: Vec::new(),
+        guard: SpendGuard::new(cfg.max_usd_per_run),
+        consume: Vec::new(),
+    };
+    let outcome = run.steps(&settings.started_at);
+    run.rec.outcome = outcome;
+    run.finish()
+}
+
+fn failed(stage: &str, e: impl std::fmt::Display) -> Outcome {
+    Outcome::Failed {
+        stage: stage.to_string(),
+        reason: e.to_string(),
+    }
+}
+
+impl Run<'_> {
+    fn steps(&mut self, generated_at: &str) -> Outcome {
+        let cfg = self.cfg;
+        // Gate inputs first: a run that cannot gate must not spend.
+        let cases = match load_cases(&cfg.testset) {
+            Ok(c) => c,
+            Err(e) => return failed("gate inputs", e),
+        };
+        let allowlist = match load_allowlist(&cfg.allowlist) {
+            Ok(a) => a,
+            Err(e) => return failed("gate inputs", e),
+        };
+
+        let published = match self.svc.publisher.current() {
+            Ok(p) => p,
+            Err(e) => return failed("published version", format!("{e:#}")),
+        };
+        let (published_defs, published_json) = match &published {
+            Some(p) => {
+                let defs = match Definitions::from_json(&p.text) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        return failed(
+                            "published version",
+                            format!("the published version {} does not load: {e}", p.version),
+                        );
+                    }
+                };
+                let json: Value = match serde_json::from_str(&p.text) {
+                    Ok(v) => v,
+                    Err(e) => return failed("published version", e),
+                };
+                self.rec.published_before = Some(p.version);
+                (Some(defs), Some(json))
+            }
+            None => (None, None),
+        };
+        let version = published.as_ref().map_or(1, |p| p.version + 1);
+
+        // Submissions: the oldest up to the cap, each checked against the
+        // contract and redacted again.
+        let pending = match self.svc.store.pending() {
+            Ok(p) => p,
+            Err(e) => return failed("submissions", format!("{e:#}")),
+        };
+        self.rec.inputs.pending = pending.len();
+        let take = pending.len().min(cfg.max_submissions_per_run);
+        self.rec.inputs.deferred = pending.len() - take;
+        let mut accepted = Vec::new();
+        for raw in &pending[..take] {
+            match accept(raw) {
+                Ok(s) => accepted.push(s),
+                Err(r) => {
+                    // A rejected document never becomes valid: consume it.
+                    self.consume.push(raw.id.clone());
+                    self.rec.inputs.rejected.push(r);
+                }
+            }
+        }
+        self.rec.inputs.accepted = accepted.clone();
+        if accepted.is_empty() {
+            return Outcome::NothingNew {
+                reason: "no accepted submission".to_string(),
+            };
+        }
+        let accepted_ids: Vec<String> = accepted.iter().map(|s| s.id.clone()).collect();
+
+        // Triage.
+        let current_compiled = match published_defs.clone().map(Definitions::compile) {
+            Some(Ok(c)) => Some(c),
+            Some(Err(e)) => {
+                return failed(
+                    "published version",
+                    format!("the published version does not compile: {e}"),
+                );
+            }
+            None => None,
+        };
+        let triaged =
+            match self
+                .svc
+                .triage
+                .triage(&accepted, current_compiled.as_ref(), &mut self.guard)
+            {
+                Ok(t) => t,
+                Err(e) => return failed("triage", format!("{e:#}")),
+            };
+        for call in &triaged.calls {
+            self.keep_call(call);
+        }
+        let clusters = triaged.clusters.clone();
+        self.rec.triage = Some(triaged);
+        if clusters.is_empty() {
+            self.consume.extend(accepted_ids);
+            return Outcome::NothingNew {
+                reason: "triage found no new cluster".to_string(),
+            };
+        }
+
+        // Distil.
+        self.rec.candidate_version = Some(version);
+        let d = self.svc.distiller.distil(
+            &DistilRequest {
+                version,
+                current: published_json.as_ref(),
+                clusters: &clusters,
+                submissions: &accepted,
+            },
+            &mut self.guard,
+        );
+        let sent = d.call.as_ref().is_some_and(|c| c.sent);
+        if let Some(call) = &d.call {
+            self.keep_call(call);
+        }
+        let families = match d.result {
+            Ok(f) => f,
+            Err(DistilFailure::OverBudget(why)) => return Outcome::OverBudget { reason: why },
+            Err(DistilFailure::Call(why)) => {
+                if sent {
+                    // The request left: it may be billed, so it is not resent.
+                    self.consume.extend(accepted_ids);
+                }
+                return failed("distil call", why);
+            }
+            Err(DistilFailure::Answer(why)) => {
+                // Answered and billed: do not pay for the same batch again.
+                self.consume.extend(accepted_ids);
+                return failed("distil answer", why);
+            }
+        };
+
+        // Wrap and gate.
+        let gate = match wrap(version, self.svc.distiller.model(), generated_at, families) {
+            Ok(text) => (
+                gate_candidate(&text, published_defs.as_ref(), &allowlist, &cases),
+                Some(text),
+            ),
+            Err(why) => (not_gated(why), None),
+        };
+        let (result, text) = gate;
+        let gate_json = serde_json::to_value(&result).unwrap_or(Value::Null);
+        self.add_json(GATE_FILE, &gate_json);
+        self.rec.gate = Some(gate_json);
+        self.consume.extend(accepted_ids);
+        let text = match (result.passed, text) {
+            (true, Some(t)) => t,
+            _ => {
+                return Outcome::GateFailed {
+                    version,
+                    failures: result.failures,
+                };
+            }
+        };
+
+        // Publish.
+        match self.svc.publisher.publish(version, &text) {
+            Ok(receipt) => {
+                self.files.push(RecordFile {
+                    name: format!("v{version}.json"),
+                    bytes: text.into_bytes(),
+                });
+                Outcome::Published {
+                    version: receipt.version,
+                    target: receipt.target,
+                }
+            }
+            Err(e) => failed("publish", format!("{e:#}")),
+        }
+    }
+
+    fn keep_call(&mut self, call: &crate::distiller::CallRecord) {
+        for (name, bytes) in &call.files {
+            self.files.push(RecordFile {
+                name: format!("{}{name}", call.prefix),
+                bytes: bytes.clone(),
+            });
+        }
+        self.rec.calls.push(call.clone());
+    }
+
+    fn add_json(&mut self, name: &str, v: &Value) {
+        let mut text = serde_json::to_string_pretty(v).unwrap_or_default();
+        text.push('\n');
+        self.files.push(RecordFile {
+            name: name.to_string(),
+            bytes: scrub(&text, &[&self.cfg.project]).into_bytes(),
+        });
+    }
+
+    fn finish(mut self) -> Result<RunReport> {
+        self.rec.spend = self.guard.clone();
+        self.consume.sort();
+        self.consume.dedup();
+        self.rec.consumed = self.consume.clone();
+        let run_json = serde_json::to_value(&self.rec).context("cannot render run.json")?;
+        self.add_json(RUN_FILE, &run_json);
+        let location = self
+            .svc
+            .recorder
+            .record(&self.rec.run_id, &self.files)
+            .context("cannot write the run record")?;
+        self.svc
+            .store
+            .mark_consumed(&self.consume, &self.rec.run_id)
+            .context("the record is written, but the submissions could not be marked consumed")?;
+        Ok(RunReport {
+            record: self.rec,
+            location,
+        })
+    }
+}
+
+/// `YYYY-MM-DDThh:mm:ssZ` for a Unix time, on the lab's calendar.
+pub fn rfc3339(unix_secs: u64) -> String {
+    let date = clarity_lab::distill::civil_date((unix_secs / 86_400) as i64);
+    let s = unix_secs % 86_400;
+    format!("{date}T{:02}:{:02}:{:02}Z", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// A run id from a start time: `run-YYYYMMDDThhmmssZ`.
+pub fn run_id(started_at: &str) -> String {
+    let compact: String = started_at
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    format!("run-{compact}")
+}
+
+pub fn now_unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
