@@ -84,9 +84,12 @@ class AllowlistActivity : ComponentActivity() {
     }
 
     private fun onPicked(uri: Uri?) {
+        // Booleans and counts only, never contact data (the intake logging rule).
+        Log.i(TAG, "PICK returned=${uri != null} purpose=$pendingPurpose")
         if (uri == null) return
         val picked = readPicked(uri)
         if (picked == null) {
+            Log.i(TAG, "PICK unreadable")
             note(getString(R.string.allowlist_pick_no_number))
             return
         }
@@ -104,6 +107,7 @@ class AllowlistActivity : ComponentActivity() {
     private fun readPicked(uri: Uri): Pair<String, String>? {
         val projection = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME)
         contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            Log.i(TAG, "PICK contact query rows=${cursor.count}")
             if (!cursor.moveToFirst()) return null
             val id = cursor.getLong(0)
             val name = cursor.getString(1).orEmpty()
@@ -111,6 +115,7 @@ class AllowlistActivity : ComponentActivity() {
             contentResolver
                 .query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, null, where, arrayOf(id.toString()), null)
                 ?.use { phones ->
+                    Log.i(TAG, "PICK phone query rows=${phones.count}")
                     if (phones.moveToFirst()) {
                         val number = phones.getString(phones.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER))
                         if (!number.isNullOrBlank()) return name to number

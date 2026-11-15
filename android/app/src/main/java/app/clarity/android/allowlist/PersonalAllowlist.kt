@@ -178,6 +178,10 @@ class AllowlistRepository(private val store: AllowlistStore) {
         update(current.copy(trusted = null))
     }
 
+    /** Replaces the whole document. Not for the UI: the on-device proof snapshots and restores. */
+    @Synchronized
+    fun replace(document: AllowlistDocument) = update(document)
+
     private fun update(document: AllowlistDocument) {
         current = document
         store.save(document.toJson())

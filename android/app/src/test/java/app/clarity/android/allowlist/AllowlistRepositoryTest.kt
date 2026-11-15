@@ -152,6 +152,21 @@ class AllowlistRepositoryTest {
     }
 
     @Test
+    fun replaceSwapsTheWholeDocumentAndRestoresIt() {
+        val store = MemoryStore()
+        val repository = populated(store)
+        val saved = repository.document()
+        // The proof's shape: exactly one sender, no trusted contact, contacts kept.
+        repository.replace(saved.copy(senders = listOf("ZEPHBK"), trusted = null))
+        assertEquals(listOf("ZEPHBK"), repository.senders())
+        assertNull(repository.trusted())
+        assertEquals(listOf(AllowlistedContact("Asha Nair", "0 1234 567 890")), repository.contacts())
+        repository.replace(saved)
+        assertEquals(saved, repository.document())
+        assertEquals(saved, AllowlistDocument.from(store.stored))
+    }
+
+    @Test
     fun beforeInitialisationTheEngineSeesTheEmptyAllowlist() {
         // No test initialises the singleton (it needs a Context): the engine's fail-safe
         // is the same empty allowlist the intake shipped with before T5.5.

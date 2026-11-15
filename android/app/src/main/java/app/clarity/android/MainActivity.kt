@@ -35,9 +35,14 @@ class MainActivity : androidx.activity.ComponentActivity() {
             },
         )
         column.addView(view)
-        setContentView(ScrollView(this).apply { addView(column) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(column) })
         val app = FirebaseApp.getApps(this).firstOrNull()
         val probeAi = intent.getBooleanExtra("ai_probe", false) && BuildConfig.DEBUG
+        // T5.5's on-device proof (AllowlistActivity is not exported): same pattern as the
+        // AI Logic probe, debug builds only.
+        if (intent.getBooleanExtra("allowlist_proof", false) && BuildConfig.DEBUG) {
+            startActivity(Intent(this, AllowlistActivity::class.java).putExtra("proof", true))
+        }
 
         lifecycleScope.launch {
             show(BootChecks.bridge())

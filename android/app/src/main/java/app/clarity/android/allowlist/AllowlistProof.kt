@@ -8,10 +8,14 @@ import app.clarity.ffi.assess
 
 /**
  * The T5.5 Done-when proof, run on the device against the real core: the repository's
- * current allowlist makes an allowlisted sender's clean message settle REAL, and removing
- * the sender changes the verdict. Everything here is invented (the synthetic bank of
- * [app.clarity.android.CoreBridge], a clean message, no real contact), and the only store
- * change is the one test header, restored afterwards.
+ * allowlist makes an allowlisted sender's clean message settle REAL, and removing the
+ * sender changes the verdict. Everything here is invented (the synthetic bank of
+ * [app.clarity.android.CoreBridge], a clean message, no real contact). The user's
+ * document is snapshotted and restored: during the proof the senders are exactly the
+ * test header and then none, so the result never depends on what the user curated
+ * (a header such as VM-ZEPHBK-S canonicalises to the test header, and the core would
+ * still match after the removal). Contacts stay: a contact's number cannot match a
+ * header sender, the core matches headers against `senders` only.
  *
  * Routing is core's: an allowlisted sender with no family hit and no risk signal floors
  * REAL, routes NEEDS_MODEL (the model can only raise it, T1.3d), and `finalize(null)` is
@@ -35,9 +39,9 @@ object AllowlistProof {
     fun run(repository: AllowlistRepository): List<String> {
         val lines = mutableListOf<String>()
         var ok = true
-        val hadSender = SENDER_HEADER in repository.senders()
+        val saved = repository.document()
         try {
-            if (!hadSender) repository.addSender(SENDER_HEADER)
+            repository.replace(saved.copy(senders = listOf(SENDER_HEADER)))
             ok = assessLine(
                 repository,
                 "with $SENDER_AS_SENT allowlisted",
@@ -48,7 +52,7 @@ object AllowlistProof {
                 expectFinal = Verdict.REAL,
                 lines = lines,
             ) && ok
-            repository.removeSender(SENDER_HEADER)
+            repository.replace(saved.copy(senders = emptyList()))
             ok = assessLine(
                 repository,
                 "with the sender removed",
@@ -60,7 +64,7 @@ object AllowlistProof {
                 lines = lines,
             ) && ok
         } finally {
-            if (!hadSender) repository.removeSender(SENDER_HEADER)
+            repository.replace(saved)
         }
         lines += if (ok) {
             "proof: PASS — the allowlisted sender settles REAL; removing it changes the verdict (REAL to ASK)"
