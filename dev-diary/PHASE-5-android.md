@@ -97,6 +97,8 @@ For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-
 
 **Done when:** on a Nano 4 phone a residue message is answered on device with the network off; on a phone without Nano it falls back to cloud; a malformed answer finalizes to the floor; the path taken is visible.
 
+**From T5.2.** The model call goes between `assess` and `finalize` in `intake/IntakeEngine.kt`'s `CoreTextEngine.judge`, which is synchronous today on `Dispatchers.Default`; making it suspend makes the pipeline's typed path suspend too. Moving the core calls behind `CoreBridge` (an `assess(text)` there) is open and fits here.
+
 ---
 
 ### T5.4: Verdict screen ★
@@ -110,6 +112,8 @@ status:     not-started
 Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English until P9); one action: FAKE → block and report; ASK → one tap forwards to a trusted contact; REAL → why (your bank's actual sender). Shows whether the verdict came from the signature scan, the device model or the cloud.
 
 **Done when:** each verdict renders in English, with strings in resources so P9 only adds translations; the forward opens the chosen contact with the message; the source of the verdict is shown.
+
+**From T5.2.** Plug the verdict screen in at `IntakeSeam.presenter` (`present(host, IntakeResult)`). Remove `IntakeActivity`'s temporary LAUNCHER entry when the home screen takes over. Intake strings are in `res/values/intake_strings.xml`.
 
 ---
 
@@ -125,6 +129,8 @@ Curate bank sender ids and real contacts in a few minutes (pick from contacts, t
 
 **Done when:** an allowlisted sender's clean message settles REAL; removing it changes the verdict; the trusted contact is used by T5.4.
 
+**From T5.2.** `CoreTextEngine` assesses with an empty allowlist: supply the personal allowlist there.
+
 ---
 
 ### T5.6: Definitions delivery
@@ -138,6 +144,8 @@ status:     not-started
 The app ships with definitions v1 bundled, and updates from Remote Config (or the Firestore pack, per T0.4). A pack that fails core validation is ignored and the current one kept.
 
 **Done when:** publishing a new version reaches a running phone; a corrupt pack is rejected and logged; the app works offline with the bundled pack.
+
+**From T5.2.** `CoreTextEngine` assesses with no definitions: supply the delivered pack there.
 
 ---
 

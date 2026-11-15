@@ -191,8 +191,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T3.2 Verdict prompt tuning ★ | done |
 | T4.2 Bindings follow the verdict contract | done |
 | T5.1 App scaffold, App Check, Remote Config | done |
-| T5.1a Android build hygiene from review-p5 | claimed:sonnet-t5.1a@opus-a |
-| T5.2 Intake: share-sheet, OCR, paste, call debrief | claimed:sonnet-t5.2@opus-a |
+| T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
+| T5.2 Intake: share-sheet, OCR, paste, call debrief | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
@@ -206,6 +206,26 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.2 landed: intake by share, screenshot, paste and debrief (orchestrator `opus-a`)
+
+Landed ff-only at 02b652c after a rebase onto T5.1a. The gate exits 0 in the worktree and on main, with the Android section running.
+- **What it adds:** `IntakeActivity` is the share target for `text/plain` and `image/*`, `SEND_MULTIPLE` for up to 5 images, and the paste and post-call debrief screen.
+  - OCR is the bundled ML Kit `text-recognition` 16.0.1, Latin only; Hindi and Malayalam OCR are P9's. It costs about 12.4 MB of APK: debug 13.4 → 26.2 MB, unsigned release 18.5 MB.
+  - Every path ends in `IntakeSeam.presenter`, the seam for T5.4. The log line carries no message text.
+- **Evidence (the agent's, on the emulator):** shared text, a shared screenshot read by OCR (136 of 145 characters), paste and the debrief all reached the engine (ASK, NEEDS_MODEL). `SEND_MULTIPLE` is unit-tested only.
+  - 18 new unit tests, including `ManifestTest` over the merged debug and release manifests: no SMS, call, phone, audio, contacts, accounts or storage permission.
+  - The orchestrator read the diff, the manifest, the engine call and the logging, and re-ran the gate.
+- **Orchestrator decision, recorded:** a three-line test block at the end of `app/build.gradle.kts` was outside T5.2's stated owns. It makes the manifest test run on the merged manifests. Accepted as part of the ML Kit/build slice, since it touches no behaviour of the app.
+- **Follow-ups, written under their tasks:**
+  - `CoreTextEngine` makes the core calls itself, because `CoreBridge.probe` takes no text. It assesses with no definitions and an empty allowlist: T5.6 supplies the pack and T5.5 the personal allowlist.
+  - T5.3 puts the model call between `assess` and `finalize`, which likely makes `judge` suspend.
+  - T5.4 removes the temporary second launcher entry.
+  - T6.1 must `redact` `IntakeResult.text` before anything leaves the phone.
+
+### T5.1a landed: a stale core library is rebuilt or refused (orchestrator `opus-a`)
+
+Landed ff-only at 7be3c48. On main the gate itself showed the fix: main's `ffi/dist` was older than its sources, and the gate printed "rebuilding the core library for arm64 (stale; …)", then passed. The freshness test is modification time over `core/`, `ffi/` (not `ffi/dist`), the workspace Cargo files and the toolchain pin. Absent with no NDK still skips (a fresh clone); stale with no NDK fails. The build script's last note is now true, and the `@Suppress("UNCHECKED_CAST")` is gone through typed reads, with the lookup order and the split application-id key unchanged. The orchestrator read the diff. The agent showed the no-NDK failure, the no-SDK skip and the required failure from a copy of the section.
 
 ### T5.2 and T5.1a claimed (user, orchestrator `opus-a`)
 

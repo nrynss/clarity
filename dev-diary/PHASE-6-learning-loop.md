@@ -20,6 +20,8 @@ From an ASK or unrecognised verdict: a consent screen that shows the redacted te
 
 **Done when:** what is sent equals what was shown; nothing is sent without consent; the rules reject an unverified client.
 
+**From T5.2.** `IntakeResult.text` is normalised plain text, not redacted: apply the core's `redact` before anything leaves the phone.
+
 ---
 
 ### T6.2: Brain service ★
