@@ -162,7 +162,7 @@ on English):
 | Part | Tokens | Constant |
 |---|---|---|
 | Nano 4 request cap, input plus output (the stricter reading of T0.4) | 4,000 | `budget::REQUEST_TOKEN_CAP` |
-| output reserve; also the `maxOutputTokens` to set on both paths | 256 | `budget::OUTPUT_TOKENS` |
+| output reserve on the on-device path; also the `maxOutputTokens` to set there | 256 | `budget::OUTPUT_TOKENS` |
 | SDK schema instructions (unmeasured) | 150 | `budget::SCHEMA_TOKENS` |
 | headroom | 194 | `budget::HEADROOM_TOKENS` |
 | **assembled prompt** | **3,400** | `budget::PROMPT_TOKEN_BUDGET` |
@@ -173,6 +173,41 @@ message about 1,300. The definitions gate caps a projection at 2,000
 (`limits::PROMPT_TOKEN_BUDGET`); a test proves the message still gets at least
 `budget::MIN_MESSAGE_TOKENS` (800) then. A full-length answer is under 100
 tokens.
+
+### On the cloud path
+
+The cloud model thinks, and its thinking tokens count against
+`maxOutputTokens`; Nano does not think, so only the output side changes. The
+request cap stays Nano's: the assembled prompt keeps the 3,400-token budget
+above, and the cloud request cap is that budget plus the cloud reserve and
+the same two allowances.
+
+| Part | Tokens | Constant |
+|---|---|---|
+| assembled prompt (the same budget as on the device) | 3,400 | `budget::PROMPT_TOKEN_BUDGET` |
+| output reserve on the cloud path; also the cloud `maxOutputTokens` | 2,048 | `budget::CLOUD_OUTPUT_RESERVE` |
+| SDK schema instructions (unmeasured) | 150 | `budget::SCHEMA_TOKENS` |
+| headroom | 194 | `budget::HEADROOM_TOKENS` |
+| **cloud request cap** | **5,792** | — |
+
+The cloud reserve is the same 256-token answer reserve plus room for the
+model's thinking at its lowest level, measured on `gemini-4-hydrogen` at
+`LOW` (T3.2a, `dev-diary/research/tuning.md`): the median call thought about
+193 tokens, the worst call 824 counting the answer, and the tail is heavy, so
+the reserve is about 2.5 times the worst call observed and no answer may be
+cut at the cap. Billed on use, so the reserve costs nothing by itself.
+
+The cloud generation config (`T5.3` sends exactly this on the model named in
+`dev-diary/research/tuning.md`):
+
+```json
+{"maxOutputTokens": 2048, "responseMimeType": "application/json",
+ "responseJsonSchema": <model_verdict::JSON_SCHEMA>,
+ "thinkingConfig": {"thinkingLevel": "LOW"}}
+```
+
+No temperature: the model ignores custom temperature, top-k and top-p. The
+on-device config keeps `maxOutputTokens` 256 and needs no `thinkingConfig`.
 
 ### A message too long to fit
 
