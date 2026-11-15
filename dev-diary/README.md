@@ -204,6 +204,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T2.1f's owns extended (user, orchestrator `opus-a`)
+
+T2.1f's new lab functions break two brain test files outside its owns. The user approved extending its owns to `brain/tests/contract.rs` and `brain/tests/run.rs`, to follow the new functions only, and to `brain/Cargo.toml`, to drop the now-unused `reqwest`. One test changes meaning with the task: a distiller model with no price is refused, and another location is accepted. The orchestrator regenerates `Cargo.lock` and updates `docs/brain.md`.
+
 ### review-p6: T6.2 closed (orchestrator `opus-a`)
 
 The review re-verified T6.2 offline (no model call, no network) and landed ff-only at 7d5e694; the gate exits 0 on main, Android build included. The orchestrator re-ran the brain's tests on the branch (all pass; 39 brain tests, 32 before).

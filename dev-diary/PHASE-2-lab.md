@@ -208,7 +208,7 @@ From review-p2c: the core enforces only 1 to 48 families, not the prompt's 36 to
 requires:   [T6.2]
 fixture-ok: yes
 size:       S · mid
-owns:       lab/src/, lab/tests/lab.rs, brain/src/ (switching to the new APIs only)
+owns:       lab/src/, lab/tests/lab.rs, brain/src/ (switching to the new APIs only), brain/tests/contract.rs and brain/tests/run.rs (following the new APIs only), brain/Cargo.toml (dropping the unused reqwest)
 status:     claimed:sonnet-t2.1f@opus-a
 ```
 From T6.2's handoffs (docs/brain.md, Handoffs). Make the lab library serve a second caller without copying:
