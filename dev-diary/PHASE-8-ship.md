@@ -44,7 +44,7 @@ size:       M · user
 owns:       none
 status:     not-started
 ```
-At most three minutes, English, public on YouTube, showing the app on Android: the on-device path and the cloud-fallback path explicitly, the three verdicts, and the learning loop. Synthetic messages only; no real logos, numbers or names on screen.
+At most three minutes, English, public on YouTube, showing the app on Android: the on-device path on **Gemini Nano 4** (the rules name it; T5.3d's setup, with the probe's model name on screen or in the description) and the cloud-fallback path explicitly, the three verdicts, and the learning loop. Synthetic messages only; no real logos, numbers or names on screen.
 
 **Done when:** the video is public and its link is in the submission text.
 
