@@ -194,6 +194,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.1 App scaffold, App Check, Remote Config | done |
 | T5.1a Android build hygiene from review-p5 | in-review (landed; awaiting a P5 review pass) |
 | T5.2 Intake: share-sheet, OCR, paste, call debrief | in-review (landed; awaiting a P5 review pass) |
+| T5.3 Hybrid verdict call ★ | claimed:opus-t5.3@opus-a |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T2.1f Lab APIs the brain needs | done |
@@ -207,6 +208,13 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.3 claimed (user, orchestrator `opus-a`)
+
+The user sent T5.3 to Opus.
+- **Owns,** extended at claim time: the model call sits in T5.2's `IntakeEngine.judge`, the probe moves to Vertex, and the app needs both output reserves from core. So it also covers T5.2's engine and pipeline (the model call only), `AiLogicProbe.kt`, the probe's wiring in `BootChecks.kt`, the AI Logic dependency lines, and the FFI's exposure of `OUTPUT_TOKENS` and `CLOUD_OUTPUT_RESERVE` (lib, bindings, tests, smoke).
+- **Live:** Vertex AI provider at `global`, `gemini-4-hydrogen`, on the personal project. At most 6 cloud calls in total and US$0.25. If the Vertex AI API is not enabled, the agent stops and asks; it enables nothing.
+- **No Nano 4 phone is available,** so the on-device clause is expected to stay unmet. The emulator shows the cloud fallback.
 
 ### T5.3's provider: Vertex AI (user, orchestrator `opus-a`)
 

@@ -90,8 +90,8 @@ Share target for text and images from chat apps and Messages; on-device OCR (ML 
 requires:   [T5.1, T4.2, T3.2, T3.2a]
 fixture-ok: no
 size:       M · frontier · b
-owns:       android/app/src/main/java/**/model/
-status:     not-started
+owns:       android/app/src/main/java/**/model/, android/app/src/test/**/model/, android/app/src/main/java/**/intake/IntakeEngine.kt and IntakePipeline.kt (the model call only), android/app/src/main/java/**/AiLogicProbe.kt, android/app/src/main/java/**/BootChecks.kt (the probe wiring only), android/app/build.gradle.kts and android/gradle/libs.versions.toml (AI Logic dependency lines only), ffi/src/lib.rs, ffi/kotlin/, ffi/tests/ and ffi/smoke/ (exposing the two output reserves only)
+status:     claimed:opus-t5.3@opus-a
 ```
 For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-device preference and cloud fallback, structured output in the verdict schema, the answer validated and finalized in core. The app records which path answered (on device or cloud) so the verdict screen and the video can show it. Settled messages never call the model.
 
