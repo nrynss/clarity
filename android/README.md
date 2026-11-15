@@ -99,10 +99,56 @@ PASS app-check: token fetched provider=debug length=...
 PASS remote-config: fetch ok activated=... status=-1 definitions_version=0 pack_len=0
 ```
 
-(`status=-1` is `LAST_FETCH_STATUS_SUCCESS`.) A debug build can also make one AI Logic call,
-only when asked: `adb shell am start -n app.clarity.android/.MainActivity --ez ai_probe true`
-sends the fixed prompt "Reply OK" to the cloud model once and logs `PASS/FAIL ai-logic`. It
-spends a request, so it is never part of normal start-up.
+(`status=-1` is `LAST_FETCH_STATUS_SUCCESS`.) The AI Logic probe, only when asked:
+`adb shell am start -n app.clarity.android/.MainActivity --ez ai_probe true` builds the hybrid
+model and checks the on-device model without sending a prompt (T5.3), and logs
+`PASS/FAIL ai-logic` plus a `PREPARE` line under `ClarityModel` (`status=AVAILABLE warmed-up`
+when Gemini Nano is ready).
+
+### The verdict call on a phone with Gemini Nano
+
+Each message the engine routes to the model logs one `MODEL` line under `ClarityModel`, with
+no message or answer text:
+
+```
+MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=ON_DEVICE outcome=ACCEPTED rejection=- failure=- answer=OBJECT ms=4924 tokens=-
+```
+
+`answer=OBJECT` is the on-device structured output (T5.3b): ML Kit generates and decodes the
+verdict object, which is re-serialised to the verdict JSON for core (`model/DeviceVerdict.kt`).
+Nano's own text wraps the object in a Markdown code fence, which core rejects as `MALFORMED`;
+that is what a build without the device shape's registration gets (`answer=TEXT`). The
+registration (`META-INF/services/com.google.mlkit.genai.schema.guided.GenerableProvider`) is in
+`src/debug/resources/` only for now, so a release build still calls `generateContent`.
+
+To try it offline: the phone's owner turns on airplane mode with Wi-Fi off; check
+`adb shell dumpsys connectivity | grep 'Active default network'` says `none` and
+`adb shell ping -c1 -W2 8.8.8.8` fails (online, an on-device failure falls back to the paid cloud model); then share
+a test message:
+
+```sh
+adb logcat -c
+adb shell "am start -a android.intent.action.SEND -t text/plain \
+  -n app.clarity.android/.intake.IntakeActivity --es android.intent.extra.TEXT '<text>'"
+adb logcat -d -s ClarityModel:V
+```
+
+### The raw-answer capture (debug builds only)
+
+A debug build can write the next model reply, exactly as core receives it, to the app's private
+files, never to logcat (`src/debug/.../model/RawAnswerCapture.kt`). It is armed per message with
+a test-set id, and only test-set messages may be captured:
+
+```sh
+printf en-015 | adb exec-in run-as app.clarity.android sh -c 'mkdir -p files/capture && cat > files/capture/arm'
+# share en-015's text as above, then:
+adb exec-out run-as app.clarity.android cat files/capture/en-015.txt    # the reply
+adb exec-out run-as app.clarity.android cat files/capture/en-015.meta   # path, form, length
+adb exec-out run-as app.clarity.android rm -rf files/capture            # always, afterwards
+```
+
+One reply disarms it; an unarmed reply is never written. Keep captured text out of commits,
+logs and reports: the reply can echo the message.
 
 An emulator works: an API 36 `google_apis` x86_64 image reports `arm64-v8a` in
 `ro.product.cpu.abilist` (ARM translation), so the arm64-only `.so` loads on it. It has no
