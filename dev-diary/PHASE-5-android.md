@@ -47,7 +47,7 @@ requires:   [T5.1]
 fixture-ok: yes
 size:       XS · light
 owns:       tools/check.sh (Android section only), tools/build-android-lib.sh, android/app/build.gradle.kts (the config read only)
-status:     not-started
+status:     claimed:sonnet-t5.1a@opus-a
 ```
 From review-p5's low findings. (1) The gate does not rebuild a stale `ffi/dist/android` `.so`, so a stale one passes: rebuild or refuse when the `.so` is older than the ffi or core sources. (2) `tools/build-android-lib.sh`'s last `note` says the app copies jniLibs and the Kotlin bindings into `android/`; it reads them in place since review-p5. (3) `@Suppress("UNCHECKED_CAST")` in `android/app/build.gradle.kts`'s JSON config read: remove it with a typed read.
 
@@ -60,8 +60,8 @@ From review-p5's low findings. (1) The gate does not rebuild a stale `ffi/dist/a
 requires:   [T5.1]
 fixture-ok: yes
 size:       M · mid
-owns:       android/app/src/main/java/**/intake/
-status:     not-started
+owns:       android/app/src/main/java/**/intake/, android/app/src/test/**/intake/, android/app/src/main/AndroidManifest.xml (the intake entries only), android/app/src/main/res/ (intake-only files, named intake_*), android/gradle/libs.versions.toml and android/app/build.gradle.kts (the ML Kit dependency lines only)
+status:     claimed:sonnet-t5.2@opus-a
 ```
 Share target for text and images from chat apps and Messages; on-device OCR (ML Kit) for screenshots; paste; a post-call debrief where the user types what the caller wanted. No SMS-read permission, no call audio.
 
