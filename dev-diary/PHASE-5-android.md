@@ -157,6 +157,27 @@ From the T5.3 on-device run: on a Pixel 9 Pro (stock model, said to be Nano 3) w
 
 ---
 
+### T5.3c: Core accepts one json fence; the device path back to text
+```yaml
+requires:   [T5.3b, T5.6]
+fixture-ok: no (the device run needs the Pixel 9 Pro on adb)
+size:       M · frontier
+owns:       core/src/model_verdict.rs, core/tests/model_stage.rs (the parse cases only), docs/verdict.md (the answer section), lab/tests/tune.rs (the fence case only), ffi/tests/surface.rs, ffi/smoke/Smoke.java, ffi/README.md (the smoke and test wording), android/app/src/main/java/**/model/, android/app/src/main/java/**/intake/IntakeEngine.kt (the `FfiMessageCore` definitions argument only), android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
+status:     claimed:opus-t5.3c@opus-a
+```
+The user's decision on T5.3b's finding (Option 1): Nano's on-device answer is the right object inside one Markdown fence, and core should accept exactly that, instead of the app going through the beta SDK's structured output. A contract change, made by the user's call; `testset/` and `core/tests/fixtures/` change in the same commit only if one asserts a fence rejection.
+
+(1) **Core.** `model_verdict::parse` accepts the bare object, as now, and also exactly one fence around it: an opening line that is ```` ```json ```` (optionally followed by spaces), a newline, the object, a newline, a closing line ```` ``` ````, with only whitespace before the opening line and after the closing one. Everything else stays `malformed`: text outside the fence, two fences, an unclosed fence, a fence with another language tag or none (unless the T5.3b captures showed a bare ```` ``` ````, then say so and accept that too), a fence inside the object. The `too_long` cap counts the raw text as received. The inner object goes through every existing check unchanged. `docs/verdict.md` says so in its `malformed` row and wherever it says the bare object only. The invariant and its tests are not touched.
+(2) **Tests that asserted a fence is malformed** (core `model_stage.rs`, `lab/tests/tune.rs`, `ffi/tests/surface.rs`, `ffi/smoke/Smoke.java`, `ffi/README.md`): the fenced case now accepts; each keeps a malformed case of its own kind instead (text after the fence, an unclosed fence, a ```` ```js ```` fence). Add cases for each new rejection boundary in core.
+(3) **Android.** Remove T5.3b's structured-output path: `DeviceVerdict.kt`, the `META-INF/services` entry in `src/debug/resources/`, the `generateObject` branch of `HybridVerdictModel` and their tests; the call is `generateContent` on both paths again and the raw text goes to core. Keep the debug-only `RawAnswerCapture` and its scope test. Drop `AnswerForm` and the `answer=` field of the `MODEL` line, or keep it as `TEXT` only, whichever leaves less code. Fix T5.6's handoff: `IntakeEngine.judgeWithModel` passes `Definitions.current` to `FfiMessageCore`, so prompt assembly and answer validation see the live definitions.
+(4) **Device run.** On the Pixel (`adb -s 4C061FDAP003D2`; an emulator may also be attached), offline, the 21 T5.3b cases: each `MODEL` line `path=ON_DEVICE`, and the accepted count, now with the live definitions (so an answer naming an unknown family is `unknown_family`, which is fine and is reported).
+
+**Spend and device rules.** As T5.3b: no cloud call; before each batch `Active default network: none` and a failing ping on the Pixel, else stop and ask the orchestrator; never change a phone setting; install only this app's debug build; no message or answer text anywhere but the capture files, which are deleted after.
+
+**Done when:** core accepts the one fence and rejects every neighbour named above (tests); every former fence-rejection test is updated with a malformed case of its own; `docs/verdict.md` states the rule; T5.3b's structured-output code and its registration are gone; `judgeWithModel` passes the live definitions (a unit test); on the Pixel, offline, the 21 cases are answered `path=ON_DEVICE` with the accepted count and every rejection kind reported; the gate passes with the Android section running.
+
+---
+
 ### T5.4: Verdict screen ★
 ```yaml
 requires:   [T5.2]
