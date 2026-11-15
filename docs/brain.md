@@ -17,16 +17,21 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   -> accept()                  the input contract, then clarity_core::redact again
   -> Triage.triage()           clusters (T6.3; a pass-through for now)
   -> Distiller.distil()        the clusters and the published definitions, one model call
-  -> wrap + clarity_core gate  zero REAL-set false FAKEs, recall no worse than published
+  -> wrap + the lab's gate     zero REAL-set false FAKEs, recall no worse than
+                              published, and the id checks (T2.1f)
   -> Publisher.publish()       only when the gate passed (T6.4: Remote Config)
   -> RunRecorder.record()      always, whatever the outcome
   -> SubmissionStore.mark_consumed()
 ```
 
-- **The gate is clarity-core's** (`clarity_core::gate::gate`): the schema,
-  regexes, hygiene (no brands, PII or real URLs) and the prompt budget
+- **The gate is the lab's** (`clarity_lab::distill::gate_defs`, since T2.1f):
+  the core's gate (`clarity_core::gate::gate` — the schema, regexes, hygiene
+  (no brands, PII or real URLs) and the prompt budget
   (`Definitions::validate`), zero REAL-set false FAKEs, and FAKE recall no
-  worse than the published version. The candidate's version must be above
+  worse than the published version) plus the lab's two id checks (T2.1e):
+  every required id of the distill prompt, and every family id the published
+  version holds still covered (the brain supplies no removal record, so a
+  drop always fails). The candidate's version must be above
   the published one. A run that fails the gate publishes nothing and records
   why. The brain can only add or change families; it never touches the core's
   signals or `invariant::enforce`, so nothing it publishes can make a message
@@ -261,10 +266,12 @@ To check a run by hand: `outcome.kind` says what happened; for a gate
 failure, `gate.json`'s `failures` say why; `spend.spent_usd` is the run's
 cost at list price. A published run's `vN.json` can be re-gated with
 `cargo run -p clarity-lab --bin clarity-lab -- gate <file> --previous definitions/v<N-1>.json`.
-That gate is stricter than the brain's today: it adds T2.1e's required-id
-and dropped-id checks, which the brain skips until T2.1f. A pass there agrees
-with `gate.json`, but a lab failure on ids does not show in `gate.json`. A
-gate failure keeps no candidate file; its families are in `response.json`.
+The brain's gate is the lab's (T2.1f), id checks included, so a pass there
+agrees with `gate.json`. The one difference: the CLI gate also reads a removal
+record beside the run (`lab/runs/vN/removed.json`), which the brain never
+supplies, so a drop the user recorded there can pass the CLI gate that the
+brain's gate refused. A gate failure keeps no candidate file; its families are
+in `response.json`.
 
 ## Traits, and who implements them
 
