@@ -1,10 +1,14 @@
 package app.clarity.android
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
+import app.clarity.android.allowlist.AllowlistActivity
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.launch
 
@@ -21,7 +25,17 @@ class MainActivity : androidx.activity.ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         view = TextView(this).apply { setPadding(32, 48, 32, 48); textSize = 14f }
-        setContentView(ScrollView(this).apply { addView(view) })
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // T5.5's entry point, the smallest wiring hunk: a button beside the checks. T5.4's
+        // verdict screen replaces this screen and carries the entry forward.
+        column.addView(
+            Button(this).apply {
+                setText(R.string.allowlist_title)
+                setOnClickListener { startActivity(Intent(this@MainActivity, AllowlistActivity::class.java)) }
+            },
+        )
+        column.addView(view)
+        setContentView(ScrollView(this).apply { addView(column) })
         val app = FirebaseApp.getApps(this).firstOrNull()
         val probeAi = intent.getBooleanExtra("ai_probe", false) && BuildConfig.DEBUG
 

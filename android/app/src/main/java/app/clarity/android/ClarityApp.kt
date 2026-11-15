@@ -2,11 +2,14 @@ package app.clarity.android
 
 import android.app.Application
 import android.util.Log
+import app.clarity.android.allowlist.PersonalAllowlist
 import app.clarity.android.definitions.Definitions
 
 class ClarityApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // T5.5: the intake engine reads the allowlist from this store on every message.
+        PersonalAllowlist.init(this)
         val app = FirebaseBootstrap.init(this)
         // The bundled definitions pack is the offline fallback (T5.6): load it whether or
         // not Firebase is configured; the Remote Config refresh is best effort and never

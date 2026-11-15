@@ -31,10 +31,15 @@ class ManifestTest {
         listOf(
             "READ_SMS", "RECEIVE_SMS", "SEND_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH", "READ_CALL_LOG",
             "WRITE_CALL_LOG", "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "CALL_PHONE", "ANSWER_PHONE_CALLS",
-            "PROCESS_OUTGOING_CALLS", "RECORD_AUDIO", "READ_CONTACTS", "WRITE_CONTACTS", "GET_ACCOUNTS",
+            "PROCESS_OUTGOING_CALLS", "RECORD_AUDIO", "WRITE_CONTACTS", "GET_ACCOUNTS",
             "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE",
             "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED",
         )
+
+    // T5.5's contacts picker reads contacts in context; of the contact and account family
+    // only READ_CONTACTS may be asked (pinned below), and no SMS, call, audio or storage
+    // permission ever.
+    private val contactsRead = "android.permission.READ_CONTACTS"
 
     @Test
     fun noSensitivePermissionInDebugOrRelease() {
@@ -46,6 +51,7 @@ class ManifestTest {
                     assertFalse("$variant requests $permission", permission.endsWith(".$bad"))
                 }
             }
+            assertTrue("$variant does not request READ_CONTACTS", contactsRead in asked)
         }
     }
 

@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Firebase (AI Logic, Remote Config, App Check) only. No SMS, call or contacts
-         permission: intake is the share sheet (T5.2). -->
+    <!-- Firebase (AI Logic, Remote Config, App Check) only. No SMS or call permission:
+         intake is the share sheet (T5.2). READ_CONTACTS (T5.5) is asked in context, only
+         when the user picks a contact to allowlist or to trust; nothing is read before. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:name=".ClarityApp"
@@ -46,5 +48,11 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- T5.5: the personal allowlist and the trusted contact. Launched from MainActivity;
+             no intent filter of its own. -->
+        <activity
+            android:name=".allowlist.AllowlistActivity"
+            android:exported="false"
+            android:label="@string/allowlist_title" />
     </application>
 </manifest>

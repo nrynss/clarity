@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="allowlist_title">Trusted senders and contacts</string>
+    <string name="allowlist_senders_label">Sender headers you trust</string>
+    <string name="allowlist_senders_hint">Type a sender header, e.g. the short letters your bank sends from</string>
+    <string name="allowlist_sender_add">Add sender</string>
+    <string name="allowlist_senders_empty">No sender headers yet.</string>
+    <string name="allowlist_sender_invalid">Type the letters or short code the messages come from.</string>
+    <string name="allowlist_contacts_label">Contacts you trust</string>
+    <string name="allowlist_contacts_explanation">Pick people from your contacts. A message from their number is still checked by the model; only the number is stored, on the phone.</string>
+    <string name="allowlist_contact_add">Add a contact</string>
+    <string name="allowlist_contacts_empty">No contacts allowlisted.</string>
+    <string name="allowlist_trusted_label">Trusted contact</string>
+    <string name="allowlist_trusted_explanation">When a verdict is ASK SOMEONE, one tap forwards the message to this person.</string>
+    <string name="allowlist_trusted_add">Choose from contacts</string>
+    <string name="allowlist_trusted_clear">Clear</string>
+    <string name="allowlist_none">None chosen.</string>
+    <string name="allowlist_remove">Remove</string>
+    <string name="allowlist_needs_contacts">Clarity needs the contacts permission to pick from your contacts.</string>
+    <string name="allowlist_pick_no_number">That contact has no phone number saved.</string>
+</resources>

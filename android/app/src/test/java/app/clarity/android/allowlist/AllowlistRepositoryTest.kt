@@ -1,0 +1,161 @@
+package app.clarity.android.allowlist
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The repository's round-trip, the JSON shape core's `Allowlist` reads, removal, and the
+ * fail-safe reading of a broken store. All names and numbers here are invented; the
+ * numbers are undiallable (ten digits, leading 0).
+ */
+class AllowlistRepositoryTest {
+    private class MemoryStore : AllowlistStore {
+        var stored: String? = null
+        var saves = 0
+        override fun load(): String? = stored
+        override fun save(document: String) {
+            stored = document
+            saves += 1
+        }
+    }
+
+    private fun populated(store: AllowlistStore = MemoryStore()): AllowlistRepository {
+        val repository = AllowlistRepository(store)
+        assertTrue(repository.addSender("vm-zephbk-s"))
+        assertTrue(repository.addContact("Asha Nair", "0 1234 567 890"))
+        assertTrue(repository.setTrusted("Ravi Menon", "+91 01234 56789"))
+        return repository
+    }
+
+    @Test
+    fun storeRetrieveUpdateRoundTripAcrossRepositories() {
+        val store = MemoryStore()
+        val first = populated(store)
+        assertEquals(listOf("VM-ZEPHBK-S"), first.senders())
+        assertEquals(listOf(AllowlistedContact("Asha Nair", "0 1234 567 890")), first.contacts())
+        assertEquals(TrustedContact("Ravi Menon", "+91 01234 56789"), first.trusted())
+
+        // A second repository over the same store (the app's next start) reads it all back.
+        val second = AllowlistRepository(store)
+        assertEquals(listOf("VM-ZEPHBK-S"), second.senders())
+        assertEquals(listOf(AllowlistedContact("Asha Nair", "0 1234 567 890")), second.contacts())
+        assertEquals(TrustedContact("Ravi Menon", "+91 01234 56789"), second.trusted())
+
+        // An update through the second is persisted; a repository opened afterwards (the
+        // engine's singleton keeps its own current document, so a peer does not see it live).
+        second.addSender("ZEPHBK")
+        assertEquals(listOf("VM-ZEPHBK-S", "ZEPHBK"), second.senders())
+        assertEquals(listOf("VM-ZEPHBK-S", "ZEPHBK"), AllowlistRepository(store).senders())
+    }
+
+    @Test
+    fun coreJsonIsExactlyTheShapeCoreReads() {
+        assertEquals("""{"senders":[],"contacts":[]}""", AllowlistDocument.EMPTY.coreJson())
+        val repository = populated()
+        assertEquals(
+            """{"senders":["VM-ZEPHBK-S"],"contacts":["0 1234 567 890"]}""",
+            repository.coreJson(),
+        )
+    }
+
+    @Test
+    fun theStoredDocumentCarriesNamesAndTheTrustedContact() {
+        val store = MemoryStore()
+        val repository = populated(store)
+        assertEquals(
+            """{"senders":["VM-ZEPHBK-S"],""" +
+                """"contacts":[{"name":"Asha Nair","number":"0 1234 567 890"}],""" +
+                """"trusted":{"name":"Ravi Menon","number":"+91 01234 56789"}}""",
+            store.stored,
+        )
+        assertEquals(repository.document(), AllowlistDocument.from(store.stored))
+    }
+
+    @Test
+    fun removingASenderChangesTheCoreJson() {
+        val repository = populated()
+        repository.removeSender("vm-zephbk-s")
+        assertEquals("""{"senders":[],"contacts":["0 1234 567 890"]}""", repository.coreJson())
+        repository.removeSender("VM-ZEPHBK-S") // removing what is not there changes nothing
+        assertEquals("""{"senders":[],"contacts":["0 1234 567 890"]}""", repository.coreJson())
+    }
+
+    @Test
+    fun removingAContactMatchesOnTheNumberAlone() {
+        val repository = populated()
+        repository.removeContact("+91 01234 567 890") // same last ten digits as the stored number
+        assertEquals(emptyList<AllowlistedContact>(), repository.contacts())
+        assertEquals(listOf("VM-ZEPHBK-S"), repository.senders())
+        assertEquals(TrustedContact("Ravi Menon", "+91 01234 56789"), repository.trusted())
+    }
+
+    @Test
+    fun theSameNumberInAnotherFormatDoesNotDuplicate() {
+        val repository = populated()
+        repository.addContact("Asha N.", "+91 12345 67890") // same last ten digits as the stored number
+        assertEquals(1, repository.contacts().size)
+        assertEquals("Asha Nair", repository.contacts().single().name)
+    }
+
+    @Test
+    fun blankAndPunctuationOnlySendersAreRefused() {
+        val store = MemoryStore()
+        val repository = AllowlistRepository(store)
+        assertFalse(repository.addSender("   "))
+        assertFalse(repository.addSender("--  "))
+        assertFalse(repository.addContact("No digits", "no-digits"))
+        assertFalse(repository.setTrusted("Nobody", ""))
+        assertNull(store.stored)
+    }
+
+    @Test
+    fun theTrustedContactIsReplacedAndCleared() {
+        val repository = populated()
+        repository.setTrusted("Meera Kapoor", "09876543210")
+        assertEquals(TrustedContact("Meera Kapoor", "09876543210"), repository.trusted())
+        repository.clearTrusted()
+        assertNull(repository.trusted())
+        assertEquals("""{"senders":["VM-ZEPHBK-S"],"contacts":["0 1234 567 890"]}""", repository.coreJson())
+    }
+
+    @Test
+    fun aBrokenStoredDocumentReadsAsEmptyAndNeverThrows() {
+        for (broken in listOf("not json", "{", """{"senders":"one"}""", """[1,2]""", """{"trusted":3}""", """{"contacts":"x"}""")) {
+            val store = MemoryStore()
+            store.stored = broken
+            val repository = AllowlistRepository(store)
+            assertEquals(broken, AllowlistDocument.EMPTY, repository.document())
+            assertEquals("""{"senders":[],"contacts":[]}""", repository.coreJson())
+        }
+    }
+
+    @Test
+    fun quotesAndBackslashesInNamesRoundTripThroughTheStore() {
+        val store = MemoryStore()
+        val repository = AllowlistRepository(store)
+        assertTrue(repository.addContact("""Asha "Bee" \Nair""", "01234567890"))
+        val reloaded = AllowlistRepository(store)
+        assertEquals(listOf(AllowlistedContact("""Asha "Bee" \Nair""", "01234567890")), reloaded.contacts())
+    }
+
+    @Test
+    fun unknownFieldsInAStoredDocumentAreIgnored() {
+        val store = MemoryStore()
+        store.stored =
+            """{"senders":["ZEPHBK"],"contacts":[],"trusted":null,"later":{"a":1}}"""
+        val repository = AllowlistRepository(store)
+        assertEquals(listOf("ZEPHBK"), repository.senders())
+        assertNull(repository.trusted())
+    }
+
+    @Test
+    fun beforeInitialisationTheEngineSeesTheEmptyAllowlist() {
+        // No test initialises the singleton (it needs a Context): the engine's fail-safe
+        // is the same empty allowlist the intake shipped with before T5.5.
+        assertNull(PersonalAllowlist.repositoryOrNull())
+        assertEquals("""{"senders":[],"contacts":[]}""", PersonalAllowlist.coreJson())
+    }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="allowlist_sender_input" type="id" />
+    <item name="allowlist_sender_add" type="id" />
+    <item name="allowlist_senders_list" type="id" />
+    <item name="allowlist_contact_add" type="id" />
+    <item name="allowlist_contacts_list" type="id" />
+    <item name="allowlist_trusted_value" type="id" />
+    <item name="allowlist_trusted_add" type="id" />
+    <item name="allowlist_trusted_clear" type="id" />
+    <item name="allowlist_status" type="id" />
+</resources>
