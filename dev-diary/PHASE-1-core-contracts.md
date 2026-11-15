@@ -206,6 +206,28 @@ status:     in-review
 
 ---
 
+### T1.3d: Allowlisted headers go through the model too
+```yaml
+requires:   [T1.3c]
+fixture-ok: yes
+size:       S · mid
+owns:       core/src/engine.rs, core/src/allowlist.rs, core/tests/engine.rs, ffi/smoke/ (expectations only), lab/runs/tune/ and dev-diary/research/tuning.md (one re-measurement run)
+status:     claimed:claude-sonnet-t1.3d@opus-a
+```
+**User decision (after T1.3c):** every allowlisted sender's message with no risk signal and no link goes through the model. That now covers bank and utility headers and short codes, not only personal contacts. Floor REAL, `NeedsModel`, and `finalize(None)` keeps REAL, so the model can only raise it. No allowlist row stays settled.
+
+**Why:** after T1.3c, 10 of the 18 ASK cases finalized REAL on en-NNN were genuine bills from allowlisted headers ("EMI due", "premium due"). The test-set rubric labels those ASK, and on the phone the model check is free.
+
+**Done when:**
+- every allowlist row is `NeedsModel` with `finalize(None)` REAL, and the model raises it or confirms it, never lowers it (tested for a header, a short code and a contact);
+- the invariant tests pass unchanged, and the exhaustive finalize test passes;
+- the routing table in T1.3, `engine.rs`'s docs and the tests agree;
+- the FFI smoke test passes, with only its stage expectations updated (for example `en-001`);
+- one `clarity-lab tune` run on en-NNN only, with T3.2's final prompt, measures the change, and held-out is not re-scored;
+- the gate passes.
+
+---
+
 ### T1.4: Redaction
 ```yaml
 requires:   []
