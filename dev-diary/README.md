@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1f (review-p2e closed both and opened T2.1g for one low edge finding); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed). Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed). Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -204,10 +204,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
+| T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
-| T2.1h A list entry with whitespace before its period parses | not-started |
-| P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
+| T2.1h A list entry with whitespace before its period parses | done |
+| P3 to P6, the rest of P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
 | P9 Local languages | held (the user: no multi-language work until the full application is complete) |
 
@@ -216,6 +217,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T2.1h landed: a list entry with whitespace before its period parses (orchestrator `flash`)
+
+Landed ff-only at `38c03db`, rebased onto the T5.4 landing. The parser now strips the list entry's sentence-final period before its final trim (`.trim().trim_end_matches('.').trim()`), so `theta-two .` parses as `theta-two`; the kebab check is untouched and still rejects a capitalised id, an underscore, a leading or trailing hyphen and a doubled hyphen. Two tests added to `lab/tests/lab.rs` (100 in the file): the spaced-period form parses to the same ids as the unspaced one, and the garbage forms still fail; no existing assertion changed, and `the_prompt_pins_the_22_required_ids` (the live 22 ids) still passes. Gate green in the worktree and on main, with the Android section running. **T2.1h is `done`.**
+
+### T8.6 landed: Apache-2.0 (orchestrator `flash`)
+
+Landed ff-only at `97488f0`. `LICENSE` is the canonical Apache-2.0 text fetched from `https://www.apache.org/licenses/LICENSE-2.0.txt` and copied byte for byte (`cmp` clean; sha256 `cfc7749b…`, 11,358 bytes, LF, appendix intact). The workspace package carries `license = "Apache-2.0"`; `core`, `lab`, `ffi` and `brain` inherit it with `license.workspace = true`, and `cargo metadata --no-deps` reports Apache-2.0 for all four. `Cargo.lock` did not change. Gate green in the worktree and on main. **T8.6 is `done`**; T8.4's public switch and the GitHub About-section display remain the user's.
 
 ### T5.5 landed: the personal allowlist and trusted contact (orchestrator `zcode`)
 

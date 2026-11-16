@@ -84,7 +84,7 @@ requires:   []
 fixture-ok: yes
 size:       XS · light
 owns:       LICENSE, Cargo.toml, core/Cargo.toml, lab/Cargo.toml, ffi/Cargo.toml, brain/Cargo.toml
-status:     in-review
+status:     done
 ```
 No licence until now, by the user's decision. The rules require an open-source licence file detected and shown in the repository's About section; Apache-2.0 is preferred. Add the Apache-2.0 `LICENSE` text and `license = "Apache-2.0"` to the workspace package and each crate.
 
