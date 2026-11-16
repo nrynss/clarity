@@ -3,6 +3,7 @@ name = "clarity-lab"
 description = "Clarity's lab: distils scam definitions with gemini-4-carbon (Vertex, ADC) and gates them with clarity-core."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]
