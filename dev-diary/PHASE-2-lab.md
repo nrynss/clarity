@@ -341,11 +341,13 @@ requires:   [T2.1g]
 fixture-ok: yes
 size:       XS · light
 owns:       lab/src/ids.rs, lab/tests/lab.rs
-status:     claimed:agent-t2.1h@flash
+status:     in-review
 ```
 Finding from review-p2f (LOW, pre-existing, fail-safe — it errors, never silently passes; the live prompt is unaffected): in `required_ids`, a list entry with whitespace before its sentence-final period (`theta-two .`) fails the kebab-case check as `"theta-two "`, because the per-id `trim()` runs before `trim_end_matches('.')`. Decide soundly: fix the order (strip the period first, or trim after the strip) with a test pinning the spaced-period form, or record why the strict reading stays. Either way the kebab check must still reject real garbage.
 
 **Done when:** the decision is recorded in the task notes; if fixed, a test pins the spaced-period form; every existing ids test passes unchanged; the gate passes.
+
+**Notes.** Fixed, not kept strict. **Decision.** The prompt's list is comma-separated and the final entry carries the sentence period, so `theta-two .` is a formatting variation of the same list, not malformed content: the id is `theta-two`, and the only thing out of place is the space the sentence put before its full stop. Rejecting it made a cosmetic edit to `distill.md` fail the gate — fail-safe, but the kebab check is meant to catch wrong ids, not wrong punctuation. The fix strips the period first and trims what it exposed, rather than relaxing the id rule. **Fix.** `required_ids` now maps each entry through `.trim().trim_end_matches('.').trim()`: the first trim removes surrounding whitespace, the strip removes the sentence period, and the second trim removes any whitespace the strip exposed. `is_family_id` is untouched, and the marker-with-no-list and empty-list errors are unchanged (T2.1g). **Tests.** Two appended to `lab/tests/lab.rs` (100 tests in the file, 98 before): `a_list_entry_with_whitespace_before_its_period_parses` writes a spaced-period prompt and its unspaced twin and asserts both parse to `["kyc-block", "theta-two"]`; it failed before the fix with `"theta-two " is not a kebab-case family id` and passes after. `garbage_ids_still_fail_the_kebab_check` feeds a capitalised id, an underscore, a leading hyphen, a trailing hyphen and a doubled hyphen (each with the spaced period) and asserts each still errors with the offending id named. The T2.1g tests, the CRLF and two-marker tests and `the_prompt_pins_the_22_required_ids` (the live 22 ids) all pass unchanged. **Evidence:** `cargo test -p clarity-lab --test lab` → 100 passed, 0 failed; the seven ids tests by name → 7 passed; `./tools/check.sh` exit 0 (fmt, clippy `-D warnings`, workspace tests including the Android section, secret scan).
 
 ---
 

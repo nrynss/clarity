@@ -3040,3 +3040,71 @@ fn with_two_marker_sentences_the_first_owns_the_list() {
     .unwrap();
     assert_eq!(ids::required_ids(&prompts).unwrap(), ["kyc-block"]);
 }
+
+// --- T2.1h: whitespace before the sentence period ------------------------------
+
+#[test]
+fn a_list_entry_with_whitespace_before_its_period_parses() {
+    // The list is comma-separated and the final entry carries the sentence's
+    // period. A space before that period (`theta-two .`) is a plausible
+    // formatting variation of the prompt, so it must parse to the same ids as
+    // the unspaced form rather than fail the kebab check on "theta-two ".
+    let dir = tempfile::tempdir().unwrap();
+    let spaced = dir.path().join("spaced");
+    std::fs::create_dir_all(&spaced).unwrap();
+    std::fs::write(
+        spaced.join("distill.md"),
+        "These family ids are required, each with exactly this id:\n  kyc-block, theta-two .\n",
+    )
+    .unwrap();
+    let plain = dir.path().join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(
+        plain.join("distill.md"),
+        "These family ids are required, each with exactly this id:\n  kyc-block, theta-two.\n",
+    )
+    .unwrap();
+    assert_eq!(
+        ids::required_ids(&spaced).unwrap(),
+        ["kyc-block", "theta-two"].map(String::from)
+    );
+    assert_eq!(
+        ids::required_ids(&spaced).unwrap(),
+        ids::required_ids(&plain).unwrap()
+    );
+}
+
+#[test]
+fn garbage_ids_still_fail_the_kebab_check() {
+    // The period fix trims whitespace around the sentence period; it must not
+    // loosen the id rule itself. A capitalised id, an underscore, a leading or
+    // trailing hyphen and a doubled hyphen each still error, in the same
+    // spaced-period shape as the accepted form.
+    let dir = tempfile::tempdir().unwrap();
+    for (n, (list, offending)) in [
+        ("kyc-block, Theta-Two .", "Theta-Two"),
+        ("kyc-block, theta_two .", "theta_two"),
+        ("kyc-block, -theta-two .", "-theta-two"),
+        ("kyc-block, theta-two- .", "theta-two-"),
+        ("kyc-block, theta--two .", "theta--two"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let prompts = dir.path().join(format!("garbage-{n}"));
+        std::fs::create_dir_all(&prompts).unwrap();
+        std::fs::write(
+            prompts.join("distill.md"),
+            format!("These family ids are required, each with exactly this id:\n  {list}\n"),
+        )
+        .unwrap();
+        // Keep the directory alive across the call: a dropped tempdir would
+        // make "cannot read" look like the expected kebab-case failure.
+        let err = ids::required_ids(&prompts).unwrap_err();
+        let message = err.to_string();
+        assert!(
+            message.contains("not a kebab-case family id") && message.contains(offending),
+            "{list}: {message}"
+        );
+    }
+}

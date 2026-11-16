@@ -57,7 +57,11 @@ pub fn required_ids(prompts: &Path) -> Result<Vec<String>> {
     };
     let ids: Vec<String> = list
         .split(',')
-        .map(|id| id.trim().trim_end_matches('.'))
+        // The final entry carries the sentence's period. Trim first, strip
+        // that period, then trim again: the period may be separated from the
+        // id by whitespace (`theta-two .`, T2.1h), which the strip would
+        // otherwise leave behind as a trailing space the kebab check rejects.
+        .map(|id| id.trim().trim_end_matches('.').trim())
         .filter(|id| !id.is_empty())
         .map(str::to_string)
         .collect();
