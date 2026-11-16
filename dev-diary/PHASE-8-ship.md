@@ -43,7 +43,7 @@ A signed release APK (keystore from the keyring, never committed) and the App Ch
 - **Release dex re-check after signing.** `apkanalyzer dex packages --defined-only` on the signed APK finds no `DevSecretHandoff`, no `RawAnswerCapture` and no `com.google.firebase.appcheck.debug...` class; `unzip -p ... classes.dex | strings` finds none of those names; the release manifest lists the Play Integrity registrar and no debug provider. The installed package reports `flags=0x0` (not debuggable).
 - **Clean install and verdict, on an emulator rather than a phone.** My own AVD `clarity-t82` (API 36 `google_apis` x86_64, which reports `arm64-v8a` through translation; `clarity-api36`, `clarity-t55` and `clarity-t56` were not touched, and the AVD was deleted afterwards). The signed APK installed clean. en-016 logged `INTAKE source=share-text len=135 stage=SETTLED floor=FAKE final=FAKE reason=DEFINITION_MATCH families=1` and `MODEL stage=SETTLED ... path=NONE outcome=NOT_NEEDED`; the screen showed `Verdict: FAKE`. en-015 logged `MODEL stage=NEEDS_MODEL floor=ASK final=ASK path=NONE outcome=NO_ANSWER model=- rejection=- failure=ServerException ms=1504` and `INTAKE ... final=ASK reason=RISK_SIGNALS`: no model answer, because the emulator has no AICore and the cloud path's App Check fails off Play (`FAIL app-check: ... Integrity API error (-14): The Play Store needs to be updated`). So a deterministic verdict is proved on a clean emulator; **the Done-when clause "installs on a clean phone and gets verdicts" is not met for the model path**: no physical phone, no Nano 4 and no Play Integrity. It is left plainly unmet.
 - **Landed at `13e1c0a`** and re-gated on main; it stays `in-review` until the clean-phone/model-path clause and the judges' App Check route are settled.
-- **App Check (open, not silently claimed).** The release APK uses Play Integrity and contains no debug App Check provider and no debug secret. On-device verdicts make no cloud call and need no App Check. A sideloaded APK is not a Play install and cannot get the `PLAY_RECOGNIZED` verdict by default, so the cloud path needs that requirement relaxed in the project's App Check settings for the judging window; that is a console change and the user's call. The judges' route is still undecided.
+- **App Check (open, not silently claimed).** The release APK uses Play Integrity and contains no debug App Check provider and no debug secret. On-device verdicts make no cloud call and need no App Check. A sideloaded APK is not a Play install and cannot get the `PLAY_RECOGNIZED` verdict by default, so the cloud path needs that requirement relaxed in the project's App Check settings for the judging window; that is a console change and the user's call. The judges' route is still undecided. **User decision (orchestrator `opus-a`): App Check enforcement is relaxed for the judging window**; the user makes the console change, and T8.8 proves the cloud path from the sideloaded release build on the Pixel.
 - **Firebase client API key (the user's console action).** The release `BuildConfig` carries the ordinary client key. The script prints the restriction with a key-resource placeholder and the SHA-1 above:
   ```
   gcloud services api-keys update <KEY_RESOURCE_NAME> \
@@ -130,3 +130,28 @@ status:     not-started
 `docs/telemetry.md` says what is counted and what is not; the README's privacy note matches it.
 
 **Done when:** opening the release build increments the counter and a debug build does not; `tools/visits.sh` prints downloads and traffic and keeps a snapshot; nothing collected identifies a person or device.
+
+---
+
+### T8.8: Live Pixel test of the release build ★
+```yaml
+requires:   [T8.2, T5.4, T5.3e]
+fixture-ok: no
+size:       S · mid
+owns:       dev-diary/PHASE-8-ship.md (this task's notes only)
+status:     not-started
+```
+**User request:** prove the build judges will install, end to end on the real phone, before the video and the submission. The user relaxes App Check enforcement for the judging window (the user's decision; a sideloaded APK cannot pass Play Integrity), and does that console change themselves; this task proves the result, it changes no console setting.
+
+On the Pixel (adb `-s 4C061FDAP003D2`; the user unlocks it; never change phone settings, never enter a PIN), with the signed release APK from `tools/release.sh`:
+1. **Clean install.** Uninstall the debug build first (the signatures differ), install the release APK, and record that it carries no debug App Check provider or secret.
+2. **The three verdicts through the real UI:** a FAKE settled by the signature scan (en-016), an ASK answered on the device (en-045 or en-054, Nano 4 Fast, Nano 3 retry if it slips), and a REAL from an allowlisted sender with a From (an invented header).
+3. **Offline:** the same FAKE and ASK with the network off, which the user switches (the app is offline first: the device path must need no network).
+4. **The cloud fallback with App Check relaxed:** one message forced to the cloud path (a message the device model is not asked, or with the device model unavailable), showing an accepted cloud answer from the sideloaded release build. Spend: one or two calls at `gemini-4-hydrogen` prices, stated in the notes.
+5. **Report and forward:** a report saved and read back after a force-stop; the forward opens the SMS composer and is never sent.
+6. **Timings** per path (device, retry, cloud) for the video (T8.3).
+
+Leave the phone as found: test data deleted, the debug build reinstalled if the user wants it back.
+
+**Done when:** every step above has its log line or screenshot in the notes (screenshots outside the repository); the cloud step shows an accepted answer with enforcement relaxed, or the notes say plainly why not; T8.2's clean-phone clause is closed by this run.
+

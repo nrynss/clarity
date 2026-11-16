@@ -205,7 +205,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T6.4 Auto-publish and rollback | done |
-| T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; clean-phone/model path and judges' App Check open) |
+| T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; judges' App Check: enforcement relaxed (user); the clean-phone clause closes with T8.8) |
+| T8.8 Live Pixel test of the release build ★ | not-started |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
