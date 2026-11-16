@@ -24,7 +24,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -226,7 +228,7 @@ class VerdictActivity : ComponentActivity() {
         if (screen.chip != null || screen.source != null) {
             body.addView(
                 Ui.text(ctx, 12f, R.color.clarity_ink_soft, bold = true).apply {
-                    setText(R.string.verdict_source_label)
+                    setText(if (screen.final) R.string.verdict_source_label else R.string.verdict_source_label_pending)
                     isAllCaps = true
                     letterSpacing = 0.1f
                     layoutParams = Ui.matchWidth(Ui.dp(ctx, 24))
@@ -319,10 +321,19 @@ class VerdictActivity : ComponentActivity() {
         page.addView(body)
         // The hero's colour runs under the status bar; the body fills the rest of the screen.
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        // Edge to edge: the hero runs under the status bar, the body's background under the
+        // navigation bar, each padded by its inset.
+        val heroTop = hero.paddingTop
+        val bodyBottom = body.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(page) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            hero.setPadding(hero.paddingLeft, heroTop + bars.top, hero.paddingRight, hero.paddingBottom)
+            body.setPadding(body.paddingLeft, body.paddingTop, body.paddingRight, bodyBottom + bars.bottom)
+            insets
+        }
         return ScrollView(ctx).apply {
-            fitsSystemWindows = true
             isFillViewport = true
-            setBackgroundColor(tone)
+            setBackgroundColor(Ui.color(ctx, R.color.clarity_background))
             addView(page, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
     }

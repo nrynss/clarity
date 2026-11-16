@@ -22,7 +22,7 @@
     <string name="verdict_so_far_trusted">So far: it is from %1$s, which you trust. The message itself is still being checked.</string>
     <string name="verdict_so_far_nothing">So far: no warning signs found. That is not a verdict.</string>
     <string name="verdict_checking_not_final">Wait for the verdict before you act on it.</string>
-    <string name="verdict_checking_on_phone">The model on this phone is reading it. This can take up to a minute, and nothing is sent anywhere while it does.</string>
+    <string name="verdict_checking_on_phone">The model on this phone is reading it. This can take up to a minute.</string>
     <string name="verdict_elapsed">%1$d s</string>
 
     <!-- Why. -->
@@ -44,6 +44,7 @@
 
     <!-- Where the verdict came from. -->
     <string name="verdict_source_label">How Clarity decided</string>
+    <string name="verdict_source_label_pending">What is happening</string>
     <string name="verdict_chip_scan">Signature scan</string>
     <string name="verdict_chip_device">On this phone · %1$s</string>
     <string name="verdict_chip_device_waiting">On this phone</string>
@@ -53,7 +54,7 @@
     <string name="verdict_source_device">Checked by %1$s, the model on this phone. Nothing left the phone.</string>
     <string name="verdict_source_device_retry">Checked by %1$s on this phone, after %2$s could not give a usable answer. Nothing left the phone.</string>
     <string name="verdict_source_cloud">Checked by the cloud model, with numbers and codes removed from the message first.</string>
-    <string name="verdict_source_no_answer">The model did not answer in time, so this is the verdict without it.</string>
+    <string name="verdict_source_no_answer">The model did not answer, so this is the verdict without it.</string>
     <string name="verdict_source_rejected">The model\'s answer could not be used, so this is the verdict without it.</string>
     <string name="verdict_source_busy">The model is busy right now, so this is the verdict without it.</string>
     <string name="verdict_source_no_model">No model is available on this phone, so this is the verdict without it.</string>
