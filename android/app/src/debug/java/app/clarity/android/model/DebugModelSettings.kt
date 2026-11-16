@@ -11,16 +11,16 @@ import com.google.firebase.ai.type.PublicPreviewAPI
 import java.io.File
 
 /**
- * Debug builds only (T5.3d): the model stage's settings for an on-device run on Gemini Nano 4.
+ * Debug builds only (T5.3d, T5.3e): the model stage's settings for an on-device run on Gemini Nano 4.
  *
- * - The timeout is [TIMEOUT_MILLIS], 300 s instead of release's 30 s, so a run on a phone whose
- *   preview model runs on the CPU measures how long an answer takes instead of cutting it off.
- * - The on-device model option is [DEFAULT_OPTION], `PREVIEW_FAST` (Nano 4 "Fast" on a phone
- *   enrolled in the AICore Developer Preview; `PREVIEW` is Nano 4 "Full", `STABLE` Nano 3 or 2).
- *   On the enrolled Pixel 9 Pro (T5.3d) Fast was `AVAILABLE` while Full was still
- *   `DOWNLOADING`, and a download never ends offline, so Fast is the one a run can use. A same-phone
- *   comparison can pick another one, without a rebuild, by writing its name (`DEFAULT`,
- *   `STABLE`, `PREVIEW`, `PREVIEW_FAST`) to `files/model-option` in the app's private storage
+ * - The timeout is [TIMEOUT_MILLIS], 300 s for the whole message instead of release's, so a run on
+ *   a phone whose preview model runs on the CPU measures how long an answer takes instead of
+ *   cutting it off.
+ * - The on-device model is [DEFAULT_OPTION], `AUTO`, which is what release does: Nano 4 "Fast"
+ *   when the phone has it, else the stable model, and a rejected or failed Nano 4 answer is asked
+ *   once more of the stable one. A same-phone comparison can pick the first model without a
+ *   rebuild by writing a name (`AUTO`, `STABLE` for the stable model alone, `PREVIEW` for Nano 4
+ *   "Full", `PREVIEW_FAST`) to `files/model-option` in the app's private storage
  *   (android/README.md) and restarting the app. Unreadable text is ignored, with a log line.
  *
  * Release builds have none of this: [ModelSettings.RELEASE].
@@ -28,7 +28,7 @@ import java.io.File
 object DebugModelSettings {
     const val TAG = "ClarityModel"
     const val TIMEOUT_MILLIS = 300_000L
-    const val DEFAULT_OPTION = "PREVIEW_FAST"
+    const val DEFAULT_OPTION = "AUTO"
     const val OPTION_FILE = "model-option"
 
     /** The settings for this process: the option file's choice if it holds a valid name, else [DEFAULT_OPTION]. */

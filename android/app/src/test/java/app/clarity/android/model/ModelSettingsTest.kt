@@ -13,9 +13,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * T5.3d: release keeps a 30 s timeout and the SDK's default on-device model; only the debug
- * source set raises the timeout to 300 s and asks for the preview model (Nano 4), and only the
- * debug manifest installs those settings. The debug values are checked by reading the source,
+ * T5.3d, T5.3e: release and debug both choose the on-device model per phone (`AUTO`: Nano 4 Fast
+ * when available, else the stable model, with a stable retry); only the debug source set raises
+ * the timeout to 300 s, and only the debug manifest installs those settings. The debug values are checked by reading the source,
  * so this test compiles against either variant.
  */
 class ModelSettingsTest {
@@ -39,11 +39,33 @@ class ModelSettingsTest {
     }
 
     @Test
-    fun releaseKeepsThirtySecondsAndTheSdksDefaultModel() {
-        assertEquals(30_000L, ModelStage.DEFAULT_TIMEOUT_MILLIS)
-        assertEquals(30_000L, ModelSettings.RELEASE.timeoutMillis)
+    fun releaseChoosesTheModelPerPhoneWithTheMeasuredBudget() {
+        assertEquals(ModelStage.DEFAULT_TIMEOUT_MILLIS, ModelSettings.RELEASE.timeoutMillis)
         assertNull(ModelSettings.RELEASE.onDeviceOption)
-        assertEquals("DEFAULT", ModelSettings.RELEASE.optionName)
+        assertEquals("AUTO", ModelSettings.RELEASE.optionName)
+        // The budget holds Nano 4 Fast's worst case and the stable retry reserve, with room over.
+        assertTrue(ModelStage.DEFAULT_TIMEOUT_MILLIS > 24_000L + ModelStage.RETRY_RESERVE_MILLIS)
+    }
+
+    @Test
+    fun autoPicksNanoFourFastWhenAvailableElseTheStableModel() {
+        assertSame(Tier.FAST, Tier.first(null, fastAvailable = true))
+        assertSame(Tier.STABLE, Tier.first(null, fastAvailable = false))
+        // A named option is taken as named, available or not.
+        assertSame(Tier.STABLE, Tier.first(OnDeviceModelOption.STABLE, fastAvailable = true))
+        assertSame(Tier.FAST, Tier.first(OnDeviceModelOption.PREVIEW_FAST, fastAvailable = false))
+        assertSame(Tier.FULL, Tier.first(OnDeviceModelOption.PREVIEW, fastAvailable = false))
+        assertEquals("nano-v4-fast", Tier.FAST.answers.logName)
+        assertEquals("nano-v3", Tier.STABLE.answers.logName)
+    }
+
+    @Test
+    fun theFirstTryNeverFallsBackToTheCloudButTheStableModelDoes() {
+        assertSame(com.google.firebase.ai.InferenceMode.ONLY_ON_DEVICE, ModelConfig.FIRST_TRY_MODE)
+        assertSame(com.google.firebase.ai.InferenceMode.PREFER_ON_DEVICE, ModelConfig.MODE)
+        val first = ModelConfig.onDeviceConfig(reserves, OnDeviceModelOption.PREVIEW_FAST, ModelConfig.FIRST_TRY_MODE)
+        assertSame(com.google.firebase.ai.InferenceMode.ONLY_ON_DEVICE, first.mode)
+        assertSame(com.google.firebase.ai.InferenceMode.PREFER_ON_DEVICE, ModelConfig.onDeviceConfig(reserves, OnDeviceModelOption.STABLE).mode)
     }
 
     @Test
@@ -61,7 +83,7 @@ class ModelSettingsTest {
     fun eachOptionNameRoundTripsAndNothingElseIsAName() {
         val names =
             mapOf(
-                "DEFAULT" to null,
+                "AUTO" to null,
                 "STABLE" to OnDeviceModelOption.STABLE,
                 "PREVIEW" to OnDeviceModelOption.PREVIEW,
                 "PREVIEW_FAST" to OnDeviceModelOption.PREVIEW_FAST,
@@ -83,11 +105,11 @@ class ModelSettingsTest {
     }
 
     @Test
-    fun theDebugSourceSetAsksForThreeHundredSecondsAndNanoFourFast() {
+    fun theDebugSourceSetAsksForThreeHundredSecondsAndTheSameAutoChoiceAsRelease() {
         val src = File(appDir(), "src")
         val debug = File(src, "debug/java/app/clarity/android/model/DebugModelSettings.kt").readText()
         assertTrue(debug.contains("const val TIMEOUT_MILLIS = 300_000L"))
-        assertTrue(debug.contains("const val DEFAULT_OPTION = \"PREVIEW_FAST\""))
+        assertTrue(debug.contains("const val DEFAULT_OPTION = \"AUTO\""))
         assertTrue(debug.contains("VerdictModels.settings = settings"))
         // The debug values live in the debug source set only.
         val holders =

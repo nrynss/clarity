@@ -1,6 +1,7 @@
 package app.clarity.android.model
 
 import app.clarity.ffi.Finalized
+import app.clarity.ffi.Rejection
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 import kotlin.coroutines.cancellation.CancellationException
@@ -92,13 +93,25 @@ class Backoff(
  * calls the model. A missing, failed, timed-out or rejected answer is no answer, and core
  * finalizes it to the floor; an accepted one goes through core's safety invariant. Nothing
  * here reads the answer or decides a verdict.
+ *
+ * One more step (T5.3e): when the first try used a Nano 4 preview model ([VerdictModel.hasStableRetry])
+ * and it failed on the device, timed out or was rejected by core, the message is asked once more
+ * of the stable on-device model, which may itself fall back to the cloud. A Nano 4 slip then
+ * costs time, not money. The retry is never made after an accepted answer, after the stable
+ * model's own try, after a busy or quota answer (the quota is the app's, not the model's), or
+ * when no time is left. The whole message shares one budget, [timeoutMillis]: the first try
+ * gets all of it less [retryReserveMillis], which the stable try is certain of.
  */
 class ModelStage(
     private val model: () -> VerdictModel?,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val backoff: Backoff = Backoff(),
     private val clock: () -> Long = System::currentTimeMillis,
+    private val retryReserveMillis: Long = RETRY_RESERVE_MILLIS,
 ) {
+    /** One call's end: a reply, or why there is none, and how long it took. */
+    private class Attempt(val reply: ModelReply?, val failure: String?, val busy: Boolean, val millis: Long)
+
     suspend fun decide(core: MessageCore): ModelDecision {
         if (core.stage != Stage.NEEDS_MODEL) return floor(core, ModelRecord.NOT_NEEDED)
         val prompt = core.cloudPrompt() ?: return floor(core, ModelRecord(ModelOutcome.NO_PROMPT))
@@ -106,23 +119,29 @@ class ModelStage(
         if (backoff.active()) return floor(core, ModelRecord(ModelOutcome.BACKING_OFF))
 
         val started = clock()
-        var failure: String? = null
-        val reply: ModelReply? =
-            try {
-                withTimeoutOrNull(timeoutMillis) { m.ask(prompt) }.also { if (it == null) failure = "Timeout" }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failure = e.javaClass.simpleName
-                if (Backoff.isBusy(e)) backoff.busy()
-                null
-            }
-        val millis = clock() - started
-        if (reply == null) {
-            return floor(core, ModelRecord(ModelOutcome.NO_ANSWER, failure = failure, millis = millis))
-        }
-        backoff.answered()
+        val retryable = within(timeoutMillis) { m.hasStableRetry() } ?: false
+        val firstBudget =
+            if (retryable) (timeoutMillis - retryReserveMillis).coerceAtLeast(timeoutMillis / 2) else timeoutMillis
+        val first = attempt(firstBudget) { m.ask(prompt) }
+        val firstJudged = judge(core, first)
+        if (!retryable || firstJudged.accepted || first.busy) return decision(core, first, firstJudged, started, null)
 
+        val left = timeoutMillis - (clock() - started)
+        if (left <= 0) return decision(core, first, firstJudged, started, null)
+        val second = attempt(left) { m.askStable(prompt) }
+        val secondJudged = judge(core, second)
+        val firstTry = FirstTry(first.reply?.model ?: AnsweringModel.NONE, firstJudged.outcome, firstJudged.rejection, first.failure, first.millis)
+        return decision(core, second, secondJudged, started, firstTry)
+    }
+
+    /** Core's judgement of one attempt's raw text: what the outcome was and whether it was accepted. */
+    private class Judged(val finalized: Finalized?, val outcome: ModelOutcome) {
+        val accepted: Boolean get() = finalized?.answer != null
+        val rejection: Rejection? get() = finalized?.rejection
+    }
+
+    private fun judge(core: MessageCore, a: Attempt): Judged {
+        val reply = a.reply ?: return Judged(null, ModelOutcome.NO_ANSWER)
         // The raw text goes to core as it came, empty or not: core decides what it is. A reply
         // with no text at all is no answer (core's finalize(None)).
         val finalized = core.finalize(reply.text)
@@ -132,16 +151,62 @@ class ModelStage(
                 reply.text == null -> ModelOutcome.NO_ANSWER
                 else -> ModelOutcome.REJECTED
             }
+        return Judged(finalized, outcome)
+    }
+
+    private fun decision(core: MessageCore, last: Attempt, judged: Judged, started: Long, retry: FirstTry?): ModelDecision {
+        val millis = clock() - started
+        val reply = last.reply
+        val finalized = judged.finalized
+        if (reply == null || finalized == null) {
+            return floor(core, ModelRecord(ModelOutcome.NO_ANSWER, failure = last.failure, millis = millis, retry = retry))
+        }
         return ModelDecision(
             finalized.verdict,
-            ModelRecord(outcome, reply.path, finalized.rejection, reply.usage, millis = millis),
+            ModelRecord(judged.outcome, reply.path, finalized.rejection, reply.usage, millis = millis, model = reply.model, retry = retry),
         )
     }
+
+    private suspend fun attempt(budget: Long, call: suspend () -> ModelReply): Attempt {
+        val t0 = clock()
+        var failure: String? = null
+        var busy = false
+        val reply: ModelReply? =
+            try {
+                withTimeoutOrNull(budget) { call() }.also { if (it == null) failure = "Timeout" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e.javaClass.simpleName
+                if (Backoff.isBusy(e)) {
+                    busy = true
+                    backoff.busy()
+                }
+                null
+            }
+        if (reply != null) backoff.answered()
+        return Attempt(reply, failure, busy, clock() - t0)
+    }
+
+    private suspend fun <T> within(budget: Long, block: suspend () -> T): T? =
+        try {
+            withTimeoutOrNull(budget) { block() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
 
     private fun floor(core: MessageCore, record: ModelRecord) = ModelDecision(core.finalize(null).verdict, record)
 
     companion object {
-        /** Long enough for a cold on-device answer or a cloud answer with LOW thinking. */
-        const val DEFAULT_TIMEOUT_MILLIS = 30_000L
+        /**
+         * The whole message's budget in a release build (T5.3e): the measured worst case of
+         * Nano 4 Fast's try plus the stable retry, with a margin (android/README.md, T5.3e notes).
+         */
+        const val DEFAULT_TIMEOUT_MILLIS = 60_000L
+
+        /** Time kept back for the stable retry, so a slow first try cannot spend all of the budget. */
+        const val RETRY_RESERVE_MILLIS = 20_000L
     }
 }

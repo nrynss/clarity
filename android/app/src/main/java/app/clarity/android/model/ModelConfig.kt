@@ -35,6 +35,10 @@ object ModelConfig {
     @OptIn(PublicPreviewAPI::class)
     val MODE: InferenceMode = InferenceMode.PREFER_ON_DEVICE
 
+    /** On-device only, with no cloud fallback: the Nano 4 first try (T5.3e). */
+    @OptIn(PublicPreviewAPI::class)
+    val FIRST_TRY_MODE: InferenceMode = InferenceMode.ONLY_ON_DEVICE
+
     /** [MODE]'s name, for log lines (the SDK's mode type has no readable name). */
     const val MODE_NAME = "PREFER_ON_DEVICE"
 
@@ -60,14 +64,14 @@ object ModelConfig {
         }
 
     /**
-     * The on-device config: the mode, `maxOutputTokens` the on-device reserve, and the model
+     * The on-device config: the [mode], `maxOutputTokens` the on-device reserve, and the model
      * option. Nano does not think. A null [option] is the SDK's default, the stable model (Nano 3
      * or 2 on most phones, research/firebase.md section 4); `PREVIEW` or `PREVIEW_FAST` asks for
-     * the AICore Developer Preview's model (Nano 4 "Full" or "Fast") on an enrolled phone. The
-     * release build passes null ([ModelSettings.RELEASE]); the debug build's choice is in
-     * `src/debug/` (T5.3d).
+     * the AICore Developer Preview's model (Nano 4 "Full" or "Fast") on an enrolled phone.
+     * [MODE] falls back to the cloud on an on-device failure; [FIRST_TRY_MODE] never does, which
+     * is what a Nano 4 first try uses so that a stable retry comes before the cloud (T5.3e).
      */
     @OptIn(PublicPreviewAPI::class)
-    fun onDeviceConfig(reserves: OutputReserves, option: OnDeviceModelOption? = null): OnDeviceConfig =
-        OnDeviceConfig(mode = MODE, maxOutputTokens = reserves.onDevice, modelOption = option)
+    fun onDeviceConfig(reserves: OutputReserves, option: OnDeviceModelOption? = null, mode: InferenceMode = MODE): OnDeviceConfig =
+        OnDeviceConfig(mode = mode, maxOutputTokens = reserves.onDevice, modelOption = option)
 }

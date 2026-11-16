@@ -14,6 +14,25 @@ import java.util.Locale
 enum class AnswerPath { ON_DEVICE, CLOUD, NONE }
 
 /**
+ * Which model answered: one of the on-device models, the cloud model, or none. [logName] is what
+ * the `MODEL` line prints. [NANO_V3] is the SDK's stable on-device option, which on the target
+ * phones (Pixel 9 Pro) AICore reports as `nano-v3`; the preview options are Nano 4 "Fast" and
+ * "Full" (T5.3e).
+ */
+enum class AnsweringModel(val logName: String) {
+    NANO_V4_FAST("nano-v4-fast"),
+    NANO_V4_FULL("nano-v4-full"),
+    NANO_V3("nano-v3"),
+    CLOUD("cloud"),
+    NONE("-"),
+    ;
+
+    /** Whether this is a Nano 4 preview model, the kind a stable retry backs up. */
+    val isPreview: Boolean
+        get() = this == NANO_V4_FAST || this == NANO_V4_FULL
+}
+
+/**
  * Token counts the SDK reported for one call (`usageMetadata`). [output] is the answer,
  * [thoughts] the cloud model's thinking; both are billed as output in the cloud.
  */
@@ -29,9 +48,15 @@ data class TokenUsage(val prompt: Int, val output: Int, val thoughts: Int) {
 /**
  * What a model call returned: the raw answer text exactly as the SDK gave it (never a
  * decoded object; core parses it), the path that answered, and the token counts when the
- * SDK reported them. [text] is null when the response carried no text at all.
+ * SDK reported them. [text] is null when the response carried no text at all. [model] names the
+ * model that answered; by default the cloud for [AnswerPath.CLOUD] and none otherwise.
  */
-data class ModelReply(val text: String?, val path: AnswerPath, val usage: TokenUsage?)
+data class ModelReply(
+    val text: String?,
+    val path: AnswerPath,
+    val usage: TokenUsage?,
+    val model: AnsweringModel = if (path == AnswerPath.CLOUD) AnsweringModel.CLOUD else AnsweringModel.NONE,
+)
 
 /**
  * An observer of each raw reply, before core sees it. Only the debug build installs one (the
@@ -42,9 +67,20 @@ fun interface ReplyTap {
     fun replied(reply: ModelReply)
 }
 
-/** The model behind the verdict call: one prompt in, one raw reply out. A fake in tests. */
-fun interface VerdictModel {
+/**
+ * The model behind the verdict call: one prompt in, one raw reply out. A fake in tests.
+ *
+ * [ask] is the first try. When [hasStableRetry] is true the first try is a Nano 4 preview model
+ * that does not fall back to the cloud, so the stage may ask once more with [askStable], the
+ * stable on-device model (which may then fall back to the cloud, as the SDK does). A model
+ * with no preview model has no retry.
+ */
+interface VerdictModel {
     suspend fun ask(prompt: String): ModelReply
+
+    suspend fun hasStableRetry(): Boolean = false
+
+    suspend fun askStable(prompt: String): ModelReply = ask(prompt)
 }
 
 /** What happened at the model stage for one message. */
@@ -72,6 +108,18 @@ enum class ModelOutcome {
 }
 
 /**
+ * What the first, Nano 4 try came to when the stage asked the stable model once more (T5.3e):
+ * which model, how it ended and how long it took. Never holds text.
+ */
+data class FirstTry(
+    val model: AnsweringModel,
+    val outcome: ModelOutcome,
+    val rejection: Rejection?,
+    val failure: String?,
+    val millis: Long,
+)
+
+/**
  * The model stage's record, carried next to the verdict ([app.clarity.android.intake.IntakeResult])
  * so the verdict screen (T5.4) and the video can show which path answered. Never holds text
  * from the message or the answer: [failure] is an exception's class name, [rejection] core's
@@ -84,6 +132,10 @@ data class ModelRecord(
     val usage: TokenUsage? = null,
     val failure: String? = null,
     val millis: Long = 0,
+    /** The model that answered ([AnsweringModel.NONE] when none did). */
+    val model: AnsweringModel = AnsweringModel.NONE,
+    /** Set when the first try failed or was rejected and the stable model was asked once more. */
+    val retry: FirstTry? = null,
 ) {
     /** Whether a model call was sent. */
     val asked: Boolean
@@ -96,7 +148,8 @@ data class ModelRecord(
 
 /**
  * The model stage's log line for one message: the stage, the floor and final verdict, the
- * path, the outcome and the token counts with the cloud cost. No message or answer text.
+ * path, the answering model, whether a stable retry happened, the outcome and the token counts
+ * with the cloud cost. No message or answer text.
  */
 fun ModelRecord.logLine(stage: Stage, floor: Verdict, verdict: Verdict): String {
     val u = usage
@@ -107,6 +160,14 @@ fun ModelRecord.logLine(stage: Stage, floor: Verdict, verdict: Verdict): String 
             val cost = if (path == AnswerPath.CLOUD) "%.6f".format(Locale.ROOT, u.cloudCostUsd()) else "0"
             "prompt_tokens=${u.prompt} output_tokens=${u.output} thought_tokens=${u.thoughts} cost_usd=$cost"
         }
+    val r = retry
+    val retryText =
+        if (r == null) {
+            "stable_retry=no"
+        } else {
+            "stable_retry=yes first_model=${r.model.logName} first_outcome=${r.outcome} " +
+                "first_rejection=${r.rejection ?: "-"} first_failure=${r.failure ?: "-"} first_ms=${r.millis}"
+        }
     return "MODEL stage=$stage floor=$floor final=$verdict path=$path outcome=$outcome " +
-        "rejection=${rejection ?: "-"} failure=${failure ?: "-"} ms=$millis $tokens"
+        "model=${model.logName} rejection=${rejection ?: "-"} failure=${failure ?: "-"} ms=$millis $retryText $tokens"
 }

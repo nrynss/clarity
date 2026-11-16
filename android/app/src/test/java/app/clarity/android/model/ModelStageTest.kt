@@ -70,8 +70,8 @@ class ModelStageTest {
 
     private fun cloud(text: String?) = ModelReply(text, AnswerPath.CLOUD, TokenUsage(900, 40, 180))
 
-    private fun stage(model: VerdictModel?, timeout: Long = 1_000, backoff: Backoff = Backoff()) =
-        ModelStage({ model }, timeout, backoff)
+    private fun stage(model: VerdictModel?, timeout: Long = 1_000, backoff: Backoff = Backoff(), reserve: Long = 300) =
+        ModelStage({ model }, timeout, backoff, retryReserveMillis = reserve)
 
     private fun accepted(verdict: Verdict, answer: Verdict) =
         Finalized(verdict, ModelVerdict(answer, null, "reason", Lang.EN), null)
@@ -116,8 +116,8 @@ class ModelStageTest {
 
     @Test
     fun aFencedDeviceAnswerGoesToCoreVerbatim() {
-        // Nano's answer is the object in one json fence (T5.3b); core accepts that (T5.3c), so the
-        // app passes it on untouched, never stripping the fence itself.
+        // Nano's answer is the object in a Markdown fence (T5.3b); core accepts the wrapper
+        // (T5.3e), so the app passes it on untouched, never stripping the fence itself.
         val fenced = "```json\n$fakeJson\n```"
         val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, answers = mapOf(fenced to accepted(Verdict.FAKE, Verdict.FAKE)))
         val d = runBlocking { stage(FakeModel { ModelReply(fenced, AnswerPath.ON_DEVICE, null) }).decide(core) }
@@ -131,7 +131,7 @@ class ModelStageTest {
     fun malformedEmptyAndWrongSchemaAnswersGoToCoreVerbatimAndKeepTheFloor() {
         val answers =
             listOf(
-                "```js\n$fakeJson\n```",
+                "Here it is: $fakeJson",
                 "```json\n$fakeJson\n```\nHope this helps!",
                 "",
                 "   ",
@@ -265,15 +265,194 @@ class ModelStageTest {
     @Test
     fun theLogLineCarriesCountsAndCostButNoText() {
         val record =
-            ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, usage = TokenUsage(prompt = 1000, output = 50, thoughts = 150), millis = 1234)
+            ModelRecord(
+                ModelOutcome.ACCEPTED,
+                AnswerPath.CLOUD,
+                usage = TokenUsage(prompt = 1000, output = 50, thoughts = 150),
+                millis = 1234,
+                model = AnsweringModel.CLOUD,
+            )
         val line = record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, Verdict.FAKE)
         assertEquals(
-            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED rejection=- failure=- ms=1234 " +
-                "prompt_tokens=1000 output_tokens=50 thought_tokens=150 cost_usd=0.003000",
+            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED model=cloud rejection=- failure=- ms=1234 " +
+                "stable_retry=no prompt_tokens=1000 output_tokens=50 thought_tokens=150 cost_usd=0.003000",
             line,
         )
         val none = ModelRecord.NOT_NEEDED.logLine(Stage.SETTLED, Verdict.FAKE, Verdict.FAKE)
         assertTrue(none.endsWith("tokens=-"))
         assertNull(ModelRecord.NOT_NEEDED.usage)
+    }
+
+    // ----- T5.3e: Nano 4 first, the stable model once more, then the cloud -----
+
+    /** A model with a Nano 4 first try and a stable retry, each its own script. */
+    private class TwoTier(
+        private val first: suspend () -> ModelReply,
+        private val stable: suspend () -> ModelReply,
+        private val retry: Boolean = true,
+    ) : VerdictModel {
+        var firstCalls = 0
+        var stableCalls = 0
+
+        override suspend fun hasStableRetry() = retry
+
+        override suspend fun ask(prompt: String): ModelReply {
+            firstCalls++
+            return first()
+        }
+
+        override suspend fun askStable(prompt: String): ModelReply {
+            stableCalls++
+            return stable()
+        }
+    }
+
+    private fun nano4(text: String?) = ModelReply(text, AnswerPath.ON_DEVICE, null, AnsweringModel.NANO_V4_FAST)
+
+    private fun nano3(text: String?) = ModelReply(text, AnswerPath.ON_DEVICE, null, AnsweringModel.NANO_V3)
+
+    private val fenced = "```json\n$fakeJson"
+
+    private fun coreAccepting(vararg raw: String) =
+        FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, answers = raw.associateWith { accepted(Verdict.FAKE, Verdict.FAKE) })
+
+    @Test
+    fun anAcceptedNanoFourAnswerIsNeverRetried() {
+        val core = coreAccepting(fenced)
+        val m = TwoTier({ nano4(fenced) }, { nano3(fakeJson) })
+        val d = runBlocking { stage(m).decide(core) }
+        assertEquals(Verdict.FAKE, d.verdict)
+        assertEquals(AnsweringModel.NANO_V4_FAST, d.record.model)
+        assertNull(d.record.retry)
+        assertEquals(1, m.firstCalls)
+        assertEquals(0, m.stableCalls)
+        assertEquals(listOf<String?>(fenced), core.received)
+    }
+
+    @Test
+    fun aRejectedNanoFourAnswerIsAskedOnceMoreOfTheStableModel() {
+        val core = coreAccepting(fakeJson)
+        val m = TwoTier({ nano4("""{"verdict":"FAKE""") }, { nano3(fakeJson) })
+        val d = runBlocking { stage(m).decide(core) }
+        assertEquals(Verdict.FAKE, d.verdict)
+        assertEquals(ModelOutcome.ACCEPTED, d.record.outcome)
+        assertEquals(AnsweringModel.NANO_V3, d.record.model)
+        assertEquals(1, m.stableCalls)
+        // Every raw answer went to core, the first rejected one included, and nothing else did.
+        assertEquals(listOf<String?>("""{"verdict":"FAKE""", fakeJson), core.received)
+        val r = d.record.retry ?: throw AssertionError("no retry recorded")
+        assertEquals(AnsweringModel.NANO_V4_FAST, r.model)
+        assertEquals(ModelOutcome.REJECTED, r.outcome)
+        assertEquals(Rejection.MALFORMED, r.rejection)
+        val line = d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict)
+        assertTrue(line, line.contains(" model=nano-v3 "))
+        assertTrue(line, line.contains(" stable_retry=yes first_model=nano-v4-fast first_outcome=REJECTED first_rejection=MALFORMED "))
+    }
+
+    @Test
+    fun aNanoFourFailureOrTimeoutIsAskedOnceMoreOfTheStableModel() {
+        for (fail in listOf<suspend () -> ModelReply>({ throw IllegalStateException("on-device failed") }, { delay(10_000); nano4(fakeJson) }, { nano4(null) })) {
+            val core = coreAccepting(fakeJson)
+            val m = TwoTier(fail, { nano3(fakeJson) })
+            val d = runBlocking { stage(m, timeout = 2_000, reserve = 1_000).decide(core) }
+            assertEquals(Verdict.FAKE, d.verdict)
+            assertEquals(AnsweringModel.NANO_V3, d.record.model)
+            assertEquals(1, m.stableCalls)
+            assertEquals(ModelOutcome.NO_ANSWER, d.record.retry?.outcome)
+        }
+    }
+
+    @Test
+    fun theStableRetryHappensAtMostOnce() {
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val m = TwoTier({ nano4("junk") }, { nano3("more junk") })
+        val d = runBlocking { stage(m).decide(core) }
+        assertEquals(1, m.firstCalls)
+        assertEquals(1, m.stableCalls)
+        assertEquals(Verdict.ASK, d.verdict)
+        assertEquals(ModelOutcome.REJECTED, d.record.outcome)
+        assertEquals(listOf<String?>("junk", "more junk"), core.received)
+        // Both failing as exceptions: floor through finalize(None), still one retry.
+        val core2 = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val both = TwoTier({ throw IOException("a") }, { throw IOException("b") })
+        val d2 = runBlocking { stage(both).decide(core2) }
+        assertEquals(1, both.stableCalls)
+        assertEquals(ModelOutcome.NO_ANSWER, d2.record.outcome)
+        assertEquals("IOException", d2.record.failure)
+        assertEquals(Verdict.ASK, d2.verdict)
+        assertEquals(listOf<String?>(null), core2.received)
+    }
+
+    @Test
+    fun noRetryWithoutANanoFourFirstTry() {
+        // The stable model was the first try: a rejection is final, the SDK already fell back to the cloud.
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val m = TwoTier({ nano3("junk") }, { nano3(fakeJson) }, retry = false)
+        val d = runBlocking { stage(m).decide(core) }
+        assertEquals(1, m.firstCalls)
+        assertEquals(0, m.stableCalls)
+        assertEquals(ModelOutcome.REJECTED, d.record.outcome)
+        assertNull(d.record.retry)
+    }
+
+    @Test
+    fun aBusyAnswerIsNotRetriedAndBacksOff() {
+        val backoff = Backoff()
+        val m = TwoTier({ throw IllegalStateException("AICore says BUSY") }, { nano3(fakeJson) })
+        val d = runBlocking { stage(m, backoff = backoff).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) }
+        assertEquals(0, m.stableCalls)
+        assertEquals(ModelOutcome.NO_ANSWER, d.record.outcome)
+        assertTrue(backoff.active())
+    }
+
+    @Test
+    fun theWholeMessageStaysInsideOneBudget() {
+        val core = coreAccepting(fakeJson)
+        // The first try takes everything it is allowed (budget less reserve); the retry gets the rest.
+        val slowFirst = TwoTier({ delay(10_000); nano4(fakeJson) }, { nano3(fakeJson) })
+        val d = runBlocking { stage(slowFirst, timeout = 1_000, reserve = 400).decide(core) }
+        assertEquals(Verdict.FAKE, d.verdict)
+        assertEquals(AnsweringModel.NANO_V3, d.record.model)
+        assertEquals("Timeout", d.record.retry?.failure)
+        assertTrue("first try was held to its share: ${d.record.retry?.millis}", (d.record.retry?.millis ?: 9_999) < 900)
+        // A stable retry that is itself slow ends at the budget, not later.
+        val slowBoth = TwoTier({ delay(10_000); nano4(fakeJson) }, { delay(10_000); nano3(fakeJson) })
+        val started = System.currentTimeMillis()
+        val d2 = runBlocking { stage(slowBoth, timeout = 1_000, reserve = 400).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) }
+        assertTrue("took ${System.currentTimeMillis() - started} ms", System.currentTimeMillis() - started < 1_800)
+        assertEquals(ModelOutcome.NO_ANSWER, d2.record.outcome)
+        assertEquals("Timeout", d2.record.failure)
+        assertEquals(1, slowBoth.stableCalls)
+    }
+
+    @Test
+    fun noTimeLeftMeansNoRetry() {
+        var now = 0L
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val m = TwoTier({ now += 5_000; nano4("junk") }, { nano3(fakeJson) })
+        val d = runBlocking { ModelStage({ m }, 5_000, Backoff(), { now }, 1_000).decide(core) }
+        assertEquals(0, m.stableCalls)
+        assertEquals(ModelOutcome.REJECTED, d.record.outcome)
+        assertNull(d.record.retry)
+    }
+
+    @Test
+    fun aSettledMessageNeverTouchesEitherTier() {
+        val m = TwoTier({ nano4(fakeJson) }, { nano3(fakeJson) })
+        val d = runBlocking { stage(m).decide(FakeCore(Stage.SETTLED, Verdict.REAL)) }
+        assertEquals(Verdict.REAL, d.verdict)
+        assertEquals(0, m.firstCalls + m.stableCalls)
+    }
+
+    @Test
+    fun theCloudIsReachedOnlyByTheStableTry() {
+        // Nano 4's slot answers on the device or fails; only askStable can come back from the cloud.
+        val core = coreAccepting(fakeJson)
+        val m = TwoTier({ nano4("junk") }, { cloud(fakeJson) })
+        val d = runBlocking { stage(m).decide(core) }
+        assertEquals(AnsweringModel.CLOUD, d.record.model)
+        assertEquals(AnswerPath.CLOUD, d.record.path)
+        assertEquals(AnsweringModel.NANO_V4_FAST, d.record.retry?.model)
+        assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains("model=cloud"))
     }
 }

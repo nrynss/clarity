@@ -107,40 +107,47 @@ when Gemini Nano is ready). Both name the on-device option asked for, the model 
 base model AICore reports (`getBaseModelName()`), so a run names the model it used:
 
 ```
-CHECK status=AVAILABLE option=PREVIEW_FAST timeout_ms=300000 model=nano-v4-fast
-PREPARE on-device status=AVAILABLE option=PREVIEW_FAST timeout_ms=300000 model=nano-v4-fast warmed-up
+CHECK option=PREVIEW_FAST status=AVAILABLE model=nano-v4-fast
+CHECK option=STABLE status=AVAILABLE model=nano-v3
+CHECK first=nano-v4-fast setting=AUTO timeout_ms=300000 fast_status=AVAILABLE fast_model=nano-v4-fast stable_status=AVAILABLE stable_model=nano-v3
+PREPARE on-device first=nano-v4-fast ... first_state=warmed-up stable=available
 ```
 
 `CHECK` is logged before the warm-up or download, which offline may never end. On the Pixel 9
-Pro enrolled in the preview (T5.3d), `STABLE` (and the SDK default) named `nano-v3`, `PREVIEW`
-named `nano-v4-full` with `status=DOWNLOADING`, and `PREVIEW_FAST` named `nano-v4-fast`,
-`AVAILABLE`.
+Pro enrolled in the preview (T5.3d), `STABLE` named `nano-v3`, `PREVIEW` named `nano-v4-full`
+with `status=DOWNLOADING`, and `PREVIEW_FAST` named `nano-v4-fast`, `AVAILABLE`.
 
-### Nano 4 and the debug build's model settings (T5.3d)
+### Nano 4, Nano 3 and the debug build's model settings (T5.3d, T5.3e)
 
 Gemini Nano 4 is a preview model: a phone gets it only when its owner enrols in the AICore
 Developer Preview (`dev-diary/research/firebase.md` section 4), and the app gets it only by
-asking for the `PREVIEW` (Nano 4 "Full") or `PREVIEW_FAST` option; the SDK's default, the stable
-option, gives Nano 3 or 2. The two builds differ:
+asking for the `PREVIEW` (Nano 4 "Full") or `PREVIEW_FAST` option; the SDK's stable option gives
+Nano 3 or 2. The app uses both (T5.3e). At start-up (`prepare`) it checks Nano 4 Fast and the
+stable model and, per phone, asks Nano 4 Fast first when it is `AVAILABLE`, else the stable
+model. Nano 4's first try is `ONLY_ON_DEVICE`: if core rejects its answer, or it fails or times
+out on the device, the message is asked once more of the stable model, and only if that fails
+on the device does the SDK fall back to the cloud. So a Nano 4 slip costs time, not money. The
+whole message shares one timeout, with a share kept back for the retry
+(`ModelStage.RETRY_RESERVE_MILLIS`). The two builds differ only in the timeout:
 
 | | release | debug |
 |---|---|---|
-| model timeout | 30 s (`ModelStage.DEFAULT_TIMEOUT_MILLIS`) | 300 s |
-| on-device option | the SDK's default (stable) | `PREVIEW_FAST` |
+| whole-message timeout | `ModelStage.DEFAULT_TIMEOUT_MILLIS` (measured, see the T5.3e notes) | 300 s |
+| first on-device model | `AUTO` | `AUTO` |
 
 The debug values are in `src/debug/.../model/DebugModelSettings.kt`, installed at process start
 and logged as `SETTINGS option=... timeout_ms=...` under `ClarityModel`. The 300 s lets a phone
 that runs the preview model on its CPU (the Pixel 9 is not on the Nano 4 accelerator list)
 finish an answer, so its `ms` can be measured; a case that still times out logs
-`outcome=NO_ANSWER failure=Timeout`. For a same-phone comparison, a debug install can pick
-another option (`DEFAULT`, `STABLE`, `PREVIEW`, `PREVIEW_FAST`) without a rebuild; the choice
-lasts until the file is removed:
+`outcome=NO_ANSWER failure=Timeout`. For a same-phone comparison, a debug install can pick the
+first model (`AUTO`, `STABLE` for the stable model alone, `PREVIEW`, `PREVIEW_FAST`) without a
+rebuild; the choice lasts until the file is removed:
 
 ```sh
 printf STABLE | adb exec-in run-as app.clarity.android sh -c 'mkdir -p files && cat > files/model-option'
 adb shell am force-stop app.clarity.android
 adb shell am start -n app.clarity.android/.MainActivity --ez ai_probe true
-adb exec-out run-as app.clarity.android rm -f files/model-option   # back to PREVIEW_FAST
+adb exec-out run-as app.clarity.android rm -f files/model-option   # back to AUTO
 ```
 
 ### The verdict call on a phone with Gemini Nano
@@ -149,17 +156,24 @@ Each message the engine routes to the model logs one `MODEL` line under `Clarity
 no message or answer text:
 
 ```
-MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=ON_DEVICE outcome=ACCEPTED rejection=- failure=- ms=4924 tokens=-
+MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=ON_DEVICE outcome=ACCEPTED model=nano-v4-fast rejection=- failure=- ms=4924 stable_retry=no tokens=-
 ```
 
-Both paths call `generateContent`, and the model's raw text goes to core as it came (T5.3c).
-Nano's text wraps the verdict object in one Markdown ```` ```json ```` fence, which core
-accepts (`docs/verdict.md`, "The fence"); any other wrapping is `MALFORMED`. The prompt and
+`model=` names the model that answered (`nano-v4-fast`, `nano-v4-full`, `nano-v3`, `cloud`, or `-`
+when none did). After a stable retry the line adds what the first try came to:
+`stable_retry=yes first_model=nano-v4-fast first_outcome=REJECTED first_rejection=MALFORMED
+first_failure=- first_ms=18000`. Cloud calls are the lines with `path=CLOUD`, each with its
+`cost_usd`.
+
+Every path calls `generateContent`, and the model's raw text goes to core as it came (T5.3c).
+Nano's text wraps the verdict object in a Markdown fence, closed or not, which core accepts
+(`docs/verdict.md`, "The wrapper"); prose around the object, two objects and broken JSON are
+`MALFORMED`. The prompt and
 the answer check use the live definitions pack (`Definitions.current`), so an answer naming a
 family that pack does not hold is `UNKNOWN_FAMILY`.
 
 With several devices attached, give every `adb` command `-s <serial>`. On CPU-only Nano 4 an
-answer can take minutes: wait for the `MODEL` line up to the 300 s timeout plus a margin, and
+answer can take a while: wait for the `MODEL` line up to the 300 s timeout plus a margin, and
 share one message at a time.
 
 To try it offline: the phone's owner turns on airplane mode with Wi-Fi off; check
