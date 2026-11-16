@@ -209,7 +209,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T2.1h A list entry with whitespace before its period parses | not-started |
 | P3 to P6, P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
-| P9 Local languages | not-started |
+| P9 Local languages | held (the user: no multi-language work until the full application is complete) |
 
 ---
 
