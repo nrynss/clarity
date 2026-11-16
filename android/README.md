@@ -1,9 +1,11 @@
 # Clarity Android app
 
 Kotlin, package `app.clarity.android`, Gradle Kotlin DSL with a version catalog
-(`gradle/libs.versions.toml`, every version exact). This is the T5.1 scaffold: the core
-bridge, Firebase, App Check and Remote Config, with a placeholder screen that runs the
-start-up checks. T5.2 to T5.6 build on it.
+(`gradle/libs.versions.toml`, every version exact). Started as the T5.1 scaffold (the core
+bridge, Firebase, App Check and Remote Config); T5.2 to T5.6 built it into the full app:
+share-sheet, OCR, paste and post-call intake, the hybrid on-device + cloud model call, the
+verdict screen, the personal allowlist, Remote Config definitions delivery and a durable local
+report store. The start-up checks still run on the home screen (review-p5b).
 
 ## What you need
 
@@ -229,9 +231,14 @@ the lookup order are in the comment above `android_section`.
 ## Layout
 
 ```
-app/src/main    ClarityApp (Firebase + App Check), MainActivity (placeholder), BootChecks,
-                CoreBridge, FirebaseBootstrap, RemoteConfigGateway/Keys, AiLogicProbe
-app/src/debug   AppAttestation (debug provider) and DevSecretHandoff
+app/src/main    ClarityApp (Firebase + App Check + definitions), MainActivity (home screen),
+                BootChecks, CoreBridge, FirebaseBootstrap, RemoteConfigGateway/Keys, AiLogicProbe,
+                intake/ (share target, OCR, paste, debrief), model/ (Firebase AI Logic hybrid call),
+                verdict/ (verdict screen), report/ (local report store),
+                allowlist/ (personal senders, contacts, trusted contact),
+                definitions/ (bundled pack + Remote Config delivery)
+app/src/debug   AppAttestation (debug provider), DevSecretHandoff,
+                model/DebugModelSettings, model/RawAnswerCapture
 app/src/release AppAttestation (Play Integrity)
 app/src/test    JVM unit tests
 ```
