@@ -326,19 +326,41 @@ The user's calls after T5.3d: the app uses **both** Nano 4 and Nano 3, and the M
 
 ### T5.4: Verdict screen ★
 ```yaml
-requires:   [T5.2]
+requires:   [T5.2, T5.3, T5.5]
 fixture-ok: yes
 size:       M · frontier
-owns:       android/app/src/main/java/**/verdict/, android/app/src/main/res/
-status:     not-started
+owns:       android/app/src/main/java/**/verdict/, android/app/src/main/java/**/report/, android/app/src/main/java/**/intake/, android/app/src/main/res/, android/app/src/main/AndroidManifest.xml (the launcher and intake entries), MainActivity.kt (the home screen), their unit tests under android/app/src/test/
+status:     claimed:opus-t5.4@opus-a
 ```
-Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English until P9); one action: FAKE → block and report; ASK → one tap forwards to a trusted contact; REAL → why (your bank's actual sender). Shows whether the verdict came from the signature scan, the device model or the cloud.
+Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English until P9); one action per verdict; and where the verdict came from: the signature scan, the device model or the cloud. This is the screen a judge sees in every demo frame: design it, do not just lay it out.
 
-**Done when:** each verdict renders in English, with strings in resources so P9 only adds translations; the forward opens the chosen contact with the message; the source of the verdict is shown.
+**Done when:**
+1. Each verdict renders in English, with every string in resources so P9 only adds translations.
+2. The verdict's source is shown (`IntakeResult.model.path`: `ON_DEVICE`, `CLOUD` or `NONE`, with `NONE` on a settled message meaning the signature scan), and, for a model answer, which model (`model=` in `ModelRecord`: Nano 4 Fast, the Nano 3 retry, or the cloud).
+3. **The waiting state.** The device model takes 16 to 42 s on the Pixel's CPU (T5.3e). From the moment the engine has its floor, the screen shows it with a clear "checking on this phone" state, then replaces it with the final verdict. The floor is never shown as the final verdict while the model is still running, and a floor of REAL is never shown as safe before the model has answered (the safety invariant: the model can only raise a verdict, so the floor is shown as provisional). A timeout or failure shows the final verdict core returns for no answer, labelled as such.
+4. **ASK → forward.** One tap opens the trusted contact (`PersonalAllowlist.repositoryOrNull()?.trusted()`, by `number`; the name is display only) with the message, through a standard share or SMS intent. With no trusted contact set, the button opens the allowlist screen to choose one.
+5. **FAKE → block and report,** both real, not placeholders:
+   - **Report** writes a durable local **report record** (below) that T6.1 will submit with consent. The verdict screen confirms it was saved; nothing leaves the phone in this task.
+   - **Block** is a short, honest guide: the app cannot block a sender in WhatsApp or Messages, so it shows the steps for the message's channel, and, when a sender number is known, offers to copy it.
+6. **REAL → why.** The matched allowlist entry is shown: the sender header (for example "your bank's sender ZEPHBK") or the personal contact's name and number. The assessment already carries it (`allowlisted()`, the matched `SenderKey`); add what `IntakeResult` needs to carry it.
+7. **The sender.** A shared message arrives as text only; the share sheet carries no sender. The check screen gets an optional **From** field (a number or a sender header), passed to the engine's `sender` argument, which is `null` today. It is natural on a post-call debrief (the caller's number) and optional elsewhere. A typed sender is a hint: it can only make an allowlisted, clean message REAL as the engine already allows; it never bypasses `invariant::enforce`.
+8. `IntakePipeline.typed` becomes `suspend` (it bridges with `runBlocking` today) and nothing on the main thread blocks; the T5.2 pipeline test follows it.
+9. A home screen replaces `IntakeActivity`'s temporary LAUNCHER entry and carries the allowlist entry forward (T5.5).
+10. On the Pixel (adb `-s 4C061FDAP003D2`, ask the orchestrator to arrange the unlock; never change phone settings): one REAL (allowlisted, with a From), one FAKE (settled by the scan) and one ASK through the device model, each screenshot kept outside the repository, and the report record read back after a force-stop.
 
-**From T5.3.** Show `IntakeResult.model.path` (`ON_DEVICE`, `CLOUD` or `NONE`) and the outcome. `IntakePipeline.typed` bridges to the suspend model stage with `runBlocking` because `IntakeActivity` and T5.2's pipeline test were outside T5.3's owns: make it `suspend` here, since this task replaces the intake screen.
+**The report record (new package `report/`).** A durable local store, designed now so T6.1 adds consent and upload without reshaping it. One record per report, holding:
+- an id: random, 1 to 64 of `[A-Za-z0-9_-]`, never derived from the device or the person (it becomes the submission id, `docs/brain.md`);
+- `text`: exactly `redact(message)` from core (the FFI's `redact`), computed when the report is made; the raw text is never stored;
+- `verdict`, `stage` (`settled` or `needs_model`), `definitions_version`, `lang`, `channel` (`sms`, `whatsapp` or `call`; ask the user on the screen when the source does not say, defaulting to what the intake knows), the families, and the model path and model;
+- a local created time and a state: `saved`, then T6.1's `consented` and `submitted`;
+- the sender, if one was given, **stored locally only**: `docs/brain.md` forbids a sender or number in a submission, so the record keeps it in a separate field that T6.1's mapping must drop. Pin that with a test: the mapping to the submission document contains exactly the input contract's fields.
+The store follows T5.5's pattern (one JSON document through `JsonElement`, no `@Serializable` and no plugin), survives a force-stop, caps its size (oldest dropped first), and has JVM tests for round-trip, malformed documents reading as empty, the cap, and the submission mapping. REAL is never reported (the brain rejects it).
+
+**From T5.3.** Show `IntakeResult.model.path` and the outcome. `IntakePipeline.typed` bridges to the suspend model stage with `runBlocking`: make it `suspend` here.
 
 **From T5.2.** Plug the verdict screen in at `IntakeSeam.presenter` (`present(host, IntakeResult)`). Remove `IntakeActivity`'s temporary LAUNCHER entry when the home screen takes over. Intake strings are in `res/values/intake_strings.xml`.
+
+**Outside these owns:** core, the FFI, `model/` and `allowlist/` are read, not edited. If the matched allowlist entry or the sender needs a change there, stop and put it in a handoff note.
 
 ---
 
