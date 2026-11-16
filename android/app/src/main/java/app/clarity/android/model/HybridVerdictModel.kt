@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The verdict call through Firebase AI Logic hybrid inference: `PREFER_ON_DEVICE` (Gemini Nano
@@ -70,27 +71,34 @@ class HybridVerdictModel(
     suspend fun prepare(foreground: Boolean): String {
         if (!foreground) return "skipped (not in the foreground)"
         val device = model.onDeviceExtension ?: return "no on-device extension in this build"
-        val asked = "option=${settings.optionName} timeout_ms=${settings.timeoutMillis}"
-        val state = when (val status = device.checkStatus()) {
+        val status = device.checkStatus()
+        // Logged before the warm-up or download, either of which can take long or, offline,
+        // never end: the run still names the option and the model AICore reports.
+        val named = "status=$status option=${settings.optionName} timeout_ms=${settings.timeoutMillis} model=${modelName(device)}"
+        Log.i(VerdictModels.TAG, "CHECK $named")
+        val state = when (status) {
             OnDeviceModelStatus.AVAILABLE -> {
                 device.warmUp()
-                "status=$status warmed-up"
+                "warmed-up"
             }
             OnDeviceModelStatus.DOWNLOADABLE -> {
                 var last = "none"
                 device.download().collect { last = downloadName(it) }
                 if (last == "DownloadCompleted") device.warmUp()
-                "status=$status download=$last"
+                "download=$last"
             }
-            else -> "status=$status"
+            else -> "-"
         }
-        return "$state $asked model=${modelName(device)}"
+        return "$named $state"
     }
 
-    /** The installed base model's name as AICore reports it, or `-(<exception>)` when it cannot say. */
+    /**
+     * The installed base model's name as AICore reports it (`getBaseModelName()`), `-` when it
+     * gives none, `-(<exception>)` when it fails and `-(Timeout)` after [NAME_TIMEOUT_MILLIS].
+     */
     private suspend fun modelName(device: OnDeviceExtension): String =
         try {
-            device.getModelName().ifBlank { "-" }
+            withTimeoutOrNull(NAME_TIMEOUT_MILLIS) { device.getModelName() }?.ifBlank { "-" } ?: "-(Timeout)"
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -98,6 +106,10 @@ class HybridVerdictModel(
         }
 
     private fun downloadName(s: DownloadStatus): String = s.javaClass.simpleName
+
+    private companion object {
+        const val NAME_TIMEOUT_MILLIS = 20_000L
+    }
 }
 
 /**

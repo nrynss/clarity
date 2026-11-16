@@ -107,8 +107,14 @@ when Gemini Nano is ready). Both name the on-device option asked for, the model 
 base model AICore reports (`getBaseModelName()`), so a run names the model it used:
 
 ```
-PREPARE on-device status=AVAILABLE warmed-up option=PREVIEW timeout_ms=300000 model=<base model name>
+CHECK status=AVAILABLE option=PREVIEW_FAST timeout_ms=300000 model=nano-v4-fast
+PREPARE on-device status=AVAILABLE option=PREVIEW_FAST timeout_ms=300000 model=nano-v4-fast warmed-up
 ```
+
+`CHECK` is logged before the warm-up or download, which offline may never end. On the Pixel 9
+Pro enrolled in the preview (T5.3d), `STABLE` (and the SDK default) named `nano-v3`, `PREVIEW`
+named `nano-v4-full` with `status=DOWNLOADING`, and `PREVIEW_FAST` named `nano-v4-fast`,
+`AVAILABLE`.
 
 ### Nano 4 and the debug build's model settings (T5.3d)
 
