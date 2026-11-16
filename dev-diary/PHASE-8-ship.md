@@ -84,11 +84,13 @@ requires:   []
 fixture-ok: yes
 size:       XS · light
 owns:       LICENSE, Cargo.toml, core/Cargo.toml, lab/Cargo.toml, ffi/Cargo.toml, brain/Cargo.toml
-status:     claimed:agent-t8.6@flash
+status:     in-review
 ```
 No licence until now, by the user's decision. The rules require an open-source licence file detected and shown in the repository's About section; Apache-2.0 is preferred. Add the Apache-2.0 `LICENSE` text and `license = "Apache-2.0"` to the workspace package and each crate.
 
 **Done when:** `LICENSE` holds the unmodified Apache-2.0 text; every crate's manifest names it; the gate passes.
+
+**Notes (T8.6).** `LICENSE` is the canonical Apache-2.0 text fetched from `https://www.apache.org/licenses/LICENSE-2.0.txt` and copied byte-for-byte (`cmp` clean): 11,358 bytes, sha256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`, md5 `3b83ef96387f14655fc854ddc3c6bd57`, LF line endings, appendix intact. The root `Cargo.toml` gains `license = "Apache-2.0"` in `[workspace.package]`; `core`, `lab`, `ffi` and `brain` inherit it with `license.workspace = true`. `cargo metadata --no-deps` reports Apache-2.0 for all four crates; `Cargo.lock` did not change. The gate passes. T8.4's About-section display and the public switch remain the user's.
 
 ---
 
