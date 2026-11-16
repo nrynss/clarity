@@ -24,6 +24,20 @@ From an ASK or unrecognised verdict: a consent screen that shows the redacted te
 
 ---
 
+### T6.1a: The report record carries the pack's own version (review-p5b F3)
+```yaml
+requires:   [T5.4, T5.6]
+fixture-ok: yes
+size:       S · light
+owns:       ffi/src/lib.rs, ffi/kotlin/, android/app/src/main/java/**/report/ReportRecord.kt, android/app/src/main/java/**/intake/IntakeEngine.kt, their unit tests
+status:     not-started
+```
+`ReportRecord.definitions_version` is T5.6's Remote Config marker, or the bundled constant `1`, because `CompiledDefinitions` exposes no `version()`. The brain's input contract expects the pack's own version. Expose `version()` on the FFI object (regenerate the bindings), take the report's version from it, and pin the field with a test. T5.4 handoff #2; coordinate with T6.1, which reads the report.
+
+**Done when:** the report's version is the loaded pack's version, a test pins it, and the gate passes.
+
+---
+
 ### T6.2: Brain service ★
 ```yaml
 requires:   [T2.1, T2.3, T1.6]

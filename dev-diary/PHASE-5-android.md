@@ -49,7 +49,7 @@ requires:   [T5.1]
 fixture-ok: yes
 size:       XS · light
 owns:       tools/check.sh (Android section only), tools/build-android-lib.sh, android/app/build.gradle.kts (the config read only)
-status:     in-review
+status:     done
 ```
 From review-p5's low findings. (1) The gate does not rebuild a stale `ffi/dist/android` `.so`, so a stale one passes: rebuild or refuse when the `.so` is older than the ffi or core sources. (2) `tools/build-android-lib.sh`'s last `note` says the app copies jniLibs and the Kotlin bindings into `android/`; it reads them in place since review-p5. (3) `@Suppress("UNCHECKED_CAST")` in `android/app/build.gradle.kts`'s JSON config read: remove it with a typed read.
 
@@ -67,7 +67,7 @@ requires:   [T5.1]
 fixture-ok: yes
 size:       M · mid
 owns:       android/app/src/main/java/**/intake/, android/app/src/test/**/intake/, android/app/src/main/AndroidManifest.xml (the intake entries only), android/app/src/main/res/ (intake-only files, named intake_*), android/gradle/libs.versions.toml and android/app/build.gradle.kts (the ML Kit dependency lines only)
-status:     in-review
+status:     done
 ```
 Share target for text and images from chat apps and Messages; on-device OCR (ML Kit) for screenshots; paste; a post-call debrief where the user types what the caller wanted. No SMS-read permission, no call audio.
 
@@ -97,7 +97,7 @@ requires:   [T5.1, T4.2, T3.2, T3.2a]
 fixture-ok: no
 size:       M · frontier · b
 owns:       android/app/src/main/java/**/model/, android/app/src/test/**/model/, android/app/src/main/java/**/intake/IntakeEngine.kt and IntakePipeline.kt (the model call only), android/app/src/main/java/**/AiLogicProbe.kt, android/app/src/main/java/**/BootChecks.kt (the probe wiring only), android/app/build.gradle.kts and android/gradle/libs.versions.toml (AI Logic dependency lines only), ffi/src/lib.rs, ffi/kotlin/, ffi/tests/ and ffi/smoke/ (exposing the two output reserves only)
-status:     in-review
+status:     done
 ```
 For `NeedsModel` messages only: the prompt from core, Firebase AI Logic with on-device preference and cloud fallback, structured output in the verdict schema, the answer validated and finalized in core. The app records which path answered (on device or cloud) so the verdict screen and the video can show it. Settled messages never call the model.
 
@@ -138,8 +138,10 @@ requires:   [T5.3]
 fixture-ok: no (needs the Pixel 9 Pro on adb)
 size:       M · frontier
 owns:       android/app/src/main/java/**/model/, android/app/src/debug/, android/app/src/test/**/model/, android/app/build.gradle.kts (dependencies only, if a KSP or ML Kit dependency is needed), android/README.md (the device section)
-status:     in-review
+status:     superseded
 ```
+**Superseded by the user's Option 1 (T5.3c) and then T5.3e:** the structured-output device path this task built was removed; core now takes the answer out of any or no Markdown fence. Its durable deliverable, the debug-only `RawAnswerCapture`, stays. Closed by review-p5b.
+
 From the T5.3 on-device run: on a Pixel 9 Pro (stock model, said to be Nano 3) with no network, en-015, en-016 and en-005 were answered `path=ON_DEVICE` in 4 to 5 s and all three were `REJECTED rejection=MALFORMED`, so the device model never moves a verdict. `MALFORMED` is serde's refusal: anything but the bare JSON object (a code fence, a leading or trailing sentence, a missing or extra field, a wrong type).
 
 (1) **Find out why.** Add a debug-build-only capture of the raw device answer (in `android/app/src/debug/`, never in `main/` or release): written to the app's private files, read with `adb exec-out run-as`, for test-set messages only, and deleted after. Never logged to logcat. Run about 20 English test-set messages spread over REAL, ASK and FAKE (every message routes `NEEDS_MODEL` until T5.5 and T5.6 land), name the list in the report, and classify each rejection.
@@ -173,7 +175,7 @@ requires:   [T5.3b, T5.6]
 fixture-ok: no (the device run needs the Pixel 9 Pro on adb)
 size:       M · frontier
 owns:       core/src/model_verdict.rs, core/tests/model_stage.rs (the parse cases only), docs/verdict.md (the answer section), lab/tests/tune.rs (the fence case only), ffi/tests/surface.rs, ffi/smoke/Smoke.java, ffi/README.md (the smoke and test wording), android/app/src/main/java/**/model/, android/app/src/main/java/**/intake/IntakeEngine.kt (the `FfiMessageCore` definitions argument only), android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
-status:     in-review
+status:     done
 ```
 The user's decision on T5.3b's finding (Option 1): Nano's on-device answer is the right object inside one Markdown fence, and core should accept exactly that, instead of the app going through the beta SDK's structured output. A contract change, made by the user's call; `testset/` and `core/tests/fixtures/` change in the same commit only if one asserts a fence rejection.
 
@@ -196,7 +198,7 @@ requires:   [T5.3c]
 fixture-ok: no (needs the Pixel 9 Pro on adb, enrolled in the AICore Developer Preview)
 size:       S · frontier
 owns:       android/app/src/main/java/**/model/ (the on-device model option, the timeout's debug override hook and the probe's model-name line only), android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
-status:     in-review
+status:     done
 ```
 The user's call: the rules name Gemini Nano 4 for Android ("Integrating with Gemini Nano4 via Firebase AI Logic", Devpost official rules, section 6), so the on-device proof and the video are on Nano 4, not the Pixel 9 Pro's stock Nano 3. The Pixel gets Nano 4 through the AICore Developer Preview (`dev-diary/research/firebase.md` section 4): the user enrols the phone's account (the Google group and AICore testing programme, AICore beta, a Wi-Fi download of the preview model). Enrolment is the user's, never an agent's. **Done by the user:** the Pixel is enrolled and the Nano 4 preview is downloaded; it runs on the CPU only (the Pixel 9 is not on the Nano 4 accelerator list, and research section 4 warns preview models on a CPU fallback are "not representative" of production speed). So the run must report the `ms` of every case. **The user's call:** the timeout must be long enough to see how long Nano 4 takes, so for this run the debug build's model timeout is raised to 300 s (a debug-only override of `ModelStage`'s 30 s, read from the debug source set; release keeps 30 s), and a case that still times out is reported as over 300 s. The release timeout is set later from these numbers, by the orchestrator and the user. For the video (T8.3) a CPU-only Nano 4 may be too slow to show well; say so if it is.
 
@@ -290,7 +292,7 @@ requires:   [T5.3d]
 fixture-ok: no (the device run needs the Pixel 9 Pro on adb)
 size:       M · mid
 owns:       core/src/model_verdict.rs, core/tests/model_stage.rs (the parse cases only), docs/verdict.md (the answer section), lab/tests/tune.rs (the fence cases only), ffi/tests/surface.rs, ffi/smoke/Smoke.java, ffi/README.md (the smoke and test wording), android/app/src/main/java/**/model/, android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
-status:     in-review
+status:     done
 ```
 The user's calls after T5.3d: the app uses **both** Nano 4 and Nano 3, and the Markdown wrapper around an answer is never a reason to reject it. T5.3d measured, on the Pixel 9 Pro, CPU only: Nano 4 Fast (`PREVIEW_FAST`) 12 of 20 accepted, median 18 s, max 24 s; Nano 3 (`STABLE`) 20 of 20, median 7.5 s. Of Nano 4 Fast's 8 rejections, 4 were a complete object in an opening ```` ```json ```` fence with no closing fence, 2 an object with no closing `}`, 1 a duplicated key; none was cut off (all under 300 characters).
 
@@ -346,7 +348,7 @@ requires:   [T5.2, T5.3, T5.5]
 fixture-ok: yes
 size:       M · frontier
 owns:       android/app/src/main/java/**/verdict/, android/app/src/main/java/**/report/, android/app/src/main/java/**/intake/, android/app/src/main/res/, android/app/src/main/AndroidManifest.xml (the launcher and intake entries), MainActivity.kt (the home screen), their unit tests under android/app/src/test/
-status:     in-review
+status:     done
 ```
 Giant REAL / FAKE / ASK SOMEONE; the family name and one-line reason (English until P9); one action per verdict; and where the verdict came from: the signature scan, the device model or the cloud. This is the screen a judge sees in every demo frame: design it, do not just lay it out.
 
@@ -411,7 +413,7 @@ requires:   [T5.1]
 fixture-ok: yes
 size:       M · mid
 owns:       android/app/src/main/java/**/allowlist/, android/app/src/main/java/**/intake/IntakeEngine.kt (the CoreTextEngine allowlist wiring only — the two `Allowlist.fromJson` sites and the `EMPTY_ALLOWLIST` constant)
-status:     in-review (landed; awaiting a P5 review pass)
+status:     done
 ```
 Curate bank sender ids and real contacts in a few minutes (pick from contacts, type a header); choose the trusted contact. Stored locally, synced to Firestore under the user's account if signed in.
 
@@ -445,7 +447,7 @@ requires:   [T5.1, T2.3]
 fixture-ok: no
 size:       S · mid
 owns:       android/app/src/main/java/**/definitions/, android/app/src/main/java/**/intake/IntakeEngine.kt (the CoreTextEngine definitions wiring only — the `assess` first argument at its two sites), android/app/src/main/res/raw/definitions_v1.json (the bundled pack, byte-identical to definitions/v1.json)
-status:     in-review
+status:     done
 ```
 The app ships with definitions v1 bundled, and updates from Remote Config (or the Firestore pack, per T0.4). A pack that fails core validation is ignored and the current one kept.
 
@@ -463,14 +465,42 @@ The app ships with definitions v1 bundled, and updates from Remote Config (or th
   - *A published version reaches a running phone:* cold start online logs `PASS remote-config: fetch ok activated=… definitions_version=1 pack_len=34370` and `DEFINITIONS adopted version=1 len=34370 fetched pack active` — the fetched bytes passed the core loader and replaced the bundled pack for assessments.
   - *Offline with the bundled pack:* airplane mode on, cold start logs `DEFINITIONS bundled adopted len=34370`, then `DEFINITIONS fetch failed FirebaseRemoteConfigClientException; keeping the current pack` and the boot check's `FAIL remote-config` (the app keeps working). A shared text carrying a `gas-water-cut` phrase is judged with no network at all: `INTAKE source=share-text … stage=SETTLED floor=FAKE final=FAKE reason=DEFINITION_MATCH families=1` and `MODEL … stage=SETTLED path=NONE outcome=NOT_NEEDED` — a definition hit reaches a settled FAKE through the FFI and the model is never asked.
   - *A corrupt pack is rejected and logged:* proven by `DefinitionsProviderTest` (8 JVM tests): truncated JSON and a schema-rule break are each rejected and logged with the current pack kept; a valid fetched pack replaces the bundled one; the version gate skips re-validation (the loader is not asked again); an empty pack keeps the current pack; a rejected version stays inactive and a later delivery of it is retried. No corrupt pack was published to the project on purpose — the test is the proof, per the brief.
-- **Handoffs.** `FfiMessageCore(null, …)` in `judgeWithModel` still passes no definitions to the model stage (that line is T5.3's): settled messages never notice, but a NEEDS_MODEL message gets its prompt projection and its answer validation against no definitions — passing `Definitions.current` there is that lane's one-argument fix. A future periodic refresh or real-time update listener calls `Definitions.refresh(app)`; the version gate is already in place. Nothing here touches user text.
+- **Handoffs.** `FfiMessageCore(null, …)` in `judgeWithModel` still passes no definitions to the model stage (that line is T5.3's): settled messages never notice, but a NEEDS_MODEL message gets its prompt projection and its answer validation against no definitions — passing `Definitions.current` there is that lane's one-argument fix. **Correction (review-p5b):** T5.3c closed this handoff — `CoreTextEngine.check` (which `judgeWithModel` delegates to) now builds `FfiMessageCore(defs, assessment, text)` with `defs = Definitions.current`, pinned by `LiveDefinitionsTest`. The sentence above describes the tree before T5.3c and is kept as history. A future periodic refresh or real-time update listener calls `Definitions.refresh(app)`; the version gate is already in place. Nothing here touches user text.
 - **Outside owns, disclosed.** `ClarityApp.onCreate` gained `Definitions.start(this, app)` plus its import and a three-line comment: the delivery needs one process-wide start point that runs before intake, and `Application.onCreate` is the only hook no other task owns. The provider's tests live under `android/app/src/test/…/definitions/` (the brief assigns the tests; the recorded owns list only the main package).
 
-**Review (review-p5b).** Offline-reproducible clauses hold. A corrupt pack is rejected, logged and the current kept, with the failure reason checked (`DefinitionsProviderTest` 8, re-run by name; plus my own `clarity-lab gate` refusal probe that held its scratch directory across the call and named `schema 999 (expected 1)`); the app works offline with the bundled pack (`Definitions.start` adopts it before the best-effort refresh). `definitions/v1.json` is byte-identical to `res/raw/definitions_v1.json` (`cmp`, sha256 `60a2f81e…`, 34 families) and passes the live lab gate (`"passed": true`, no failures). The "publishing a new version reaches a running phone" clause is committed emulator/Remote Config evidence, not reproduced offline (no console or project mutation). **Finding F1, the drift this review was asked to establish:** this task's handoff note — and the `T5.6 landed` handoff-log entry in `dev-diary/README.md` — still say `FfiMessageCore(null, …)` in `judgeWithModel` passes no definitions. That is now false: `CoreTextEngine.check` (which `judgeWithModel` delegates to) builds `FfiMessageCore(defs, assessment, text)` with `defs = Definitions.current`, so prompt projection and answer validation see the live pack; `LiveDefinitionsTest` pins it, and T5.3c closed the handoff. The stale wording is diary hygiene owned by the orchestrator (recommended `T5.6a`, owns `dev-diary/README.md` and this note); I did not rewrite the historical handoff text, and I did not edit `dev-diary/README.md`. Ready to close with F1 owned.
+**Review (review-p5b).** Offline-reproducible clauses hold. A corrupt pack is rejected, logged and the current kept, with the failure reason checked (`DefinitionsProviderTest` 8, re-run by name; plus my own `clarity-lab gate` refusal probe that held its scratch directory across the call and named `schema 999 (expected 1)`); the app works offline with the bundled pack (`Definitions.start` adopts it before the best-effort refresh). `definitions/v1.json` is byte-identical to `res/raw/definitions_v1.json` (`cmp`, sha256 `60a2f81e…`, 34 families) and passes the live lab gate (`"passed": true`, no failures). The "publishing a new version reaches a running phone" clause is committed emulator/Remote Config evidence, not reproduced offline (no console or project mutation). **Finding F1, the drift this review was asked to establish:** this task's handoff note — and the `T5.6 landed` handoff-log entry in `dev-diary/README.md` — still say `FfiMessageCore(null, …)` in `judgeWithModel` passes no definitions. That is now false: `CoreTextEngine.check` (which `judgeWithModel` delegates to) builds `FfiMessageCore(defs, assessment, text)` with `defs = Definitions.current`, so prompt projection and answer validation see the live pack; `LiveDefinitionsTest` pins it, and T5.3c closed the handoff. The stale wording is diary hygiene owned by the orchestrator (recommended `T5.6a`, owns `dev-diary/README.md` and this note); I did not rewrite the historical handoff text, and I did not edit `dev-diary/README.md`. Ready to close with F1 owned. **Resolution (orchestrator, review-p5b landing):** F1 was fixed with a correction note in both places rather than a new task, so no `T5.6a` is opened.
+
+---
+
+### T5.4a: Drop the last runBlocking bridge (review-p5b F2)
+```yaml
+requires:   [T5.4]
+fixture-ok: yes
+size:       XS · light
+owns:       android/app/src/main/java/**/intake/IntakePipeline.kt, android/app/src/test/**/model/ModelStageTest.kt, android/app/src/test/**/intake/NoBlockingTest.kt
+status:     not-started
+```
+`IntakePipeline.typed` keeps a two-argument `runBlocking` bridge in `main/` only so `ModelStageTest.theRecordReachesTheIntakeResult` (a plain function) compiles; `NoBlockingTest` pins it as the one `runBlocking` in `main/`. Wrap that call in `runBlocking { … }` in the test, delete the bridge, and drop the test's count of one. T5.4's handoff #1; no app path calls the bridge today.
+
+**Done when:** the four-argument suspending `typed` is the only one, `main/` holds no `runBlocking`, and the JVM tests and gate pass.
+
+---
+
+### T5.5a: Firestore sync for the personal allowlist (review-p5b F5)
+```yaml
+requires:   [T5.5]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/**/allowlist/, android/app/build.gradle.kts, android/gradle/libs.versions.toml
+status:     not-started
+```
+`product.md` promises the allowlist is "synced to Firestore under the user's account if signed in". T5.5 ships local-only storage and a recorded handoff: the app has no auth, so "if signed in" never holds. **Decide the auth model with the user first**, then add the Firestore dependency and the sync, or record the scope reduction in `product.md`. No dependency or sync code exists today.
+
+**Done when:** the sync exists and is gated on the signed-in state, or the user's decision is in the diary and `product.md` matches it; the gate passes.
 
 ---
 
 ## Exit criteria
 
-- [ ] The demo story runs end to end on a phone: FAKE, ASK SOMEONE and REAL, offline on a Nano 4 device, and with cloud fallback on another.
-- [ ] Firebase AI Logic is imported and called at runtime.
+- [ ] The demo story runs end to end on a phone: FAKE, ASK SOMEONE and REAL, offline on a Nano 4 device, and with cloud fallback on another. (review-p5b: FAKE, ASK and REAL are proved on the Pixel with the network on; the full offline three-verdict story in one run and the cloud fallback on a phone are not. **T8.8** owns the sideloaded release build's cloud fallback with App Check enforcement relaxed for judging.)
+- [x] Firebase AI Logic is imported and called at runtime. (review-p5b: `firebase-ai` 18.2.0 and `firebase-ai-ondevice` 16.0.0-beta08 are in the build, and the Pixel device runs log `path=ON_DEVICE outcome=ACCEPTED model=nano-v4-fast`. Cloud fallback at runtime on a phone is T8.8's.)

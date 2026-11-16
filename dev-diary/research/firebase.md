@@ -352,6 +352,8 @@ not a candidate for the app.
 
 Source: https://firebase.google.com/docs/ai-logic/faq-and-troubleshooting
 
+**Superseded in part by the T5.3 user decision (review-p5b).** The conclusion above — that the Vertex provider and billing are not needed — was the Developer API reading at research time. The app later moved to the **Vertex AI (Agent Platform Gemini API) backend** at `location=global` (`GenerativeBackend.agentPlatform("global")` in `android/app/src/main/java/app/clarity/android/model/HybridVerdictModel.kt`), with `gemini-4-hydrogen` billed to the personal project's Blaze account. `product.md`'s "AI Logic on the Gemini Developer API + Nano 4" row and its open question about the auto-created Android API key describe the earlier plan; product.md is the user's file, so the discrepancy is recorded in the handoff log rather than edited here.
+
 ---
 
 ## 8. uniffi and the NDK: an arm64-v8a `.so` for Kotlin
