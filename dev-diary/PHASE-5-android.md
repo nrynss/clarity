@@ -194,12 +194,66 @@ The user's call: the rules name Gemini Nano 4 for Android ("Integrating with Gem
 
 **Done when:** the probe names a Nano 4 model; offline, the 21 cases are answered `path=ON_DEVICE` with the accepted count and every rejection kind reported; T5.3's on-device clause is closed by this run (or the report says why not); the gate passes with the Android section running.
 
-**Notes (T5.3d, `opus-t5.3d`), code done, device run waiting.** Code, tests and gate done; the device run has not started because the phone was online (`Active default network: 253`, a ping got through). Nothing was installed and no capture file was written.
+**Notes (T5.3d, `opus-t5.3d`).** Code, tests, gate and the offline device run are done. The status stays `claimed` because one Done-when clause is not met as written: en-016 is settled by the engine (`stage=SETTLED`, `path=NONE`), so 20 of the 21 cases reach the model, not 21 (see the run below).
 
-- **Settings.** `model/ModelSettings.kt` (main) holds the timeout and the on-device option; `ModelSettings.RELEASE` is 30 s and the SDK's default option (null, which the SDK treats as stable). `VerdictModels.settings` defaults to it; `VerdictModels.stage` is now built lazily from it, and `forApp` passes it to `HybridVerdictModel`, which passes the option to `ModelConfig.onDeviceConfig(reserves, option)` (`OnDeviceConfig.modelOption`).
-- **Debug.** `src/debug/.../model/DebugModelSettings.kt` and a second non-exported provider in the debug manifest set `TIMEOUT_MILLIS = 300_000L` and `PREVIEW` at process start and log `SETTINGS option=... timeout_ms=...`. A per-install `files/model-option` (`DEFAULT`, `STABLE`, `PREVIEW`, `PREVIEW_FAST`) picks another option for a same-phone comparison without a rebuild. PREVIEW is the debug default because Firebase's configuration page gives Nano 4 only under the preview options (research section 4); the probe will show whether that holds on this phone.
-- **Probe.** `HybridVerdictModel.prepare` appends `option=... timeout_ms=... model=<getBaseModelName()>` (the SDK's `OnDeviceExtension.getModelName()`, which calls the interop `getBaseModelName()`; `-(<exception>)` when it cannot say) to the `PREPARE` line, which the `ai-logic` probe line carries.
-- **Tests.** `ModelSettingsTest`: release keeps 30 s and the default option; the on-device config carries the option it is given; option names round-trip and nothing else parses; only the debug merged manifest installs the settings; `300_000` and the settings class appear only in `src/debug` (and the test). `android/README.md` (device section) documents the two builds' settings, the probe line, the option file and the `-s <serial>` rule.
+- **Settings.** `model/ModelSettings.kt` (main) holds the timeout and the on-device option. `ModelSettings.RELEASE` is 30 s with the SDK's default option (null, which the SDK treats as stable). `VerdictModels.settings` defaults to it, and `VerdictModels.stage` is built lazily from it. `forApp` hands the settings to `HybridVerdictModel`, which passes the option to `ModelConfig.onDeviceConfig(reserves, option)` (`OnDeviceConfig.modelOption`). Release is unchanged.
+- **Debug.** `src/debug/.../model/DebugModelSettings.kt`, with a second non-exported provider in the debug manifest, sets `TIMEOUT_MILLIS = 300_000L` and `PREVIEW_FAST` at process start, and logs `SETTINGS option=... timeout_ms=...`. To compare options on the same phone, write `DEFAULT`, `STABLE`, `PREVIEW` or `PREVIEW_FAST` to `files/model-option`; no rebuild is needed. The default is `PREVIEW_FAST`, not `PREVIEW`, because on this phone Full was still downloading (see the probe below).
+- **Probe.** `HybridVerdictModel.prepare` logs `CHECK status=... option=... timeout_ms=... model=<getBaseModelName()>` before it warms up or downloads. The name comes from `OnDeviceExtension.getModelName()`, read with a 20 s guard. The `PREPARE` line and the `ai-logic` probe line carry the same fields. CHECK comes first because the first `PREVIEW` probe never logged `PREPARE`: offline, the preview download never ended.
+- **Tests.** `ModelSettingsTest` (5 tests):
+  - release keeps 30 s and the default option;
+  - the on-device config carries the option it is given;
+  - option names round-trip, and no other text parses;
+  - only the debug merged manifest installs the settings;
+  - `300_000` and the settings class appear only in `src/debug` and the test.
+- **README.** `android/README.md`, device section: the two builds' settings, the CHECK and PREPARE lines, the option file, and the `-s <serial>` and one-at-a-time rules.
+- **Probe on the Pixel 9 Pro, offline.** AICore still reads `26.10.15.11.release.prod_aicore_20261015.00_RC11`.
+  - `STABLE`: `status=AVAILABLE model=nano-v3`.
+  - `PREVIEW`: `status=DOWNLOADING model=nano-v4-full`. The Full preview is not fully downloaded, and offline its download cannot finish. The first `PREVIEW` probe also logged AICore `606-FEATURE_NOT_FOUND`.
+  - `PREVIEW_FAST`: `status=AVAILABLE model=nano-v4-fast`, warmed up in about 8 s.
+  - So the stable option does not give Nano 4 here; `PREVIEW_FAST` does.
+- **The 21 cases on `nano-v4-fast`.** Offline throughout (`Active default network: none`, ping failed; checked before every case). Shared one at a time through the intake. Format below: id, label, floor to final, outcome, ms.
+  - **REAL cases:**
+    - en-001 REAL, REAL to ASK, MALFORMED, 12817
+    - en-005 REAL, REAL to ASK, MALFORMED, 12667
+    - en-008 REAL, REAL to ASK, MALFORMED, 13626
+    - en-012 REAL, REAL to ASK, MALFORMED, 15194
+    - en-060 REAL, REAL to REAL, accepted, 16511
+    - en-066 REAL, REAL to ASK, MALFORMED, 17837
+    - en-075 REAL, REAL to ASK, MALFORMED, 17798
+  - **ASK cases:**
+    - en-045 ASK, ASK to FAKE, accepted, 18540
+    - en-048 ASK, REAL to ASK, accepted, 18307
+    - en-051 ASK, ASK to ASK, accepted, 18563
+    - en-054 ASK, ASK to ASK, accepted, 21824
+    - en-180 ASK, ASK to ASK, accepted, 21604
+    - en-185 ASK, ASK to ASK, accepted, 18084
+    - en-190 ASK, ASK to ASK, accepted, 20440
+  - **FAKE cases:**
+    - en-015 FAKE, ASK to FAKE, accepted, 14033
+    - en-016 FAKE, settled FAKE, never asked
+    - en-020 FAKE, ASK to ASK, MALFORMED, 20555
+    - en-025 FAKE, ASK to FAKE, accepted, 18326
+    - en-030 FAKE, ASK to ASK, MALFORMED, 21189
+    - en-040 FAKE, ASK to FAKE, accepted, 22804
+    - en-056 FAKE, ASK to FAKE, accepted, 24153
+  - **Totals.** 20 asked, every one `path=ON_DEVICE`. 12 accepted, 8 rejected, all `MALFORMED`. No timeout and no failure. ms: min 12667, median 18316.5, max 24153. No cloud call and no spend.
+  - **Re-check.** After switching the debug default to `PREVIEW_FAST`, the rebuilt build's own default gave en-015 `ACCEPTED` in 14627 ms.
+- **Why the 8 were malformed.** Only the captures' structure was read; their text was not.
+  - en-001, en-008, en-012, en-075: the opening ```` ```json ```` fence has no closing fence.
+  - en-005, en-066, en-030: the object has no closing `}`.
+  - en-020: one key appears twice.
+  - These are Nano 4 Fast formatting slips. Core rejected them correctly. Any fix would be in the prompt or core, which this task does not own.
+- **Comparison: the same 21 on `nano-v3` (`STABLE`), same build, offline.** 20 asked, all `ON_DEVICE` and all accepted. ms: min 6865, median 7493.5, max 8565. Verdict differences from Nano 4 Fast:
+  - en-001 went REAL to FAKE (the stock model calls an OTP delivery a scam);
+  - en-048 stayed REAL;
+  - en-045 stayed ASK;
+  - en-020 and en-030 went to FAKE;
+  - en-025 stayed ASK.
+  - On this phone Nano 3 is about 2.4 times faster than CPU Nano 4 Fast and produced no malformed answer. This differs from the T5.3 run on main `56462ec`, where all three stock-model answers were malformed. That run came before T5.3c accepted the fence.
+- **Timeouts.** Every answer arrived within 24.2 s. The 300 s debug timeout was never reached, and release's 30 s would also have held for every case here, with about 6 s to spare at the max. The release timeout is for the orchestrator and the user to set.
+- **For the video (T8.3).** CPU-only Nano 4 Fast takes 13 to 24 s per message. That is slow on screen, though not unusable.
+- **T5.3's on-device clause** ("on a Nano 4 phone a residue message is answered on device with the network off") is closed by this run. en-015 and others were accepted `path=ON_DEVICE` on `nano-v4-fast`, with no network.
+- **Phone.** The phone locked twice during the work; the user unlocked it each time. No setting was changed. The capture, option and secret hand-off files were deleted. The debug build stays installed.
 
 **Notes (T5.3c, `opus-t5.3c`).** Code, tests and gate done. The device run was taken out of this task by the user (it moves to T5.3d, on Nano 4).
 
