@@ -341,7 +341,7 @@ requires:   [T2.1g]
 fixture-ok: yes
 size:       XS · light
 owns:       lab/src/ids.rs, lab/tests/lab.rs
-status:     not-started
+status:     claimed:agent-t2.1h@flash
 ```
 Finding from review-p2f (LOW, pre-existing, fail-safe — it errors, never silently passes; the live prompt is unaffected): in `required_ids`, a list entry with whitespace before its sentence-final period (`theta-two .`) fails the kebab-case check as `"theta-two "`, because the per-id `trim()` runs before `trim_end_matches('.')`. Decide soundly: fix the order (strip the period first, or trim after the strip) with a test pinning the spaced-period form, or record why the strict reading stays. Either way the kebab check must still reject real garbage.
 

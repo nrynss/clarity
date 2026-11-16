@@ -26,7 +26,7 @@ requires:   [T5.6]
 fixture-ok: no
 size:       S · mid
 owns:       tools/release.sh
-status:     not-started
+status:     claimed:sonnet-t8.2@flash
 ```
 A signed release APK (keystore from the keyring, never committed) and the App Check debug token arrangement for judges, valid until judging ends.
 
@@ -83,8 +83,8 @@ The Devpost submission, platform Android. The user's action.
 requires:   []
 fixture-ok: yes
 size:       XS · light
-owns:       LICENSE, Cargo.toml, core/Cargo.toml, lab/Cargo.toml, ffi/Cargo.toml
-status:     not-started
+owns:       LICENSE, Cargo.toml, core/Cargo.toml, lab/Cargo.toml, ffi/Cargo.toml, brain/Cargo.toml
+status:     claimed:agent-t8.6@flash
 ```
 No licence until now, by the user's decision. The rules require an open-source licence file detected and shown in the repository's About section; Apache-2.0 is preferred. Add the Apache-2.0 `LICENSE` text and `license = "Apache-2.0"` to the workspace package and each crate.
 

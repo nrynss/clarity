@@ -107,8 +107,8 @@ Drop submissions the current definitions already catch; cluster the rest with th
 requires:   [T6.2, T5.6]
 fixture-ok: yes
 size:       M · mid
-owns:       brain/src/publish.rs, brain/src/run.rs (the publish-failure path only), brain/tests/publish.rs
-status:     not-started
+owns:       brain/src/publish.rs, brain/src/run.rs (the publish-failure path only), brain/src/main.rs, brain/src/config.rs (the publisher selection and the rollback configuration only), brain/tests/publish.rs, brain/tests/run.rs (publish assertions only), docs/brain.md (the publish, rollback and configuration sections), lab/src/http.rs (a PUT and a header-returning GET only)
+status:     claimed:sonnet-t6.4@flash
 ```
 **User decision: auto-publish, with rollback.** A version that passes the gate is published to Remote Config (and the Firestore pack if T5.6 uses one) with its version number; the previous published version is kept. A `rollback` command republishes the previous version in one step and records who rolled back and why. The phone side (T5.6) already rejects a pack that fails core validation, so a broken publish cannot reach users.
 
