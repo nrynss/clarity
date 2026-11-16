@@ -274,9 +274,9 @@ The user's call: the rules name Gemini Nano 4 for Android ("Integrating with Gem
 ```yaml
 requires:   [T5.3d]
 fixture-ok: no (the device run needs the Pixel 9 Pro on adb)
-size:       M · frontier
+size:       M · mid
 owns:       core/src/model_verdict.rs, core/tests/model_stage.rs (the parse cases only), docs/verdict.md (the answer section), lab/tests/tune.rs (the fence cases only), ffi/tests/surface.rs, ffi/smoke/Smoke.java, ffi/README.md (the smoke and test wording), android/app/src/main/java/**/model/, android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
-status:     not-started
+status:     claimed:sonnet-t5.3e@opus-a
 ```
 The user's calls after T5.3d: the app uses **both** Nano 4 and Nano 3, and the Markdown wrapper around an answer is never a reason to reject it. T5.3d measured, on the Pixel 9 Pro, CPU only: Nano 4 Fast (`PREVIEW_FAST`) 12 of 20 accepted, median 18 s, max 24 s; Nano 3 (`STABLE`) 20 of 20, median 7.5 s. Of Nano 4 Fast's 8 rejections, 4 were a complete object in an opening ```` ```json ```` fence with no closing fence, 2 an object with no closing `}`, 1 a duplicated key; none was cut off (all under 300 characters).
 

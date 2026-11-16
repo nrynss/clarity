@@ -198,7 +198,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3b Device answers that core accepts | in-review (landed; its structured-output path is superseded by T5.3c, the user's Option 1) |
 | T5.3c Core accepts one json fence; device path back to text | in-review (landed; awaiting a P5 review pass) |
 | T5.3d On-device proof on Nano 4 | in-review (landed; nano-v4-fast offline 12/20 accepted; release option and timeout open) |
-| T5.3e Nano 4 and Nano 3 both, and a lenient wrapper | not-started |
+| T5.3e Nano 4 and Nano 3 both, and a lenient wrapper | claimed:sonnet-t5.3e@opus-a |
 | T5.5 Personal allowlist and trusted contact | in-review (landed; awaiting a P5 review pass) |
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
