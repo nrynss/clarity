@@ -199,7 +199,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3c Core accepts one json fence; device path back to text | in-review (landed; awaiting a P5 review pass) |
 | T5.3d On-device proof on Nano 4 | in-review (landed; nano-v4-fast offline 12/20 accepted; release option and timeout open) |
 | T5.3e Nano 4 and Nano 3 both, and a lenient wrapper | in-review (landed; 20/20 accepted on device, Nano 4 Fast 16 + Nano 3 retry 4, no cloud; release timeout 90 s) |
-| T5.4 Verdict screen ★ | claimed:opus-t5.4@opus-a (M · frontier) |
+| T5.4 Verdict screen ★ | in-review (landed; Done-when 1–9 met on the emulator; the Pixel run, clause 10, waits for the phone) |
 | T5.5 Personal allowlist and trusted contact | in-review (landed; awaiting a P5 review pass) |
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
