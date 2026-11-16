@@ -4,6 +4,7 @@ import app.clarity.ffi.cloudOutputReserve
 import app.clarity.ffi.outputTokens
 import com.google.firebase.ai.InferenceMode
 import com.google.firebase.ai.OnDeviceConfig
+import com.google.firebase.ai.OnDeviceModelOption
 import com.google.firebase.ai.type.GenerationConfig
 import com.google.firebase.ai.type.JsonSchema
 import com.google.firebase.ai.type.PublicPreviewAPI
@@ -58,8 +59,15 @@ object ModelConfig {
             thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW }
         }
 
-    /** The on-device config: the mode, and `maxOutputTokens` the on-device reserve. Nano does not think. */
+    /**
+     * The on-device config: the mode, `maxOutputTokens` the on-device reserve, and the model
+     * option. Nano does not think. A null [option] is the SDK's default, the stable model (Nano 3
+     * or 2 on most phones, research/firebase.md section 4); `PREVIEW` or `PREVIEW_FAST` asks for
+     * the AICore Developer Preview's model (Nano 4 "Full" or "Fast") on an enrolled phone. The
+     * release build passes null ([ModelSettings.RELEASE]); the debug build's choice is in
+     * `src/debug/` (T5.3d).
+     */
     @OptIn(PublicPreviewAPI::class)
-    fun onDeviceConfig(reserves: OutputReserves): OnDeviceConfig =
-        OnDeviceConfig(mode = MODE, maxOutputTokens = reserves.onDevice)
+    fun onDeviceConfig(reserves: OutputReserves, option: OnDeviceModelOption? = null): OnDeviceConfig =
+        OnDeviceConfig(mode = MODE, maxOutputTokens = reserves.onDevice, modelOption = option)
 }

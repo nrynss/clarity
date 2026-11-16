@@ -8,6 +8,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.DownloadStatus
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceSource
+import com.google.firebase.ai.OnDeviceExtension
 import com.google.firebase.ai.OnDeviceModelStatus
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerateContentResponse
@@ -31,12 +32,17 @@ import kotlinx.coroutines.launch
  * returns the decoded object with an empty text part, and the contract needs the raw text.
  */
 @OptIn(PublicPreviewAPI::class)
-class HybridVerdictModel(app: FirebaseApp, reserves: ModelConfig.OutputReserves, schemaJson: String) : VerdictModel {
+class HybridVerdictModel(
+    app: FirebaseApp,
+    reserves: ModelConfig.OutputReserves,
+    schemaJson: String,
+    private val settings: ModelSettings = ModelSettings.RELEASE,
+) : VerdictModel {
     val model: GenerativeModel =
         Firebase.ai(app, GenerativeBackend.agentPlatform(ModelConfig.LOCATION)).generativeModel(
             modelName = ModelConfig.CLOUD_MODEL,
             generationConfig = ModelConfig.cloudGenerationConfig(reserves, VerdictSchema.fromCore(schemaJson)),
-            onDeviceConfig = ModelConfig.onDeviceConfig(reserves),
+            onDeviceConfig = ModelConfig.onDeviceConfig(reserves, settings.onDeviceOption),
         )
 
     override suspend fun ask(prompt: String): ModelReply {
@@ -58,12 +64,14 @@ class HybridVerdictModel(app: FirebaseApp, reserves: ModelConfig.OutputReserves,
      * research/firebase.md section 9 item 8: requests never trigger the on-device model's
      * download, so the app checks it at start-up, downloads it when it is downloadable, and
      * warms it up when it is there. Only in the foreground (AICore refuses background work).
-     * Returns a one-line status for the log.
+     * Returns a one-line status for the log, which names the option asked for and the base model
+     * AICore reports (`getBaseModelName()`, T5.3d), so a run names the model it used.
      */
     suspend fun prepare(foreground: Boolean): String {
         if (!foreground) return "skipped (not in the foreground)"
         val device = model.onDeviceExtension ?: return "no on-device extension in this build"
-        return when (val status = device.checkStatus()) {
+        val asked = "option=${settings.optionName} timeout_ms=${settings.timeoutMillis}"
+        val state = when (val status = device.checkStatus()) {
             OnDeviceModelStatus.AVAILABLE -> {
                 device.warmUp()
                 "status=$status warmed-up"
@@ -76,7 +84,18 @@ class HybridVerdictModel(app: FirebaseApp, reserves: ModelConfig.OutputReserves,
             }
             else -> "status=$status"
         }
+        return "$state $asked model=${modelName(device)}"
     }
+
+    /** The installed base model's name as AICore reports it, or `-(<exception>)` when it cannot say. */
+    private suspend fun modelName(device: OnDeviceExtension): String =
+        try {
+            device.getModelName().ifBlank { "-" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "-(${e.javaClass.simpleName})"
+        }
 
     private fun downloadName(s: DownloadStatus): String = s.javaClass.simpleName
 }
@@ -106,7 +125,16 @@ object VerdictModels {
     var prepareStatus: String = "not run"
         private set
 
-    val stage: ModelStage = ModelStage({ hybrid() })
+    /**
+     * The model stage's timeout and the on-device model option. Release keeps
+     * [ModelSettings.RELEASE]; the debug build sets its own from `src/debug/` when the process
+     * starts (a content provider, so before the model and the stage below are first built).
+     */
+    @Volatile
+    var settings: ModelSettings = ModelSettings.RELEASE
+
+    /** Built on first use, so it takes [settings]' timeout as the build set it. */
+    val stage: ModelStage by lazy { ModelStage({ hybrid() }, settings.timeoutMillis) }
 
     /** The hybrid model for the default Firebase app, or null when Firebase is not configured. */
     fun hybrid(): HybridVerdictModel? {
@@ -122,7 +150,7 @@ object VerdictModels {
 
     @Synchronized
     fun forApp(app: FirebaseApp): HybridVerdictModel =
-        hybrid ?: HybridVerdictModel(app, ModelConfig.OutputReserves.fromCore(), verdictJsonSchema()).also { hybrid = it }
+        hybrid ?: HybridVerdictModel(app, ModelConfig.OutputReserves.fromCore(), verdictJsonSchema(), settings).also { hybrid = it }
 
     /** Starts the on-device preparation once per process, off the main thread. */
     fun prepareInBackground() {

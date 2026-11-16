@@ -103,7 +103,39 @@ PASS remote-config: fetch ok activated=... status=-1 definitions_version=0 pack_
 `adb shell am start -n app.clarity.android/.MainActivity --ez ai_probe true` builds the hybrid
 model and checks the on-device model without sending a prompt (T5.3), and logs
 `PASS/FAIL ai-logic` plus a `PREPARE` line under `ClarityModel` (`status=AVAILABLE warmed-up`
-when Gemini Nano is ready).
+when Gemini Nano is ready). Both name the on-device option asked for, the model timeout and the
+base model AICore reports (`getBaseModelName()`), so a run names the model it used:
+
+```
+PREPARE on-device status=AVAILABLE warmed-up option=PREVIEW timeout_ms=300000 model=<base model name>
+```
+
+### Nano 4 and the debug build's model settings (T5.3d)
+
+Gemini Nano 4 is a preview model: a phone gets it only when its owner enrols in the AICore
+Developer Preview (`dev-diary/research/firebase.md` section 4), and the app gets it only by
+asking for the `PREVIEW` (Nano 4 "Full") or `PREVIEW_FAST` option; the SDK's default, the stable
+option, gives Nano 3 or 2. The two builds differ:
+
+| | release | debug |
+|---|---|---|
+| model timeout | 30 s (`ModelStage.DEFAULT_TIMEOUT_MILLIS`) | 300 s |
+| on-device option | the SDK's default (stable) | `PREVIEW` |
+
+The debug values are in `src/debug/.../model/DebugModelSettings.kt`, installed at process start
+and logged as `SETTINGS option=... timeout_ms=...` under `ClarityModel`. The 300 s lets a phone
+that runs the preview model on its CPU (the Pixel 9 is not on the Nano 4 accelerator list)
+finish an answer, so its `ms` can be measured; a case that still times out logs
+`outcome=NO_ANSWER failure=Timeout`. For a same-phone comparison, a debug install can pick
+another option (`DEFAULT`, `STABLE`, `PREVIEW`, `PREVIEW_FAST`) without a rebuild; the choice
+lasts until the file is removed:
+
+```sh
+printf STABLE | adb exec-in run-as app.clarity.android sh -c 'mkdir -p files && cat > files/model-option'
+adb shell am force-stop app.clarity.android
+adb shell am start -n app.clarity.android/.MainActivity --ez ai_probe true
+adb exec-out run-as app.clarity.android rm -f files/model-option   # back to PREVIEW
+```
 
 ### The verdict call on a phone with Gemini Nano
 
@@ -119,6 +151,10 @@ Nano's text wraps the verdict object in one Markdown ```` ```json ```` fence, wh
 accepts (`docs/verdict.md`, "The fence"); any other wrapping is `MALFORMED`. The prompt and
 the answer check use the live definitions pack (`Definitions.current`), so an answer naming a
 family that pack does not hold is `UNKNOWN_FAMILY`.
+
+With several devices attached, give every `adb` command `-s <serial>`. On CPU-only Nano 4 an
+answer can take minutes: wait for the `MODEL` line up to the 300 s timeout plus a margin, and
+share one message at a time.
 
 To try it offline: the phone's owner turns on airplane mode with Wi-Fi off; check
 `adb shell dumpsys connectivity | grep 'Active default network'` says `none` and
