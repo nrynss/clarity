@@ -25,7 +25,7 @@ The hackathon work starts on a **lab account**: an ADC-only Google Cloud account
 
 Because the project id changes with every refresh, no code or doc may hard-code it (T0.2 reads it from the active configuration).
 
-**Cutover.** When the lab accounts stop, the work moves to the user's personal Google account: its own gcloud configuration, its own ADC, and the Firebase project from T0.5. At cutover, the user records which models the personal account can call (Carbon may not be available there; product.md keeps Carbon to the lab accounts), and the orchestrator re-runs T0.3 against it. At the cutover the brain service moves to the personal project (T6.5), and its distiller is Carbon or Argon there, whichever the user picks once T6.5 has recorded what the personal account can call and at what price. This task closes when the cutover is recorded.
+**Cutover.** When the lab accounts stop, the work moves to the user's personal Google account: its own gcloud configuration, its own ADC, and the Firebase project from T0.5. At cutover, the user records which models the personal account can call (Carbon may not be available there; product.md keeps Carbon to the lab accounts), and the orchestrator re-runs T0.3 against it. At the cutover the brain service moves to the personal project (T6.5), and its distiller stays Carbon there (the user's decision; not Argon), once T6.5 has confirmed the personal account can call it and recorded the price. This task closes when the cutover is recorded.
 
 Keyring entries (`service <x> account clarity`), created when the task that needs them starts: `featherless` (T0.6: the user stores their existing Featherless key under this name), `firebase-appcheck-debug` (T5.1), `android-keystore` (T8.2).
 

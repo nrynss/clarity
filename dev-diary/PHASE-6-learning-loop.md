@@ -2,7 +2,7 @@
 
 **The cloud is the brain** (user decision). A hosted service turns what phones report into new definitions and pushes them to every phone; the phone applies what it receives. Unknown message → "I don't recognise this; treating it as suspicious" → consented, redacted submission → the brain triages it, distils new families, gates them and auto-publishes vN+1 → Remote Config → every phone. *When one person meets a new scam, everyone is protected by dinner.*
 
-It is not set-and-forget: the brain auto-publishes a version that passes the gate, keeps the previous one, and is watched, so a misbehaving version is rolled back with one command. It is built and proven on the lab account (Carbon), then redeployed to the user's personal account at the cutover (T0.1), where it keeps using Carbon or Argon at minimal cost through judging.
+It is not set-and-forget: the brain auto-publishes a version that passes the gate, keeps the previous one, and is watched, so a misbehaving version is rolled back with one command. It is built and proven on the lab account (Carbon), then redeployed to the user's personal account at the cutover (T0.1), where it keeps using Carbon (the user's decision; not Argon) at minimal cost through judging.
 
 Read first: [`../product.md`](../product.md) (Architecture, Learning loop, Carbon: cost discipline, Accounts); `research/carbon.md`; `research/firebase.md` (Remote Config limits, AI Logic); T1.4's notes on what redaction removes; `lab/src/` (T2.1: the library the brain reuses).
 
@@ -128,7 +128,7 @@ status:     not-started
 ```
 Deploy the brain on the lab project first and prove one live run end to end with Carbon, inside a budget the user sets. Write the cutover runbook and, at the cutover (T0.1), redeploy to the user's personal project: Blaze plan with a hard budget alert (user decision), the service at zero instances between runs, credentials as the service identity.
 
-**At the cutover, the distiller model is Carbon or Argon (user decision).** Before switching, confirm which of the two the personal account can call, at which location, and its price, and record it; the user picks between them with those numbers. Re-run one live run on the personal project.
+**At the cutover, the distiller model stays Carbon (the user's decision; Argon is not used).** Before switching, confirm the personal account can call Carbon at `location=global`, record its price there, and stop for the user if it cannot. Re-run one live run on the personal project.
 
 **Done when:** one live run has passed on the lab project and, after the cutover, on the personal project; the runbook redeploys from a clean checkout; the budget alert exists; the spend is in the handoff log.
 

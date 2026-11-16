@@ -62,7 +62,7 @@ Rule of thumb: **Rust decides what to ask the model and whether to trust the ans
 - **One distillation run per definitions version**, with a response schema and the current core in context (context caching where available).
 - **Fleet submissions for vN+1:** redacted on device first; triaged and deduped by a cheap model (`gemini-3.5-flash-lite`); only genuinely new clusters reach Carbon, in batches.
 - **Budget alert** on every project it runs in. Never let a quota account roll into paid usage.
-- **Lab accounts first, personal account after.** Carbon distils v1 and the brain is brought to a working, stable state on the lab accounts. At the cutover the brain moves to the personal account and keeps using **Carbon or Argon** there (the user's choice, confirmed against what the personal account can call and its price at the cutover). Once the definitions have stabilised, and with little or no new traffic during judging, its runs are rare, so the bill stays minimal; the budget alert is the backstop.
+- **Lab accounts first, personal account after.** Carbon distils v1 and the brain is brought to a working, stable state on the lab accounts. At the cutover the brain moves to the personal account and keeps using **Carbon** there (the user's decision; Argon is not used; confirm at the cutover that the personal account can call Carbon at `location=global`, and at what price). Once the definitions have stabilised, and with little or no new traffic during judging, its runs are rare, so the bill stays minimal; the budget alert is the backstop.
 
 ### Accounts
 
