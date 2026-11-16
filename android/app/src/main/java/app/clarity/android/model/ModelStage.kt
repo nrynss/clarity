@@ -201,12 +201,16 @@ class ModelStage(
 
     companion object {
         /**
-         * The whole message's budget in a release build (T5.3e): the measured worst case of
-         * Nano 4 Fast's try plus the stable retry, with a margin (android/README.md, T5.3e notes).
+         * The whole message's budget in a release build (T5.3e): 90 s. Measured on the Pixel 9 Pro
+         * (CPU only, 21 cases): Nano 4 Fast's slowest answer 41.9 s, the stable retry at most
+         * 14.1 s, so the worst case seen is about 56 s; 90 s leaves a margin of more than half.
          */
-        const val DEFAULT_TIMEOUT_MILLIS = 60_000L
+        const val DEFAULT_TIMEOUT_MILLIS = 90_000L
 
-        /** Time kept back for the stable retry, so a slow first try cannot spend all of the budget. */
-        const val RETRY_RESERVE_MILLIS = 20_000L
+        /**
+         * Time kept back for the stable retry (the slowest seen was 14.1 s), so a slow first try
+         * cannot spend all of the budget; the first try keeps 65 s, over Fast's measured 41.9 s.
+         */
+        const val RETRY_RESERVE_MILLIS = 25_000L
     }
 }

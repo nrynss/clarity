@@ -132,7 +132,7 @@ whole message shares one timeout, with a share kept back for the retry
 
 | | release | debug |
 |---|---|---|
-| whole-message timeout | `ModelStage.DEFAULT_TIMEOUT_MILLIS` (measured, see the T5.3e notes) | 300 s |
+| whole-message timeout | 90 s (`ModelStage.DEFAULT_TIMEOUT_MILLIS`, measured: see the T5.3e notes) | 300 s |
 | first on-device model | `AUTO` | `AUTO` |
 
 The debug values are in `src/debug/.../model/DebugModelSettings.kt`, installed at process start

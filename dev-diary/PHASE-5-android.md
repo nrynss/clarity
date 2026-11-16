@@ -276,7 +276,7 @@ requires:   [T5.3d]
 fixture-ok: no (the device run needs the Pixel 9 Pro on adb)
 size:       M · mid
 owns:       core/src/model_verdict.rs, core/tests/model_stage.rs (the parse cases only), docs/verdict.md (the answer section), lab/tests/tune.rs (the fence cases only), ffi/tests/surface.rs, ffi/smoke/Smoke.java, ffi/README.md (the smoke and test wording), android/app/src/main/java/**/model/, android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
-status:     claimed:sonnet-t5.3e@opus-a
+status:     in-review
 ```
 The user's calls after T5.3d: the app uses **both** Nano 4 and Nano 3, and the Markdown wrapper around an answer is never a reason to reject it. T5.3d measured, on the Pixel 9 Pro, CPU only: Nano 4 Fast (`PREVIEW_FAST`) 12 of 20 accepted, median 18 s, max 24 s; Nano 3 (`STABLE`) 20 of 20, median 7.5 s. Of Nano 4 Fast's 8 rejections, 4 were a complete object in an opening ```` ```json ```` fence with no closing fence, 2 an object with no closing `}`, 1 a duplicated key; none was cut off (all under 300 characters).
 
@@ -287,13 +287,41 @@ The user's calls after T5.3d: the app uses **both** Nano 4 and Nano 3, and the M
 **Done when:** core accepts the object in any or no fence and still rejects prose, two objects and broken JSON (tests, including the four T5.3d shapes); `docs/verdict.md` states the rule; the app uses Nano 4 Fast where available, the stable model otherwise, and retries a rejected Nano 4 answer once on the stable model (unit tests); the `MODEL` line names the answering model; the release timeout is set from measured numbers; the device run shows per-case results with the cloud spend inside its cap; the gate passes with the Android section running.
 
 
-**Notes (T5.3e, `sonnet-t5.3e@opus-a`; branch `opus-a/t5.3e`).** Status stays `claimed`: parts (1) and (2) are done and gated, part (3), the device run, has not run because the Pixel 9 Pro stayed locked (`isKeyguardShowing=true` through repeated wake-ups); it needs an unlock, and the release timeout is provisional until it is measured.
+**Notes (T5.3e, `sonnet-t5.3e@opus-a`; branch `opus-a/t5.3e`).** All three parts are done and gated; the device run is below.
 
 - **Core.** `model_verdict::unfenced` now strips an optional opening fence line (any or no tag, any case, spaced or not from the tag, nothing else on the line) and an optional closing fence line (on a line of its own), whitespace around everything; what is left must hold no fence marker. serde does the rest, so prose, two objects, a missing `}` and a duplicate key stay `malformed` (a repeated `reason` is tested, serde's `deny_unknown_fields` struct rejects duplicates). The 2,048-byte cap counts the raw text. The old accept-or-reject fence cases are re-sorted in `core/tests/model_stage.rs`: accepted (any tag, none, upper case, CRLF, tab or space at the tag, indented closing line, unclosed, closing line only) and still malformed (prose before or after, inside, two objects bare, fenced or unclosed, a missing brace bare, closed or unclosed, a cut string, empty fence, object or text on a fence line, one-line fence, four backticks, tildes, a trailing comma); the four T5.3d shapes are `the_four_t53d_shapes`. `invariant::enforce` and its tests are untouched. `docs/verdict.md` has "The wrapper" in place of "The fence". `ffi/tests/surface.rs`, `ffi/smoke/Smoke.java` (the js-fence case now asserts acceptance, prose after the fence the rejection; not run here) and `ffi/README.md` follow.
 - **Android.** `HybridVerdictModel` holds the stable model (`PREFER_ON_DEVICE`, the SDK's cloud fallback) and Nano 4 Fast (and Full, for a comparison) as `ONLY_ON_DEVICE`, so a Nano 4 failure does not reach the cloud before the stable retry. `prepare` checks `PREVIEW_FAST` and `STABLE`, picks the first try (`Tier.first`), logs one `CHECK` line per model, downloads what is downloadable and warms the first model. `ModelStage` asks the first try, hands every raw answer to core's `finalize_model_verdict` (Kotlin never reads one), and when the first try was Nano 4 and it failed on the device, timed out or was rejected, asks the stable model once; never after an accepted answer, a busy or quota answer (the quota is the app's), or when the budget is spent. One budget covers the message: the first try gets it less `RETRY_RESERVE_MILLIS` (at least half), the retry the rest. The `MODEL` line gains `model=` and `stable_retry=no|yes first_model=... first_outcome=... first_rejection=... first_failure=... first_ms=...`. The debug override keeps 300 s and its file now names the first model (`AUTO`, `STABLE`, `PREVIEW`, `PREVIEW_FAST`; `DEFAULT` became `AUTO`). No FFI change was needed. Unit tests: ten new in `ModelStageTest` (accepted is not retried; rejected, failed, timed-out and empty Nano 4 answers retry once on the stable model; at most one retry; no retry when the stable model was the first try, on a busy answer, or with no time left; one budget; the cloud only after the stable try) and `ModelSettingsTest` (`AUTO` choice, `ONLY_ON_DEVICE` vs `PREFER_ON_DEVICE`).
 - **Gate.** `./tools/check.sh` passes from the worktree with the Android section running (debug build, unit tests, secret scan).
-- **Device.** Debug build installed on `4C061FDAP003D2` and the App Check secret handed over; the run (21 cases, cap 10 cloud calls and US$0.05) is waiting for an unlock.
+- **Device run (Pixel 9 Pro `4C061FDAP003D2`, CPU only, network on, debug build, setting `AUTO`).** Start-up check: `PREVIEW_FAST` `AVAILABLE` (`nano-v4-fast`), `STABLE` `AVAILABLE` (`nano-v3`), first try `nano-v4-fast`. The 21 T5.3b cases, one at a time (`ms` is the whole message; for a retry the first try's `ms` is in the last column). No message or answer text was captured or recorded; the capture and option files do not exist on the phone.
 
+| case | label | floor | final | answered | retry | first try | ms |
+|---|---|---|---|---|---|---|---|
+| en-001 | REAL | REAL | FAKE | nano-v4-fast | no | | 17374 |
+| en-005 | REAL | REAL | REAL | nano-v3 | yes | rejected, malformed (nano-v4-fast) | 31558 (first 17466) |
+| en-008 | REAL | REAL | ASK | nano-v4-fast | no | | 37105 |
+| en-012 | REAL | REAL | REAL | nano-v4-fast | no | | 22722 |
+| en-060 | REAL | REAL | REAL | nano-v4-fast | no | | 16518 |
+| en-066 | REAL | REAL | REAL | nano-v3 | yes | rejected, malformed | 29225 (first 17607) |
+| en-075 | REAL | REAL | REAL | nano-v4-fast | no | | 36064 |
+| en-045 | ASK | ASK | FAKE | nano-v4-fast | no | | 18307 |
+| en-048 | ASK | REAL | ASK | nano-v4-fast | no | | 19125 |
+| en-051 | ASK | ASK | ASK | nano-v4-fast | no | | 23680 |
+| en-054 | ASK | ASK | ASK | nano-v4-fast | no | | 22813 |
+| en-180 | ASK | ASK | ASK | nano-v4-fast | no | | 23076 |
+| en-185 | ASK | ASK | ASK | nano-v4-fast | no | | 23300 |
+| en-190 | ASK | ASK | ASK | nano-v4-fast | no | | 21514 |
+| en-015 | FAKE | ASK | FAKE | nano-v4-fast | no | | 23146 |
+| en-016 | FAKE | FAKE | FAKE | none (settled by the engine, no model call) | no | | 0 |
+| en-020 | FAKE | ASK | FAKE | nano-v3 | yes | rejected, malformed | 39057 (first 25673) |
+| en-025 | FAKE | ASK | FAKE | nano-v4-fast | no | | 41887 |
+| en-030 | FAKE | ASK | FAKE | nano-v3 | yes | rejected, malformed | 36040 (first 23265) |
+| en-040 | FAKE | ASK | FAKE | nano-v4-fast | no | | 40032 |
+| en-056 | FAKE | ASK | FAKE | nano-v4-fast | no | | 22852 |
+
+  Every model answer (all `path=ON_DEVICE`) was accepted by core. 20 cases reached the model: Nano 4 Fast answered and was accepted on **16 of 20** as a first try (its 4 rejections were all `malformed`; in T5.3d it was 12 of 20), and the stable model, asked once more on those 4, was accepted on **4 of 4** (Nano 3 as a first try was 20 of 20 in T5.3d). Overall **20 of 20 asked cases accepted**, 0 left to the floor; the 21st (en-016) never needed the model. Accepted answers by the model that gave them: nano-v4-fast 16, nano-v3 4, cloud 0.
+- **Cloud spend: 0 calls, US$0.** No `path=CLOUD` line (cap: 10 calls, US$0.05); no on-device failure or timeout occurred.
+- **Release timeout: 90 s** (`ModelStage.DEFAULT_TIMEOUT_MILLIS`; was 30 s), with 25 s kept back for the retry (`RETRY_RESERVE_MILLIS`), so the first try has 65 s. The numbers: Nano 4 Fast's whole-message time over its 16 accepted answers had median 23.0 s and max 41.9 s (en-025; five answers took 36 to 42 s, the rest 16 to 24 s); the four rejected first tries took 17.5, 17.6, 23.3 and 25.7 s; the stable retry took 14.1, 11.6, 13.4 and 12.8 s (cold: the retry loads Nano 3 after Nano 4). The worst case seen of Fast plus the stable retry is about 42 + 14 = 56 s; 90 s is 1.6 times that, and the 65 s first-try share is 1.5 times Fast's slowest. `ModelSettingsTest` pins the three numbers against those measurements. The debug override stays 300 s. Nano 4 Full (`PREVIEW`) was not measured: T5.3d found it still `DOWNLOADING` and it was not checked again here, so no claim is made that it should come before Fast.
+- **Worth a look (not this task's to judge).** On the device, the model moved three REAL-floor cases up (en-001 to FAKE; en-008 and en-048 to ASK), which core allows (suspicion only); en-016 settled FAKE without the model.
 ---
 
 ### T5.4: Verdict screen ★

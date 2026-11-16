@@ -43,8 +43,13 @@ class ModelSettingsTest {
         assertEquals(ModelStage.DEFAULT_TIMEOUT_MILLIS, ModelSettings.RELEASE.timeoutMillis)
         assertNull(ModelSettings.RELEASE.onDeviceOption)
         assertEquals("AUTO", ModelSettings.RELEASE.optionName)
-        // The budget holds Nano 4 Fast's worst case and the stable retry reserve, with room over.
-        assertTrue(ModelStage.DEFAULT_TIMEOUT_MILLIS > 24_000L + ModelStage.RETRY_RESERVE_MILLIS)
+        // T5.3e's measured worst cases on the Pixel 9 Pro: Nano 4 Fast 41.9 s, the stable retry 14.1 s.
+        assertEquals(90_000L, ModelStage.DEFAULT_TIMEOUT_MILLIS)
+        assertEquals(25_000L, ModelStage.RETRY_RESERVE_MILLIS)
+        val firstTryShare = ModelStage.DEFAULT_TIMEOUT_MILLIS - ModelStage.RETRY_RESERVE_MILLIS
+        assertTrue(firstTryShare > 41_900L * 3 / 2)
+        assertTrue(ModelStage.RETRY_RESERVE_MILLIS > 14_100L * 3 / 2)
+        assertTrue(ModelStage.DEFAULT_TIMEOUT_MILLIS > (41_900L + 14_100L) * 3 / 2)
     }
 
     @Test
