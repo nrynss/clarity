@@ -397,7 +397,7 @@ fn a_real_answer_never_clears_a_risky_message() {
 #[test]
 fn rejected_answers_are_no_answer_and_counted_by_kind() {
     let dir = tempfile::tempdir().unwrap();
-    // One json fence around a valid object is accepted (T5.3c).
+    // A fence around a valid object is accepted (T5.3c, T5.3e).
     let http = FakeHttp::new(|_, _| ok(&format!("```json\n{}\n```", verdict("FAKE"))));
     let s = tune::run(&opts(dir.path(), "f", Slice::Tune), &http, &tokens()).unwrap();
     assert_eq!(s.reports.overall.accepted, s.reports.overall.sent);

@@ -185,16 +185,21 @@ fn valid_answers_are_accepted_and_only_raise() {
     assert!(model_verdict::parse(reordered, Some(&defs), Lang::En).is_ok());
 }
 
-/// The one fence core accepts around the object: what the on-device model
-/// answers (T5.3b, T5.3c).
+/// The Markdown fence around the object is presentation (T5.3e): an opening
+/// fence line with any or no tag in any case, a closing fence line, each
+/// optional, whitespace around everything.
 #[test]
-fn one_json_fence_around_the_object_is_accepted() {
+fn a_fence_around_the_object_is_accepted_in_any_form() {
     let defs = v1();
     let (_, b) = benign(&defs);
     let bare = model_verdict::parse(REAL_ANSWER, Some(&defs), Lang::En).unwrap();
+    let pretty = "{\n  \"verdict\": \"REAL\",\n  \"family\": \"none\",\n  \"reason\": \"Looks like an ordinary message.\",\n  \"lang\": \"en\"\n}";
     for (name, raw) in [
         ("plain", format!("```json\n{REAL_ANSWER}\n```")),
-        ("spaces after the tag", format!("```json   \n{REAL_ANSWER}\n```")),
+        (
+            "spaces after the tag",
+            format!("```json   \n{REAL_ANSWER}\n```"),
+        ),
         (
             "whitespace outside",
             format!(" \n\t```json\n{REAL_ANSWER}\n```\n \n"),
@@ -203,10 +208,38 @@ fn one_json_fence_around_the_object_is_accepted() {
             "spaces after the closing line",
             format!("```json\n{REAL_ANSWER}\n```  "),
         ),
+        ("pretty-printed object", format!("```json\n{pretty}\n```")),
+        ("no tag", format!("```\n{REAL_ANSWER}\n```")),
+        ("upper-case tag", format!("```JSON\n{REAL_ANSWER}\n```")),
+        ("mixed-case tag", format!("```Json\n{REAL_ANSWER}\n```")),
+        ("another tag", format!("```js\n{REAL_ANSWER}\n```")),
+        ("json5 tag", format!("```json5\n{REAL_ANSWER}\n```")),
         (
-            "pretty-printed object",
-            "```json\n{\n  \"verdict\": \"REAL\",\n  \"family\": \"none\",\n  \"reason\": \"Looks like an ordinary message.\",\n  \"lang\": \"en\"\n}\n```".into(),
+            "space before the tag",
+            format!("``` json\n{REAL_ANSWER}\n```"),
         ),
+        (
+            "tab after the tag",
+            format!("```json\t\n{REAL_ANSWER}\n```"),
+        ),
+        ("CRLF lines", format!("```json\r\n{REAL_ANSWER}\r\n```")),
+        (
+            "indented closing line",
+            format!("```json\n{REAL_ANSWER}\n  ```"),
+        ),
+        // T5.3d shape: a complete object in an opening fence, never closed.
+        ("no closing fence", format!("```json\n{REAL_ANSWER}")),
+        (
+            "no closing fence, trailing newline",
+            format!("```json\n{REAL_ANSWER}\n"),
+        ),
+        (
+            "no closing fence, bare opening",
+            format!("```\n{pretty}\n\n"),
+        ),
+        ("no opening fence", format!("{REAL_ANSWER}\n```")),
+        ("no fence at all", REAL_ANSWER.to_string()),
+        ("no fence, whitespace", format!("  \n{REAL_ANSWER}\n\n")),
     ] {
         assert_eq!(
             model_verdict::parse(&raw, Some(&defs), Lang::En).as_ref(),
@@ -283,6 +316,103 @@ fn one_json_fence_around_the_object_is_accepted() {
     }
 }
 
+/// The four shapes Nano 4 Fast actually produced on the Pixel (T5.3d), each
+/// as its own case.
+#[test]
+fn the_four_t53d_shapes() {
+    let defs = v1();
+    let parse = |raw: &str| model_verdict::parse(raw, Some(&defs), Lang::En);
+    // 1. A complete object in an opening fence, no closing fence: accepted.
+    assert!(parse(&format!("```json\n{REAL_ANSWER}")).is_ok());
+    assert!(parse(&format!("```json\n{REAL_ANSWER}\n")).is_ok());
+    // 2. The fence closed but the object's `}` missing: malformed, never repaired.
+    let no_brace = &REAL_ANSWER[..REAL_ANSWER.len() - 1];
+    assert!(no_brace.ends_with('"'));
+    assert_eq!(
+        parse(&format!("```json\n{no_brace}\n```")),
+        Err(Rejection::Malformed)
+    );
+    assert_eq!(
+        parse(&format!("```json\n{no_brace}")),
+        Err(Rejection::Malformed)
+    );
+    // 3. A duplicated `reason`: malformed (serde rejects a duplicate field).
+    let dup = r#"{"verdict":"REAL","family":"none","reason":"One.","reason":"Two.","lang":"en"}"#;
+    assert_eq!(
+        parse(&format!("```json\n{dup}\n```")),
+        Err(Rejection::Malformed)
+    );
+    assert_eq!(parse(dup), Err(Rejection::Malformed));
+    assert_eq!(parse(&format!("```json\n{dup}")), Err(Rejection::Malformed));
+    // 4. A correct fenced object: accepted.
+    assert!(parse(&format!("```json\n{REAL_ANSWER}\n```")).is_ok());
+}
+
+/// What the wrapper never excuses: prose outside the object, two objects,
+/// broken JSON, whatever fence is or is not around them.
+#[test]
+fn a_lenient_wrapper_still_rejects_prose_two_objects_and_broken_json() {
+    let defs = v1();
+    let o = REAL_ANSWER;
+    let cut = &o[..o.len() - 1];
+    for (name, raw) in [
+        ("prose before, unfenced", format!("Sure! {o}")),
+        ("prose after, unfenced", format!("{o}\nHope this helps")),
+        ("prose before, fenced", format!("Sure!\n```json\n{o}\n```")),
+        (
+            "prose after, fenced",
+            format!("```json\n{o}\n```\nHope this helps"),
+        ),
+        (
+            "prose after, unclosed",
+            format!("```json\n{o}\nHope this helps"),
+        ),
+        ("prose inside, before", format!("```json\nHere: {o}\n```")),
+        ("prose inside, after", format!("```json\n{o} ok\n```")),
+        ("prose only", "```json\nREAL\n```".into()),
+        ("two objects, bare", format!("{o}\n{o}")),
+        ("two objects, fenced", format!("```json\n{o}\n{o}\n```")),
+        ("two objects, unclosed", format!("```json\n{o}\n{o}")),
+        (
+            "two fenced objects",
+            format!("```json\n{o}\n```\n```json\n{o}\n```"),
+        ),
+        ("array of one", format!("```json\n[{o}]\n```")),
+        ("missing brace, bare", cut.to_string()),
+        ("missing brace, closed fence", format!("```\n{cut}\n```")),
+        (
+            "missing brace, no closing fence",
+            format!("```JSON\n{cut}\n"),
+        ),
+        ("cut mid-string", format!("```json\n{}", &o[..30])),
+        ("empty fence", "```json\n```".into()),
+        ("opening line only", "```json".into()),
+        ("object on the opening line", format!("```json {o}\n```")),
+        ("closing on the object's line", format!("```json\n{o}```")),
+        ("one-line fence", format!("```json{o}```")),
+        (
+            "text on the closing line",
+            format!("```json\n{o}\n``` done"),
+        ),
+        (
+            "text on the opening line",
+            format!("```json here\n{o}\n```"),
+        ),
+        ("four backticks", format!("````json\n{o}\n````")),
+        ("tildes", format!("~~~json\n{o}\n~~~")),
+        (
+            "trailing comma",
+            format!("```json\n{}\n```", o.replace("\"en\"}", "\"en\",}")),
+        ),
+    ] {
+        assert_eq!(
+            model_verdict::parse(&raw, Some(&defs), Lang::En),
+            Err(Rejection::Malformed),
+            "{name}"
+        );
+    }
+}
+
 /// The byte cap counts the raw text as received, fence included: an answer
 /// whose object alone fits is still `too_long` once the fence takes it over.
 #[test]
@@ -333,7 +463,7 @@ fn hostile() -> Vec<(&'static str, String, Rejection)> {
         ("whitespace", "  \n".into(), Rejection::Malformed),
         ("prose", "REAL".into(), Rejection::Malformed),
         ("cut short", REAL_ANSWER[..40].into(), Rejection::Malformed),
-        // Fences other than the one accepted ```json fence.
+        // Fences that are not just presentation: text around, two, or inside.
         (
             "text before the fence",
             format!("Here it is:\n```json\n{REAL_ANSWER}\n```"),
@@ -360,16 +490,6 @@ fn hostile() -> Vec<(&'static str, String, Rejection)> {
             Rejection::Malformed,
         ),
         (
-            "unclosed fence",
-            format!("```json\n{REAL_ANSWER}\n"),
-            Rejection::Malformed,
-        ),
-        (
-            "unopened fence",
-            format!("{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
             "closing on the object's line",
             format!("```json\n{REAL_ANSWER}```"),
             Rejection::Malformed,
@@ -385,41 +505,6 @@ fn hostile() -> Vec<(&'static str, String, Rejection)> {
             Rejection::Malformed,
         ),
         ("empty fence", "```json\n```".into(), Rejection::Malformed),
-        (
-            "bare fence",
-            format!("```\n{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
-            "js fence",
-            format!("```js\n{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
-            "json5 fence",
-            format!("```json5\n{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
-            "JSON fence",
-            format!("```JSON\n{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
-            "space before the tag",
-            format!("``` json\n{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
-            "tab after the tag",
-            format!("```json\t\n{REAL_ANSWER}\n```"),
-            Rejection::Malformed,
-        ),
-        (
-            "CRLF fence",
-            format!("```json\r\n{REAL_ANSWER}\r\n```"),
-            Rejection::Malformed,
-        ),
         (
             "four-backtick fence",
             format!("````json\n{REAL_ANSWER}\n````"),

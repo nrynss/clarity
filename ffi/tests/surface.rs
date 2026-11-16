@@ -289,8 +289,8 @@ fn a_real_answer_on_en_045_finalizes_to_ask() {
     assert_eq!(f.rejection, None);
 }
 
-/// One json fence around valid JSON is accepted (T5.3c), and finalizes like
-/// the bare object.
+/// A fence around valid JSON is accepted whatever its tag, closed or not
+/// (T5.3e), and finalizes like the bare object.
 #[test]
 fn a_json_fenced_answer_is_accepted() {
     let a = en_045();
@@ -299,6 +299,14 @@ fn a_json_fenced_answer_is_accepted() {
         .expect("a json-fenced answer parses");
     let bare = parse_model_verdict(RAW_REAL.to_string(), Some(defs().into()), Lang::En).unwrap();
     assert_eq!(parsed, bare);
+    for other in [
+        format!("```\n{RAW_REAL}"),
+        format!("```JS\n{RAW_REAL}\n```"),
+    ] {
+        let again = parse_model_verdict(other, Some(defs().into()), Lang::En)
+            .expect("a fenced answer parses whatever its tag");
+        assert_eq!(again, parsed);
+    }
     let f = finalize_model_verdict(a, Some(fenced), Some(defs().into()), Lang::En);
     assert_eq!(f.verdict, Verdict::Ask);
     assert_eq!(f.answer, Some(parsed));

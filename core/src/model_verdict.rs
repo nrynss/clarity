@@ -15,9 +15,10 @@
 //! * `lang`: the language the prompt asked for (`en` until P9).
 //!
 //! Every field is required and no other field is allowed. The object may
-//! come bare or inside exactly one Markdown ```` ```json ```` fence (see
-//! [`parse`]), the form the on-device model answers in. [`parse`] is
-//! strict: anything else is a [`Rejection`], and a rejected answer is treated
+//! come bare or inside a Markdown code fence, opened or closed or both (see
+//! [`parse`]), the form the on-device model answers in; the fence is
+//! presentation and never a reason to reject. [`parse`] is strict about
+//! everything else: anything else is a [`Rejection`], and a rejected answer is treated
 //! as no answer at all ([`finalize`] calls `Assessment::finalize(None)`),
 //! never as REAL. An accepted answer goes through the same
 //! `Assessment::finalize`, so the safety invariant ([`crate::invariant::enforce`])
@@ -97,11 +98,11 @@ pub struct ModelVerdict {
 pub enum Rejection {
     /// Longer than [`MAX_ANSWER_BYTES`].
     TooLong,
-    /// Not exactly one JSON object of the contract's shape, bare or in one
-    /// ```` ```json ```` fence: bad JSON, leading or trailing non-JSON text
-    /// (text outside the fence included), two fences, an unclosed fence, a
-    /// fence with another language tag or none, a missing, extra or
-    /// duplicate field, a wrong type, or a verdict or language outside its
+    /// Not exactly one JSON object of the contract's shape, bare or in a
+    /// Markdown fence: bad JSON (a missing `}` included, which is never
+    /// repaired), leading or trailing non-JSON text (text outside the fence
+    /// included), two objects, two fences, a fence marker inside the object,
+    /// a missing, extra or duplicate field, a wrong type, or a verdict or language outside its
     /// enum.
     Malformed,
     /// `family` is neither [`NO_FAMILY`] nor an id in the loaded definitions.
@@ -118,43 +119,51 @@ pub enum Rejection {
     FamilyWithReal,
 }
 
-/// The opening line of the one accepted fence, before any trailing spaces.
-const FENCE_OPEN: &str = "```json";
-
-/// The closing line of the one accepted fence, and the marker no fenced
-/// object may contain.
+/// The Markdown code fence marker.
 const FENCE: &str = "```";
 
-/// The JSON text of an answer: the raw text itself when it is not fenced, the
-/// object inside the fence when it is exactly one ```` ```json ```` fence, and
-/// `None` for any other fence.
+/// The JSON text of an answer, with any Markdown fence around it taken off.
 ///
-/// The accepted fence is: only whitespace, an opening line that is
-/// ```` ```json ```` optionally followed by spaces, a newline, the object, a
-/// newline, a closing line ```` ``` ````, then only whitespace. Nothing about
-/// the object is checked here; that is `serde_json`'s and [`parse`]'s job.
+/// The fence is presentation, not content (T5.3e). An opening fence line
+/// (```` ``` ```` with any tag or none, any case, optionally spaced from it,
+/// and nothing else on the line) and a closing fence line (```` ``` ```` on a
+/// line of its own) are each optional, and whitespace around everything is
+/// fine. Anything else is left in place for `serde_json` to reject: text
+/// before or after the object, text on a fence line, a second fence. Returns
+/// `None` when what is left still holds a fence marker (two fences, a
+/// fence inside the object) or an opening fence has no line after it.
+///
+/// Nothing about the object is checked here, and nothing is repaired: that
+/// is `serde_json`'s and [`parse`]'s job.
 fn unfenced(raw: &str) -> Option<&str> {
-    let s = raw.trim();
-    if !s.starts_with(FENCE) {
-        return Some(raw);
+    let mut s = raw.trim();
+    if let Some(after) = s.strip_prefix(FENCE) {
+        let (tag, rest) = after.split_once('\n')?;
+        let tag = tag.trim();
+        if !tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '+' | '.' | '#'))
+        {
+            return None;
+        }
+        s = rest;
     }
-    let (open, rest) = s.split_once('\n')?;
-    let tag = open.strip_prefix(FENCE_OPEN)?;
-    if !tag.chars().all(|c| c == ' ') {
+    if let Some(before) = s.trim_end().strip_suffix(FENCE)
+        && before.trim_end_matches([' ', '\t']).ends_with('\n')
+    {
+        s = before;
+    }
+    if s.contains(FENCE) {
         return None;
     }
-    let inner = rest.strip_suffix(FENCE)?.strip_suffix('\n')?;
-    if inner.contains(FENCE) {
-        return None;
-    }
-    Some(inner)
+    Some(s)
 }
 
 /// Parse and check a raw model answer.
 ///
-/// The answer is the bare object (whitespace around it is fine) or the
-/// object inside exactly one ```` ```json ```` fence; every check below
-/// applies to the object either way. The [`MAX_ANSWER_BYTES`] cap counts the
+/// The answer is one JSON object, with or without a Markdown fence around
+/// it (see [`unfenced`]; whitespace around everything is fine); every check
+/// below applies to the object either way. The [`MAX_ANSWER_BYTES`] cap counts the
 /// raw text as received, fence included.
 ///
 /// `defs` are the definitions the prompt was built from (`None` when none

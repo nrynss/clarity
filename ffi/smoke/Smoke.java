@@ -824,11 +824,18 @@ public class Smoke {
         check(fin.answer() != null, "json-fenced answer carries the answer");
         eq(VERDICT_ASK, fin.verdict(), "json-fenced REAL on en-045 finalizes to ASK");
 
-        // A malformed answer (a js fence around valid JSON) is no answer:
+        // The fence is presentation: any tag, or none, and an unclosed one, are
+        // accepted too.
+        eq(null, finalizeModelVerdict(a, "```js\n" + rawReal + "\n```", defs, LANG_EN).rejection(),
+                "js-fenced answer is accepted");
+        eq(null, finalizeModelVerdict(a, "```json\n" + rawReal, defs, LANG_EN).rejection(),
+                "answer with no closing fence is accepted");
+
+        // A malformed answer (prose after the fence) is no answer:
         // finalize(None), with its rejection kind.
-        String jsFenced = "```js\n" + rawReal + "\n```";
+        String jsFenced = "```json\n" + rawReal + "\n```\nHope this helps!";
         Object rejected = parseModelVerdict(jsFenced, defs, LANG_EN);
-        eq(REJECTION_MALFORMED, rejected, "js-fenced answer is malformed");
+        eq(REJECTION_MALFORMED, rejected, "answer with prose after the fence is malformed");
         fin = finalizeModelVerdict(a, jsFenced, defs, LANG_EN);
         eq(null, fin.answer(), "malformed answer carries no answer");
         eq(REJECTION_MALFORMED, fin.rejection(), "malformed answer rejection kind");
