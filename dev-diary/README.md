@@ -197,7 +197,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3 Hybrid verdict call ★ | in-review (landed; awaiting a P5 review pass; on-device clause unmet, no Nano 4 phone) |
 | T5.3b Device answers that core accepts | in-review (landed; its structured-output path is superseded by T5.3c, the user's Option 1) |
 | T5.3c Core accepts one json fence; device path back to text | in-review (landed; awaiting a P5 review pass) |
-| T5.3d On-device proof on Nano 4 | not-started (needs the user's AICore Developer Preview enrolment) |
+| T5.3d On-device proof on Nano 4 | claimed:opus-t5.3d@opus-a |
 | T5.5 Personal allowlist and trusted contact | in-review (landed; awaiting a P5 review pass) |
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
