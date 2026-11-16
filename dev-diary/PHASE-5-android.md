@@ -184,7 +184,7 @@ requires:   [T5.3c]
 fixture-ok: no (needs the Pixel 9 Pro on adb, enrolled in the AICore Developer Preview)
 size:       S · frontier
 owns:       android/app/src/main/java/**/model/ (the on-device model option, the timeout's debug override hook and the probe's model-name line only), android/app/src/debug/, android/app/src/test/**/model/, android/README.md (the device section)
-status:     claimed:opus-t5.3d@opus-a
+status:     in-review
 ```
 The user's call: the rules name Gemini Nano 4 for Android ("Integrating with Gemini Nano4 via Firebase AI Logic", Devpost official rules, section 6), so the on-device proof and the video are on Nano 4, not the Pixel 9 Pro's stock Nano 3. The Pixel gets Nano 4 through the AICore Developer Preview (`dev-diary/research/firebase.md` section 4): the user enrols the phone's account (the Google group and AICore testing programme, AICore beta, a Wi-Fi download of the preview model). Enrolment is the user's, never an agent's. **Done by the user:** the Pixel is enrolled and the Nano 4 preview is downloaded; it runs on the CPU only (the Pixel 9 is not on the Nano 4 accelerator list, and research section 4 warns preview models on a CPU fallback are "not representative" of production speed). So the run must report the `ms` of every case. **The user's call:** the timeout must be long enough to see how long Nano 4 takes, so for this run the debug build's model timeout is raised to 300 s (a debug-only override of `ModelStage`'s 30 s, read from the debug source set; release keeps 30 s), and a case that still times out is reported as over 300 s. The release timeout is set later from these numbers, by the orchestrator and the user. For the video (T8.3) a CPU-only Nano 4 may be too slow to show well; say so if it is.
 
@@ -264,6 +264,8 @@ The user's call: the rules name Gemini Nano 4 for Android ("Integrating with Gem
 - **Live definitions.** `CoreTextEngine.judgeWithModel` takes one `val defs = Definitions.current` and passes it to both `assess` and `FfiMessageCore`, so the prompt and the answer check use the same pack the message was assessed with, even if a fetch swaps the pack in between. That also changes the `assess` argument on that line, slightly past "the `FfiMessageCore` argument only"; I did it for the shared snapshot. `LiveDefinitionsTest` checks this by reading the source, because the JVM tests cannot load the arm64 core.
 - **No device run.** Nothing ran on the Pixel: it was online when the task started (`Active default network` not `none`, a ping got through), and the device run was then removed from the scope. Nothing was installed and no capture file was written.
 
+
+**Orchestrator (landing).** en-016 settled as FAKE in the engine (`path=NONE`), which is the design: settled messages never call the model, so 20 of 21 asked is the full run, and the clause is met. Set to `in-review`. Open for the user: the release model option (Nano 4 Fast 12/20 accepted at an 18 s median vs Nano 3 20/20 at 7.5 s), the release timeout (slowest 24.2 s against 30 s), and the Nano 4 Fast formatting slips (unclosed fence, missing `}`, a duplicate key), which core rightly rejects.
 ---
 
 ### T5.4: Verdict screen ★
