@@ -266,6 +266,8 @@ The user's call: the rules name Gemini Nano 4 for Android ("Integrating with Gem
 
 
 **Orchestrator (landing).** en-016 settled as FAKE in the engine (`path=NONE`), which is the design: settled messages never call the model, so 20 of 21 asked is the full run, and the clause is met. Set to `in-review`. Open for the user: the release model option (Nano 4 Fast 12/20 accepted at an 18 s median vs Nano 3 20/20 at 7.5 s), the release timeout (slowest 24.2 s against 30 s), and the Nano 4 Fast formatting slips (unclosed fence, missing `}`, a duplicate key), which core rightly rejects.
+
+**Orchestrator: why Nano 4 Fast was malformed (re-run of the 8, network on, debug build, PREVIEW_FAST; structure only, no text read, capture deleted).** Not truncation: every answer was 138 to 283 characters (about 20 to 46 words), far under the 256-token on-device cap, and every `reason` string was closed. en-001, en-008, en-012, en-075: the object is complete and ends in `}`, but the opening ```` ```json ```` fence is never closed. en-066, en-030: the fence is closed but the object's closing `}` is missing. en-020: `reason` appears twice. So these are Nano 4 Fast formatting slips, the same classes and the same cases as the T5.3d run. en-005 went to the cloud this time (`path=CLOUD`, accepted, 4.9 s, about US$0.003): the device call failed and the SDK fell back, which offline T5.3d did not show. Open for the user: whether core also accepts an opening fence with no closing one (the object still complete and fully checked), a prompt change, constrained on-device decoding (T5.3b's structured-output path), or stable Nano 3 in release.
 ---
 
 ### T5.4: Verdict screen ★
