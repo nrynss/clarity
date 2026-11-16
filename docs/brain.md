@@ -56,9 +56,11 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   deferred. "Sent" means an HTTP send was attempted
   (`clarity_lab::distill::CallFiles::sent`), after the token is in hand, so a
   failed token fetch leaves the batch pending. A failed publish leaves the
-  accepted documents pending too: the record keeps the gated candidate as
-  `vN.json`, and the next run publishes the same version without paying for
-  the submissions again (T6.4).
+  accepted documents pending too, and keeps the gated candidate in the record
+  as `vN.json`, so a version that passed the gate is never lost (T6.4). The
+  next run re-reads that batch and calls the distiller again, at the model
+  call's cost; the kept bytes are the evidence of what passed and what a
+  manual recovery would publish.
 
 ## Input contract
 
@@ -292,7 +294,7 @@ A record is one directory (or prefix) per run, named by its run id
 | `usage.json` | an answer came | `usageMetadata`, the estimate and the actual cost. |
 | `error.json` | the call was answered with a non-200 | The scrubbed error body. |
 | `gate.json` | the run reached the gate | `clarity_core::gate::GateResult`: `passed`, `failures`, `warnings`, the report and the baseline recall. |
-| `vN.json` | the version was published, or the gated candidate when a publish failed | The definitions file, byte for byte what was (or would have been) published. Keeping it on a publish failure is what lets the next run publish the same version. |
+| `vN.json` | the version was published, or the gated candidate when a publish failed | The definitions file, byte for byte what was (or would have been) published. Keeping it on a publish failure means a version that passed the gate is never lost; the batch stays pending, so the next run retries it at the model call's cost, and the kept bytes are what a manual recovery would publish. |
 | `run.json` | always | The summary, below. |
 
 `run.json`:

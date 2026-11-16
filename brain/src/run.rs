@@ -279,10 +279,11 @@ impl Run<'_> {
             }
         };
 
-        // Publish. A failure keeps the gated candidate, byte for byte, and
-        // leaves the accepted batch pending: the version passed the gate, so
-        // it is not lost, and the next run can publish it without paying for
-        // the submissions again.
+        // Publish. A failure keeps the gated candidate, byte for byte, so a
+        // version that passed the gate is never lost, and leaves the accepted
+        // batch pending so the next run retries it. The retry reads the batch
+        // and calls the distiller again, at the model call's cost; the kept
+        // bytes are evidence, and what a manual recovery would publish.
         match self.svc.publisher.publish(version, &text) {
             Ok(receipt) => {
                 self.consume.extend(accepted_ids);
