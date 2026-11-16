@@ -26,13 +26,30 @@ requires:   [T5.6]
 fixture-ok: no
 size:       S · mid
 owns:       tools/release.sh
-status:     claimed:sonnet-t8.2@flash
+status:     in-review
 ```
 A signed release APK (keystore from the keyring, never committed) and the App Check debug token arrangement for judges, valid until judging ends.
 
 **Done when:** the APK installs on a clean phone and gets verdicts; signing material appears in no file.
 
 **From review-p5.** The Firebase client API key is in the release `BuildConfig`, which is normal for a client key: restrict it in the console to the package and the release signing certificate (the user does this). Play Integrity cannot be tested off Google Play, so prove App Check with the release build here.
+
+**Notes (T8.2).** `tools/release.sh` is the only source change. The signed APK is Gradle build output; no signing material is in the tree.
+
+- **What the script does.** Resolves the repository root from its own path. Finds JDK 21 (`$JAVA_HOME`, else `~/.local/opt/jdk-temurin-21`) and an SDK with `platforms/android-36` (`$ANDROID_HOME`, `$ANDROID_SDK_ROOT`, else `~/Android/Sdk`), then the newest `build-tools` holding `apksigner`, `zipalign` and `aapt2`; a missing prerequisite fails, never skips. Rebuilds `ffi/dist/android/jniLibs/arm64-v8a/libclarity_ffi.so` with `tools/build-android-lib.sh` when it is absent or older than its sources. Runs `:app:assembleRelease` `--offline` first, with one online retry only when the Gradle cache is cold. Decodes the keyring entry `service android-keystore account clarity` (a JSON object: `format`, `alias`, `base64`, `password`) into a `mktemp -d` directory outside the tree (`umask 077`, mode 600, removed by an EXIT trap); the password goes to `apksigner` through `--ks-pass env:...` and `--key-pass env:...`, never a command line. zipaligns (`-f -p 4`, then checks the 16 KB page alignment and realigns when the `.so` is off a 16 KB boundary), signs with alias `clarity`, verifies with `apksigner verify --verbose --print-certs`, and prints the path, size, package, version, minSdk/targetSdk and certificate SHA-1/SHA-256. `--help` documents all of it.
+- **Full run (this worktree).** `tools/release.sh` completed and printed `Verifies`, v2 `true`, v3 `true`, v1 `false`, one signer, `Signer #1 certificate DN: CN=Clarity, O=Clarity, C=IN`. APK: `android/app/build/outputs/apk/release/clarity-release.apk`, 18,778,003 bytes; `aapt2 dump badging`: `package: name='app.clarity.android' versionCode='1' versionName='0.1.0'`, `minSdkVersion:'26'`, `targetSdkVersion:'36'`. Certificate SHA-1 `65:07:F1:9E:5B:C6:2C:EC:9B:4E:8E:81:D1:53:15:8A:6E:78:1A:A6` (API-key form; `apksigner` prints it as `6507f19e5bc62cec9b4e8e81d153158a6e781aa6`), SHA-256 `1b5237cc3a0b3203b8f8d1b7927694ca1e48d0aa0c21fbd350ecf4ca1fe56001`.
+- **No signing material in the tree.** The required `find` (`*.p12`, `*.jks`, `*.keystore`, with `.git` pruned) prints nothing; `git status --short` shows only `tools/release.sh` and this diary change; no `/tmp/clarity-release.*` directory survives the run. No output contains the keyring value or the password.
+- **Release dex re-check after signing.** `apkanalyzer dex packages --defined-only` on the signed APK finds no `DevSecretHandoff`, no `RawAnswerCapture` and no `com.google.firebase.appcheck.debug...` class; `unzip -p ... classes.dex | strings` finds none of those names; the release manifest lists the Play Integrity registrar and no debug provider. The installed package reports `flags=0x0` (not debuggable).
+- **Clean install and verdict, on an emulator rather than a phone.** My own AVD `clarity-t82` (API 36 `google_apis` x86_64, which reports `arm64-v8a` through translation; `clarity-api36`, `clarity-t54`, `clarity-t55` and `clarity-t56` were not touched, and the AVD was deleted afterwards). The signed APK installed clean. en-016 logged `INTAKE source=share-text len=135 stage=SETTLED floor=FAKE final=FAKE reason=DEFINITION_MATCH families=1` and `MODEL stage=SETTLED ... path=NONE outcome=NOT_NEEDED`; the screen showed `Verdict: FAKE`. en-015 logged `MODEL stage=NEEDS_MODEL floor=ASK final=ASK path=NONE outcome=NO_ANSWER model=- rejection=- failure=ServerException ms=1504` and `INTAKE ... final=ASK reason=RISK_SIGNALS`: no model answer, because the emulator has no AICore and the cloud path's App Check fails off Play (`FAIL app-check: ... Integrity API error (-14): The Play Store needs to be updated`). So a deterministic verdict is proved on a clean emulator; **the Done-when clause "installs on a clean phone and gets verdicts" is not met for the model path**: no physical phone, no Nano 4 and no Play Integrity. It is left plainly unmet.
+- **App Check (open, not silently claimed).** The release APK uses Play Integrity and contains no debug App Check provider and no debug secret. On-device verdicts make no cloud call and need no App Check. A sideloaded APK is not a Play install and cannot get the `PLAY_RECOGNIZED` verdict by default, so the cloud path needs that requirement relaxed in the project's App Check settings for the judging window; that is a console change and the user's call. The judges' route is still undecided.
+- **Firebase client API key (the user's console action).** The release `BuildConfig` carries the ordinary client key. The script prints the restriction with a key-resource placeholder and the SHA-1 above:
+  ```
+  gcloud services api-keys update <KEY_RESOURCE_NAME> \
+    --project "$CLARITY_GCP_PROJECT" \
+    --allowed-application=sha1_fingerprint=65:07:F1:9E:5B:C6:2C:EC:9B:4E:8E:81:D1:53:15:8A:6E:78:1A:A6,package_name=app.clarity.android
+  ```
+  When `CLARITY_GCP_PROJECT` is unset it prints `--project <PROJECT_ID>`. The project id is never printed or hard-coded, and the console path is printed as the fallback. The script calls no `gcloud` and changes nothing.
+- **Gate.** `./tools/check.sh` passes from the worktree with the Android section running (debug build, unit tests, secret scan); the release script itself is not part of the gate.
 
 ---
 
