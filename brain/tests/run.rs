@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 use clarity_brain::config::Config;
 use clarity_brain::distiller::LabDistiller;
 use clarity_brain::dry::{NoCredential, ReplayHttp};
-use clarity_brain::publish::DirPublisher;
+use clarity_brain::publish::{DirPublisher, Published, Publisher, Receipt};
 use clarity_brain::record::DirRecorder;
 use clarity_brain::run::{RunReport, RunSettings, Services, run_once};
-use clarity_brain::submission::DirSubmissionStore;
+use clarity_brain::submission::{DirSubmissionStore, SubmissionStore};
 use clarity_brain::triage::{PassThroughTriage, Triage};
 use tempfile::TempDir;
 
@@ -137,14 +137,27 @@ impl Scratch {
         triage: &dyn Triage,
         run_id: &str,
     ) -> RunReport {
+        let publisher = DirPublisher {
+            seed: Some(repo().join("definitions")),
+            dir: self.published(),
+        };
+        self.run_publisher(cfg, http, &publisher, triage, run_id)
+    }
+
+    /// One run over any publisher, so a publish failure and its retry can be
+    /// two runs of the same store.
+    pub fn run_publisher(
+        &self,
+        cfg: &Config,
+        http: &ReplayHttp,
+        publisher: &dyn Publisher,
+        triage: &dyn Triage,
+        run_id: &str,
+    ) -> RunReport {
         let tokens = NoCredential;
         {
             let distiller = LabDistiller::new(cfg, http, &tokens).expect("the distiller builds");
             let store = DirSubmissionStore::new(self.submissions());
-            let publisher = DirPublisher {
-                seed: Some(repo().join("definitions")),
-                dir: self.published(),
-            };
             let recorder = DirRecorder {
                 root: self.records(),
             };
@@ -152,7 +165,7 @@ impl Scratch {
                 store: &store,
                 triage,
                 distiller: &distiller,
-                publisher: &publisher,
+                publisher,
                 recorder: &recorder,
             };
             run_once(
@@ -265,7 +278,7 @@ fn a_full_run_on_a_recorded_answer_publishes_a_gated_version_and_records_it() {
         report.record.outcome,
         Outcome::Published {
             version: 2,
-            target: format!("directory {}", s.published().display()),
+            target: "directory".to_string(),
         }
     );
     assert_eq!(http.calls(), 1, "one distil call");
@@ -834,4 +847,99 @@ fn the_published_version_also_passes_the_labs_gate() {
     )
     .expect("the lab's gate runs");
     assert!(r.passed, "{:?}", r.failures);
+}
+
+/// A publisher whose write fails, as a Remote Config outage does. Its
+/// `current` is the repository's published version, as the directory seed's.
+struct FailingPublisher {
+    current: Option<Published>,
+}
+
+impl Publisher for FailingPublisher {
+    fn current(&self) -> anyhow::Result<Option<Published>> {
+        Ok(self.current.clone())
+    }
+
+    fn publish(&self, _version: u32, _text: &str) -> anyhow::Result<Receipt> {
+        anyhow::bail!("the Remote Config API answered HTTP 503")
+    }
+}
+
+#[test]
+fn a_failed_publish_keeps_the_candidate_and_leaves_the_batch_pending() {
+    let s = Scratch::fixtures();
+    let cfg = config(5.0);
+    let failing = FailingPublisher {
+        current: Some(Published {
+            version: 1,
+            text: std::fs::read_to_string(repo().join("definitions/v1.json")).unwrap(),
+        }),
+    };
+    let http = ReplayHttp::new(200, v2_answer());
+    let report = s.run_publisher(&cfg, &http, &failing, &PassThroughTriage, RUN_ID);
+    assert_eq!(http.calls(), 1);
+
+    // The outcome names the stage and the failure, and nothing was published.
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a failed publish, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "publish");
+    assert!(reason.contains("503"), "{reason}");
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    assert_eq!(s.run_json()["outcome"]["kind"], "failed");
+    assert_eq!(s.run_json()["outcome"]["stage"], "publish");
+
+    // The gated candidate is kept byte for byte, beside the gate report that
+    // passed it, and it is a version the lab's own gate accepts.
+    assert!(s.record().join("gate.json").exists());
+    let gate: Value = serde_json::from_slice(&s.file("gate.json")).unwrap();
+    assert_eq!(gate["passed"], true);
+    let candidate = s.file("v2.json");
+    let defs = Definitions::from_json(std::str::from_utf8(&candidate).unwrap())
+        .expect("the kept candidate loads");
+    assert_eq!(defs.version, 2);
+    let r = clarity_lab::distill::gate_file(
+        &s.record().join("v2.json"),
+        Some(&repo().join("definitions/v1.json")),
+        &cfg.prompts,
+        None,
+        &cfg.testset,
+        &cfg.allowlist,
+    )
+    .expect("the lab's gate runs");
+    assert!(r.passed, "{:?}", r.failures);
+
+    // Rejected documents stay consumed; the accepted batch is retryable, so
+    // the store still lists it and run.json does not claim it consumed.
+    let rejected: Vec<String> = {
+        let mut v: Vec<String> = REJECTED.iter().map(|s| s.to_string()).collect();
+        v.sort();
+        v
+    };
+    assert_eq!(consumed(&s), rejected);
+    let store = DirSubmissionStore::new(s.submissions());
+    let pending: Vec<String> = store.pending().unwrap().into_iter().map(|p| p.id).collect();
+    assert_eq!(pending, ACCEPTED);
+    let run = s.run_json();
+    assert_eq!(run["consumed"], serde_json::json!(rejected));
+    assert_eq!(ids(&run["inputs"]["accepted"]), ACCEPTED);
+
+    // A later run with a working publisher publishes the same version.
+    let http = ReplayHttp::new(200, v2_answer());
+    let second = s.run_http(&cfg, &http, &PassThroughTriage, "run-2");
+    assert_eq!(http.calls(), 1, "the same batch was sent again");
+    assert_eq!(
+        second.record.outcome,
+        Outcome::Published {
+            version: 2,
+            target: "directory".to_string(),
+        }
+    );
+    assert!(s.published().join("v2.json").exists());
+    assert_eq!(
+        std::fs::read(s.records().join("run-2/v2.json")).unwrap(),
+        std::fs::read(s.published().join("v2.json")).unwrap(),
+        "the retry publishes the kept candidate"
+    );
+    assert_eq!(consumed(&s), all_fixture_ids());
 }

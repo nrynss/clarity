@@ -267,10 +267,11 @@ impl Run<'_> {
         let gate_json = serde_json::to_value(&result).unwrap_or(Value::Null);
         self.add_json(GATE_FILE, &gate_json);
         self.rec.gate = Some(gate_json);
-        self.consume.extend(accepted_ids);
         let text = match (result.passed, text) {
             (true, Some(t)) => t,
             _ => {
+                // Answered and billed: the batch is not sent again.
+                self.consume.extend(accepted_ids);
                 return Outcome::GateFailed {
                     version,
                     failures: result.failures,
@@ -278,9 +279,13 @@ impl Run<'_> {
             }
         };
 
-        // Publish.
+        // Publish. A failure keeps the gated candidate, byte for byte, and
+        // leaves the accepted batch pending: the version passed the gate, so
+        // it is not lost, and the next run can publish it without paying for
+        // the submissions again.
         match self.svc.publisher.publish(version, &text) {
             Ok(receipt) => {
+                self.consume.extend(accepted_ids);
                 self.files.push(RecordFile {
                     name: format!("v{version}.json"),
                     bytes: text.into_bytes(),
@@ -290,7 +295,13 @@ impl Run<'_> {
                     target: receipt.target,
                 }
             }
-            Err(e) => failed("publish", format!("{e:#}")),
+            Err(e) => {
+                self.files.push(RecordFile {
+                    name: format!("v{version}.json"),
+                    bytes: text.into_bytes(),
+                });
+                failed("publish", format!("{e:#}"))
+            }
         }
     }
 

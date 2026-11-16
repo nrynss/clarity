@@ -50,14 +50,15 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
 - **Consuming submissions.** After the record is written, the run marks as
   consumed every document it settled: rejected documents, and the accepted
   ones once a model call was sent (published, gate failed, answer unusable,
-  call failed after sending, or publish failed), so no batch is ever paid for
-  twice. When the guard stopped the run, or it failed before a request was
-  sent, the accepted documents stay pending for the next run, and so do
-  documents the per-run cap deferred. "Sent" means an HTTP send was attempted
+  or call failed after sending), so no batch is ever paid for twice. When the
+  guard stopped the run, or it failed before a request was sent, the accepted
+  documents stay pending for the next run, and so do documents the per-run cap
+  deferred. "Sent" means an HTTP send was attempted
   (`clarity_lab::distill::CallFiles::sent`), after the token is in hand, so a
-  failed token fetch leaves the batch pending. A failed
-  publish consumes it too, and the record keeps the gate report but not the
-  candidate file (review-p6; owner T6.4).
+  failed token fetch leaves the batch pending. A failed publish leaves the
+  accepted documents pending too: the record keeps the gated candidate as
+  `vN.json`, and the next run publishes the same version without paying for
+  the submissions again (T6.4).
 
 ## Input contract
 
@@ -111,10 +112,12 @@ T1.4's list in `dev-diary/PHASE-1-core-contracts.md`.
 
 - **A published version**: a definitions file (`docs/definitions.md`), with
   `generated_by` the configured distiller model and `generated_at` the run's
-  start time (RFC 3339). It goes to the publisher, and the same bytes go into
-  the run record as `vN.json`, so a published version can be committed to
-  `definitions/` and its record to `lab/runs/`: the repository stays the
-  record.
+  start time (RFC 3339). It goes to the publisher (Remote Config on the live
+  path), and the same bytes go into the run record as `vN.json`, so a
+  published version can be committed to `definitions/` and its record to
+  `lab/runs/`: the repository stays the record. A publish that fails still
+  keeps the gated candidate there, byte for byte, so a passing version is
+  never lost.
 - **A run record** for every run, below.
 - **The process exit code**: `0` when the run published or found nothing
   new, `1` when it recorded any other outcome (gate failed, over budget,
@@ -147,15 +150,14 @@ echoed.
 | `CLARITY_BRAIN_TESTSET` | The gate's test set (`testset/messages.jsonl`). |
 | `CLARITY_BRAIN_ALLOWLIST` | The gate's allowlist (`testset/allowlist.json`). |
 
-Until T6.4's Remote Config publisher and T6.2a's Firestore store and Cloud
-Storage recorder land, `run` (not `--dry-run`) uses directory backends, which
-need three more:
+Until T6.2a's Firestore store and Cloud Storage recorder land, a live `run`
+uses directory backends, which need two more. The publisher is Remote Config
+on every live run; there is no publish directory.
 
 | Variable | Meaning |
 |---|---|
 | `CLARITY_BRAIN_SUBMISSIONS_DIR` | A directory of documents, `<id>.json` each; consumed ids are appended to `consumed.jsonl` in it. |
-| `CLARITY_BRAIN_PUBLISH_DIR` | Published versions are written here as `vN.json`, never overwritten. |
-| `CLARITY_BRAIN_RECORD_DIR` | Run records are written under it, one directory per run. |
+| `CLARITY_BRAIN_RECORD_DIR` | Run and rollback records are written under it, one directory per run. |
 
 **Credentials are not configuration.** The brain uses Application Default
 Credentials in ADC's order (`brain/src/identity.rs`): when
@@ -170,6 +172,56 @@ that has no entry in the lab's price table (`clarity_lab::cost::PRICE_TABLE`),
 because the cost guard cannot bound a call it has no price for. The table holds
 Carbon only; another model's price (Argon's, at the cutover) is added when the
 user decides it.
+
+## Publishing and rollback
+
+A version that passes the gate is published to Firebase Remote Config with its
+version number. The app reads two parameters, named by
+`CLARITY_BRAIN_RC_PACK_PARAMETER` and `CLARITY_BRAIN_RC_VERSION_PARAMETER`
+(`definitions_pack` and `definitions_version` for the app): the definitions
+file as a string, and its number.
+
+- **The write is one guarded request.** The publisher reads the project's
+  template from
+  `GET https://firebaseremoteconfig.googleapis.com/v1/projects/{project}/remoteConfig`
+  and keeps its `ETag`; it then `PUT`s the full writable template back
+  (`parameters`, `conditions`, `parameterGroups`) with that exact
+  `If-Match`. Everything it does not own is passed through unchanged. An API
+  answer with no `ETag` is refused, and a `409`/`412` etag conflict is an error:
+  nothing is silently overwritten.
+- **The previous version is kept beside the current one.** The two names the
+  publisher owns derive their previous pair from the configured names by
+  suffixing `_previous` (`definitions_pack_previous`,
+  `definitions_version_previous`). A publish moves the current pair there
+  before replacing it; a first publish (no current version) removes the pair.
+  The app reads only the two configured keys, so the extra parameters are
+  harmless. The Remote Config version list is not used: it does not carry
+  parameter values.
+- **A missing or half-written pair is an error.** Both configured parameters
+  absent or empty is no published version; a pack without its version, a
+  version without its pack, or a version that is not a whole number stops the
+  run with `failed("published version")` rather than reading as "nothing
+  published". A version not above the current one is refused before any write.
+- **Rollback is one request.** `rollback` reads the template, refuses before
+  any write if there is no previous version, then `PUT`s the previous pack and
+  version back as the current pair and the replaced current pair as the new
+  previous pair, with the same `If-Match` guard. The restored pack is byte for
+  byte the one that was published.
+
+```sh
+source tools/env.sh
+cargo run -p clarity-brain -- rollback \
+  --by release-owner \
+  --why "the new family fired on genuine messages"
+```
+
+A rollback needs only `CLARITY_GCP_PROJECT`, the two parameter variables and
+`CLARITY_BRAIN_RECORD_DIR` (and ADC); no model, prompt, test set or budget, so
+it works when the model configuration is broken. `--by` names an account or
+role and never an e-mail, and `--why` is required: both are kept. The command
+prints a JSON summary with the record's location and the versions it moved
+between, and writes the record only after the write succeeded; a failed record
+write says plainly that the rollback was applied but not recorded.
 
 ## Running it
 
@@ -209,9 +261,10 @@ third-party marks) the gate fails, nothing is published, and it exits 1.
 under `--out/published/` count as published, so a second run into the same
 directory writes `v3`.
 
-**A live run** calls the configured distiller and spends up to the ceiling:
-`source tools/env.sh`, set the variables above (with real limits) and the
-three directory variables, then `cargo run -p clarity-brain -- run`. The
+**A live run** calls the configured distiller, spends up to the ceiling and
+publishes a passing version to Remote Config: `source tools/env.sh`, set the
+variables above (with real limits) and the two directory variables, then
+`cargo run -p clarity-brain -- run`. The
 brain's submissions section is part of the Carbon prompt, so AGENTS.md rule 5
 applies. The user approved the four fixed prompt files once, by hash:
 `brain/prompts/submissions.md` and the lab's `system.md`, `distill.md` and
@@ -239,7 +292,7 @@ A record is one directory (or prefix) per run, named by its run id
 | `usage.json` | an answer came | `usageMetadata`, the estimate and the actual cost. |
 | `error.json` | the call was answered with a non-200 | The scrubbed error body. |
 | `gate.json` | the run reached the gate | `clarity_core::gate::GateResult`: `passed`, `failures`, `warnings`, the report and the baseline recall. |
-| `vN.json` | the version was published | The definitions file, byte for byte what was published. |
+| `vN.json` | the version was published, or the gated candidate when a publish failed | The definitions file, byte for byte what was (or would have been) published. Keeping it on a publish failure is what lets the next run publish the same version. |
 | `run.json` | always | The summary, below. |
 
 `run.json`:
@@ -259,7 +312,9 @@ A record is one directory (or prefix) per run, named by its run id
 - `gate`: the same report as `gate.json`;
 - `outcome`: `kind` is `published` (with `version` and `target`),
   `gate_failed` (with `version` and `failures`), `nothing_new`,
-  `over_budget` or `failed` (with `stage` and `reason`);
+  `over_budget` or `failed` (with `stage` and `reason`). `target` is a name
+  (`remote-config`, `directory`), never a filesystem path: a record is
+  committed to the repository;
 - `consumed`: the ids marked consumed after the record was written.
 
 To check a run by hand: `outcome.kind` says what happened; for a gate
@@ -273,6 +328,20 @@ supplies, so a drop the user recorded there can pass the CLI gate that the
 brain's gate refused. A gate failure keeps no candidate file; its families are
 in `response.json`.
 
+A rollback record is a sibling directory named by its own id
+(`rollback-YYYYMMDDThhmmssZ`, from the time it was applied), written only
+after the Remote Config write succeeded. It holds `rollback.json`:
+
+- `record_format` (1), `at` (RFC 3339 UTC), `by` (an account or role, never an
+  e-mail) and `why`;
+- `from` and `to` (the versions moved between), `target` (`remote-config`) and
+  `restored_bytes`;
+- beside it, `vN.json`: the restored pack, byte for byte what the rollback put
+  back.
+
+A rollback whose record could not be written exits 2 and says on stderr that
+the rollback was applied but not recorded.
+
 ## Traits, and who implements them
 
 | Trait | File | Here | To come |
@@ -280,15 +349,15 @@ in `response.json`.
 | `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore` | **T6.2a**: a Firestore store: reads `submissions` (typed values converted to the plain JSON above), keeps consumed ids outside the documents (for example a `brain_consumed/{id}` collection written by the service identity), so a document stays exactly what the phone wrote. |
 | `Triage` (`triage`) | `triage.rs` | `PassThroughTriage`: every accepted submission in one cluster | **T6.3**: drop what the current definitions catch, cluster the rest with `CLARITY_BRAIN_TRIAGE_MODEL`, pass only new clusters on, one batch per run; check the `SpendGuard` before each model call and return each call as a `CallRecord` (with a file prefix such as `triage.`). |
 | `Distiller` (`distil`) | `distiller.rs` | `LabDistiller`, on the lab's request path | (the lab handoffs below) |
-| `Publisher` (`current`, `publish`) | `publish.rs` | `DirPublisher` | **T6.4**: Remote Config, writing the pack and its version to the two configured parameters, keeping the previous version, plus `rollback` with its own record. |
-| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` | **T6.2a**: a Cloud Storage recorder for the deployed service, same files under the run id. |
+| `Publisher` (`current`, `publish`) | `publish.rs` | `RemoteConfigPublisher` (the live path: the two configured parameters, the `_previous` pair, `rollback`), `DirPublisher` (`--dry-run`: `vN.json` files) | — |
+| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` (run and rollback records) | **T6.2a**: a Cloud Storage recorder for the deployed service, same files under the run id. |
 
 - **T6.1** writes documents in the shape above, from a consent screen that
   shows exactly `text`, with Firestore rules that allow create only, from App
   Check-verified clients, with exactly these fields and `created_at ==
   request.time`.
 - **T6.3** replaces `PassThroughTriage` in `triage.rs`.
-- **T6.4** adds the Remote Config publisher and rollback in `publish.rs`.
+- **T6.4** publishes to Remote Config and adds rollback in `publish.rs`.
 - **T6.5** deploys `clarity-brain run` as a Cloud Run job (or the simpler
   option T0.4's notes show), sets every variable above in the job, gives it a
   service identity with only the roles it needs (Vertex AI user, Firestore,

@@ -69,26 +69,22 @@ pub const SUBMISSIONS_PROMPT: &str = "CLARITY_BRAIN_SUBMISSIONS_PROMPT";
 pub const TESTSET: &str = "CLARITY_BRAIN_TESTSET";
 pub const ALLOWLIST: &str = "CLARITY_BRAIN_ALLOWLIST";
 
-/// The directory backends `run` uses until T6.1, T6.4 and T6.5 add the
-/// Firestore, Remote Config and Cloud Storage ones. `--dry-run` takes its
-/// directories from flags instead.
-pub const LOCAL_VARS: [(&str, &str); 3] = [
+/// The directory backends a live `run` uses until T6.2a adds the Firestore
+/// and Cloud Storage ones. The publisher is Remote Config, so there is no
+/// publish directory here. `--dry-run` takes its directories from flags
+/// instead.
+pub const LOCAL_VARS: [(&str, &str); 2] = [
     (
         SUBMISSIONS_DIR,
         "a directory of submission documents, one <id>.json each",
     ),
     (
-        PUBLISH_DIR,
-        "the directory published versions are written to as vN.json",
-    ),
-    (
         RECORD_DIR,
-        "the directory run records are written under, one per run",
+        "the directory run and rollback records are written under, one per run",
     ),
 ];
 
 pub const SUBMISSIONS_DIR: &str = "CLARITY_BRAIN_SUBMISSIONS_DIR";
-pub const PUBLISH_DIR: &str = "CLARITY_BRAIN_PUBLISH_DIR";
 pub const RECORD_DIR: &str = "CLARITY_BRAIN_RECORD_DIR";
 
 /// Model calls never ask for more than the streaming ceiling (research/carbon.md,
@@ -122,7 +118,16 @@ pub struct RemoteConfigTarget {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LocalBackends {
     pub submissions_dir: PathBuf,
-    pub publish_dir: PathBuf,
+    pub record_dir: PathBuf,
+}
+
+/// The rollback command's configuration. A rollback touches Remote Config and
+/// the record directory only, so it needs no model, prompt, test set or
+/// budget: it still works when the model configuration is broken.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RollbackConfig {
+    pub project: String,
+    pub remote_config: RemoteConfigTarget,
     pub record_dir: PathBuf,
 }
 
@@ -333,9 +338,81 @@ impl LocalBackends {
         };
         let b = LocalBackends {
             submissions_dir: r.path(SUBMISSIONS_DIR),
-            publish_dir: PathBuf::from(r.text(PUBLISH_DIR)),
             record_dir: PathBuf::from(r.text(RECORD_DIR)),
         };
         r.finish(b)
+    }
+}
+
+impl RollbackConfig {
+    pub fn from_env() -> Result<RollbackConfig, ConfigError> {
+        RollbackConfig::from_lookup(&env_lookup)
+    }
+
+    /// Exactly the four variables a rollback needs; `record_dir` need not
+    /// exist yet, the recorder creates it.
+    pub fn from_lookup(
+        lookup: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<RollbackConfig, ConfigError> {
+        let mut r = Reader {
+            lookup,
+            problems: Vec::new(),
+        };
+        let c = RollbackConfig {
+            project: r.id(PROJECT),
+            remote_config: RemoteConfigTarget {
+                pack_parameter: r.id(RC_PACK_PARAMETER),
+                version_parameter: r.id(RC_VERSION_PARAMETER),
+            },
+            record_dir: PathBuf::from(r.text(RECORD_DIR)),
+        };
+        r.finish(c)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn rollback_env() -> HashMap<&'static str, String> {
+        HashMap::from([
+            (PROJECT, "rollback-test-project".to_string()),
+            (RC_PACK_PARAMETER, "definitions_pack".to_string()),
+            (RC_VERSION_PARAMETER, "definitions_version".to_string()),
+            (RECORD_DIR, "records".to_string()),
+        ])
+    }
+
+    #[test]
+    fn a_rollback_needs_only_the_four_variables_it_reads() {
+        let env = rollback_env();
+        let cfg = RollbackConfig::from_lookup(&|k| env.get(k).cloned()).expect("loads");
+        assert_eq!(cfg.project, "rollback-test-project");
+        assert_eq!(cfg.remote_config.pack_parameter, "definitions_pack");
+        assert_eq!(cfg.remote_config.version_parameter, "definitions_version");
+        assert_eq!(cfg.record_dir, PathBuf::from("records"));
+
+        for var in [PROJECT, RC_PACK_PARAMETER, RC_VERSION_PARAMETER, RECORD_DIR] {
+            let mut env = rollback_env();
+            env.remove(var);
+            let err = RollbackConfig::from_lookup(&|k| env.get(k).cloned())
+                .expect_err("one missing variable fails");
+            assert_eq!(err.problems.len(), 1, "{var}");
+            assert_eq!(err.problems[0].var, var);
+        }
+    }
+
+    #[test]
+    fn a_rollback_does_not_read_the_models_prompts_or_budget() {
+        // Broken model configuration in the same environment must not matter:
+        // a rollback reads only the four variables above.
+        let mut env = rollback_env();
+        env.insert(MAX_USD_PER_RUN, "not-a-number".to_string());
+        env.insert(MAX_OUTPUT_TOKENS, "999999".to_string());
+        env.insert(DISTILLER_MODEL, " ".to_string());
+        env.insert(PROMPTS, "/nonexistent/prompts".to_string());
+        env.insert(TESTSET, "/nonexistent/testset.jsonl".to_string());
+        assert!(RollbackConfig::from_lookup(&|k| env.get(k).cloned()).is_ok());
     }
 }

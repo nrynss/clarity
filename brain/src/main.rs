@@ -4,20 +4,21 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 
-use clarity_brain::config::{Config, LocalBackends};
+use clarity_brain::config::{Config, LocalBackends, RollbackConfig};
 use clarity_brain::distiller::LabDistiller;
 use clarity_brain::dry::{NoCredential, ReplayHttp};
 use clarity_brain::identity;
-use clarity_brain::publish::DirPublisher;
-use clarity_brain::record::{DirRecorder, Outcome};
+use clarity_brain::publish::{DirPublisher, RemoteConfigPublisher, RollbackRecord, rollback_id};
+use clarity_brain::record::{DirRecorder, Outcome, RunRecorder};
 use clarity_brain::run::{RunSettings, Services, now_unix, rfc3339, run_id, run_once};
 use clarity_brain::submission::{ReadOnlyStore, dir_store};
 use clarity_brain::triage::PassThroughTriage;
 use clarity_lab::http::ReqwestHttp;
 
 /// Clarity's brain: one run turns new submissions into the next definitions
-/// version, gated by clarity-core. Configuration comes from the environment
-/// (docs/brain.md, Configuration).
+/// version, gated by clarity-core, and publishes it to Remote Config; a
+/// rollback puts the previous version back. Configuration comes from the
+/// environment (docs/brain.md, Configuration).
 #[derive(Parser)]
 #[command(name = "clarity-brain", version)]
 struct Cli {
@@ -29,8 +30,8 @@ struct Cli {
 enum Command {
     /// One run, then exit (a Cloud Run job or a scheduler's call).
     ///
-    /// Without --dry-run this calls the configured distiller and spends up to
-    /// CLARITY_BRAIN_MAX_USD_PER_RUN.
+    /// Without --dry-run this calls the configured distiller, spends up to
+    /// CLARITY_BRAIN_MAX_USD_PER_RUN and publishes to Remote Config.
     Run {
         /// Offline: local fixture files and a recorded model answer. No
         /// network, no credential, nothing outside --out is written.
@@ -50,6 +51,16 @@ enum Command {
         #[arg(long, requires = "dry_run")]
         out: Option<PathBuf>,
     },
+    /// Put the previous Remote Config version back, in one step, and record
+    /// who did it and why.
+    Rollback {
+        /// Who is rolling back: an account or role, never an e-mail.
+        #[arg(long)]
+        by: String,
+        /// Why the rollback is happening; kept in the record.
+        #[arg(long)]
+        why: String,
+    },
 }
 
 fn need(flag: &str, v: Option<PathBuf>) -> Result<PathBuf> {
@@ -57,14 +68,29 @@ fn need(flag: &str, v: Option<PathBuf>) -> Result<PathBuf> {
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
-    let Command::Run {
-        dry_run,
-        submissions,
-        published,
-        response,
-        out,
-    } = cli.command;
-    let cfg = Config::from_env()?;
+    match cli.command {
+        Command::Run {
+            dry_run,
+            submissions,
+            published,
+            response,
+            out,
+        } => {
+            let cfg = Config::from_env()?;
+            run_command(&cfg, dry_run, submissions, published, response, out)
+        }
+        Command::Rollback { by, why } => rollback_command(&by, &why),
+    }
+}
+
+fn run_command(
+    cfg: &Config,
+    dry_run: bool,
+    submissions: Option<PathBuf>,
+    published: Option<PathBuf>,
+    response: Option<PathBuf>,
+    out: Option<PathBuf>,
+) -> Result<ExitCode> {
     let started_at = rfc3339(now_unix());
     let settings = RunSettings {
         run_id: run_id(&started_at),
@@ -81,7 +107,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             .with_context(|| format!("cannot read {}", response.display()))?;
         let http = ReplayHttp::new(200, body);
         let tokens = NoCredential;
-        let distiller = LabDistiller::new(&cfg, &http, &tokens)?;
+        let distiller = LabDistiller::new(cfg, &http, &tokens)?;
         let store = ReadOnlyStore(dir_store(&submissions)?);
         let publisher = DirPublisher {
             seed: Some(published),
@@ -97,7 +123,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             publisher: &publisher,
             recorder: &recorder,
         };
-        run_once(&cfg, &services, &settings)?
+        run_once(cfg, &services, &settings)?
     } else {
         if submissions.is_some() || published.is_some() || response.is_some() || out.is_some() {
             bail!("--submissions, --published, --response and --out are --dry-run flags");
@@ -105,12 +131,10 @@ fn run(cli: Cli) -> Result<ExitCode> {
         let local = LocalBackends::from_env()?;
         let http = ReqwestHttp::new()?;
         let tokens = identity::adc(&http)?;
-        let distiller = LabDistiller::new(&cfg, &http, tokens.as_ref())?;
+        let distiller = LabDistiller::new(cfg, &http, tokens.as_ref())?;
         let store = dir_store(&local.submissions_dir)?;
-        let publisher = DirPublisher {
-            seed: None,
-            dir: local.publish_dir,
-        };
+        let publisher =
+            RemoteConfigPublisher::new(&cfg.project, &cfg.remote_config, &http, tokens.as_ref());
         let recorder = DirRecorder {
             root: local.record_dir,
         };
@@ -121,7 +145,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             publisher: &publisher,
             recorder: &recorder,
         };
-        run_once(&cfg, &services, &settings)?
+        run_once(cfg, &services, &settings)?
     };
 
     println!(
@@ -139,6 +163,77 @@ fn run(cli: Cli) -> Result<ExitCode> {
     })
 }
 
+/// Who rolled back: a name or role, never an e-mail. A record is committed to
+/// the repository.
+fn checked_by(by: &str) -> Result<&str> {
+    let by = by.trim();
+    if by.is_empty() {
+        bail!("--by must name who is rolling back (an account or role)");
+    }
+    if by.contains('@') {
+        bail!("--by must name an account or role, not an e-mail address");
+    }
+    if by.chars().any(char::is_control) {
+        bail!("--by must not hold control characters");
+    }
+    Ok(by)
+}
+
+fn checked_why(why: &str) -> Result<&str> {
+    let why = why.trim();
+    if why.is_empty() {
+        bail!("--why must say why the rollback is happening");
+    }
+    if why.chars().any(char::is_control) {
+        bail!("--why must not hold control characters");
+    }
+    Ok(why)
+}
+
+fn rollback_command(by: &str, why: &str) -> Result<ExitCode> {
+    let by = checked_by(by)?;
+    let why = checked_why(why)?;
+    // A rollback needs no model, prompt, test set or budget: only the project,
+    // the two parameters and where the record goes.
+    let cfg = RollbackConfig::from_env()?;
+    let http = ReqwestHttp::new()?;
+    let tokens = identity::adc(&http)?;
+    let publisher =
+        RemoteConfigPublisher::new(&cfg.project, &cfg.remote_config, &http, tokens.as_ref());
+    let receipt = publisher.rollback()?;
+
+    // The write is done; the record is written only now, so a record never
+    // claims a rollback that did not happen.
+    let at = rfc3339(now_unix());
+    let record = RollbackRecord::new(&at, by, why, &receipt);
+    let id = rollback_id(&at);
+    let recorder = DirRecorder {
+        root: cfg.record_dir,
+    };
+    let files = record
+        .files(&receipt.text)
+        .context("cannot render the rollback record")?;
+    let location = recorder.record(&id, &files).with_context(|| {
+        format!(
+            "the rollback from v{} to v{} was applied, but its record could not be written",
+            receipt.from, receipt.to
+        )
+    })?;
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "rollback_id": id,
+            "record": location,
+            "target": receipt.target,
+            "from": receipt.from,
+            "to": receipt.to,
+            "restored_bytes": receipt.restored_bytes,
+        }))?
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
 fn main() -> ExitCode {
     match run(Cli::parse()) {
         Ok(code) => code,
@@ -146,5 +241,32 @@ fn main() -> ExitCode {
             eprintln!("error: {e:#}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rollback_needs_a_name_and_a_reason_and_no_email() {
+        assert_eq!(checked_by(" release-owner ").unwrap(), "release-owner");
+        assert_eq!(
+            checked_by("the on-call engineer").unwrap(),
+            "the on-call engineer"
+        );
+        assert!(checked_by("   ").is_err(), "an empty --by is refused");
+        assert!(
+            checked_by("someone@mail.example").is_err(),
+            "an e-mail is refused: records are committed"
+        );
+        assert!(checked_by("line\nbreak").is_err());
+
+        assert_eq!(
+            checked_why("a family fired on genuine messages").unwrap(),
+            "a family fired on genuine messages"
+        );
+        assert!(checked_why("  ").is_err(), "an empty --why is refused");
+        assert!(checked_why("tab\there").is_err());
     }
 }
