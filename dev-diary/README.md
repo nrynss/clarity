@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -205,6 +205,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T6.4 Auto-publish and rollback | done |
+| T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; clean-phone/model path and judges' App Check open) |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
@@ -218,6 +219,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T8.2 landed: a signed release APK from the keyring (orchestrator `flash`)
+
+Landed ff-only at `13e1c0a`, rebased onto the T6.4 landing. `tools/release.sh` builds `:app:assembleRelease` (offline first), rebuilds the arm64 core library when stale, aligns and signs with the release key from `service android-keystore account clarity` (a JSON PKCS12 entry decoded to a private `mktemp -d` file, mode 600, trap-removed; the password reaches `apksigner` through the environment), verifies the signature and prints the package, versions, certificate SHA-1/SHA-256 and the exact API-key restriction command. The final APK is 18,835,347 bytes, `app.clarity.android` 0.1.0 (versionCode 1), minSdk 26/targetSdk 36, signed by `CN=Clarity, O=Clarity, C=IN` (SHA-1 `6507f19e…`, SHA-256 `1b5237cc…`); `apksigner verify` passes v2/v3, the release dex has no debug App Check provider or `DevSecretHandoff`, and no keystore/`.p12`/`.jks` is in the tree. The API-key restriction is printed, not applied; the console action is the user's. **T8.2 stays `in-review`:** the APK installed and returned a deterministic FAKE verdict on a clean emulator, but the Done-when's clean **phone** and model path are not proved (no physical device or Nano 4; Play Integrity cannot be tested off Play), and the judges' App Check route is still the user's decision.
 
 ### T6.4 landed: auto-publish to Remote Config and one-command rollback (orchestrator `flash`)
 
