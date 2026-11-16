@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed). Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). Ready on the critical path: T5.3 (the live AI Logic verdict call, unblocked by T3.2) and the P6 follow-ups (T6.5's T2.1f blocker is cleared). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -204,6 +204,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.6 Definitions delivery | in-review (landed; awaiting a P5 review pass) |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
+| T6.4 Auto-publish and rollback | done |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
@@ -217,6 +218,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T6.4 landed: auto-publish to Remote Config and one-command rollback (orchestrator `flash`)
+
+Landed ff-only at `b117d75`, rebased onto the T5.4 landing. `RemoteConfigPublisher` writes the pack and its version to the two configured parameters in one `PUT` guarded by the template's `ETag` (`If-Match`), keeps the replaced pair as `_previous` parameters, and `rollback` restores that pair byte for byte in one `PUT`; a missing or half-written pair, a missing ETag, a 409/412 conflict and any non-200 are errors, and API error text is scrubbed of the token and project before it can enter a record. The live `run` now publishes through it (the dry run keeps `DirPublisher`), and `CLARITY_BRAIN_PUBLISH_DIR` is gone. `clarity-brain rollback --by <role> --why <text>` needs only the project, the two parameter names, the record directory and ADC; it writes `rollback-YYYYMMDDThhmmssZ/rollback.json` plus the restored `vN.json` only after the write succeeded. A failed publish keeps the gated candidate as `vN.json`, leaves the accepted batch pending (the retry re-distils at the model call's cost), and `Outcome::Published.target` is a name (`remote-config`/`directory`), never a path. 12 new offline tests against a faked Remote Config API, plus the failed-publish/retry run test; gate green in the worktree and on main. **T6.4 is `done`**; the lost-response idempotency caveat and the lack of a process-level rollback-command test are recorded in its notes.
 
 ### T2.1h landed: a list entry with whitespace before its period parses (orchestrator `flash`)
 
