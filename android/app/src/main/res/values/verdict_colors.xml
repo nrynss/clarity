@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One colour per verdict, chosen for white text at 4.5:1 or better. -->
+    <color name="clarity_real">#FF146C43</color>
+    <color name="clarity_ask">#FF8F4E00</color>
+    <color name="clarity_fake">#FFB3261E</color>
+    <!-- The wait and a problem are neutral: never a verdict's colour, never green. -->
+    <color name="clarity_pending">#FF37474F</color>
+    <color name="clarity_problem">#FF546E7A</color>
+    <color name="clarity_on_tone">#FFFFFFFF</color>
+    <color name="clarity_on_tone_soft">#CCFFFFFF</color>
+    <color name="clarity_background">#FFF4F5F7</color>
+    <color name="clarity_surface">#FFFFFFFF</color>
+    <color name="clarity_ink">#FF1B1C1F</color>
+    <color name="clarity_ink_soft">#FF5A5F66</color>
+    <color name="clarity_line">#FFDADDE2</color>
+    <color name="clarity_chip">#FFEDEFF2</color>
+    <color name="clarity_brand">#FF1F3A5F</color>
+    <color name="clarity_ripple">#33000000</color>
+</resources>

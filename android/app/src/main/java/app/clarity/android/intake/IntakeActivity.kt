@@ -5,31 +5,31 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.util.Log
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.content.IntentCompat
-import androidx.lifecycle.lifecycleScope
 import app.clarity.android.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import app.clarity.android.verdict.Ui
 
 /**
- * The four ways a message gets in, on one plain screen: a text or image share (the manifest
- * makes this the share target), paste, and the post-call debrief. Every path ends in
- * [IntakePipeline] and then [IntakeSeam]. The message text is never logged, only its
- * source, length and the verdict.
+ * The check screen: the four ways a message gets in. A text or image share (the manifest makes
+ * this the share target) is checked at once, with no sender, since the share sheet carries
+ * none. Paste and the post-call debrief are checked with the optional From the user typed (a
+ * phone number or an SMS sender header), which the engine reads as a hint. Every path hands
+ * its check to [IntakeSeam] (the verdict screen). The message text and the sender are never
+ * logged, only the source, the length and the verdict.
  */
 class IntakeActivity : ComponentActivity() {
     private lateinit var reader: MlKitTextReader
     private lateinit var pipeline: IntakePipeline
+    private lateinit var fromField: EditText
     private lateinit var messageField: EditText
     private lateinit var debriefField: EditText
     private lateinit var status: TextView
@@ -54,14 +54,32 @@ class IntakeActivity : ComponentActivity() {
     }
 
     private fun handle(incoming: Intent) {
+        prefill(incoming)
         val action = incoming.action
         if (action != IntakeParser.ACTION_SEND && action != IntakeParser.ACTION_SEND_MULTIPLE) return
         val input = IntakeParser.parse(toRequest(incoming))
-        setStatus(getString(R.string.intake_working))
-        lifecycleScope.launch {
-            val outcome = withContext(Dispatchers.Default) { pipeline.run(input) }
-            finish(outcome, if (input is IntakeInput.Images) IntakeSource.SHARED_IMAGE else IntakeSource.SHARED_TEXT)
+        // A shared text also lands in the field, so "add the sender and check again" has it.
+        if (input is IntakeInput.Text) messageField.setText(input.text)
+        val source = if (input is IntakeInput.Images) IntakeSource.SHARED_IMAGE else IntakeSource.SHARED_TEXT
+        setStatus("")
+        IntakeSeam.presenter.present(this, source) { onFloor -> logged(source, pipeline.run(input, onFloor)) }
+    }
+
+    /** The verdict screen's "check again" and "check another" come back here with these extras. */
+    private fun prefill(incoming: Intent) {
+        if (incoming.getBooleanExtra(EXTRA_CLEAR, false)) {
+            messageField.setText("")
+            fromField.setText("")
+            debriefField.setText("")
+            setStatus("")
         }
+        incoming.getStringExtra(EXTRA_PREFILL)?.let { text ->
+            messageField.setText(text)
+            fromField.requestFocus()
+            setStatus("")
+        }
+        incoming.removeExtra(EXTRA_PREFILL)
+        incoming.removeExtra(EXTRA_CLEAR)
     }
 
     private fun toRequest(incoming: Intent): IntakeRequest {
@@ -83,39 +101,39 @@ class IntakeActivity : ComponentActivity() {
     }
 
     private fun typed(source: IntakeSource, raw: String) {
-        setStatus(getString(R.string.intake_working))
-        lifecycleScope.launch {
-            val outcome = withContext(Dispatchers.Default) { pipeline.typed(source, raw) }
-            finish(outcome, source)
+        if (TextNormaliser.normalise(raw).isEmpty()) {
+            setStatus(getString(R.string.intake_no_text))
+            Log.i(TAG, "INTAKE source=${source.label} outcome=no-text")
+            return
         }
+        val sender = cleanSender(fromField.text.toString())
+        setStatus("")
+        IntakeSeam.presenter.present(this, source) { onFloor -> logged(source, pipeline.typed(source, raw, sender, onFloor)) }
     }
 
-    private fun finish(outcome: IntakeOutcome, source: IntakeSource) {
+    /** One log line per check: the source, length, stage and verdicts; never the text or the sender. */
+    private fun logged(source: IntakeSource, outcome: IntakeOutcome): IntakeOutcome {
         when (outcome) {
             is IntakeOutcome.Judged -> {
                 val r = outcome.result
                 Log.i(
                     TAG,
-                    "INTAKE source=${r.source.label} len=${r.text.length} stage=${r.stage} " +
-                        "floor=${r.floor} final=${r.verdict} reason=${r.reason} families=${r.families.size}",
+                    "INTAKE source=${r.source.label} len=${r.text.length} sender=${if (r.sender == null) "none" else "given"} " +
+                        "stage=${r.stage} floor=${r.floor} final=${r.verdict} reason=${r.reason} families=${r.families.size} " +
+                        "matched=${if (r.matched == null) "no" else "yes"}",
                 )
-                setStatus("")
-                IntakeSeam.presenter.present(this, r)
             }
-            IntakeOutcome.NoText -> note(source, "no-text", R.string.intake_no_text)
-            IntakeOutcome.Unsupported -> note(source, "unsupported", R.string.intake_unsupported)
-            is IntakeOutcome.Unreadable -> note(source, "unreadable cause=${outcome.cause}", R.string.intake_unreadable)
+            IntakeOutcome.NoText -> Log.i(TAG, "INTAKE source=${source.label} outcome=no-text")
+            IntakeOutcome.Unsupported -> Log.i(TAG, "INTAKE source=${source.label} outcome=unsupported")
+            is IntakeOutcome.Unreadable -> Log.i(TAG, "INTAKE source=${source.label} outcome=unreadable cause=${outcome.cause}")
+            is IntakeOutcome.Failed -> Log.w(TAG, "INTAKE source=${source.label} outcome=failed cause=${outcome.cause}")
         }
-    }
-
-    private fun note(source: IntakeSource, what: String, message: Int) {
-        Log.i(TAG, "INTAKE source=${source.label} outcome=$what")
-        findViewById<TextView>(R.id.intake_result)?.text = ""
-        setStatus(getString(message))
+        return outcome
     }
 
     private fun setStatus(text: String) {
         status.text = text
+        status.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun pasteFromClipboard() {
@@ -126,51 +144,96 @@ class IntakeActivity : ComponentActivity() {
     }
 
     private fun buildScreen(): View {
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+        val ctx = this
+        val column = Ui.column(ctx, padH = 20, padV = 24)
 
-        fun label(res: Int) = TextView(this).apply { setText(res); textSize = 16f; setPadding(0, pad, 0, 0) }
-
-        fun button(res: Int, buttonId: Int, onClick: () -> Unit) =
-            Button(this).apply { setText(res); id = buttonId; setOnClickListener { onClick() } }
-
-        messageField =
-            EditText(this).apply {
-                id = R.id.intake_message
-                setHint(R.string.intake_message_hint)
-                minLines = 4
-                gravity = Gravity.TOP
+        fun heading(res: Int) =
+            Ui.text(ctx, 20f, R.color.clarity_ink, bold = true).apply {
+                setText(res)
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 24))
             }
-        debriefField =
-            EditText(this).apply {
-                id = R.id.intake_debrief
-                setHint(R.string.intake_debrief_hint)
-                minLines = 3
-                gravity = Gravity.TOP
-            }
-        status = TextView(this).apply { id = R.id.intake_status; setPadding(0, pad, 0, 0) }
 
-        column.addView(label(R.string.intake_message_label))
-        column.addView(messageField)
-        column.addView(button(R.string.intake_paste, R.id.intake_paste_button) { pasteFromClipboard() })
+        fun note(res: Int) = Ui.text(ctx, 14f, R.color.clarity_ink_soft).apply { setText(res) }
+
+        fun field(fieldId: Int, hint: Int, lines: Int) =
+            EditText(ctx).apply {
+                id = fieldId
+                setHint(hint)
+                minLines = lines
+                gravity = Gravity.TOP or Gravity.START
+                textSize = 17f
+                background = Ui.rounded(Ui.color(ctx, R.color.clarity_surface), Ui.dp(ctx, 12).toFloat(), Ui.dp(ctx, 1), Ui.color(ctx, R.color.clarity_line))
+                val p = Ui.dp(ctx, 14)
+                setPadding(p, p, p, p)
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 8))
+            }
+
         column.addView(
-            button(R.string.intake_check, R.id.intake_check_button) {
-                typed(IntakeSource.PASTE, messageField.text.toString())
+            Ui.text(ctx, 28f, R.color.clarity_brand, bold = true).apply { setText(R.string.intake_title) },
+        )
+
+        column.addView(heading(R.string.intake_message_label))
+        messageField = field(R.id.intake_message, R.string.intake_message_hint, 5)
+        column.addView(messageField)
+        column.addView(
+            Ui.link(ctx, Ui.color(ctx, R.color.clarity_brand), getString(R.string.intake_paste)) { pasteFromClipboard() }.apply {
+                id = R.id.intake_paste_button
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             },
         )
-        column.addView(label(R.string.intake_debrief_label))
+
+        column.addView(heading(R.string.intake_from_label))
+        column.addView(note(R.string.intake_from_explanation))
+        fromField =
+            field(R.id.intake_from, R.string.intake_from_hint, 1).apply {
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+        column.addView(fromField)
+
+        column.addView(
+            Ui.primary(ctx, Ui.color(ctx, R.color.clarity_brand), getString(R.string.intake_check)) {
+                typed(IntakeSource.PASTE, messageField.text.toString())
+            }.apply {
+                id = R.id.intake_check_button
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 20))
+            },
+        )
+
+        status =
+            Ui.text(ctx, 16f, R.color.clarity_fake).apply {
+                id = R.id.intake_status
+                visibility = View.GONE
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 12))
+            }
+        column.addView(status)
+
+        column.addView(heading(R.string.intake_debrief_label))
+        column.addView(note(R.string.intake_debrief_from_hint))
+        debriefField = field(R.id.intake_debrief, R.string.intake_debrief_hint, 3)
         column.addView(debriefField)
         column.addView(
-            button(R.string.intake_debrief_button_label, R.id.intake_debrief_button) {
+            Ui.secondary(ctx, Ui.color(ctx, R.color.clarity_brand), getString(R.string.intake_debrief_button_label)) {
                 typed(IntakeSource.DEBRIEF, debriefField.text.toString())
+            }.apply {
+                id = R.id.intake_debrief_button
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 12))
             },
         )
-        column.addView(status)
-        column.addView(TextView(this).apply { id = R.id.intake_result; textSize = 20f; setPadding(0, pad, 0, 0) })
-        return ScrollView(this).apply { fitsSystemWindows = true; addView(column) }
+        return ScrollView(ctx).apply {
+            fitsSystemWindows = true
+            setBackgroundColor(Ui.color(ctx, R.color.clarity_background))
+            addView(column)
+        }
     }
 
-    private companion object {
-        const val TAG = "ClarityIntake"
+    companion object {
+        private const val TAG = "ClarityIntake"
+
+        /** Text to put in the message field (the verdict screen's "add the sender and check again"). */
+        const val EXTRA_PREFILL = "app.clarity.android.intake.PREFILL"
+
+        /** Empty the fields (the verdict screen's "check another message"). */
+        const val EXTRA_CLEAR = "app.clarity.android.intake.CLEAR"
     }
 }

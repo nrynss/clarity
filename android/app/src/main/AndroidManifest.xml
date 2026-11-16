@@ -24,18 +24,14 @@
             </intent-filter>
         </activity>
 
-        <!-- T5.2 intake: the share target (text and screenshots) and the paste and debrief screen.
-             Images arrive as content URIs granted by the sender; no storage permission. The
-             second LAUNCHER entry is temporary: T5.4's home screen takes over. -->
+        <!-- T5.2 intake: the share target (text and screenshots) and the check screen (paste,
+             From, debrief). Images arrive as content URIs granted by the sender; no storage
+             permission. No LAUNCHER entry: the home screen (MainActivity, T5.4) opens it. -->
         <activity
             android:name=".intake.IntakeActivity"
             android:exported="true"
             android:label="@string/intake_title"
             android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -48,6 +44,11 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- T5.4: the verdict screen. Opened by intake only; no intent filter of its own. -->
+        <activity
+            android:name=".verdict.VerdictActivity"
+            android:exported="false"
+            android:label="@string/verdict_eyebrow" />
         <!-- T5.5: the personal allowlist and the trusted contact. Launched from MainActivity;
              no intent filter of its own. -->
         <activity

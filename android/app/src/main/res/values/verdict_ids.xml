@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="verdict_headline" type="id" />
+    <item name="verdict_family" type="id" />
+    <item name="verdict_lines" type="id" />
+    <item name="verdict_chip" type="id" />
+    <item name="verdict_source" type="id" />
+    <item name="verdict_elapsed" type="id" />
+    <item name="verdict_forward" type="id" />
+    <item name="verdict_block" type="id" />
+    <item name="verdict_report" type="id" />
+    <item name="verdict_report_status" type="id" />
+    <item name="verdict_channel_sms" type="id" />
+    <item name="verdict_channel_chat" type="id" />
+    <item name="verdict_channel_call" type="id" />
+    <item name="verdict_add_sender" type="id" />
+    <item name="verdict_check_another" type="id" />
+    <item name="verdict_message" type="id" />
+    <item name="home_check" type="id" />
+    <item name="home_allowlist" type="id" />
+    <item name="home_trusted" type="id" />
+    <item name="home_reports" type="id" />
+    <item name="home_checks" type="id" />
+    <item name="intake_from" type="id" />
+</resources>

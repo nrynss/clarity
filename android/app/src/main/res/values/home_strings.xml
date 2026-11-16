@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Clarity</string>
+    <string name="home_tagline">Got a message you\'re not sure about? Clarity tells you if it\'s REAL, FAKE, or worth asking someone.</string>
+    <string name="home_check">Check a message</string>
+    <string name="home_share_hint">You can also share a message or a screenshot to Clarity from any chat or messages app.</string>
+    <string name="home_trusted">You ask: %1$s</string>
+    <string name="home_trusted_none">No one chosen to ask yet.</string>
+    <string name="home_reports">Reports saved on this phone: %1$d</string>
+    <string name="home_checks_label">Start-up checks</string>
+</resources>

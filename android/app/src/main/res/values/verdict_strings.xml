@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The verdicts. Every word the verdict screen shows is here, so P9 adds translations only. -->
+    <string name="verdict_real">REAL</string>
+    <string name="verdict_fake">FAKE</string>
+    <string name="verdict_ask">ASK SOMEONE</string>
+    <string name="verdict_glyph_real" translatable="false">✓</string>
+    <string name="verdict_glyph_fake" translatable="false">✕</string>
+    <string name="verdict_glyph_ask" translatable="false">?</string>
+    <string name="verdict_glyph_pending" translatable="false">…</string>
+    <string name="verdict_glyph_problem" translatable="false">!</string>
+    <string name="verdict_eyebrow">Clarity verdict</string>
+    <string name="verdict_eyebrow_pending">Not a verdict yet</string>
+    <string name="verdict_plain">%1$s</string>
+
+    <!-- The wait: the engine's floor, shown as provisional. Never REAL, never "safe". -->
+    <string name="verdict_reading_title">READING</string>
+    <string name="verdict_reading">Reading the message.</string>
+    <string name="verdict_checking_title">CHECKING</string>
+    <string name="verdict_so_far_fake">So far: it looks like a known scam.</string>
+    <string name="verdict_so_far_ask">So far: something about it is not right.</string>
+    <string name="verdict_so_far_trusted">So far: it is from %1$s, which you trust. The message itself is still being checked.</string>
+    <string name="verdict_so_far_nothing">So far: no warning signs found. That is not a verdict.</string>
+    <string name="verdict_checking_not_final">Wait for the verdict before you act on it.</string>
+    <string name="verdict_checking_on_phone">The model on this phone is reading it. This can take up to a minute, and nothing is sent anywhere while it does.</string>
+    <string name="verdict_elapsed">%1$d s</string>
+
+    <!-- Why. -->
+    <string name="verdict_real_header">This is %1$s, a sender you trust.</string>
+    <string name="verdict_real_contact">This is from %1$s (%2$s), a contact you trust.</string>
+    <string name="verdict_real_number">This is from %1$s, a number you trust.</string>
+    <string name="verdict_real_checked">The model checked it and found nothing to worry about.</string>
+    <string name="verdict_fake_no_family">The model found the signs of a scam in it.</string>
+    <string name="verdict_fake_advice">Do not reply, pay, or share any code.</string>
+    <string name="verdict_ask_unknown">I don\'t recognise this, so I\'m treating it as suspicious.</string>
+    <string name="verdict_ask_family">It looks a little like this scam, but not enough to be sure.</string>
+    <string name="verdict_asks_for">It asks for %1$s.</string>
+    <string name="verdict_asks_money">money</string>
+    <string name="verdict_asks_otp">a one-time code</string>
+    <string name="verdict_asks_credentials">your login or card details</string>
+    <string name="verdict_asks_urgency">a quick decision</string>
+    <string name="verdict_list_separator">", "</string>
+    <string name="verdict_ask_advice">Ask someone you trust before you do anything it asks.</string>
+
+    <!-- Where the verdict came from. -->
+    <string name="verdict_source_label">How Clarity decided</string>
+    <string name="verdict_chip_scan">Signature scan</string>
+    <string name="verdict_chip_device">On this phone · %1$s</string>
+    <string name="verdict_chip_device_waiting">On this phone</string>
+    <string name="verdict_chip_cloud">Cloud model</string>
+    <string name="verdict_chip_no_answer">No model answer</string>
+    <string name="verdict_source_scan">Matched against the known-scam signatures on this phone. No model was needed.</string>
+    <string name="verdict_source_device">Checked by %1$s, the model on this phone. Nothing left the phone.</string>
+    <string name="verdict_source_device_retry">Checked by %1$s on this phone, after %2$s could not give a usable answer. Nothing left the phone.</string>
+    <string name="verdict_source_cloud">Checked by the cloud model, with numbers and codes removed from the message first.</string>
+    <string name="verdict_source_no_answer">The model did not answer in time, so this is the verdict without it.</string>
+    <string name="verdict_source_rejected">The model\'s answer could not be used, so this is the verdict without it.</string>
+    <string name="verdict_source_busy">The model is busy right now, so this is the verdict without it.</string>
+    <string name="verdict_source_no_model">No model is available on this phone, so this is the verdict without it.</string>
+    <string name="verdict_source_no_prompt">The message is too long for the model, so this is the verdict without it.</string>
+    <string name="verdict_model_nano4_fast">Nano 4 Fast</string>
+    <string name="verdict_model_nano4_full">Nano 4</string>
+    <string name="verdict_model_nano3">Nano 3</string>
+    <string name="verdict_model_cloud">the cloud model</string>
+    <string name="verdict_model_none">no model</string>
+
+    <!-- ASK SOMEONE: forward. -->
+    <string name="verdict_forward_to">Ask %1$s</string>
+    <string name="verdict_forward_choose">Choose someone to ask</string>
+    <string name="verdict_forward_body">Can you check this message for me? Clarity was not sure about it.\n\n%1$s</string>
+    <string name="verdict_forward_chooser">Send the message to</string>
+
+    <!-- FAKE: block and report. -->
+    <string name="verdict_block">How to block the sender</string>
+    <string name="verdict_block_title">Block the sender</string>
+    <string name="verdict_block_steps_sms">Clarity cannot block a sender for you. In your messages app:\n\n1. Open the conversation.\n2. Tap the sender\'s name or number at the top, or the menu.\n3. Choose Block, and Report spam if it is offered.\n4. Delete the message.</string>
+    <string name="verdict_block_steps_chat">Clarity cannot block a sender for you. In the chat app:\n\n1. Open the chat.\n2. Tap the sender\'s name or number at the top.\n3. Choose Block, then Report.\n4. Do not open any link or file they sent.</string>
+    <string name="verdict_block_steps_call">Clarity cannot block a caller for you. In your phone app:\n\n1. Open your recent calls.\n2. Tap the number, or press and hold it.\n3. Choose Block, and Report spam if it is offered.</string>
+    <string name="verdict_block_copy">Copy %1$s</string>
+    <string name="verdict_block_done">Done</string>
+    <string name="verdict_copied">Copied</string>
+    <string name="verdict_copy_label">Sender</string>
+    <string name="verdict_report">Report this scam</string>
+    <string name="verdict_report_saved">Report saved</string>
+    <string name="verdict_report_saved_note">Saved on this phone, with numbers and codes removed. Nothing has been sent.</string>
+    <string name="verdict_report_failed">The report could not be saved.</string>
+    <string name="verdict_channel_question">Where did it come from?</string>
+    <string name="verdict_channel_sms">SMS</string>
+    <string name="verdict_channel_chat">Chat app</string>
+    <string name="verdict_channel_call">Phone call</string>
+
+    <!-- The rest of the screen. -->
+    <string name="verdict_message_label">The message</string>
+    <string name="verdict_from">From %1$s</string>
+    <string name="verdict_add_sender">Know who sent it? Add the sender and check again</string>
+    <string name="verdict_check_another">Check another message</string>
+    <string name="verdict_back">Back</string>
+    <string name="verdict_problem_title">NOTHING TO CHECK</string>
+    <string name="verdict_idle_title">NO MESSAGE</string>
+    <string name="verdict_idle">There is no message to show. Share one to Clarity, or paste it.</string>
+    <string name="verdict_failed">Something went wrong while checking. Try again.</string>
+</resources>

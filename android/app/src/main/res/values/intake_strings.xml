@@ -13,5 +13,8 @@
     <string name="intake_unsupported">Clarity can check shared text and screenshots only.</string>
     <string name="intake_unreadable">That image could not be read.</string>
     <string name="intake_clipboard_empty">The clipboard has no text.</string>
-    <string name="intake_result_format">Verdict: %1$s\nStage: %2$s\nReason: %3$s\nFamilies: %4$s</string>
+    <string name="intake_from_label">Who sent it? (optional)</string>
+    <string name="intake_from_hint">A phone number, or the sender name an SMS shows</string>
+    <string name="intake_from_explanation">Clarity uses this to recognise senders and contacts you trust. It stays on this phone.</string>
+    <string name="intake_debrief_from_hint">The caller\'s number goes in Who sent it, above</string>
 </resources>

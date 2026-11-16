@@ -70,13 +70,73 @@ class IntakePipelineTest {
     fun pasteAndDebriefReachTheEngineWithTheirSource() {
         val engine = Recorder()
         val p = pipeline(engine)
-        p.typed(IntakeSource.PASTE, "  a message ")
-        p.typed(IntakeSource.DEBRIEF, "they asked for my code")
+        runBlocking {
+            p.typed(IntakeSource.PASTE, "  a message ", null)
+            p.typed(IntakeSource.DEBRIEF, "they asked for my code", null)
+        }
         assertEquals(
             listOf(IntakeSource.PASTE to "a message", IntakeSource.DEBRIEF to "they asked for my code"),
             engine.seen,
         )
-        assertEquals(IntakeOutcome.NoText, p.typed(IntakeSource.PASTE, "  \n "))
+        assertEquals(IntakeOutcome.NoText, runBlocking { p.typed(IntakeSource.PASTE, "  \n ", null) })
         assertEquals(2, engine.seen.size)
+    }
+
+    /** An engine that records the sender and reports a floor before answering, as the core engine does for NEEDS_MODEL. */
+    private class SenderRecorder : TextEngine {
+        val senders = mutableListOf<String?>()
+        val events = mutableListOf<String>()
+
+        override fun judge(source: IntakeSource, text: String): IntakeResult =
+            IntakeResult(source, text, Verdict.ASK, Verdict.ASK, Stage.NEEDS_MODEL, Reason.CAUTION, emptyList())
+
+        override suspend fun check(
+            source: IntakeSource,
+            text: String,
+            sender: String?,
+            onFloor: (Provisional) -> Unit,
+        ): IntakeResult {
+            senders += sender
+            onFloor(Provisional(source, text, Verdict.ASK, Reason.CAUTION, emptyList(), sender, null))
+            events += "answered"
+            return judge(source, text).copy(verdict = Verdict.FAKE, sender = sender)
+        }
+    }
+
+    @Test
+    fun theTypedFromReachesTheEngineCleanedAndBlankIsNone() {
+        val engine = SenderRecorder()
+        val p = pipeline(engine)
+        runBlocking {
+            p.typed(IntakeSource.PASTE, "a message", "  AX-ZEPHBK-S ")
+            p.typed(IntakeSource.DEBRIEF, "the caller wanted a fee", "0123456789")
+            p.typed(IntakeSource.PASTE, "a message", "   ")
+            p.typed(IntakeSource.PASTE, "a message", null)
+        }
+        assertEquals(listOf("AX-ZEPHBK-S", "0123456789", null, null), engine.senders)
+    }
+
+    @Test
+    fun aShareHasNoSender() {
+        val engine = SenderRecorder()
+        runBlocking { pipeline(engine).run(IntakeInput.Text("a message")) }
+        assertEquals(listOf<String?>(null), engine.senders)
+    }
+
+    @Test
+    fun theFloorArrivesBeforeTheAnswer() {
+        val engine = SenderRecorder()
+        val p = pipeline(engine)
+        val out = runBlocking { p.typed(IntakeSource.PASTE, "a message", null) { engine.events += "floor ${it.floor}" } }
+        assertEquals(listOf("floor ASK", "answered"), engine.events)
+        assertEquals(Verdict.FAKE, (out as IntakeOutcome.Judged).result.verdict)
+    }
+
+    @Test
+    fun aLongFromIsCappedAndTrimmed() {
+        assertEquals(null, cleanSender(null))
+        assertEquals(null, cleanSender(" \t "))
+        assertEquals("ZEPHBK", cleanSender(" ZEPHBK "))
+        assertEquals(MAX_SENDER_LENGTH, cleanSender("A".repeat(200))!!.length)
     }
 }

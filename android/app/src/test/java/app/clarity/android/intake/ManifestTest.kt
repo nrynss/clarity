@@ -76,4 +76,32 @@ class ManifestTest {
             assertEquals(variant, "true", intake.getAttribute("android:exported"))
         }
     }
+
+    private fun activities(variant: String): List<Element> {
+        val nodes = merged(variant).getElementsByTagName("activity")
+        return (0 until nodes.length).map { nodes.item(it) as Element }
+    }
+
+    private fun Element.categories(): List<String> {
+        val nodes = getElementsByTagName("category")
+        return (0 until nodes.length).map { (nodes.item(it) as Element).getAttribute("android:name") }
+    }
+
+    @Test
+    fun theHomeScreenIsTheOnlyLauncher() {
+        for (variant in listOf("debug", "release")) {
+            val launchers =
+                activities(variant).filter { "android.intent.category.LAUNCHER" in it.categories() }.map { it.getAttribute("android:name") }
+            assertEquals(variant, listOf("app.clarity.android.MainActivity"), launchers.map { if (it.startsWith(".")) "app.clarity.android$it" else it })
+        }
+    }
+
+    @Test
+    fun theVerdictScreenIsNotExported() {
+        for (variant in listOf("debug", "release")) {
+            val verdict = activities(variant).single { it.getAttribute("android:name").endsWith(".verdict.VerdictActivity") }
+            assertEquals(variant, "false", verdict.getAttribute("android:exported"))
+            assertEquals(variant, 0, verdict.getElementsByTagName("intent-filter").length)
+        }
+    }
 }

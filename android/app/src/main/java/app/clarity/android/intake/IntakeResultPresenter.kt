@@ -1,34 +1,21 @@
 package app.clarity.android.intake
 
 import android.app.Activity
-import android.widget.TextView
-import app.clarity.android.R
+import app.clarity.android.verdict.VerdictSession
 
 /**
- * THE SEAM FOR T5.4. Every intake path ends in one call to [IntakeSeam.presenter]. T5.4
- * sets it to its verdict screen (or replaces [PlainResultPresenter]); nothing else in
- * intake knows how a result is shown.
+ * The seam between intake and the verdict screen (T5.2's, reshaped by T5.4 for the wait).
+ * Every intake path hands its check to [IntakeSeam.presenter]: [work] reads and judges the
+ * message and calls its argument with the engine's floor when the model still has to check
+ * it, and the presenter shows the wait and then the verdict. Nothing else in intake knows
+ * how a result is shown.
  */
 fun interface IntakeResultPresenter {
-    fun present(host: Activity, result: IntakeResult)
+    fun present(host: Activity, source: IntakeSource, work: suspend ((Provisional) -> Unit) -> IntakeOutcome)
 }
 
 object IntakeSeam {
+    /** The verdict screen (T5.4). */
     @Volatile
-    var presenter: IntakeResultPresenter = PlainResultPresenter
-}
-
-/** The minimal screen: the verdict and why, in the intake activity's result view. */
-object PlainResultPresenter : IntakeResultPresenter {
-    override fun present(host: Activity, result: IntakeResult) {
-        val families = if (result.families.isEmpty()) "none" else result.families.joinToString()
-        host.findViewById<TextView>(R.id.intake_result)?.text =
-            host.getString(
-                R.string.intake_result_format,
-                result.verdict.name,
-                result.stage.name,
-                result.reason.name,
-                families,
-            )
-    }
+    var presenter: IntakeResultPresenter = VerdictSession
 }
