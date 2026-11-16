@@ -10,7 +10,7 @@
             android:exported="false" />
 
         <!-- Debug builds only (T5.3d): the model stage's 300 s timeout and the on-device model
-             option (PREVIEW, Nano 4), set at process start, before the model is built. Not
+             option (PREVIEW_FAST, Nano 4 Fast), set at process start, before the model is built. Not
              exported; it serves no data. Release keeps 30 s and the SDK's default model. -->
         <provider
             android:name=".model.DebugModelSettingsInstaller"

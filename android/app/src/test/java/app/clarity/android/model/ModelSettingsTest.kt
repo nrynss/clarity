@@ -83,11 +83,11 @@ class ModelSettingsTest {
     }
 
     @Test
-    fun theDebugSourceSetAsksForThreeHundredSecondsAndThePreview() {
+    fun theDebugSourceSetAsksForThreeHundredSecondsAndNanoFourFast() {
         val src = File(appDir(), "src")
         val debug = File(src, "debug/java/app/clarity/android/model/DebugModelSettings.kt").readText()
         assertTrue(debug.contains("const val TIMEOUT_MILLIS = 300_000L"))
-        assertTrue(debug.contains("const val DEFAULT_OPTION = \"PREVIEW\""))
+        assertTrue(debug.contains("const val DEFAULT_OPTION = \"PREVIEW_FAST\""))
         assertTrue(debug.contains("VerdictModels.settings = settings"))
         // The debug values live in the debug source set only.
         val holders =

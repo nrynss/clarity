@@ -126,7 +126,7 @@ option, gives Nano 3 or 2. The two builds differ:
 | | release | debug |
 |---|---|---|
 | model timeout | 30 s (`ModelStage.DEFAULT_TIMEOUT_MILLIS`) | 300 s |
-| on-device option | the SDK's default (stable) | `PREVIEW` |
+| on-device option | the SDK's default (stable) | `PREVIEW_FAST` |
 
 The debug values are in `src/debug/.../model/DebugModelSettings.kt`, installed at process start
 and logged as `SETTINGS option=... timeout_ms=...` under `ClarityModel`. The 300 s lets a phone
@@ -140,7 +140,7 @@ lasts until the file is removed:
 printf STABLE | adb exec-in run-as app.clarity.android sh -c 'mkdir -p files && cat > files/model-option'
 adb shell am force-stop app.clarity.android
 adb shell am start -n app.clarity.android/.MainActivity --ez ai_probe true
-adb exec-out run-as app.clarity.android rm -f files/model-option   # back to PREVIEW
+adb exec-out run-as app.clarity.android rm -f files/model-option   # back to PREVIEW_FAST
 ```
 
 ### The verdict call on a phone with Gemini Nano
