@@ -30,7 +30,7 @@ requires:   [T5.4, T5.6]
 fixture-ok: yes
 size:       S · light
 owns:       ffi/src/lib.rs, ffi/kotlin/, android/app/src/main/java/**/report/ReportRecord.kt, android/app/src/main/java/**/intake/IntakeEngine.kt, their unit tests
-status:     not-started
+status:     claimed:flash-t61a@flash
 ```
 `ReportRecord.definitions_version` is T5.6's Remote Config marker, or the bundled constant `1`, because `CompiledDefinitions` exposes no `version()`. The brain's input contract expects the pack's own version. Expose `version()` on the FFI object (regenerate the bindings), take the report's version from it, and pin the field with a test. T5.4 handoff #2; coordinate with T6.1, which reads the report.
 

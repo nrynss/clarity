@@ -478,7 +478,7 @@ requires:   [T5.4]
 fixture-ok: yes
 size:       XS · light
 owns:       android/app/src/main/java/**/intake/IntakePipeline.kt, android/app/src/test/**/model/ModelStageTest.kt, android/app/src/test/**/intake/NoBlockingTest.kt
-status:     not-started
+status:     claimed:flash-t54a@flash
 ```
 `IntakePipeline.typed` keeps a two-argument `runBlocking` bridge in `main/` only so `ModelStageTest.theRecordReachesTheIntakeResult` (a plain function) compiles; `NoBlockingTest` pins it as the one `runBlocking` in `main/`. Wrap that call in `runBlocking { … }` in the test, delete the bridge, and drop the test's count of one. T5.4's handoff #1; no app path calls the bridge today.
 
