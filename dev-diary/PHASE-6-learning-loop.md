@@ -14,7 +14,7 @@ requires:   [T1.4, T5.4]
 fixture-ok: yes
 size:       M · mid
 owns:       android/app/src/main/java/**/submit/, firestore.rules, android/app/build.gradle.kts (the Firestore dependency line only), android/gradle/libs.versions.toml (the firebase-firestore catalog entry), android/app/src/main/java/app/clarity/android/verdict/VerdictActivity.kt and VerdictPresentation.kt (the submit-with-consent action only, not FamilyCatalog.kt), android/app/src/main/java/app/clarity/android/ClarityApp.kt (the Firestore init hook), android/app/src/main/res/values/strings.xml (the consent strings only), and the tests these need under android/app/src/test/
-status:     in-review
+status:     done
 ```
 From an ASK or unrecognised verdict: a consent screen that shows the redacted text exactly as it will be sent, then a Firestore write. Firestore rules allow create-only from App Check-verified clients. The document shape is the brain's input contract: write it down in `docs/brain.md` with T6.2's owner (handoff note).
 
@@ -64,7 +64,7 @@ requires:   [T6.1a]
 fixture-ok: yes
 size:       XS · light
 owns:       android/app/src/main/java/**/verdict/FamilyCatalog.kt, ffi/smoke/Smoke.java
-status:     in-review
+status:     done
 ```
 Two low consumers left behind by T6.1a. (1) `FamilyCatalog.kt` keys its cache and decides when to re-fetch from `Definitions.activeVersion` (the Remote Config marker); have it use the loaded pack's own version the way `IntakeEngine.kt` now does, so a marker/pack divergence cannot show a stale catalog. (2) `ffi/smoke/Smoke.java` transcribes the UniFFI checksums by hand; add the `compileddefinitions_version` checksum (40493) so the smoke harness covers the whole surface. Neither affects the report record.
 

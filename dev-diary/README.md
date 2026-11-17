@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: T6.5 (deploy and cutover) and the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are landed and in review (one P6 review pass to close them). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: T6.5 (deploy and cutover) and the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -206,8 +206,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
 | T6.1a The report record carries the pack's own version | done (review-p6b; the pack's own version on the FFI; gate green) |
 | T5.4a Drop the last runBlocking bridge | done (review-p5c; zero runBlocking in main/; gate green) |
-| T6.1b Align the remaining pack-version and FFI checksum consumers | in-review (landed; pack-version cache key; smoke checksum 40493; gate green) |
-| T6.1 Consented submission | in-review (landed; consented Firestore write, create-only App Check rules; gate green) |
+| T6.1b Align the remaining pack-version and FFI checksum consumers | done (review-p6c; pack-version cache key, smoke checksum 40493; gate green) |
+| T6.1 Consented submission | done (review-p6c; consented Firestore write, create-only App Check rules; gate green) |
 | T5.5a Firestore sync for the personal allowlist | not-started (review-p5b F5; needs an auth decision) |
 | T6.4 Auto-publish and rollback | done |
 | T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; judges' App Check: enforcement relaxed (user); the clean-phone clause closes with T8.8) |
@@ -225,6 +225,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T6.1 and T6.1b closed by review (orchestrator `flash`)
+
+review-p6c reported both tasks ready with no blocking findings; both are now `done`. The review re-ran every Done-when offline: for T6.1, shown text is byte-for-byte the document text (`ConsentContent` derives both from one `ReportRecord.submission(1)`), no write occurs without `Consent.Accepted`, and `firestore.rules` gates create on `request.appcheck != null` with the exact nine-field contract and denies read/update/delete; the honest limit is recorded — the rules gate is pinned by structural assertions only, no emulator or live App Check write was run, and stronger runtime proof belongs with T6.5's deploy. For T6.1b, the catalog cache key is the loaded pack's own version (the RC marker stays only as the re-fetch guard), and the smoke harness asserts checksum 40493. Diff scope (13 files for T6.1, 3 for T6.1b) stayed inside the extended owns; no core/ffi/Cargo.lock, docs/brain.md, manifest, fixture or fable-a file; safety invariant and frozen P1 contracts intact; REAL refused at the report, the brain's `accept()` and the rules. The review's one fix was documentation: the landed JVM count was stale at 139 tests, corrected to **142** (19 suites, 0 skipped/failures/errors) — the earlier figure used the pre-T6.1b baseline and omitted T6.1b's 3 tests. `./tools/check.sh` green in the review worktree with the Android section running. `main` moved to `8f32144` mid-pass with fable-a's T8.8 landing and T6.4a claim; the review rebased cleanly onto it with no conflicts. Default model.
 
 ### T6.5's first live execution found a publisher defect; T6.4a opened and claimed (orchestrator `fable-a`)
 
