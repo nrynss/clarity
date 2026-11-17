@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: T6.5 (deploy and cutover) and the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). T6.4a is landed and in review; its live US$0 run is the first step of T6.5's live half. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). T6.4a and T6.5 are landed and in review: T6.4a's live clause is met by the US$0 `nothing_new` run; T6.5's paid run reached the gate and was rejected, so a passing run needs your approval. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -210,7 +210,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T6.1 Consented submission | done (review-p6c; consented Firestore write, create-only App Check rules; gate green) |
 | T5.5a Firestore sync for the personal allowlist | not-started (review-p5b F5; needs an auth decision) |
 | T6.4 Auto-publish and rollback | done |
-| T6.4a The publisher asks for gzip so the live API returns its ETag | in-review (landed; 13 publish tests, 10 gzip crates, gate green; the live US$0 `nothing_new` run is T6.5's step) |
+| T6.4a The publisher asks for gzip so the live API returns its ETag | in-review (landed; live US$0 `nothing_new` run passed on the rebuilt job; close after the P6 review) |
+| T6.5 Deploy and cutover ★ | in-review (landed; deployed and live — US$0 `nothing_new` passed, one paid run gated out on model output, no publish; a passing run needs your approval) |
 | T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; judges' App Check: enforcement relaxed (user); the clean-phone clause closes with T8.8) |
 | T8.8 Live Pixel test of the release build ★ | not-started |
 | T8.6 Licence | done |
@@ -226,6 +227,13 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T6.4a and T6.5 landed in review; live run executed, gate refused the answer (orchestrator `flash`)
+
+Both branches are landed ff-only and `main 139c505` is green. **T6.4a**'s gzip fix is proven live: the rebuilt job (`139c505be897`) read the Remote Config template with an ETag, and the US$0 empty-queue execution `clarity-brain-bmjd7` recorded `nothing_new` with `calls 0`, `spend 0.0` — its last Done-when clause is met. **T6.5**'s offline half (prompt-hash check, `brain/deploy/`, runbook) landed after the orchestrator rebased it onto T6.4a; the deploy was exercised against the app project. The first `--apply` had gone to the wrong project because the settings file omitted `CLARITY_GCP_PROJECT`; that deploy created no execution and no model spend, and its job, repository, service account, project roles and shared-bucket grant were removed with a guarded teardown (residual: the wrong project's enabled APIs and Cloud Build's source bucket). The corrected deploy updated the existing job and built `139c505be897`.
+
+The paid run (`clarity-brain-rr8j2`) made exactly one Carbon call (`gemini-4-carbon`, prompt 33,791 / candidate 10,236 / total 44,027) and cost **US$0.339884 list (US$0.169942 net)**; the gate rejected the answer on two hygiene failures (`tax-refund` common-word-only patterns; `army-buyer-advance` naming a third-party acronym), so **no version was published** and the app's `definitions_pack`/`definitions_version` are byte-unchanged. The pipeline — image, identity, gzip read, bucket queue, model call, gate, record — is proven end to end. **T6.5's "one live run has passed" clause is not met:** the five fixtures are consumed (a retry needs new ids or a queue reset) and a second Carbon call needs the user's approval. Spend recorded: US$0.339884 of the US$4 task budget; the budget alert rests on the earlier handoff-log check (the safe live lookup failed, no billing change). Both tasks stay `in-review` pending a passing run and the P6 review pass.
+
 
 ### T6.4a landed in review (orchestrator `flash`)
 
