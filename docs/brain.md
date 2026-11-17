@@ -273,8 +273,10 @@ applies. The user approved the four fixed prompt files once, by hash:
 `families.schema.json` (the table is in `dev-diary/ORCHESTRATOR.md`, Secrets
 and spend). A live run may call Carbon only while all four match; any change
 needs a fresh approval. `brain/tests/prompts.rs` checks the repository's
-copies against that table, but the brain itself does not yet refuse a call
-when the configured files differ (owner T6.5). The brain's gate is the lab's,
+copies against that table, and the brain itself refuses a call when the
+configured files differ: `Config::approved_prompts` hashes the files the
+configuration resolves to before the distiller exists, and the process exits 2
+naming the file (T6.5). The brain's gate is the lab's,
 id checks included (T2.1f, see Handoffs).
 
 An HTTP server is not part of the brain: `run` is the whole interface, which
@@ -581,12 +583,14 @@ the rollback was applied but not recorded.
   request.time`.
 - **T6.3** replaces `PassThroughTriage` in `triage.rs`.
 - **T6.4** publishes to Remote Config and adds rollback in `publish.rs`.
-- **T6.5** deploys `clarity-brain run` as a Cloud Run job (or the simpler
-  option T0.4's notes show), sets every variable above in the job, gives it a
-  service identity with only the roles it needs (Vertex AI user, Firestore,
-  Remote Config, the record bucket), wires the schedule or the Firestore
-  trigger, and sets the budget alert. It also makes the brain refuse a Carbon
-  call when a fixed prompt file's hash differs from the approved one.
+- **T6.5** deploys `clarity-brain run` as a Cloud Run job (the option T0.4's
+  notes show), sets every variable above in the job, gives it a service
+  identity with only the roles it needs (Vertex AI user, Remote Config, the
+  record bucket; Firestore is T6.2a's), and makes the brain refuse a Carbon
+  call when a fixed prompt file's hash differs from the approved one. The
+  budget alert pre-existed on the project (T0.1/T0.5); `deploy.sh` never
+  touches billing and the task did not create or read it. No trigger is
+  wired: the job is manual unless the user asks for a schedule.
 - **T6.2a** adds the Firestore store and the Cloud Storage recorder.
 
 ## Handoffs

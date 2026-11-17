@@ -188,7 +188,7 @@ requires:   [T6.4]
 fixture-ok: yes
 size:       XS · mid
 owns:       brain/src/publish.rs, brain/tests/publish.rs, lab/Cargo.toml (the reqwest feature list only), lab/src/http.rs, Cargo.lock (the crates that feature adds only)
-status:     in-review
+status:     done
 ```
 T6.5's first execution on the deployed job (US$0, no model call) failed at the Remote Config read: "the Remote Config API answered without an ETag header; refusing to write". The live API returns the `ETag` only to a request that sends `Accept-Encoding: gzip`. Orchestrator probe, read-only, same template: no header, `identity`, `deflate` and `br` all answer 200 with no ETag; `gzip` (alone or with a q-value) answers 200 with the ETag and a gzip body; `HEAD` returns none. `RemoteConfigPublisher` sends only `Authorization` through the lab's `ReqwestHttp`, whose reqwest is built without `gzip`, so on the real API every read fails, and with it every live run and every rollback. T6.4's tests pass because the fake always returns an ETag.
 
@@ -213,7 +213,7 @@ requires:   [T6.2, T6.4, T0.5, T2.1f]
 fixture-ok: no
 size:       M · frontier · b
 owns:       brain/deploy/, brain/src/config.rs and brain/src/distiller.rs (the prompt-hash check only), docs/brain.md (the deploy and cutover sections)
-status:     in-review
+status:     done
 ```
 Deploy the brain on the lab project first and prove one live run end to end with Carbon, inside a budget the user sets. Write the cutover runbook and, at the cutover (T0.1), redeploy to the user's personal project: Blaze plan with a hard budget alert (user decision), the service at zero instances between runs, credentials as the service identity.
 
@@ -235,7 +235,7 @@ Deploy the brain on the lab project first and prove one live run end to end with
 - **Handoffs (outside these owns).** (1) `docs/brain.md`, Running it, still says the brain "does not yet refuse a call when the configured files differ (owner T6.5)"; it now does. The Traits section's T6.5 bullet and `brain/tests/prompts.rs`'s header comment say the same thing in other words. (2) **T6.2a is what connects phones to the brain.** The deployed job reads only `submissions/` in its bucket; a document T6.1 writes to Firestore does not reach it. T6.6 needs T6.2a, or a copy step, first. When T6.2a lands, the identity needs a Firestore role and the job loses its volume. (3) `tools/check.sh` could run `brain/deploy/check.sh`, so the dry run is gated; it is offline and takes under a second. (4) `run.rs` reads the gate's required ids from `distill.md` on disk a second time (`required_ids(&cfg.prompts)`), after the check; it feeds the gate, not the request, so the approval is not at stake, but the two reads could be one. (5) The Cloud Build default service account builds the image; a dedicated build identity would be narrower.
 
 **Live half (orchestrator `flash`).** Landed ff-only at `139c505`; the deploy, the empty-queue run and one paid run were exercised against the app project on the personal account.
-- **Wrong-project first attempt, stopped and cleaned.** The settings file lacked `CLARITY_GCP_PROJECT`, so the first `--apply` created an idle job, repository and service account in the personal config's default project (no execution, no model call). The orchestrator corrected the settings file to name the app project explicitly (verified against `google-services.json`, never printed), and the accidental resources were removed with a guarded `teardown`: job, repository, service account, its three project roles and its `objectUser` binding on the shared bucket. Residual, left alone: the `run`/`cloudbuild`/`artifactregistry` APIs stay enabled there and Cloud Build's source bucket remains; no local project resource was deleted.
+- **Wrong-project first attempt, stopped and cleaned.** The settings file lacked `CLARITY_GCP_PROJECT`, so the first `--apply` created an idle job, repository and service account in the personal config's default project (no execution, no model call). The orchestrator corrected the settings file to name the app project explicitly (verified against `google-services.json`, never printed), and the accidental resources were removed with a guarded `teardown`: job, repository, service account, its three project roles and its `objectUser` binding on the shared bucket. Residual, left alone: the `run`/`cloudbuild`/`artifactregistry` APIs stay enabled there and Cloud Build's source bucket remains; no resource in the app project was deleted.
 - **Correct deploy.** Cloud Build SUCCESS in 4m23s, image **`139c505be897`**; the existing `clarity-brain` job was updated, not recreated. `status` output carries no account-shaped string.
 - **Empty queue, US$0, passed.** Execution `clarity-brain-bmjd7`, record `records/run-20261117T070817Z/run.json`: `outcome=nothing_new`, `inputs.pending 0`, `calls 0`, `spend 0.0`. This proves the gzip Remote Config read (an ETag was returned), the identity token, the mounted-bucket record write and the queue read. **T6.4a's live clause is met by this run** (rebuilt job, US$0, `nothing_new`).
 - **Paid run, one Carbon call, gate failed, nothing published.** Execution `clarity-brain-rr8j2`, record `records/run-20261117T070955Z/run.json`: `outcome=gate_failed`, version 1, 2 failures, `baseline_recall=null`; inputs pending 5, accepted 3 (`sub-0001`–`sub-0003`), rejected 2 (`sub-0004` malformed, `sub-0005` no accepted consent); one `distil` call to `gemini-4-carbon`, `sent=true`, usage prompt 33,791 / candidate 10,236 / total 44,027, `charged_usd` **0.339884** list (0.169942 net), `spend` 0.339884 of a 2.0 ceiling. The gate refused two new families (`tax-refund` had two common-word-only patterns under `min_hits 2`; `army-buyer-advance` named a third-party acronym). No version was published and no `v1.json` exists. **This is the gate working; the pipeline is proven end to end, but the "one live run has passed" clause is not met.** The five fixtures are consumed, so a retry needs new ids or a queue reset, and a second Carbon call needs the user's approval.
@@ -252,6 +252,20 @@ Deploy the brain on the lab project first and prove one live run end to end with
 - **Live clauses (history).** The two paid runs are recorded: `clarity-brain-rr8j2` / `run-20261117T070955Z` (`gate_failed`, 2 failures, 33,791 + 10,236 = 44,027 tokens, US$0.339884 list) and `clarity-brain-qrp7f` / `run-20261117T072458Z` (`gate_failed`, 1 failure, 21 required ids missing, 33,791 + 380 = 34,171 tokens, US$0.142764 list); total **US$0.482648 list (US$0.241324 net)** of the US$4 budget. Both wrote no version; the app pair is recorded byte-unchanged and the rehearsal pair absent. The lab-project clause and the personal-project passing clause are **waived by the user's decision**, not redefined as met. The budget alert exists by the orchestrator's cutover check in the handoff log; this task did not create or read it. **Transcription correction:** the `definitions_version` hash above is `6b86d273…`, but the SHA-256 of the value `1` (T5.6's recorded value) is `6b86b273…`; the pack hash `60a2f81e…` matches `definitions/v1.json`'s full `60a2f81e64e5…` (34,394 bytes), so the unchanged-app-pair evidence stands. The historical line is left as written.
 - **Wrong-project incident.** The record matches the teardown's scope: the first `--apply` created an idle job, repository and service account in the personal configuration's default project (no execution, no model call, no spend); the corrected settings named the app project; the guarded teardown removed the job, repository, service account, its three project roles and its `objectUser` binding on the shared bucket; the residual enabled APIs and Cloud Build's source bucket are recorded and not acted on. Nothing in the record claims an execution, model call or spend in the wrong project. One wording is ambiguous — "no local project resource was deleted" — and is left for the orchestrator to clarify; the resource list and residuals above are the evidence.
 - **Scope/safety.** Implementation commits touch only `brain/deploy/`, the prompt-hash parts of `brain/src/config.rs` and `brain/src/distiller.rs`, and the Deploying/Cutover sections of `docs/brain.md`, plus the notes. No core/ffi/android/Cargo.lock, no manifest, no app Remote Config write, no fable-a file, no `#[allow]`, `#[ignore]`, `@Suppress`, `@Ignore`, skipped or weakened test, no safety-invariant or frozen-contract change, no project id, account e-mail, credential or token in the tree or notes; the secret scan is clean. The deploy script's two `# shellcheck disable=SC2086` comments are for deliberate word splitting; shellcheck is not part of the gate.
+
+---
+
+### T6.5a: Gate the deploy dry run and narrow the build identity (review-p6d findings)
+```yaml
+requires:   [T6.5]
+fixture-ok: yes
+size:       XS · light
+owns:       tools/check.sh, brain/deploy/cloudbuild.yaml, brain/deploy/deploy.sh (the build identity only)
+status:     not-started
+```
+Two low findings from review-p6d. (1) `tools/check.sh` does not run `brain/deploy/check.sh`, so the deploy dry run is not gated; the check is offline and takes under a second. Add it to the gate so a broken deploy plan fails the gate. (2) Cloud Build builds the image with its default service account; give it a dedicated least-privilege build identity and record the role it needs. Neither changes the brain's runtime.
+
+**Done when:** the gate runs the deploy dry run and fails on a broken plan; Cloud Build uses a dedicated build identity with the narrowest role that works; the gate passes.
 
 ---
 
