@@ -313,6 +313,7 @@ mounted bucket hold them. The rest describe the deployment:
 | The job's name (the image and the trigger are named after it) | `CLARITY_BRAIN_DEPLOY_JOB` |
 | The Artifact Registry repository | `CLARITY_BRAIN_DEPLOY_REPOSITORY` |
 | The brain's service account, by name | `CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT` |
+| The Cloud Build identity, by name (build and push only) | `CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT` |
 | The state bucket and its location | `CLARITY_BRAIN_DEPLOY_BUCKET`, `CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION` |
 | The longest one run may take, in seconds | `CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS` |
 | The trigger's cron line, time zone and identity (the `schedule` step only) | `CLARITY_BRAIN_DEPLOY_SCHEDULE`, `CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE`, `CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT` |
@@ -333,6 +334,15 @@ needs its own approval.
   `roles/serviceusage.serviceUsageConsumer` on the project (the model call
   names the project as its quota project, which a service account may do only
   with this role); `roles/storage.objectUser` on the state bucket alone.
+- **Cloud Build identity.** A second, dedicated service account is created once
+  by the operator (not by `deploy.sh`) and named by
+  `CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT`. Cloud Build builds and pushes
+  the image as it, not as its default account. Grant it only
+  `roles/artifactregistry.writer` on the image repository (build and push;
+  repository-scoped) and `roles/logging.logWriter`; `cloudbuild.yaml` sends
+  logs to Cloud Logging because a custom build identity cannot write to a
+  Google-owned log bucket. `tools/check.sh` gates the deploy dry run, so a
+  broken plan fails the gate.
 - **State.** One bucket, mounted into the job as a directory (a Cloud Storage
   volume), so the directory backends work unchanged: `submissions/` is the
   queue (`<id>.json` documents and `consumed.jsonl`), `records/` holds one

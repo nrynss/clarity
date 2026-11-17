@@ -261,7 +261,7 @@ requires:   [T6.5]
 fixture-ok: yes
 size:       XS · light
 owns:       tools/check.sh, brain/deploy/cloudbuild.yaml, brain/deploy/check.sh, brain/deploy/deploy.sh (the build identity and its config read), brain/deploy/env.example (the build identity setting)
-status:     in-review
+status:     done
 ```
 Two low findings from review-p6d. (1) `tools/check.sh` does not run `brain/deploy/check.sh`, so the deploy dry run is not gated; the check is offline and takes under a second. Add it to the gate so a broken deploy plan fails the gate. (2) Cloud Build builds the image with its default service account; give it a dedicated least-privilege build identity and record the role it needs. Neither changes the brain's runtime.
 

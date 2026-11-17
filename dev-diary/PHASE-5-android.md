@@ -510,7 +510,7 @@ requires:   [T5.3e]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/model/, android/app/src/test/java/**/model/, android/app/src/main/java/app/clarity/android/verdict/VerdictPresentation.kt and VerdictActivity.kt (the explanatory note only, not FamilyCatalog.kt), android/app/src/main/res/values/strings.xml (the explanation strings only), android/app/src/test/java/**/verdict/
-status:     in-review
+status:     done
 ```
 T8.8 found that when the app is in the background as the device answer fails, Android blocks its network and AICore refuses the device model, so the cloud fallback fails in about 0.1 s with only `failure=UnknownException` and the user gets the floor verdict with no explanation. Log the exception's real cause, and decide with the user which behaviour to build: retry the fallback once when the app returns to the front, or keep the floor and say on the verdict screen that the check could not finish. The floor stays the verdict either way; the safety invariant is untouched.
 
@@ -526,7 +526,7 @@ requires:   [T5.3e]
 fixture-ok: yes
 size:       S · mid
 owns:       dev-diary/PHASE-5-android.md (this task's notes only)
-status:     in-review
+status:     done
 ```
 On the Pixel, test message en-020 made Nano 4 Fast answer malformed four times out of four (first try 14.4 to 15.4 s), so the whole check took about 28 s through the Nano 3 retry and about 22 s through the cloud. Find out why from the captured raw answers of a debug build: what the malformed answer looks like, whether T5.3e's lenient wrapper should accept it, and how many other test-set messages behave the same. This task investigates and reports; a change to the prompt or to what core accepts is a contract change and becomes its own task, the orchestrator's call.
 
@@ -558,7 +558,7 @@ requires:   [T5.5]
 fixture-ok: yes
 size:       XS · light
 owns:       android/app/src/main/res/values/allowlist_strings.xml, android/app/src/main/java/**/allowlist/AllowlistActivity.kt, android/app/src/test/java/**/allowlist/
-status:     in-review
+status:     done
 ```
 On the allowlist screen, "Contacts you trust" (Add a contact) allowlists a sender, and "Trusted contact" (Choose from contacts) sets the one person an ASK SOMEONE is forwarded to. During T8.8 the user filled the first when the second was wanted. Reword the second section and its button so the two cannot be confused (for example "Who to ask" / "Choose who to ask"); the wording is the user's to approve. Separately, the only way to set that person is the system contact picker, so someone with no suitable contact (a judge) cannot try the forward: decide with the user whether a number may also be typed in, and build it only if they say so.
 
