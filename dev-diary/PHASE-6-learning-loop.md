@@ -204,7 +204,7 @@ requires:   [T6.2, T6.4, T0.5, T2.1f]
 fixture-ok: no
 size:       M · frontier · b
 owns:       brain/deploy/, brain/src/config.rs and brain/src/distiller.rs (the prompt-hash check only), docs/brain.md (the deploy and cutover sections)
-status:     claimed:fable-t65@fable-a
+status:     claimed:flash-t65@flash
 ```
 Deploy the brain on the lab project first and prove one live run end to end with Carbon, inside a budget the user sets. Write the cutover runbook and, at the cutover (T0.1), redeploy to the user's personal project: Blaze plan with a hard budget alert (user decision), the service at zero instances between runs, credentials as the service identity.
 
