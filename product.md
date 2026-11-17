@@ -81,7 +81,7 @@ Everything Carbon produces is committed here, so nothing lives only in an expiri
 
 ## Personal allowlist
 
-Your bank sender IDs and real contacts, curated in a few minutes. Verdicts become personal: "REAL — this is your bank's actual sender ID."
+Your bank sender IDs and real contacts, curated in a few minutes. Verdicts become personal: "REAL — this is your bank's actual sender ID." The allowlist lives on the phone and works offline; sign in with your **Google account** and Firebase Auth syncs that same document to Firestore under your account, so it follows you to another device. Nothing is written while you are signed out, and sign-in is the only consent for the sender headers and contact numbers that leave the phone. If Google Sign-In is not configured in a build (no web client id registered for the app), sync is off and the local-only allowlist behaves exactly as before.
 
 ## Learning loop
 

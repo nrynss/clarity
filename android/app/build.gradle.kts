@@ -146,6 +146,11 @@ dependencies {
     implementation(libs.firebase.config)
     // Consented submissions (T6.1): one create-only document in the `submissions` collection.
     implementation(libs.firebase.firestore)
+    // Google-account sign-in and the allowlist sync under it (T5.5a). Auth is BoM-managed;
+    // the Google Sign-In artifact is pinned in libs.versions.toml. Both degrade to local only
+    // when the client config has no oauth_client / web client id.
+    implementation(libs.firebase.auth)
+    implementation(libs.play.services.auth)
 
     // Play Integrity for release; the debug provider only ever ships in debug builds.
     releaseImplementation(libs.firebase.appcheck.playintegrity)

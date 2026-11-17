@@ -18,7 +18,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Everything outside `submissions` is closed.
+    // The personal allowlist synced under a signed-in Google account (T5.5a). One document
+    // per Firebase Auth uid. Only that account may write it; no client ever reads it (the
+    // phone keeps its own local copy) and no client may delete it.
+    match /allowlists/{uid} {
+      allow get, list: if false;
+      allow create, update: if verifiedClient()
+                            && request.auth != null
+                            && request.auth.uid == uid
+                            && validAllowlistDocument();
+      allow delete: if false;
+    }
+
+    // Everything outside the two named collections is closed.
     match /{document=**} {
       allow read, write: if false;
     }
@@ -59,5 +71,17 @@ service cloud.firestore {
         && request.resource.data.consent.screen == 1
         // The phone writes a server timestamp; the rules pin it to the server's request time.
         && request.resource.data.created_at == request.time;
+  }
+
+  // The synced allowlist is exactly the phone's three fields, bounded in size. Sender headers,
+  // contact numbers and names are the user's own local data, sent only after Google sign-in.
+  function validAllowlistDocument() {
+    return request.resource.data.keys().hasAll(['senders', 'contacts', 'trusted'])
+        && request.resource.data.keys().hasOnly(['senders', 'contacts', 'trusted'])
+        && request.resource.data.senders is list
+        && request.resource.data.senders.size() <= 200
+        && request.resource.data.contacts is list
+        && request.resource.data.contacts.size() <= 200
+        && request.resource.data.trusted is map;
   }
 }
