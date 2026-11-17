@@ -24,9 +24,16 @@ import kotlinx.coroutines.withContext
 
 /**
  * The personal allowlist screen (T5.5): sender headers typed in, contacts picked from the
- * device, the trusted contact chosen. All of it goes through [PersonalAllowlist], which
- * the intake engine reads on every message. The contacts permission is asked in context,
- * when the user first picks; without it nothing else on the screen is affected.
+ * device, the person to ask about an ASK SOMEONE message chosen. All of it goes through
+ * [PersonalAllowlist], which the intake engine reads on every message. The contacts
+ * permission is asked in context, when the user first picks; without it nothing else on
+ * the screen is affected.
+ *
+ * The two contact sections read differently on purpose (T5.5b): "Trust Contacts" allowlists
+ * senders whose numbers are trusted; "Ask someone else" picks the one person an ASK SOMEONE
+ * verdict is forwarded to, for that particular message — not a generally trusted contact.
+ * The person to ask is set only through the system contact picker; a typed number is
+ * deliberately not offered. The picker and its in-context permission flow are unchanged.
  *
  * Launching with `--ez proof true` runs [AllowlistProof] (the Done-when proof, on-device,
  * against the real core) and logs it under `ClarityAllowlist`; it is not part of the UI.
@@ -38,7 +45,7 @@ class AllowlistActivity : ComponentActivity() {
     private lateinit var trustedValue: TextView
     private lateinit var status: TextView
 
-    /** What a granted-and-picked contact becomes: an allowlisted contact or the trusted one. */
+    /** What a granted-and-picked contact becomes: an allowlisted sender or the person to ask. */
     private enum class Purpose {
         ALLOWLISTED,
         TRUSTED,
