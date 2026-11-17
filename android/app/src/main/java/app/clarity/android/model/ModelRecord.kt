@@ -109,7 +109,8 @@ enum class ModelOutcome {
 
 /**
  * What the first, Nano 4 try came to when the stage asked the stable model once more (T5.3e):
- * which model, how it ended and how long it took. Never holds text.
+ * which model, how it ended and how long it took. [failure] is its exception's class name and
+ * [cause] its safe cause chain; neither holds text.
  */
 data class FirstTry(
     val model: AnsweringModel,
@@ -117,13 +118,15 @@ data class FirstTry(
     val rejection: Rejection?,
     val failure: String?,
     val millis: Long,
+    val cause: String? = null,
 )
 
 /**
  * The model stage's record, carried next to the verdict ([app.clarity.android.intake.IntakeResult])
  * so the verdict screen (T5.4) and the video can show which path answered. Never holds text
- * from the message or the answer: [failure] is an exception's class name, [rejection] core's
- * kind.
+ * from the message or the answer: [failure] is an exception's class name, [cause] the safe cause
+ * chain from [FailureCause] (class names and machine reason codes only), [rejection] core's kind.
+ * Neither is ever shown on the verdict screen; both are for the log.
  */
 data class ModelRecord(
     val outcome: ModelOutcome,
@@ -131,6 +134,8 @@ data class ModelRecord(
     val rejection: Rejection? = null,
     val usage: TokenUsage? = null,
     val failure: String? = null,
+    /** Why the call failed, from [FailureCause.describe]; null when no call failed. */
+    val cause: String? = null,
     val millis: Long = 0,
     /** The model that answered ([AnsweringModel.NONE] when none did). */
     val model: AnsweringModel = AnsweringModel.NONE,
@@ -149,7 +154,9 @@ data class ModelRecord(
 /**
  * The model stage's log line for one message: the stage, the floor and final verdict, the
  * path, the answering model, whether a stable retry happened, the outcome and the token counts
- * with the cloud cost. No message or answer text.
+ * with the cloud cost. A failed call also names its cause ([cause], [FirstTry.cause]), which is
+ * class names and machine reason codes only. No message or answer text, URL, host, project id,
+ * account, token or credential.
  */
 fun ModelRecord.logLine(stage: Stage, floor: Verdict, verdict: Verdict): String {
     val u = usage
@@ -166,8 +173,10 @@ fun ModelRecord.logLine(stage: Stage, floor: Verdict, verdict: Verdict): String 
             "stable_retry=no"
         } else {
             "stable_retry=yes first_model=${r.model.logName} first_outcome=${r.outcome} " +
-                "first_rejection=${r.rejection ?: "-"} first_failure=${r.failure ?: "-"} first_ms=${r.millis}"
+                "first_rejection=${r.rejection ?: "-"} first_failure=${r.failure ?: "-"} " +
+                "first_cause=${r.cause ?: "-"} first_ms=${r.millis}"
         }
     return "MODEL stage=$stage floor=$floor final=$verdict path=$path outcome=$outcome " +
-        "model=${model.logName} rejection=${rejection ?: "-"} failure=${failure ?: "-"} ms=$millis $retryText $tokens"
+        "model=${model.logName} rejection=${rejection ?: "-"} failure=${failure ?: "-"} " +
+        "cause=${cause ?: "-"} ms=$millis $retryText $tokens"
 }

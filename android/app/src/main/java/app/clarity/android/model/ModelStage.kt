@@ -109,8 +109,8 @@ class ModelStage(
     private val clock: () -> Long = System::currentTimeMillis,
     private val retryReserveMillis: Long = RETRY_RESERVE_MILLIS,
 ) {
-    /** One call's end: a reply, or why there is none, and how long it took. */
-    private class Attempt(val reply: ModelReply?, val failure: String?, val busy: Boolean, val millis: Long)
+    /** One call's end: a reply, or why there is none, its safe cause, and how long it took. */
+    private class Attempt(val reply: ModelReply?, val failure: String?, val cause: String?, val busy: Boolean, val millis: Long)
 
     suspend fun decide(core: MessageCore): ModelDecision {
         if (core.stage != Stage.NEEDS_MODEL) return floor(core, ModelRecord.NOT_NEEDED)
@@ -130,7 +130,7 @@ class ModelStage(
         if (left <= 0) return decision(core, first, firstJudged, started, null)
         val second = attempt(left) { m.askStable(prompt) }
         val secondJudged = judge(core, second)
-        val firstTry = FirstTry(first.reply?.model ?: AnsweringModel.NONE, firstJudged.outcome, firstJudged.rejection, first.failure, first.millis)
+        val firstTry = FirstTry(first.reply?.model ?: AnsweringModel.NONE, firstJudged.outcome, firstJudged.rejection, first.failure, first.millis, first.cause)
         return decision(core, second, secondJudged, started, firstTry)
     }
 
@@ -159,7 +159,7 @@ class ModelStage(
         val reply = last.reply
         val finalized = judged.finalized
         if (reply == null || finalized == null) {
-            return floor(core, ModelRecord(ModelOutcome.NO_ANSWER, failure = last.failure, millis = millis, retry = retry))
+            return floor(core, ModelRecord(ModelOutcome.NO_ANSWER, failure = last.failure, cause = last.cause, millis = millis, retry = retry))
         }
         return ModelDecision(
             finalized.verdict,
@@ -170,14 +170,23 @@ class ModelStage(
     private suspend fun attempt(budget: Long, call: suspend () -> ModelReply): Attempt {
         val t0 = clock()
         var failure: String? = null
+        var cause: String? = null
         var busy = false
         val reply: ModelReply? =
             try {
-                withTimeoutOrNull(budget) { call() }.also { if (it == null) failure = "Timeout" }
+                withTimeoutOrNull(budget) { call() }.also {
+                    if (it == null) {
+                        failure = "Timeout"
+                        cause = "Timeout"
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 failure = e.javaClass.simpleName
+                // The wrapper's class alone (often UnknownException) names no real cause. T5.3f:
+                // walk the chain and keep only class names and machine reason codes, never text.
+                cause = FailureCause.describe(e)
                 if (Backoff.isBusy(e)) {
                     busy = true
                     backoff.busy()
@@ -185,7 +194,7 @@ class ModelStage(
                 null
             }
         if (reply != null) backoff.answered()
-        return Attempt(reply, failure, busy, clock() - t0)
+        return Attempt(reply, failure, cause, busy, clock() - t0)
     }
 
     private suspend fun <T> within(budget: Long, block: suspend () -> T): T? =

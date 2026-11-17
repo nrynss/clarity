@@ -56,6 +56,12 @@ data class Screen(
     /** An ASK or an unrecognised verdict can be submitted with consent (T6.1). */
     val submitWithConsent: Boolean = false,
     val waiting: Boolean = false,
+    /**
+     * T5.3f: set only on a finished check whose floor was kept because the check could not
+     * finish (a failed or unusable model attempt, never a model answer). Never set while the
+     * screen is still provisional, and never before the model has had its chance.
+     */
+    val incompleteNote: Line? = null,
 )
 
 /** What the screen looks up besides the state: family words, allowlisted contacts and the trusted contact. */
@@ -107,7 +113,7 @@ object VerdictPresentation {
         // model on something new. Both are worth a consented submission. A recognised signature
         // hit and a REAL are not (the brain rejects REAL).
         val submitWithConsent = r.verdict == Verdict.ASK || (r.verdict == Verdict.FAKE && family == null)
-        return when (r.verdict) {
+        val screen = when (r.verdict) {
             Verdict.REAL ->
                 Screen(
                     tone = Tone.REAL,
@@ -152,7 +158,21 @@ object VerdictPresentation {
                     forward = look.trusted?.let { Line(R.string.verdict_forward_to, it.name.ifBlank { it.number }) } ?: Line(R.string.verdict_forward_choose),
                 )
         }
+        return screen.copy(incompleteNote = if (keptFloorBecauseIncomplete(r)) Line(R.string.verdict_incomplete_note) else null)
     }
+
+    /**
+     * T5.3f: the floor is shown as the final verdict because no usable model answer came back —
+     * a call was attempted but it failed, timed out, or core could not use its answer. A settled
+     * verdict (NOT_NEEDED) or a model answer (ACCEPTED) is the real verdict, not a kept floor, so
+     * neither gets the note. This is only ever called from [done], after the attempt has ended:
+     * the note cannot appear while the screen is still provisional or before the model's chance.
+     */
+    private fun keptFloorBecauseIncomplete(r: IntakeResult): Boolean =
+        when (r.model.outcome) {
+            ModelOutcome.NO_ANSWER, ModelOutcome.REJECTED -> true
+            ModelOutcome.NOT_NEEDED, ModelOutcome.ACCEPTED, ModelOutcome.NO_MODEL, ModelOutcome.NO_PROMPT, ModelOutcome.BACKING_OFF -> false
+        }
 
     private fun problem(outcome: IntakeOutcome): Screen {
         val line =

@@ -230,6 +230,20 @@ class VerdictActivity : ComponentActivity() {
         }
         body.addView(lines)
 
+        // T5.3f: a final floor that was kept because the check could not finish says so plainly.
+        // VerdictPresentation sets this only on a finished check with no usable model answer, so
+        // it can never appear while the screen is still checking or before the model's chance.
+        screen.incompleteNote?.let { note ->
+            body.addView(
+                Ui.text(ctx, 15f, R.color.clarity_ink_soft).apply {
+                    text = say(note)
+                    setPadding(Ui.dp(ctx, 14), Ui.dp(ctx, 12), Ui.dp(ctx, 14), Ui.dp(ctx, 12))
+                    background = Ui.rounded(Ui.color(ctx, R.color.clarity_surface), Ui.dp(ctx, 12).toFloat(), Ui.dp(ctx, 1), Ui.color(ctx, R.color.clarity_line))
+                    layoutParams = Ui.matchWidth(Ui.dp(ctx, 12))
+                },
+            )
+        }
+
         if (screen.chip != null || screen.source != null) {
             body.addView(
                 Ui.text(ctx, 12f, R.color.clarity_ink_soft, bold = true).apply {

@@ -13,4 +13,8 @@
     <string name="submit_done">Thank you. The report was sent.</string>
     <string name="submit_failed">The report could not be sent. Nothing was shared.</string>
     <string name="submit_unavailable">Reporting is not available in this build. Nothing was shared.</string>
+
+    <!-- T5.3f: the floor is kept because the check could not finish (no usable model answer).
+         Shown only after the attempt has ended, never while the screen is still checking. -->
+    <string name="verdict_incomplete_note">The check could not finish, so we kept the safe verdict.</string>
 </resources>

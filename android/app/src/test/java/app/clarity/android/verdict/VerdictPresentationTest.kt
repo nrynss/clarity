@@ -228,6 +228,38 @@ class VerdictPresentationTest {
         }
     }
 
+    // --- T5.3f: the kept floor says why the check could not finish -----------------------------
+
+    @Test
+    fun anIncompleteCheckExplainsWhyTheFloorWasKept() {
+        for (verdict in Verdict.entries) {
+            for (outcome in listOf(ModelOutcome.NO_ANSWER, ModelOutcome.REJECTED)) {
+                val s = done(result(verdict, model = ModelRecord(outcome), floor = verdict))
+                assertTrue("$verdict with $outcome is final", s.final)
+                assertNotEquals("$verdict with $outcome is not pending", Tone.PENDING, s.tone)
+                assertEquals("$verdict with $outcome", Line(R.string.verdict_incomplete_note), s.incompleteNote)
+            }
+        }
+    }
+
+    @Test
+    fun aRealVerdictOrAModelAnswerHasNoIncompleteNote() {
+        assertNull("a settled signature hit is a verdict, not a kept floor", done(result(Verdict.FAKE, stage = Stage.SETTLED, model = ModelRecord.NOT_NEEDED)).incompleteNote)
+        for (outcome in listOf(ModelOutcome.ACCEPTED, ModelOutcome.NO_MODEL, ModelOutcome.NO_PROMPT, ModelOutcome.BACKING_OFF, ModelOutcome.NOT_NEEDED)) {
+            assertNull("$outcome", done(result(Verdict.ASK, model = ModelRecord(outcome))).incompleteNote)
+        }
+    }
+
+    @Test
+    fun theNoteNeverAppearsBeforeTheModelHasHadItsChance() {
+        for (floor in Verdict.entries) {
+            assertNull("checking $floor", checking(provisional(floor)).incompleteNote)
+        }
+        assertNull(VerdictPresentation.screen(VerdictState.Reading(1, IntakeSource.PASTE), look).incompleteNote)
+        assertNull(VerdictPresentation.screen(VerdictState.Problem(1, IntakeOutcome.Failed("X")), look).incompleteNote)
+        assertNull(VerdictPresentation.screen(VerdictState.Idle, look).incompleteNote)
+    }
+
     @Test
     fun theVerdictShownIsTheResultsNeverTheFloor() {
         // Floor REAL, the model raised it: the screen says FAKE.

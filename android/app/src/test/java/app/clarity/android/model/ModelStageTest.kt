@@ -36,6 +36,9 @@ class ModelStageTest {
     private val fakeJson = """{"verdict":"FAKE","family":"none","reason":"Asks for an OTP to unblock an account.","lang":"en"}"""
     private val realJson = """{"verdict":"REAL","family":"none","reason":"Looks like a normal bank notice.","lang":"en"}"""
 
+    /** The SDK's thin wrapper, whose own class name says nothing about the real failure (T5.3f). */
+    private class UnknownException(message: String, cause: Throwable) : RuntimeException(message, cause)
+
     /** Core's side for one message: [floor] for no answer, [answers] for an accepted raw answer. */
     private class FakeCore(
         override val stage: Stage,
@@ -187,6 +190,57 @@ class ModelStageTest {
     }
 
     @Test
+    fun aBlockedFallbackIsNamedInTheLogWithoutAnySecretOrText() {
+        // T8.8 finding 1: in the background the cloud fallback fails in ~0.1 s. The SDK hands
+        // back a thin UnknownException; the real cause is a blocked network / AI Core refusal
+        // below it. A URL, a host, invented secrets and the message text are in the messages on
+        // purpose: none of them may reach the log line.
+        val host = "verify.notice.example"
+        val blocked =
+            UnknownException(
+                "Could not reach https://$host/claim?token=NEVER_LOG_TOKEN_ONE for Asha Nair " +
+                    "transferring 0123456789 to 0001112223 (NEVER_LOG_ID_TWO)",
+                java.net.UnknownHostException("Unable to resolve host $host"),
+            )
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val d = runBlocking { stage(FakeModel { throw blocked }).decide(core) }
+
+        assertEquals(Verdict.ASK, d.verdict)
+        assertEquals(ModelOutcome.NO_ANSWER, d.record.outcome)
+        assertEquals("UnknownException", d.record.failure)
+        assertEquals("UnknownException|UnknownHostException", d.record.cause)
+
+        val line = d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict)
+        assertTrue(line, line.contains("cause=UnknownException|UnknownHostException"))
+        assertTrue(line, line.contains("failure=UnknownException"))
+        // Every value that must never be logged is absent, though it was in the exception.
+        assertFalse(line, line.contains("http") || line.contains(host))
+        assertFalse(line, line.contains("NEVER_LOG_TOKEN_ONE") || line.contains("NEVER_LOG_ID_TWO"))
+        assertFalse(line, line.contains("Asha") || line.contains("0123456789") || line.contains("0001112223") || line.contains("transfer"))
+    }
+
+    @Test
+    fun aBackgroundRefusalAndConnectionRefusedAreNamedFromTheCauseChain() {
+        // An AI Core background refusal carries a machine ErrorCode; a socket failure carries an
+        // errno. Both are scanned for without copying the exception's human text.
+        val bg =
+            UnknownException(
+                "background usage blocked, see https://help.notice.example/background for NEVER_LOG_MARKER_THREE",
+                IllegalStateException("[ErrorCode 30] Background usage is blocked"),
+            )
+        assertEquals("UnknownException|IllegalStateException|error_code=30", FailureCause.describe(bg))
+
+        val refused = java.net.SocketException("Connection refused at the other end (ECONNREFUSED)")
+        assertEquals("SocketException|ECONNREFUSED", FailureCause.describe(refused))
+
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.FAKE)
+        val d = runBlocking { stage(FakeModel { throw bg }).decide(core) }
+        val line = d.record.logLine(Stage.NEEDS_MODEL, Verdict.FAKE, d.verdict)
+        assertTrue(line, line.contains("cause=UnknownException|IllegalStateException|error_code=30"))
+        assertFalse(line, line.contains("help.notice.example") || line.contains("NEVER_LOG_MARKER_THREE"))
+    }
+
+    @Test
     fun noPromptOrNoModelMeansNoCall() {
         val model = FakeModel { cloud(fakeJson) }
         val overBudget = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, prompt = null)
@@ -274,7 +328,7 @@ class ModelStageTest {
             )
         val line = record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, Verdict.FAKE)
         assertEquals(
-            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED model=cloud rejection=- failure=- ms=1234 " +
+            "MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED model=cloud rejection=- failure=- cause=- ms=1234 " +
                 "stable_retry=no prompt_tokens=1000 output_tokens=50 thought_tokens=150 cost_usd=0.003000",
             line,
         )
