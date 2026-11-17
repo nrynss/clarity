@@ -119,7 +119,7 @@ requires:   [T5.1, T8.2]
 fixture-ok: no
 size:       S · mid
 owns:       android/app/src/main/java/**/telemetry/, tools/visits.sh, docs/telemetry.md, android/gradle/libs.versions.toml (the firebase-analytics catalog entry only), android/app/build.gradle.kts (the analytics dependency line only), android/app/src/main/AndroidManifest.xml (the two analytics identifier-collection meta-data lines only), android/app/src/main/java/app/clarity/android/ClarityApp.kt (the recordOpen call only)
-status:     claimed:flash-t87@flash
+status:     in-review
 ```
 **User request:** a way to see whether judges actually looked. Separate from the engine and the brain. Counts only, no personal data and no device identifiers:
 - **App opens of the judges' build:** a per-day open counter written to Firestore through App Check (or Firebase Analytics with identifiers and ad collection off), from the release build only, so test runs don't count.
@@ -130,6 +130,9 @@ status:     claimed:flash-t87@flash
 `docs/telemetry.md` says what is counted and what is not; the README's privacy note matches it.
 
 **Done when:** opening the release build increments the counter and a debug build does not; `tools/visits.sh` prints downloads and traffic and keeps a snapshot; nothing collected identifies a person or device.
+
+**Landed (orchestrator `flash`).** `flash/t87` at `dc1d1ca` (three commits, rebased onto `3ba8b88` after T5.5a), ff-only; nine files. First pass built the SDK-free `telemetry/` package, `tools/visits.sh` and `docs/telemetry.md` but left the production wiring as handoffs, so the orchestrator **extended owns** at validation and sent the same agent back. Final state: `firebase-analytics` dependency + catalog entry, the two identifier-collection `<meta-data>` lines (Ad ID / SSAI off), and a release-only, fully null-safe `recordOpen` call in `ClarityApp` — all append-only, verified to survive the rebase alongside T5.5a's auth lines. Shared files reconciled in one pass; `build.gradle.kts`, `libs.versions.toml` and the manifest hold both tasks' additions. Orchestrator validation: gate green in worktree, after rebase and on main; JVM **22 suites / 163 tests / 0 / 0 / 0**; visits.sh fixture demo printed 141 downloads / 512 views / 88 clones and a mode-600 snapshot; fake token in neither stream. The Analytics artifact was fetched online once; later runs passed offline. `firebase-analytics` may add an `AD_ID` permission to the merged manifest — `ManifestTest` still passes and the two meta-data flags disable collection. The app-open proof is the compiled, release-gated path plus JVM fakes — no live Firebase write, per the recorded T8.2-in-review nuance. **Remaining handoff:** the README privacy note (T8.1 owns; no root README exists yet) — exact words in `docs/telemetry.md`.
+
 
 ---
 

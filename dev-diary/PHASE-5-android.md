@@ -496,13 +496,16 @@ requires:   [T5.5]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/allowlist/ (sync + sign-in wiring), android/app/src/main/java/**/auth/ (new Google-account sign-in), firestore.rules (the allowlist rules stanza only), android/app/src/main/res/values/ (auth/allowlist strings only), android/app/src/main/AndroidManifest.xml (the sign-in entry only), android/app/build.gradle.kts and android/gradle/libs.versions.toml (the Firebase Auth + Google Sign-In dependency lines), product.md (the allowlist sync row), their tests
-status:     claimed:flash-t55a@flash
+status:     in-review
 ```
 `product.md` promises the allowlist is "synced to Firestore under the user's account if signed in". T5.5 ships local-only storage and a recorded handoff: the app has no auth, so "if signed in" never holds. **Decide the auth model with the user first**, then add the Firestore dependency and the sync, or record the scope reduction in `product.md`. No dependency or sync code exists today.
 
 **Done when:** the sync exists and is gated on the signed-in state, or the user's decision is in the diary and `product.md` matches it; the gate passes.
 
 **User decision (claim).** The user chose the **Google account** as the auth model: add Firebase Auth with Google Sign-In, and sync the allowlist to Firestore under the signed-in account. No PII beyond what the user already stores on the phone; nothing is written until sign-in. This supersedes the earlier deferral.
+
+**Landed (orchestrator `flash`).** `flash/t55a` at `3ba8b88` (three commits, rebased onto `be59821`), ff-only; 18 files inside the extended owns. New `auth/` package (FirebaseGoogleAuth, SignInActivity, AuthGateway), `allowlist/` sync (AllowlistSync, AllowlistSyncWiring, FirestoreAllowlistStore), auth strings, the `SignInActivity` manifest entry, the Firebase Auth + Google Sign-In dependency lines, the per-uid `allowlists/{uid}` rules stanza and the `product.md` row. `AllowlistSync.sync()` is SDK-free and gated: unconfigured → `SkippedUnavailable`, signed out → `SkippedSignedOut`, neither writes; only a signed-in account sends one `document()` snapshot. The web client id comes from the `auth_web_client_id` string resource — **empty in the committed tree**, so the local build degrades to local-only with a logged reason. Orchestrator validation: gate green in worktree and on main, JVM **24 suites / 171 tests / 0 / 0 / 0**, Rust 404 passed; the submissions rules stanza is byte-for-byte unchanged. The auth SDKs were fetched online once (not cached); later gate runs passed from cache. **User console steps recorded, not done:** enable Google in Firebase Auth, register the app's SHA-1, refresh `google-services.json` (needs `oauth_client` + `api_key`), and supply the web client id via a non-committed resource overlay. `play-services-auth` pinned to 21.6.0 (22.x dropped the classic `GoogleSignIn` API); deprecation warnings left unsuppressed. Sync is wired from the allowlist screen (ClarityApp is outside owns); app-start wiring is a handoff.
+
 
 ---
 

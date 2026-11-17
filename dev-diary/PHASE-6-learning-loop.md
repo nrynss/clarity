@@ -132,13 +132,16 @@ requires:   [T6.2, T6.1]
 fixture-ok: yes
 size:       S · mid
 owns:       brain/src/submission.rs, brain/src/record.rs, brain/src/run.rs (the consumed list and record-failure handling only), brain/tests/
-status:     claimed:flash-t62a@flash
+status:     in-review
 ```
 T6.2 left the cloud backends unowned. Add a Firestore `SubmissionStore` (reads T6.1's documents, marks them consumed as `DirSubmissionStore` does) and a Cloud Storage `RunRecorder` (same files as `DirRecorder`), both behind the existing traits, with configuration from the environment and the runtime's service identity.
 
 **Done when:** offline tests against faked Firestore and Cloud Storage APIs show the same run behaviour as the directory backends; no project id or bucket is hard-coded; the gate passes.
 
 **From review-p6.** (1) `run.json`'s `consumed` lists raw submission ids, so an invalid id that `rejected` shows as `<invalid id>` appears verbatim; a Firestore document id is caller-chosen, so list only validated ids. (2) A record write that fails after a publish leaves the batch pending, so the next run pays again and publishes v(N+1) from the same batch: the Cloud Storage recorder needs a retry, or the run must mark the batch consumed once a version is published. (3) Run ids are per second and `DirRecorder` refuses a second run in the same second. (4) `record.rs`'s doc comment names T6.5 as the Cloud Storage recorder's owner; it is this task. `run.rs` is shared with T6.3 and T6.4, so these three run one at a time.
+
+**Landed (orchestrator `flash`).** `flash/t62a` at `8349ed3` (three commits, rebased onto `dc1d1ca`), ff-only; six files inside owns. `FirestoreSubmissionStore` and `CloudStorageRecorder` are behind the existing traits and take project/collections/bucket/prefix as arguments; `from_env`/`from_lookup` read `CLARITY_BRAIN_FIRESTORE_COLLECTION`, `CLARITY_BRAIN_CONSUMED_COLLECTION`, `CLARITY_BRAIN_STORAGE_BUCKET` and optional `CLARITY_BRAIN_RECORD_PREFIX` from the environment — no hard-coded project or bucket. All three review-p6 findings fixed: consumed ids shown through `safe_id()` (the store still gets the real id); a failed record write after a publish marks the batch consumed so the next run cannot pay twice or publish v(N+1); the stale owner comment now says T6.2a. Orchestrator validation: gate green in worktree and on main, `cargo test --offline -p clarity-brain --test cloud` **10 passed**, full Rust workspace 416 passed, secret scan clean, no status lines touched. **Wiring handoff, recorded not done:** `brain/src/main.rs` still selects the directory backends for a live run and `brain/src/config.rs` has no readers for the four new variables; `docs/brain.md`'s Traits/Configuration tables and `brain/deploy/` need updating, and the runtime identity needs a Firestore role with the mounted volume dropped. The constructors take values as arguments so that wiring is a separate orchestrator decision — T6.2a's Done-when (offline parity against fakes) is met without it.
+
 
 ---
 
