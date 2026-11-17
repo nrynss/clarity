@@ -12,12 +12,16 @@
 //! the same function again before the text goes anywhere (it is idempotent, so
 //! a conforming document is unchanged) and records only whether it changed.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use clarity_core::redact;
 use clarity_core::testset::Channel;
 use clarity_core::{Lang, Verdict};
+use clarity_lab::auth::TokenSource;
+use clarity_lab::http::{Http, HttpRequest};
+use clarity_lab::secret::{Secret, scrub_remote};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -156,8 +160,11 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// An id fit for the record even when it is not a valid one.
-fn safe_id(id: &str) -> String {
+/// An id fit for the record even when it is not a valid one. A Firestore
+/// document id is caller-chosen, so a rejected document's raw id must never
+/// reach `run.json`: the record uses this form, as `Rejected` does. The store
+/// still receives the real id when it marks the document consumed.
+pub fn safe_id(id: &str) -> String {
     if valid_id(id) {
         id.to_string()
     } else {
@@ -286,4 +293,280 @@ pub fn dir_store(dir: &Path) -> Result<DirSubmissionStore> {
         bail!("{} is not a directory of submissions", dir.display());
     }
     Ok(DirSubmissionStore::new(dir))
+}
+
+// --- Firestore (T6.2a) ------------------------------------------------------
+
+/// The Firestore collection T6.1 writes submissions to.
+pub const FIRESTORE_COLLECTION: &str = "CLARITY_BRAIN_FIRESTORE_COLLECTION";
+/// The collection that holds one consumed marker per submission id. It is
+/// outside `submissions`, so a document stays exactly what the phone wrote.
+pub const CONSUMED_COLLECTION: &str = "CLARITY_BRAIN_CONSUMED_COLLECTION";
+
+/// Firestore's global REST endpoint. There is no region to configure here.
+const FIRESTORE_URL: &str = "https://firestore.googleapis.com/v1";
+
+/// Escape one query-string value (a document id or a page token).
+fn query_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for b in value.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+fn env_lookup(var: &str) -> Option<String> {
+    std::env::var(var).ok()
+}
+
+fn refs(values: &[String]) -> Vec<&str> {
+    values.iter().map(String::as_str).collect()
+}
+
+/// Turn one Firestore typed value into the plain JSON the contract reads.
+/// Unknown types become `null`, so `accept` rejects the whole document rather
+/// than reading a field the phone never wrote.
+pub fn firestore_value(field: &Value) -> Value {
+    if let Some(v) = field
+        .get("stringValue")
+        .or_else(|| field.get("referenceValue"))
+        .or_else(|| field.get("timestampValue"))
+        .or_else(|| field.get("bytesValue"))
+    {
+        return v.clone();
+    }
+    if let Some(v) = field.get("integerValue") {
+        return v
+            .as_str()
+            .and_then(|s| s.parse::<i64>().ok())
+            .map_or_else(|| Value::from(v.as_f64().unwrap_or(0.0)), Value::from);
+    }
+    if let Some(v) = field.get("doubleValue") {
+        return Value::from(v.as_f64().unwrap_or(0.0));
+    }
+    if let Some(v) = field.get("booleanValue") {
+        return v.clone();
+    }
+    if field.get("nullValue").is_some() {
+        return Value::Null;
+    }
+    if let Some(fields) = field.get("mapValue").and_then(|m| m.get("fields")) {
+        return firestore_fields(fields);
+    }
+    if let Some(values) = field.get("arrayValue").and_then(|a| a.get("values")) {
+        return Value::Array(
+            values
+                .as_array()
+                .map(|a| a.iter().map(firestore_value).collect())
+                .unwrap_or_default(),
+        );
+    }
+    Value::Null
+}
+
+fn firestore_fields(fields: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    if let Some(map) = fields.as_object() {
+        for (name, field) in map {
+            out.insert(name.clone(), firestore_value(field));
+        }
+    }
+    Value::Object(out)
+}
+
+/// The id is the last segment of the document's resource name; its typed
+/// fields become the plain JSON document `accept` checks.
+fn firestore_document(doc: &Value) -> Option<RawSubmission> {
+    let name = doc.get("name")?.as_str()?;
+    let id = name.rsplit('/').next()?;
+    if id.is_empty() {
+        return None;
+    }
+    let fields = doc.get("fields").cloned().unwrap_or(Value::Null);
+    Some(RawSubmission {
+        id: id.to_string(),
+        doc: firestore_fields(&fields),
+    })
+}
+
+/// The brain's Firestore-backed input queue. Every call uses the runtime's
+/// service identity (ADC, through `tokens`); no key is held by this type.
+/// Project and collection names are arguments, never constants.
+pub struct FirestoreSubmissionStore<'a> {
+    pub project: String,
+    pub collection: String,
+    pub consumed_collection: String,
+    http: &'a dyn Http,
+    tokens: &'a dyn TokenSource,
+}
+
+impl<'a> FirestoreSubmissionStore<'a> {
+    /// Construct a store from its configuration values.
+    pub fn new(
+        project: &str,
+        collection: &str,
+        consumed_collection: &str,
+        http: &'a dyn Http,
+        tokens: &'a dyn TokenSource,
+    ) -> Self {
+        FirestoreSubmissionStore {
+            project: project.to_string(),
+            collection: collection.to_string(),
+            consumed_collection: consumed_collection.to_string(),
+            http,
+            tokens,
+        }
+    }
+
+    /// The same values from the environment. `CLARITY_GCP_PROJECT` is the
+    /// loader's existing variable; the two collection names are new. Nothing
+    /// here has a default: every missing value is named in the error.
+    pub fn from_env(http: &'a dyn Http, tokens: &'a dyn TokenSource) -> Result<Self> {
+        Self::from_lookup(&env_lookup, http, tokens)
+    }
+
+    /// [`FirestoreSubmissionStore::from_env`] over any lookup, for tests.
+    pub fn from_lookup(
+        lookup: &dyn Fn(&str) -> Option<String>,
+        http: &'a dyn Http,
+        tokens: &'a dyn TokenSource,
+    ) -> Result<Self> {
+        let required = |var: &'static str| -> Result<String> {
+            lookup(var)
+                .filter(|v| !v.trim().is_empty())
+                .with_context(|| format!("{var} is not set"))
+        };
+        Ok(Self::new(
+            &required(crate::config::PROJECT)?,
+            &required(FIRESTORE_COLLECTION)?,
+            &required(CONSUMED_COLLECTION)?,
+            http,
+            tokens,
+        ))
+    }
+
+    fn documents_url(&self, collection: &str) -> String {
+        format!(
+            "{FIRESTORE_URL}/projects/{}/databases/(default)/documents/{collection}",
+            self.project
+        )
+    }
+
+    /// A bearer header and the values an API error may echo. The token is
+    /// never kept, logged or compared; it exists only on the wire.
+    fn head(&self) -> Result<(String, Vec<String>)> {
+        let token: Secret = self
+            .tokens
+            .token()
+            .context("cannot read the service identity's token")?;
+        let mut secrets = self.tokens.scrub_values();
+        secrets.push(token.expose().to_string());
+        secrets.push(self.project.clone());
+        Ok((format!("Bearer {}", token.expose()), secrets))
+    }
+
+    /// List a whole collection, following page tokens. Documents that are not
+    /// shaped like Firestore documents are skipped: the contract rejects them.
+    fn list(&self, collection: &str) -> Result<Vec<RawSubmission>> {
+        let (authorization, secrets) = self.head()?;
+        let mut out = Vec::new();
+        let mut page: Option<String> = None;
+        let mut seen = HashSet::new();
+        loop {
+            let mut url = self.documents_url(collection);
+            if let Some(token) = &page {
+                url.push_str(&format!("&pageToken={}", query_escape(token)));
+            }
+            let resp = self
+                .http
+                .get(
+                    &url,
+                    &[
+                        ("Authorization", authorization.as_str()),
+                        ("Content-Type", "application/json"),
+                    ],
+                )
+                .map_err(|e| anyhow!("{}", scrub_remote(&e.to_string(), &refs(&secrets))))?;
+            if resp.status != 200 {
+                bail!("the Firestore list answered HTTP {}", resp.status);
+            }
+            let body: Value = serde_json::from_slice(&resp.body)
+                .map_err(|_| anyhow!("the Firestore list was not JSON"))?;
+            if let Some(docs) = body.get("documents").and_then(Value::as_array) {
+                out.extend(docs.iter().filter_map(firestore_document));
+            }
+            match body
+                .get("nextPageToken")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+            {
+                Some(token) if seen.insert(token.clone()) => page = Some(token),
+                _ => break,
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl SubmissionStore for FirestoreSubmissionStore<'_> {
+    fn pending(&self) -> Result<Vec<RawSubmission>> {
+        let consumed: HashSet<String> = self
+            .list(&self.consumed_collection)?
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        let mut out: Vec<RawSubmission> = self
+            .list(&self.collection)?
+            .into_iter()
+            .filter(|r| !consumed.contains(&r.id))
+            .collect();
+        out.sort_by(|a, b| {
+            created_at(&a.doc)
+                .cmp(&created_at(&b.doc))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        Ok(out)
+    }
+
+    fn mark_consumed(&self, ids: &[String], run_id: &str) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let (authorization, secrets) = self.head()?;
+        let url = format!(
+            "{}?documentId=",
+            self.documents_url(&self.consumed_collection)
+        );
+        for id in ids {
+            let body = serde_json::json!({
+                "fields": {
+                    "id": {"stringValue": id},
+                    "run_id": {"stringValue": run_id},
+                }
+            });
+            let bytes = serde_json::to_vec(&body).context("cannot render a consume marker")?;
+            let resp = self
+                .http
+                .post(&HttpRequest {
+                    url: format!("{url}{}", query_escape(id)),
+                    headers: vec![
+                        ("Authorization".to_string(), authorization.clone()),
+                        ("Content-Type".to_string(), "application/json".to_string()),
+                    ],
+                    body: bytes,
+                })
+                .map_err(|e| anyhow!("{}", scrub_remote(&e.to_string(), &refs(&secrets))))?;
+            match resp.status {
+                // Created, or already marked: a repeated run consumes once.
+                200 | 201 | 409 => {}
+                _ => bail!("the Firestore consume mark answered HTTP {}", resp.status),
+            }
+        }
+        Ok(())
+    }
 }

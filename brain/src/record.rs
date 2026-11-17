@@ -13,8 +13,13 @@
 //! `request.json` (it is what the model was sent) and nowhere else.
 
 use std::path::PathBuf;
+use std::thread::sleep;
+use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use clarity_lab::auth::TokenSource;
+use clarity_lab::http::{Http, HttpRequest};
+use clarity_lab::secret::{Secret, scrub_remote};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -104,7 +109,7 @@ pub struct RecordFile {
     pub bytes: Vec<u8>,
 }
 
-/// Where records go. T6.5 adds a Cloud Storage recorder for the deployed
+/// Where records go. T6.2a adds a Cloud Storage recorder for the deployed
 /// service; the local one below writes the same files to a directory.
 pub trait RunRecorder {
     /// Keep `files` under `run_id`; return where they went. A recorder never
@@ -117,13 +122,20 @@ pub struct DirRecorder {
     pub root: PathBuf,
 }
 
+fn valid_run_id(run_id: &str) -> bool {
+    !run_id.is_empty()
+        && run_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn valid_file_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains('/') && !name.contains('\\') && !name.starts_with('.')
+}
+
 impl RunRecorder for DirRecorder {
     fn record(&self, run_id: &str, files: &[RecordFile]) -> Result<String> {
-        if run_id.is_empty()
-            || !run_id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        {
+        if !valid_run_id(run_id) {
             bail!("the run id must be ASCII letters, digits, - and _");
         }
         let dir = self.root.join(run_id);
@@ -133,7 +145,7 @@ impl RunRecorder for DirRecorder {
         std::fs::create_dir_all(&dir)
             .with_context(|| format!("cannot create {}", dir.display()))?;
         for f in files {
-            if f.name.contains('/') || f.name.contains('\\') || f.name.starts_with('.') {
+            if !valid_file_name(&f.name) {
                 bail!("a record file name must be a plain name");
             }
             let p = dir.join(&f.name);
@@ -141,5 +153,174 @@ impl RunRecorder for DirRecorder {
                 .with_context(|| format!("cannot write {}", p.display()))?;
         }
         Ok(dir.display().to_string())
+    }
+}
+
+// --- Cloud Storage (T6.2a) --------------------------------------------------
+
+/// The bucket run records are written to.
+pub const STORAGE_BUCKET: &str = "CLARITY_BRAIN_STORAGE_BUCKET";
+/// An optional object-name prefix inside that bucket (default empty).
+pub const RECORD_PREFIX: &str = "CLARITY_BRAIN_RECORD_PREFIX";
+
+/// Cloud Storage's global JSON upload endpoint. No region or account is here.
+const UPLOAD_URL: &str = "https://storage.googleapis.com/upload/storage/v1/b/{bucket}/o";
+const DEFAULT_ATTEMPTS: u32 = 3;
+const RETRY_DELAY: Duration = Duration::from_millis(50);
+
+fn query_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for b in value.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+fn env_lookup(var: &str) -> Option<String> {
+    std::env::var(var).ok()
+}
+
+fn refs(values: &[String]) -> Vec<&str> {
+    values.iter().map(String::as_str).collect()
+}
+
+/// The same files as [`DirRecorder`], as objects named
+/// `<prefix><run-id>/<file>` in one Cloud Storage bucket. Every write uses the
+/// runtime's service identity; the bucket is a configuration value, not a
+/// constant. A write is create-only (`ifGenerationMatch=0`), so an earlier
+/// record is never overwritten, and transient failures are retried a bounded
+/// number of times before the run reports that its record could not be kept.
+pub struct CloudStorageRecorder<'a> {
+    pub bucket: String,
+    pub prefix: String,
+    pub attempts: u32,
+    http: &'a dyn Http,
+    tokens: &'a dyn TokenSource,
+}
+
+impl<'a> CloudStorageRecorder<'a> {
+    pub fn new(
+        bucket: &str,
+        prefix: &str,
+        http: &'a dyn Http,
+        tokens: &'a dyn TokenSource,
+    ) -> Self {
+        CloudStorageRecorder {
+            bucket: bucket.to_string(),
+            prefix: prefix.to_string(),
+            attempts: DEFAULT_ATTEMPTS,
+            http,
+            tokens,
+        }
+    }
+
+    /// The bucket from the environment. The prefix is optional; a missing
+    /// bucket is an error that names the variable, never a guessed value.
+    pub fn from_env(http: &'a dyn Http, tokens: &'a dyn TokenSource) -> Result<Self> {
+        Self::from_lookup(&env_lookup, http, tokens)
+    }
+
+    /// [`CloudStorageRecorder::from_env`] over any lookup, for tests.
+    pub fn from_lookup(
+        lookup: &dyn Fn(&str) -> Option<String>,
+        http: &'a dyn Http,
+        tokens: &'a dyn TokenSource,
+    ) -> Result<Self> {
+        let bucket = lookup(STORAGE_BUCKET)
+            .filter(|v| !v.trim().is_empty())
+            .with_context(|| format!("{STORAGE_BUCKET} is not set"))?;
+        let prefix = lookup(RECORD_PREFIX).unwrap_or_default();
+        Ok(Self::new(&bucket, &prefix, http, tokens))
+    }
+
+    fn head(&self) -> Result<(String, Vec<String>)> {
+        let token: Secret = self
+            .tokens
+            .token()
+            .context("cannot read the service identity's token")?;
+        let mut secrets = self.tokens.scrub_values();
+        secrets.push(token.expose().to_string());
+        Ok((format!("Bearer {}", token.expose()), secrets))
+    }
+
+    /// Upload one file, retrying transport errors, 429s and 5xx. A 412 means
+    /// the object exists: a record from an earlier run is never overwritten.
+    fn upload(
+        &self,
+        url: &str,
+        bytes: &[u8],
+        authorization: &str,
+        secrets: &[String],
+        name: &str,
+        written: &[String],
+    ) -> Result<()> {
+        for attempt in 0..self.attempts {
+            let result = self.http.put(&HttpRequest {
+                url: url.to_string(),
+                headers: vec![
+                    ("Authorization".to_string(), authorization.to_string()),
+                    (
+                        "Content-Type".to_string(),
+                        "application/octet-stream".to_string(),
+                    ),
+                ],
+                body: bytes.to_vec(),
+            });
+            match result {
+                Ok(resp) if (200..300).contains(&resp.status) => return Ok(()),
+                // A retry after a lost successful answer: our own bytes are
+                // already there, so this is not another run's record.
+                Ok(resp) if resp.status == 412 && written.contains(&name.to_string()) => {
+                    return Ok(());
+                }
+                Ok(resp) if resp.status == 412 => {
+                    bail!("{name} already exists; not overwriting a record");
+                }
+                Ok(resp) if resp.status == 429 || resp.status >= 500 => {
+                    if attempt + 1 == self.attempts {
+                        bail!("the Cloud Storage upload answered HTTP {}", resp.status);
+                    }
+                    sleep(RETRY_DELAY);
+                }
+                Ok(resp) => bail!("the Cloud Storage upload answered HTTP {}", resp.status),
+                Err(e) => {
+                    if attempt + 1 == self.attempts {
+                        return Err(anyhow!("{}", scrub_remote(&e.to_string(), &refs(secrets))))
+                            .context("cannot write a record file");
+                    }
+                    sleep(RETRY_DELAY);
+                }
+            }
+        }
+        bail!("the Cloud Storage upload did not succeed")
+    }
+}
+
+impl RunRecorder for CloudStorageRecorder<'_> {
+    fn record(&self, run_id: &str, files: &[RecordFile]) -> Result<String> {
+        if !valid_run_id(run_id) {
+            bail!("the run id must be ASCII letters, digits, - and _");
+        }
+        let (authorization, secrets) = self.head()?;
+        let base = UPLOAD_URL.replace("{bucket}", &query_escape(&self.bucket));
+        let mut written = Vec::new();
+        for f in files {
+            if !valid_file_name(&f.name) {
+                bail!("a record file name must be a plain name");
+            }
+            let name = format!("{}{}/{}", self.prefix, run_id, f.name);
+            let url = format!(
+                "{base}?uploadType=media&ifGenerationMatch=0&name={}",
+                query_escape(&name)
+            );
+            self.upload(&url, &f.bytes, &authorization, &secrets, &name, &written)?;
+            written.push(name);
+        }
+        Ok(format!("gs://{}/{}{}", self.bucket, self.prefix, run_id))
     }
 }
