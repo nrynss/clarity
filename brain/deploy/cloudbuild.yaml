@@ -1,6 +1,17 @@
 # Builds and pushes the brain's image with Cloud Build. deploy.sh submits the
-# staged context (the committed files of HEAD) with both substitutions; nothing
+# staged context (the committed files of HEAD) with its substitutions; nothing
 # here names a project, a region or a repository.
+#
+# The build runs as the dedicated identity in ${_BUILD_IDENTITY}, supplied by
+# deploy.sh from the environment (CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT)
+# instead of Cloud Build's default service account. A custom build identity is
+# not allowed to write to a Google-owned log bucket, so logs go to Cloud
+# Logging. The narrowest roles that let this one image build and push are:
+#   roles/artifactregistry.writer  on the image repository only (build/push)
+#   roles/logging.logWriter        write the build logs to Cloud Logging
+# No cloudbuild, storage or project-wide role is needed: the build is submitted
+# with the operator's gcloud login, and only the push and the logs use the
+# build identity.
 steps:
   - name: gcr.io/cloud-builders/docker
     args:
@@ -9,6 +20,10 @@ steps:
       - --build-arg=RUST_VERSION=${_RUST_VERSION}
       - --tag=${_IMAGE}
       - .
+# Full resource name of that identity, from configuration (deploy.sh).
+serviceAccount: '${_BUILD_IDENTITY}'
+options:
+  logging: CLOUD_LOGGING_ONLY
 images:
   - ${_IMAGE}
 timeout: 3600s

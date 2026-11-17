@@ -208,6 +208,7 @@ need CLARITY_BRAIN_DEPLOY_REGION "$re_name" "the Cloud Run region"
 need CLARITY_BRAIN_DEPLOY_JOB "$re_name" "the Cloud Run job's name"
 need CLARITY_BRAIN_DEPLOY_REPOSITORY "$re_name" "the Artifact Registry repository"
 need CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT "$re_account" "the brain's service account, by name"
+need CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT "$re_account" "the Cloud Build identity, by name"
 need CLARITY_BRAIN_DEPLOY_BUCKET "$re_bucket" "the state bucket"
 need CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION "$re_id" "the state bucket's location"
 need CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS "$re_count" "the longest one run may take"
@@ -237,6 +238,11 @@ repository=$CLARITY_BRAIN_DEPLOY_REPOSITORY
 bucket=$CLARITY_BRAIN_DEPLOY_BUCKET
 identity_domain="$project.iam.gserviceaccount.com"
 identity="$CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT@$identity_domain"
+# Cloud Build's dedicated build identity, built from the same configuration.
+# It is the full resource name cloudbuild.yaml's serviceAccount field expects;
+# it is only ever printed through mask(), so the project id stays hidden.
+build_identity="$CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT@$identity_domain"
+build_identity_resource="projects/$project/serviceAccounts/$build_identity"
 trigger="$job-schedule"
 trigger_identity="${CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT:-}@$identity_domain"
 
@@ -402,9 +408,12 @@ step_image() {
     else
         say "    (stages: git archive HEAD -- $context_paths)"
     fi
+    # The build runs as the dedicated identity from the environment, not as
+    # Cloud Build's default service account; cloudbuild.yaml reads this in its
+    # serviceAccount field and sends its logs to Cloud Logging.
     run gcloud builds submit "$context" \
         --config "$context/brain/deploy/cloudbuild.yaml" \
-        --substitutions "_IMAGE=$image,_RUST_VERSION=$rust_version" \
+        --substitutions "_IMAGE=$image,_RUST_VERSION=$rust_version,_BUILD_IDENTITY=$build_identity_resource" \
         --project "$project" || die "the image build failed"
 }
 
@@ -528,6 +537,7 @@ else
     say "DRY RUN: nothing is called. This is what --apply would run, for steps:$(printf ' %s' $steps)"
 fi
 say "  job $job in $region, image tag $commit, identity $CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT, bucket $bucket"
+say "  Cloud Build identity $CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT (build and push only)"
 say "  distiller $CLARITY_BRAIN_DISTILLER_MODEL at $CLARITY_BRAIN_LOCATION, ceiling US\$$CLARITY_BRAIN_MAX_USD_PER_RUN a run"
 say "  publishes to the Remote Config parameters $CLARITY_BRAIN_RC_PACK_PARAMETER and $CLARITY_BRAIN_RC_VERSION_PARAMETER"
 

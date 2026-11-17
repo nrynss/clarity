@@ -53,6 +53,7 @@ settings() {
         CLARITY_BRAIN_DEPLOY_JOB=check-brain \
         CLARITY_BRAIN_DEPLOY_REPOSITORY=check-repository \
         CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT=check-brain-run \
+        CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT=check-build \
         CLARITY_BRAIN_DEPLOY_BUCKET=check-brain-state \
         CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION=check-region1 \
         CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=3600 \
@@ -89,6 +90,12 @@ for want in 'gcloud services enable' 'service-accounts create' 'buckets create' 
     'check-distiller' 'check_pack' 'DRY RUN complete'; do
     if grep -q -F -- "$want" "$work/out"; then ok "the plan holds: $want"; else bad "the plan lacks: $want"; fi
 done
+
+if grep -q -F '_BUILD_IDENTITY=projects/' "$work/out"; then
+    ok "the build identity is passed to cloudbuild.yaml"
+else
+    bad "the build identity is not passed to cloudbuild.yaml"
+fi
 
 if grep -q '@@' "$work/out"; then bad "an unfilled @@ placeholder is in the plan"; else ok "every job.yaml placeholder is filled"; fi
 
