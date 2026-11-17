@@ -544,6 +544,8 @@ On the allowlist screen, "Contacts you trust" (Add a contact) allowlists a sende
 
 **Done when:** the two sections have distinct headings and button labels approved by the user; the typed-number decision is recorded and, if yes, built with a test; the gate passes.
 
+**User decision (claim).** The two section headings are the user's exact words: **"Trust Contacts"** (the senders/contacts allowlist) and **"Ask someone else"** (the one person an ASK SOMEONE is forwarded to). The second is someone to ask about *this particular message* — a school contact for a school question — not a generally trusted contact. The typed-number option is **rejected**: the system contact picker stays the only way to set that person.
+
 ---
 
 ## Exit criteria
