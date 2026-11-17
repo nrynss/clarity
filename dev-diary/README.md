@@ -228,6 +228,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### P6 review pass dispatched for T6.4a and T6.5 (orchestrator `flash`)
+
+One P6 review agent, branch `flash/review-p6d`, worktree `.claude/worktrees/flash-review-p6d`, from `main dc88253`, default model, offline except read-only inspection. Scope: T6.4a's four Done-when clauses (including the live US$0 `nothing_new` evidence as committed history — not re-run) and T6.5's offline work (prompt hashes, `brain/deploy/`, runbook), the record of the two gate refusals, the user's waiver of the passing clause, the wrong-project cleanup, the spend and the budget, the extended/landed diff scope, the safety invariant, and every secret/PII/project-id check. It must not make a live call, deploy, Remote Config write, model call or any spend. Small fixes land on the review branch; structural findings name an owner. Neither task is marked done by the reviewer.
+
 ### T6.4a and T6.5 landed in review; live run executed, gate refused the answer (orchestrator `flash`)
 
 Both branches are landed ff-only and `main 139c505` is green. **T6.4a**'s gzip fix is proven live: the rebuilt job (`139c505be897`) read the Remote Config template with an ETag, and the US$0 empty-queue execution `clarity-brain-bmjd7` recorded `nothing_new` with `calls 0`, `spend 0.0` — its last Done-when clause is met. **T6.5**'s offline half (prompt-hash check, `brain/deploy/`, runbook) landed after the orchestrator rebased it onto T6.4a; the deploy was exercised against the app project. The first `--apply` had gone to the wrong project because the settings file omitted `CLARITY_GCP_PROJECT`; that deploy created no execution and no model spend, and its job, repository, service account, project roles and shared-bucket grant were removed with a guarded teardown (residual: the wrong project's enabled APIs and Cloud Build's source bucket). The corrected deploy updated the existing job and built `139c505be897`.
