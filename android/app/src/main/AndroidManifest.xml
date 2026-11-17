@@ -55,5 +55,10 @@
             android:name=".allowlist.AllowlistActivity"
             android:exported="false"
             android:label="@string/allowlist_title" />
+        <!-- T5.5a: Google sign-in entry, launched by the allowlist screen; no intent filter. -->
+        <activity
+            android:name=".auth.SignInActivity"
+            android:exported="false"
+            android:label="@string/auth_sign_in" />
     </application>
 </manifest>

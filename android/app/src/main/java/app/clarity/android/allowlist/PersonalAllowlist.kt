@@ -1,5 +1,7 @@
 package app.clarity.android.allowlist
 
+import app.clarity.android.auth.AuthGateway
+import app.clarity.android.auth.SignedOutGateway
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,7 +25,8 @@ data class TrustedContact(val name: String, val number: String)
  * allowlisted contacts with their display names, and the trusted contact. The shape the
  * core's `Allowlist` reads is derived from it: names are not identities, so only the
  * numbers cross to the engine (`core/src/allowlist.rs`: a contact entry is a number,
- * never a name).
+ * never a name). [toMap] is the T5.5a Firestore shape: the same three fields, sent only
+ * after the user signs in with a Google account.
  */
 data class AllowlistDocument(
     val senders: List<String> = emptyList(),
@@ -36,6 +39,19 @@ data class AllowlistDocument(
             put("senders", JsonArray(senders.map { JsonPrimitive(it) }))
             put("contacts", JsonArray(contacts.map { JsonPrimitive(it.number) }))
         }.toString()
+
+    /**
+     * The same document as a Firestore-ready map (T5.5a). Exactly the three stored fields:
+     * the synced value is the current allowlist, nothing added and nothing left out. An absent
+     * trusted contact is an empty map, which Firestore accepts without a null sentinel.
+     */
+    fun toMap(): Map<String, Any> {
+        val contactMaps: List<Map<String, String>> =
+            contacts.map { contact -> mapOf("name" to contact.name, "number" to contact.number) }
+        val trustedMap: Map<String, String> =
+            trusted?.let { mapOf("name" to it.name, "number" to it.number) } ?: emptyMap()
+        return mapOf("senders" to senders, "contacts" to contactMaps, "trusted" to trustedMap)
+    }
 
     /** The stored document: headers, contacts with names, and the trusted contact. */
     fun toJson(): String =
@@ -100,8 +116,9 @@ data class AllowlistDocument(
 /**
  * The personal allowlist, curated by the user (T5.5): bank sender headers typed in, real
  * contacts picked from the device, and the trusted contact, stored locally and handed to
- * the engine as the JSON core's `Allowlist` reads. Firestore sync under the signed-in
- * account is a recorded handoff: no auth exists in the app yet, so this is local only.
+ * the engine as the JSON core's `Allowlist` reads. Sync to the signed-in Google account is
+ * opt-in and lives in [AllowlistSync]; the repository itself stays local and never calls
+ * the network, so every existing caller keeps working with or without sign-in.
  */
 class AllowlistRepository(private val store: AllowlistStore) {
     private var current: AllowlistDocument = AllowlistDocument.from(store.load())
@@ -205,10 +222,20 @@ class AllowlistRepository(private val store: AllowlistStore) {
  * once at start-up) and read by the intake engine on every message. Before initialisation
  * it is the empty allowlist — the same fail-safe as before T5.5: nothing matches, so no
  * message is made REAL by a missing store.
+ *
+ * T5.5a adds an optional [AllowlistSync] and [AuthGateway], installed by
+ * `AllowlistSyncWiring.configure` once the app's Firebase app is known. Until then (and
+ * whenever sign-in is not configured) there is no sink, so [syncNow] writes nothing.
  */
 object PersonalAllowlist {
     @Volatile
     private var repository: AllowlistRepository? = null
+
+    @Volatile
+    private var sync: AllowlistSync? = null
+
+    @Volatile
+    private var auth: AuthGateway = SignedOutGateway
 
     fun init(context: android.content.Context) {
         if (repository == null) {
@@ -217,6 +244,19 @@ object PersonalAllowlist {
             }
         }
     }
+
+    /** Installs (or clears) the sync graph. Called by the wiring after Firebase is known. */
+    @Synchronized
+    fun configureSync(newSync: AllowlistSync?, newAuth: AuthGateway) {
+        sync = newSync
+        auth = newAuth
+    }
+
+    /** The current auth view, for the screen's signed-in state. Never exposes account data. */
+    fun authGateway(): AuthGateway = auth
+
+    /** Pushes the current document; a no-op result when there is no signed-in sink. */
+    fun syncNow(): SyncResult = sync?.sync() ?: SyncResult.SkippedUnavailable
 
     /** The repository, or null before [init]: callers treat null as the empty allowlist. */
     fun repositoryOrNull(): AllowlistRepository? = repository

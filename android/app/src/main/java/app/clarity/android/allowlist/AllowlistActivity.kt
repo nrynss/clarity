@@ -1,6 +1,7 @@
 package app.clarity.android.allowlist
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +19,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import android.provider.ContactsContract
 import app.clarity.android.R
+import app.clarity.android.auth.FirebaseGoogleAuth
+import app.clarity.android.auth.SignInActivity
+import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,6 +41,11 @@ import kotlinx.coroutines.withContext
  *
  * Launching with `--ez proof true` runs [AllowlistProof] (the Done-when proof, on-device,
  * against the real core) and logs it under `ClarityAllowlist`; it is not part of the UI.
+ *
+ * T5.5a adds a sync section: sign in with a Google account, push the current document to
+ * Firestore under that account and push again after each change. Every push is gated in
+ * [AllowlistSync]; signed out or unconfigured, nothing is written and the local allowlist
+ * is unchanged. The person-to-ask picker above is not touched by any of this.
  */
 class AllowlistActivity : ComponentActivity() {
     private lateinit var senderInput: EditText
@@ -44,6 +53,9 @@ class AllowlistActivity : ComponentActivity() {
     private lateinit var contactsList: LinearLayout
     private lateinit var trustedValue: TextView
     private lateinit var status: TextView
+    private lateinit var syncStatus: TextView
+    private lateinit var signInButton: Button
+    private lateinit var signOutButton: Button
 
     /** What a granted-and-picked contact becomes: an allowlisted sender or the person to ask. */
     private enum class Purpose {
@@ -65,9 +77,21 @@ class AllowlistActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Idempotent: the app initialises this in ClarityApp; this covers a direct launch.
         PersonalAllowlist.init(applicationContext)
+        // T5.5a: wire the optional Firestore sync from the app's Firebase instance and the
+        // configured web client id. With neither present this leaves the local only path.
+        AllowlistSyncWiring.configure(
+            FirebaseApp.getApps(this).firstOrNull(),
+            getString(R.string.auth_web_client_id),
+        )
         setContentView(buildScreen())
         refresh()
         if (intent.getBooleanExtra(PROOF_EXTRA, false)) runProof()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Coming back from the sign-in screen: re-render the sync state.
+        refresh()
     }
 
     private fun runProof() {
@@ -108,6 +132,7 @@ class AllowlistActivity : ComponentActivity() {
         }
         Log.i(TAG, "ALLOWLIST changed: contacts=${repository.contacts().size} senders=${repository.senders().size} trusted=${repository.trusted() != null}")
         refresh()
+        syncInBackground()
     }
 
     /** The picked contact's display name and first stored number, or null when it has none. */
@@ -150,6 +175,7 @@ class AllowlistActivity : ComponentActivity() {
             note(getString(R.string.allowlist_sender_invalid))
         }
         refresh()
+        syncInBackground()
     }
 
     private fun refresh() {
@@ -159,7 +185,15 @@ class AllowlistActivity : ComponentActivity() {
         if (senders.isEmpty()) {
             sendersList.addView(hint(R.string.allowlist_senders_empty))
         } else {
-            senders.forEach { header -> sendersList.addView(row(header) { repository.removeSender(header); refresh() }) }
+            senders.forEach { header ->
+                sendersList.addView(
+                    row(header) {
+                        repository.removeSender(header)
+                        refresh()
+                        syncInBackground()
+                    },
+                )
+            }
         }
         contactsList.removeAllViews()
         val contacts = repository.contacts()
@@ -167,11 +201,54 @@ class AllowlistActivity : ComponentActivity() {
             contactsList.addView(hint(R.string.allowlist_contacts_empty))
         } else {
             contacts.forEach { contact ->
-                contactsList.addView(row("${contact.name}  ${contact.number}") { repository.removeContact(contact.number); refresh() })
+                contactsList.addView(
+                    row("${contact.name}  ${contact.number}") {
+                        repository.removeContact(contact.number)
+                        refresh()
+                        syncInBackground()
+                    },
+                )
             }
         }
         val trusted = repository.trusted()
         trustedValue.text = trusted?.let { "${it.name}  ${it.number}" } ?: getString(R.string.allowlist_none)
+        refreshSyncStatus()
+    }
+
+    /** Best-effort push on a background thread; the gate inside [AllowlistSync] decides. */
+    private fun syncInBackground() {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { PersonalAllowlist.syncNow() }
+            // Booleans and a string-resource label only: no account or allowlist data in the UI log.
+            note(
+                getString(
+                    when (result) {
+                        SyncResult.Synced -> R.string.auth_sync_status_synced
+                        SyncResult.Failed -> R.string.auth_sync_status_failed
+                        SyncResult.SkippedSignedOut -> R.string.auth_sync_status_signed_out
+                        SyncResult.SkippedUnavailable -> R.string.auth_sync_status_unconfigured
+                    },
+                ),
+            )
+            refreshSyncStatus()
+        }
+    }
+
+    /** Reflects the auth state only; no account detail is shown or logged. */
+    private fun refreshSyncStatus() {
+        val auth = PersonalAllowlist.authGateway()
+        val signedIn = auth.currentAccount() != null
+        val configured = auth.isConfigured()
+        syncStatus.text =
+            getString(
+                when {
+                    !configured -> R.string.auth_sync_status_unconfigured
+                    signedIn -> R.string.auth_sync_status_signed_in
+                    else -> R.string.auth_sync_status_signed_out
+                },
+            )
+        signInButton.visibility = if (configured && !signedIn) View.VISIBLE else View.GONE
+        signOutButton.visibility = if (signedIn) View.VISIBLE else View.GONE
     }
 
     private fun note(message: String) {
@@ -213,6 +290,15 @@ class AllowlistActivity : ComponentActivity() {
         contactsList = LinearLayout(this).apply { id = R.id.allowlist_contacts_list; orientation = LinearLayout.VERTICAL }
         trustedValue = TextView(this).apply { id = R.id.allowlist_trusted_value; setPadding(0, pad() / 2, 0, 0) }
         status = TextView(this).apply { id = R.id.allowlist_status; setPadding(0, pad(), 0, 0) }
+        syncStatus = TextView(this).apply { setPadding(0, pad() / 2, 0, 0) }
+        signInButton =
+            button(R.string.auth_sign_in, View.NO_ID) { startActivity(Intent(this, SignInActivity::class.java)) }
+        signOutButton =
+            button(R.string.auth_sign_out, View.NO_ID) {
+                (PersonalAllowlist.authGateway() as? FirebaseGoogleAuth)?.signOut()
+                refresh()
+                syncInBackground()
+            }
 
         val column =
             LinearLayout(this).apply {
@@ -235,7 +321,14 @@ class AllowlistActivity : ComponentActivity() {
         column.addView(button(R.string.allowlist_trusted_clear, R.id.allowlist_trusted_clear) {
             PersonalAllowlist.repositoryOrNull()?.clearTrusted()
             refresh()
+            syncInBackground()
         })
+        column.addView(label(R.string.auth_sync_label))
+        column.addView(hint(R.string.auth_sync_explanation))
+        column.addView(syncStatus)
+        column.addView(signInButton)
+        column.addView(signOutButton)
+        column.addView(button(R.string.auth_sync_now, View.NO_ID) { syncInBackground() })
         column.addView(status)
         return ScrollView(this).apply { fitsSystemWindows = true; addView(column) }
     }
