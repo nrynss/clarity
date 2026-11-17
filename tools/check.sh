@@ -10,9 +10,11 @@
 #   1. cargo fmt --check
 #   2. cargo clippy --workspace --all-targets -- -D warnings
 #   3. cargo test --workspace
-#   4. the Android debug build and unit tests (skipped, with a line saying why,
+#   4. the deploy dry run (brain/deploy/check.sh; offline, no gcloud, under a
+#      second; a broken deploy plan fails the gate here)
+#   5. the Android debug build and unit tests (skipped, with a line saying why,
 #      when the JDK, the SDK or the core library is not there; see android_section)
-#   5. secret scan over the working tree (tracked or not)
+#   6. secret scan over the working tree (tracked or not)
 #
 # The secret scan prints file names and a category only. It never prints the
 # contents or any value found in a file. It walks the working tree rather than
@@ -209,6 +211,18 @@ android_section() {
     note "android: debug build and unit tests passed"
 }
 
+# --- deploy dry run -----------------------------------------------------------
+
+# Validates deploy.sh's dry run offline (brain/deploy/check.sh): every step
+# plans, gcloud is never called, the project id is in no line, every setting is
+# checked and no service-account address or region is hard-coded. It stages
+# everything in a temp dir and reads no credential or network, so it is quick
+# and runs from any worktree or a fresh clone by the relative path from the
+# repository root. A broken deploy plan fails the gate here.
+deploy_section() {
+    brain/deploy/check.sh || fail "the deploy dry run is broken (brain/deploy/check.sh); see its output above"
+}
+
 # --- gate --------------------------------------------------------------------
 
 printf 'Clarity gate in %s\n' "$repo_root"
@@ -222,6 +236,9 @@ cargo clippy --workspace --all-targets -- -D warnings ||
 
 step "cargo test --workspace"
 cargo test --workspace || fail "'cargo test --workspace' failed"
+
+step "deploy dry run (brain/deploy/check.sh)"
+deploy_section
 
 step "android debug build and unit tests"
 android_section
