@@ -495,12 +495,14 @@ status:     done
 requires:   [T5.5]
 fixture-ok: yes
 size:       S · mid
-owns:       android/app/src/main/java/**/allowlist/, android/app/build.gradle.kts, android/gradle/libs.versions.toml
-status:     not-started
+owns:       android/app/src/main/java/**/allowlist/ (sync + sign-in wiring), android/app/src/main/java/**/auth/ (new Google-account sign-in), firestore.rules (the allowlist rules stanza only), android/app/src/main/res/values/ (auth/allowlist strings only), android/app/src/main/AndroidManifest.xml (the sign-in entry only), android/app/build.gradle.kts and android/gradle/libs.versions.toml (the Firebase Auth + Google Sign-In dependency lines), product.md (the allowlist sync row), their tests
+status:     claimed:flash-t55a@flash
 ```
 `product.md` promises the allowlist is "synced to Firestore under the user's account if signed in". T5.5 ships local-only storage and a recorded handoff: the app has no auth, so "if signed in" never holds. **Decide the auth model with the user first**, then add the Firestore dependency and the sync, or record the scope reduction in `product.md`. No dependency or sync code exists today.
 
 **Done when:** the sync exists and is gated on the signed-in state, or the user's decision is in the diary and `product.md` matches it; the gate passes.
+
+**User decision (claim).** The user chose the **Google account** as the auth model: add Firebase Auth with Google Sign-In, and sync the allowlist to Firestore under the signed-in account. No PII beyond what the user already stores on the phone; nothing is written until sign-in. This supersedes the earlier deferral.
 
 ---
 

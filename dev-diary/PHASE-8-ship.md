@@ -119,7 +119,7 @@ requires:   [T5.1, T8.2]
 fixture-ok: no
 size:       S · mid
 owns:       android/app/src/main/java/**/telemetry/, tools/visits.sh, docs/telemetry.md
-status:     not-started
+status:     claimed:flash-t87@flash
 ```
 **User request:** a way to see whether judges actually looked. Separate from the engine and the brain. Counts only, no personal data and no device identifiers:
 - **App opens of the judges' build:** a per-day open counter written to Firestore through App Check (or Firebase Analytics with identifiers and ad collection off), from the release build only, so test runs don't count.

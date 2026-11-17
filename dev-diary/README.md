@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). T6.4a and T6.5 are done (review-p6d): T6.4a's live clause is met by the US$0 `nothing_new` run; T6.5's two paid runs reached the gate and were rejected, and the user waived the passing clause. T6.5a, T5.3f, T5.3g and T5.5b are done (review-p5f, review-p6e). T5.3h is superseded: you decided to keep Nano 4 Fast as the first try, so no model switch was built; T5.5a stays deferred by your instruction. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). T6.4a and T6.5 are done (review-p6d): T6.4a's live clause is met by the US$0 `nothing_new` run; T6.5's two paid runs reached the gate and were rejected, and the user waived the passing clause. T6.5a, T5.3f, T5.3g and T5.5b are done (review-p5f, review-p6e). T5.3h is superseded: you decided to keep Nano 4 Fast as the first try, so no model switch was built; T5.5a is no longer deferred: you chose Google-account auth and it is claimed; T6.2a and T8.7 are claimed. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -203,12 +203,13 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.5 Personal allowlist and trusted contact | done |
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
-| T6.2a Firestore submissions and Cloud Storage run records | not-started |
+| T6.2a Firestore submissions and Cloud Storage run records | claimed:flash-t62a@flash |
 | T6.1a The report record carries the pack's own version | done (review-p6b; the pack's own version on the FFI; gate green) |
 | T5.4a Drop the last runBlocking bridge | done (review-p5c; zero runBlocking in main/; gate green) |
 | T6.1b Align the remaining pack-version and FFI checksum consumers | done (review-p6c; pack-version cache key, smoke checksum 40493; gate green) |
 | T6.1 Consented submission | done (review-p6c; consented Firestore write, create-only App Check rules; gate green) |
-| T5.5a Firestore sync for the personal allowlist | not-started (review-p5b F5; needs an auth decision) |
+| T5.5a Firestore sync for the personal allowlist | claimed:flash-t55a@flash (user chose Google-account auth; no longer deferred) |
+| T8.7 Judge-visit telemetry | claimed:flash-t87@flash (T8.2 still in review) |
 | T6.4 Auto-publish and rollback | done |
 | T6.4a The publisher asks for gzip so the live API returns its ETag | done (review-p6d; live US$0 `nothing_new` passed) |
 | T6.5 Deploy and cutover ★ | done (review-p6d; deployed and live, US$0.482648 list spend; the passing clause waived by the user) |
@@ -232,6 +233,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T6.2a, T8.7 and T5.5a claimed for the flash wave (orchestrator `flash`)
+
+Three ready S·mid tasks dispatched in parallel; their `owns` do not overlap. **T6.2a** (`claimed:flash-t62a@flash`): Firestore `SubmissionStore` + Cloud Storage `RunRecorder` behind the existing traits, offline tests against fakes, no hard-coded project/bucket. **T8.7** (`claimed:flash-t87@flash`): judge-visit telemetry — release-build app opens via App Check, APK downloads and repo traffic via `tools/visits.sh`, YouTube views read by the user; counts only, no identifiers. Note: T8.7's `requires` names T8.2, which is still `in-review` pending the P8 review; the user ordered dispatch anyway, so it runs with that nuance recorded and its app-open proof limited to offline fakes. **T5.5a** (`claimed:flash-t55a@flash`): the user **reversed the earlier deferral** and chose the **Google account** auth model — Firebase Auth + Google Sign-In, syncing the allowlist to Firestore under the signed-in account. Its `owns` are extended at claim time (recorded here) from `allowlist/` + two Gradle files to the new `auth/` package, the allowlist stanza of `firestore.rules`, auth strings, the manifest sign-in entry, the Firebase Auth/Google Sign-In dependency lines and `product.md` (the allowlist row), plus tests. Firestore's dependency is already present from T6.1; the auth SDKs are reachable from Google Maven but not cached, so the gate's online fallback fetches them once. All three from `main c3201e2`, default model.
+
 
 ### T5.3h superseded: keep Nano 4 Fast (user, orchestrator `flash`)
 

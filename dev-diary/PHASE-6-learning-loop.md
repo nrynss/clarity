@@ -132,7 +132,7 @@ requires:   [T6.2, T6.1]
 fixture-ok: yes
 size:       S · mid
 owns:       brain/src/submission.rs, brain/src/record.rs, brain/src/run.rs (the consumed list and record-failure handling only), brain/tests/
-status:     not-started
+status:     claimed:flash-t62a@flash
 ```
 T6.2 left the cloud backends unowned. Add a Firestore `SubmissionStore` (reads T6.1's documents, marks them consumed as `DirSubmissionStore` does) and a Cloud Storage `RunRecorder` (same files as `DirRecorder`), both behind the existing traits, with configuration from the environment and the runtime's service identity.
 
