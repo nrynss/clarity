@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import app.clarity.android.allowlist.PersonalAllowlist
 import app.clarity.android.definitions.Definitions
+import app.clarity.android.submit.FirestoreSubmission
 
 class ClarityApp : Application() {
     override fun onCreate() {
@@ -20,6 +21,8 @@ class ClarityApp : Application() {
             return
         }
         AppAttestation.install(app)
+        // T6.1: Firestore on this same app, so the SDK attaches the App Check token itself.
+        FirestoreSubmission.init(app)
         Log.i(BootChecks.TAG, "firebase: initialised; app-check provider=${AppAttestation.PROVIDER}")
     }
 }

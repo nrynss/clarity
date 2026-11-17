@@ -144,6 +144,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.firebase.appcheck)
     implementation(libs.firebase.config)
+    // Consented submissions (T6.1): one create-only document in the `submissions` collection.
+    implementation(libs.firebase.firestore)
 
     // Play Integrity for release; the debug provider only ever ships in debug builds.
     releaseImplementation(libs.firebase.appcheck.playintegrity)

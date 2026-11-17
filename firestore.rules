@@ -1,0 +1,63 @@
+rules_version = '2';
+
+// Consented, redacted submissions from the Android app (T6.1). One document per consent, in the
+// `submissions` collection, with the exact brain-contract shape from docs/brain.md ("Input
+// contract"). Create-only, App Check-verified clients; no read, update or delete, ever.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /submissions/{submissionId} {
+      // No one reads submissions from a client: the brain reads them server-side.
+      allow get, list: if false;
+
+      // The only permitted write. Create-only: an existing document is an update, denied below.
+      allow create: if verifiedClient()
+                    && validId(submissionId)
+                    && validSubmission();
+
+      // Never overwrite or erase a consented submission.
+      allow update, delete: if false;
+    }
+
+    // Everything outside `submissions` is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+
+  // Firebase verifies the App Check token before rules evaluate, so a non-null request.appcheck
+  // is a verified client; an unverified or tokenless request has request.appcheck == null.
+  function verifiedClient() {
+    return request.appcheck != null;
+  }
+
+  // The document id is random on the phone (1-64 of [A-Za-z0-9_-]), never device or person data.
+  function validId(id) {
+    return id.matches('^[A-Za-z0-9_-]{1,64}$');
+  }
+
+  // The document is exactly the brain's input contract, and nothing else.
+  function validSubmission() {
+    return request.resource.data.keys().hasAll([
+             'schema', 'text', 'verdict', 'stage', 'definitions_version',
+             'lang', 'channel', 'consent', 'created_at'
+           ])
+        && request.resource.data.keys().hasOnly([
+             'schema', 'text', 'verdict', 'stage', 'definitions_version',
+             'lang', 'channel', 'consent', 'created_at'
+           ])
+        && request.resource.data.schema == 1
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 4000
+        && request.resource.data.verdict in ['ASK', 'FAKE']
+        && request.resource.data.stage in ['settled', 'needs_model']
+        && request.resource.data.definitions_version is int
+        && request.resource.data.lang is string
+        && request.resource.data.channel in ['sms', 'whatsapp', 'call']
+        && request.resource.data.consent is map
+        && request.resource.data.consent.accepted == true
+        && request.resource.data.consent.screen == 1
+        // The phone writes a server timestamp; the rules pin it to the server's request time.
+        && request.resource.data.created_at == request.time;
+  }
+}
