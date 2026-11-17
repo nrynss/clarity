@@ -41,10 +41,11 @@ is true, and returns false without touching the counter when it is false. The ca
 `!BuildConfig.DEBUG`, so a debug build, a test run and an emulator run cannot increment the
 judges' number. This is pinned by JVM tests in
 `android/app/src/test/java/app/clarity/android/telemetry/` using a fake counter — **no live
-Firebase write was made to produce this task's evidence**. The production sink is a thin
-Firebase Analytics adapter (`FirebaseAnalytics.logEvent(name, Bundle.EMPTY)`); its dependency,
-the identifier-off manifest flags and the one process-wide call site are handoffs below,
-because they live outside this task's `owns`.
+Firebase write was made to produce this task's evidence**. The production sink is compiled
+into the release path: a small `OpenCounter` calls
+`FirebaseAnalytics.logEvent(name, Bundle.EMPTY)` from the one process-wide hook, with the
+dependency and the identifier-off manifest flags in place (below). A debug build takes
+neither the call nor the event.
 
 ## APK downloads and repository traffic: `tools/visits.sh`
 
@@ -82,10 +83,9 @@ No API. The user opens YouTube Studio, reads the view count for the public demo 
 reports it in the submission or the handoff log. Nothing is fetched by this task and nothing
 is written into the repository.
 
-## Handoffs (outside this task's `owns`)
+## Wiring (implemented) and the remaining handoff
 
-These are the exact lines needed to finish wiring the app-open counter. They are reported,
-not edited, because they touch files another owner controls.
+The app-open path is wired into the build. The exact lines now in place are:
 
 1. `android/gradle/libs.versions.toml` — BoM-managed Firebase Analytics artifact (no version):
    ```toml
@@ -95,48 +95,38 @@ not edited, because they touch files another owner controls.
    ```kotlin
    implementation(libs.firebase.analytics)
    ```
-3. `android/app/src/main/AndroidManifest.xml` (or the merged main manifest) — inside
-   `<application>`, to turn analytics identifiers and ad collection off by default:
+3. `android/app/src/main/AndroidManifest.xml` — inside `<application>`, to turn analytics
+   identifiers and ad collection off by default:
    ```xml
    <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
    <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
    ```
-   Declaration of `com.google.firebase.analytics.FirebaseAnalytics` is required for the
-   `logEvent` call; no other collection is enabled and `firebase-analytics` is the only new
-   dependency.
-4. `android/app/src/main/java/app/clarity/android/ClarityApp.kt` — the only process-wide hook
-   is `Application.onCreate`, which is outside the `telemetry/` package. A `telemetry/` file
-   cannot be a lifecycle hook without a manifest entry (also outside `owns`), so the call
-   site is a handoff. After `FirebaseBootstrap.init(this)` returns a non-null app, add:
-   ```kotlin
-   if (!BuildConfig.DEBUG) {
-       app.clarity.android.telemetry.JudgeVisitTelemetry.recordOpen(
-           isRelease = true,
-           day = java.time.LocalDate.now().toString(),
-           counter = object : app.clarity.android.telemetry.OpenCounter {
-               override fun record(day: String, event: app.clarity.android.telemetry.OpenEvent) {
-                   com.google.firebase.analytics.FirebaseAnalytics.getInstance(this@ClarityApp)
-                       .logEvent(event.name, android.os.Bundle.EMPTY)
-               }
-           },
-       )
-   }
-   ```
-   `BuildConfig.DEBUG` is the release gate; `day` is for the local fake only and the sink
-   ignores it because Firebase derives its own date. No Firestore rules change and no new
+   `firebase-analytics` is the only new dependency; no Firestore rules change and no new
    collection are needed for this path.
+4. `android/app/src/main/java/app/clarity/android/ClarityApp.kt` — the only process-wide hook
+   is `Application.onCreate`. Once `FirebaseBootstrap.init(this)` yields a non-null app, and
+   only when `!BuildConfig.DEBUG`, it calls `JudgeVisitTelemetry.recordOpen` with a small
+   `OpenCounter` whose `record` calls
+   `FirebaseAnalytics.getInstance(this@ClarityApp).logEvent(event.name, Bundle.EMPTY)`. The
+   whole block is in a `try/catch` that logs only the exception's class name, so telemetry can
+   never abort startup. `day` is a date bucket for the local fake; Analytics derives its own
+   date. Both merged manifests (debug and release) carry the two identifier-off flags.
 
-5. `README.md` (T8.1 owns it; its privacy note must match this document) — add this text:
-   > **Privacy.** To see whether people looked at the entry, we count only aggregate opens of
-   > the release build, APK downloads and repository views/clones. We do not collect your
-   > messages, phone numbers, names, contacts, device or advertising identifiers, or any
-   > information about who you are; we never read your SMS. Video views are read by hand in
-   > YouTube Studio.
+The one remaining handoff is `README.md` (T8.1 owns it; there is no README at the repository
+root, and its privacy note must match this document). Add this text:
+
+> **Privacy.** To see whether people looked at the entry, we count only aggregate opens of
+> the release build, APK downloads and repository views/clones. We do not collect your
+> messages, phone numbers, names, contacts, device or advertising identifiers, or any
+> information about who you are; we never read your SMS. Video views are read by hand in
+> YouTube Studio.
 
 ## Honest limits
 
 - No live Firebase write, GitHub call, YouTube request, phone, token or console change was
   made for this task's evidence. The release-only gate is proved with JVM fakes and the GitHub
   reader with fixture responses and a localhost stub.
-- Until handoffs 1–4 land, the app does not yet emit the event; the telemetry package builds,
-  is unit-tested and is ready to be called. The debug build never records regardless.
+- The release-gated call path is compiled into the app and the identifier-off flags appear in
+  both merged manifests. The debug build never records regardless. No live Firebase event was
+  sent to produce this evidence; the gate proves the code compiles and the JVM fakes prove the
+  gate and the event shape.

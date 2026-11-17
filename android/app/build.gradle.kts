@@ -144,6 +144,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.firebase.appcheck)
     implementation(libs.firebase.config)
+    implementation(libs.firebase.analytics)
     // Consented submissions (T6.1): one create-only document in the `submissions` collection.
     implementation(libs.firebase.firestore)
     // Google-account sign-in and the allowlist sync under it (T5.5a). Auth is BoM-managed;
