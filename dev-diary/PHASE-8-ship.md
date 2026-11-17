@@ -119,7 +119,7 @@ requires:   [T5.1, T8.2]
 fixture-ok: no
 size:       S · mid
 owns:       android/app/src/main/java/**/telemetry/, tools/visits.sh, docs/telemetry.md, android/gradle/libs.versions.toml (the firebase-analytics catalog entry only), android/app/build.gradle.kts (the analytics dependency line only), android/app/src/main/AndroidManifest.xml (the two analytics identifier-collection meta-data lines only), android/app/src/main/java/app/clarity/android/ClarityApp.kt (the recordOpen call only)
-status:     in-review
+status:     done
 ```
 **User request:** a way to see whether judges actually looked. Separate from the engine and the brain. Counts only, no personal data and no device identifiers:
 - **App opens of the judges' build:** a per-day open counter written to Firestore through App Check (or Firebase Analytics with identifiers and ad collection off), from the release build only, so test runs don't count.

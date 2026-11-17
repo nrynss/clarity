@@ -496,7 +496,7 @@ requires:   [T5.5]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/allowlist/ (sync + sign-in wiring), android/app/src/main/java/**/auth/ (new Google-account sign-in), firestore.rules (the allowlist rules stanza only), android/app/src/main/res/values/ (auth/allowlist strings only), android/app/src/main/AndroidManifest.xml (the sign-in entry only), android/app/build.gradle.kts and android/gradle/libs.versions.toml (the Firebase Auth + Google Sign-In dependency lines), product.md (the allowlist sync row), their tests
-status:     in-review
+status:     done
 ```
 `product.md` promises the allowlist is "synced to Firestore under the user's account if signed in". T5.5 ships local-only storage and a recorded handoff: the app has no auth, so "if signed in" never holds. **Decide the auth model with the user first**, then add the Firestore dependency and the sync, or record the scope reduction in `product.md`. No dependency or sync code exists today.
 
