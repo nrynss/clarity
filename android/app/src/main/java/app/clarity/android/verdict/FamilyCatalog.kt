@@ -5,6 +5,7 @@ import app.clarity.android.R
 import app.clarity.android.RemoteConfigKeys
 import app.clarity.android.definitions.Definitions
 import app.clarity.android.definitions.DefinitionsProvider
+import app.clarity.android.intake.BUNDLED_DEFINITIONS_VERSION
 import com.google.firebase.FirebaseApp
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import kotlinx.serialization.SerializationException
@@ -68,25 +69,31 @@ class FamilyCatalog(private val families: Map<String, Map<String, FamilyText>>) 
 /**
  * The app's catalog for the pack the engine is running: the fetched pack when T5.6 adopted one
  * (Remote Config still holds the bytes under the same version marker), else the bundled pack.
- * Read once per process and again when the active version changes.
+ * Read once per process and again when the loaded pack's own version changes: the cache key is
+ * that version ([BUNDLED_DEFINITIONS_VERSION] only when no pack is loaded), never the Remote
+ * Config marker, so a marker/pack divergence cannot leave a stale catalog on screen.
  */
 object Families {
     @Volatile
     private var cached: Pair<Long, FamilyCatalog>? = null
 
     fun current(context: Context): FamilyCatalog {
-        val version = Definitions.activeVersion
+        val version = packVersion()
         cached?.let { (v, catalog) -> if (v == version) return catalog }
-        val catalog = fetched(context, version) ?: bundled(context)
+        val catalog = fetched(context) ?: bundled(context)
         cached = version to catalog
         return catalog
     }
 
-    private fun fetched(context: Context, version: Long): FamilyCatalog? {
-        if (version == DefinitionsProvider.NO_VERSION) return null
+    /** The loaded pack's own version, as the engine's report records it; the bundled version when no pack is loaded. */
+    private fun packVersion(): Long =
+        Definitions.current?.version()?.toLong() ?: BUNDLED_DEFINITIONS_VERSION
+
+    private fun fetched(context: Context): FamilyCatalog? {
+        if (Definitions.activeVersion == DefinitionsProvider.NO_VERSION) return null
         val app = FirebaseApp.getApps(context).firstOrNull() ?: return null
         val config = FirebaseRemoteConfig.getInstance(app)
-        if (config.getLong(RemoteConfigKeys.DEFINITIONS_VERSION) != version) return null
+        if (config.getLong(RemoteConfigKeys.DEFINITIONS_VERSION) != Definitions.activeVersion) return null
         return FamilyCatalog.parse(config.getString(RemoteConfigKeys.DEFINITIONS_PACK)).takeIf { it.size > 0 }
     }
 
