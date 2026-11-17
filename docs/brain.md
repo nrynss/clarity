@@ -297,13 +297,13 @@ process with no server. Everything is in `brain/deploy/`:
 | `env.example` | Every setting, to copy outside the repository and fill. |
 | `check.sh` | Checks the dry run offline: it calls no `gcloud` and prints no project id. |
 
-**Settings.** `CLARITY_GCP_PROJECT` comes from `tools/env.sh`. The nine
-values the brain reads at run time that describe the account and the limits
-(location, both model ids, the two Remote Config parameters, the three limits)
-are the same variables as in Configuration above; `deploy.sh` copies them into
-the job. The four path variables and the two directory variables are set by
-`job.yaml` to where the image and the mounted bucket hold them. The rest
-describe the deployment:
+**Settings.** `CLARITY_GCP_PROJECT` comes from `tools/env.sh`. The eight
+values the brain reads at run time that describe the models, the Remote Config
+target and the limits (location, both model ids, the two Remote Config
+parameters, the three limits) are the same variables as in Configuration
+above; `deploy.sh` copies them into the job. The four path variables and the
+two directory variables are set by `job.yaml` to where the image and the
+mounted bucket hold them. The rest describe the deployment:
 
 | Setting | Variable |
 |---|---|
@@ -420,9 +420,10 @@ brain/deploy/deploy.sh --apply execute
 gcloud storage cp --recursive "gs://$CLARITY_BRAIN_DEPLOY_BUCKET/records/<run-id>" <a local directory> --project "$CLARITY_GCP_PROJECT"
 ```
 
-`execute` waits for the run and returns its exit code (0 published or
-nothing new, 1 any other recorded outcome, 2 it could not start or record).
-One case first: read its spend (below) before anything else is run.
+`execute` waits for the run and exits non-zero when the execution fails. The
+brain's own code is 0 for published or nothing new, 1 for any other recorded
+outcome and 2 when it could not start or record; `run.json`'s `outcome` is the
+record. One case first: read its spend (below) before anything else is run.
 
 **Reading the spend.** In the run's `run.json`:
 
@@ -448,11 +449,13 @@ The spend of every live run goes into the handoff log.
 - *A deployment*: build and deploy an earlier commit (check it out, then
   `deploy.sh --apply image job`); the image tag is the commit. Or point the
   job back at an image that is still in the repository.
-- *Everything*: `deploy.sh --apply teardown` removes the trigger, the job,
-  the image repository, the role bindings and the service accounts. It keeps
-  the bucket (the run records) and prints the command that removes it. To
-  stop runs without removing anything, pause the trigger
-  (`gcloud scheduler jobs pause`); with no trigger, nothing runs at all.
+- *Everything*: `deploy.sh --apply teardown` removes the job, the image
+  repository, the role bindings and the brain's service account; when the
+  settings still name the trigger's service account, it removes the trigger
+  and that account too. It keeps the bucket (the run records) and prints the
+  command that removes it. To stop runs without removing anything, pause the
+  trigger (`gcloud scheduler jobs pause`); with no trigger, nothing runs at
+  all.
 
 ## Cutover
 
