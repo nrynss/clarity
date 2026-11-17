@@ -510,7 +510,7 @@ requires:   [T5.3e]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/model/, android/app/src/test/java/**/model/, android/app/src/main/java/app/clarity/android/verdict/VerdictPresentation.kt and VerdictActivity.kt (the explanatory note only, not FamilyCatalog.kt), android/app/src/main/res/values/strings.xml (the explanation strings only), android/app/src/test/java/**/verdict/
-status:     claimed:flash-t53f@flash
+status:     in-review
 ```
 T8.8 found that when the app is in the background as the device answer fails, Android blocks its network and AICore refuses the device model, so the cloud fallback fails in about 0.1 s with only `failure=UnknownException` and the user gets the floor verdict with no explanation. Log the exception's real cause, and decide with the user which behaviour to build: retry the fallback once when the app returns to the front, or keep the floor and say on the verdict screen that the check could not finish. The floor stays the verdict either way; the safety invariant is untouched.
 
@@ -524,7 +524,7 @@ requires:   [T5.3e]
 fixture-ok: yes
 size:       S · mid
 owns:       dev-diary/PHASE-5-android.md (this task's notes only)
-status:     claimed:flash-t53g@flash
+status:     in-review
 ```
 On the Pixel, test message en-020 made Nano 4 Fast answer malformed four times out of four (first try 14.4 to 15.4 s), so the whole check took about 28 s through the Nano 3 retry and about 22 s through the cloud. Find out why from the captured raw answers of a debug build: what the malformed answer looks like, whether T5.3e's lenient wrapper should accept it, and how many other test-set messages behave the same. This task investigates and reports; a change to the prompt or to what core accepts is a contract change and becomes its own task, the orchestrator's call.
 
@@ -554,13 +554,27 @@ requires:   [T5.5]
 fixture-ok: yes
 size:       XS · light
 owns:       android/app/src/main/res/values/allowlist_strings.xml, android/app/src/main/java/**/allowlist/AllowlistActivity.kt, android/app/src/test/java/**/allowlist/
-status:     claimed:flash-t55b@flash
+status:     in-review
 ```
 On the allowlist screen, "Contacts you trust" (Add a contact) allowlists a sender, and "Trusted contact" (Choose from contacts) sets the one person an ASK SOMEONE is forwarded to. During T8.8 the user filled the first when the second was wanted. Reword the second section and its button so the two cannot be confused (for example "Who to ask" / "Choose who to ask"); the wording is the user's to approve. Separately, the only way to set that person is the system contact picker, so someone with no suitable contact (a judge) cannot try the forward: decide with the user whether a number may also be typed in, and build it only if they say so.
 
 **Done when:** the two sections have distinct headings and button labels approved by the user; the typed-number decision is recorded and, if yes, built with a test; the gate passes.
 
 **User decision (claim).** The two section headings are the user's exact words: **"Trust Contacts"** (the senders/contacts allowlist) and **"Ask someone else"** (the one person an ASK SOMEONE is forwarded to). The second is someone to ask about *this particular message* — a school contact for a school question — not a generally trusted contact. The typed-number option is **rejected**: the system contact picker stays the only way to set that person.
+
+---
+
+### T5.3h: Make stable Nano 3 the first try on this phone? (T5.3g recommendation)
+```yaml
+requires:   [T5.3g, T5.3e]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/**/model/ (HybridVerdictModel, ModelStage, ModelSettings) and its tests, android/README.md (the device section)
+status:     not-started
+```
+T5.3g measured Nano 3 on the Pixel at 6.9–8.6 s (median 7.5 s), 20/20 accepted with zero malformed answers, against Nano 4 Fast's 12.3–14.0 s and the ~28 s cost of en-020's retry. Reversing the first-try model to stable Nano 3 would cut a clean check to ~7.5 s and en-020 from ~28 s to ~8 s. **The user chose Nano 4 Fast first in T5.3e**, so reversing it is the user's product decision: ask before dispatch. If yes, record the decision, re-set the release timeout from the measured numbers and pin the model order with a test. Accepting duplicate JSON keys in core is a **separate frozen-contract task** (`core/src/model_verdict.rs`, `core/tests/model_stage.rs`, `docs/verdict.md` and the fixtures); T5.3g recommends against it and it is the orchestrator's call.
+
+**Done when:** the user's model decision is recorded; if switching, Nano 3 is first with a test and the timeout re-set; the gate passes.
 
 ---
 
