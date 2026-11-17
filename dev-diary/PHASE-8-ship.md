@@ -118,7 +118,7 @@ No licence until now, by the user's decision. The rules require an open-source l
 requires:   [T5.1, T8.2]
 fixture-ok: no
 size:       S · mid
-owns:       android/app/src/main/java/**/telemetry/, tools/visits.sh, docs/telemetry.md
+owns:       android/app/src/main/java/**/telemetry/, tools/visits.sh, docs/telemetry.md, android/gradle/libs.versions.toml (the firebase-analytics catalog entry only), android/app/build.gradle.kts (the analytics dependency line only), android/app/src/main/AndroidManifest.xml (the two analytics identifier-collection meta-data lines only), android/app/src/main/java/app/clarity/android/ClarityApp.kt (the recordOpen call only)
 status:     claimed:flash-t87@flash
 ```
 **User request:** a way to see whether judges actually looked. Separate from the engine and the brain. Counts only, no personal data and no device identifiers:
