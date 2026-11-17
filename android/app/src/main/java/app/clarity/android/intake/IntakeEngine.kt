@@ -3,13 +3,13 @@ package app.clarity.android.intake
 import android.util.Log
 import app.clarity.android.allowlist.PersonalAllowlist
 import app.clarity.android.definitions.Definitions
-import app.clarity.android.definitions.DefinitionsProvider
 import app.clarity.android.model.FfiMessageCore
 import app.clarity.android.model.ModelRecord
 import app.clarity.android.model.VerdictModels
 import app.clarity.android.model.logLine
 import app.clarity.ffi.Allowlist
 import app.clarity.ffi.Assessment
+import app.clarity.ffi.CompiledDefinitions
 import app.clarity.ffi.Reason
 import app.clarity.ffi.SenderKey
 import app.clarity.ffi.Signals
@@ -86,9 +86,9 @@ fun interface TextEngine {
 }
 
 /**
- * The definitions version a result carries when the active pack is the bundled one
- * (`res/raw/definitions_v1.json`, whose own `version` is 1): the bundled pack has no Remote
- * Config version marker ([DefinitionsProvider.NO_VERSION]).
+ * The definitions version a result carries only when no pack is loaded at all (the bundled
+ * pack failed validation and no fetched pack is active): the bundled `res/raw/definitions_v1.json`'s
+ * own `version` is 1. When a pack is loaded, the report records that pack's own version instead.
  */
 const val BUNDLED_DEFINITIONS_VERSION = 1L
 
@@ -115,8 +115,8 @@ object CoreTextEngine : TextEngine {
     }
 
     override fun judge(source: IntakeSource, text: String): IntakeResult =
-        withAssessment(text) { assessment ->
-            result(source, text, null, assessment, assessment.finalize(null), ModelRecord.NOT_NEEDED, activeVersion())
+        withAssessment(text) { defs, assessment ->
+            result(source, text, null, assessment, assessment.finalize(null), ModelRecord.NOT_NEEDED, packVersion(defs))
         }
 
     override suspend fun judgeWithModel(source: IntakeSource, text: String): IntakeResult = check(source, text, null) {}
@@ -130,7 +130,7 @@ object CoreTextEngine : TextEngine {
         // One snapshot of the live pack: the message is assessed, prompted and its answer checked
         // against the same definitions, even if a fetched pack swaps in meanwhile.
         val defs = Definitions.current
-        val version = activeVersion()
+        val version = packVersion(defs)
         val from = cleanSender(sender)
         Allowlist.fromJson(PersonalAllowlist.coreJson()).use { allowlist ->
             assess(defs, allowlist, text, from).use { assessment ->
@@ -155,11 +155,15 @@ object CoreTextEngine : TextEngine {
         }
     }
 
-    private inline fun <T> withAssessment(text: String, block: (Assessment) -> T): T =
-        Allowlist.fromJson(PersonalAllowlist.coreJson()).use { allowlist -> assess(Definitions.current, allowlist, text, null).use(block) }
+    private inline fun <T> withAssessment(text: String, block: (CompiledDefinitions?, Assessment) -> T): T {
+        val defs = Definitions.current
+        return Allowlist.fromJson(PersonalAllowlist.coreJson()).use { allowlist ->
+            assess(defs, allowlist, text, null).use { assessment -> block(defs, assessment) }
+        }
+    }
 
-    private fun activeVersion(): Long =
-        Definitions.activeVersion.takeIf { it != DefinitionsProvider.NO_VERSION } ?: BUNDLED_DEFINITIONS_VERSION
+    /** The version the loaded pack declares in its own JSON; the bundled constant only when no pack is loaded. */
+    private fun packVersion(defs: CompiledDefinitions?): Long = defs?.version()?.toLong() ?: BUNDLED_DEFINITIONS_VERSION
 
     private fun result(
         source: IntakeSource,

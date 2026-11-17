@@ -64,6 +64,22 @@ fn definitions_load_from_file_and_json_reject_the_same_things() {
     }
 }
 
+/// T6.1a: the version a report records is the version the pack declares in its
+/// own JSON, not the Remote Config delivery marker (which can name a different
+/// number). Pin the accessor against a pack whose version differs from the
+/// fixture's, building the JSON here so no fixture outside this task's owns moves.
+#[test]
+fn compiled_definitions_reports_its_own_pack_version() {
+    assert_eq!(defs().version(), 1);
+
+    let json = std::fs::read_to_string(repo_root("../core/tests/fixtures/defs_small.json"))
+        .expect("fixture json readable")
+        .replace("\"version\": 1", "\"version\": 9");
+    let pack =
+        CompiledDefinitions::from_json(json).expect("a distinct-version pack still validates");
+    assert_eq!(pack.version(), 9);
+}
+
 #[test]
 fn allowlist_from_json_parses_and_rejects_unknown_fields() {
     let _ = allowlist();

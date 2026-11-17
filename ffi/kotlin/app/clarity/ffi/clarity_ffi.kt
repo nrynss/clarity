@@ -705,6 +705,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_clarity_ffi_checksum_method_assessment_stage(
     ): Int
+    external fun uniffi_clarity_ffi_checksum_method_compileddefinitions_version(
+    ): Int
     external fun uniffi_clarity_ffi_checksum_constructor_allowlist_from_json(
     ): Int
     external fun uniffi_clarity_ffi_checksum_constructor_compileddefinitions_from_json(
@@ -763,6 +765,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_clarity_ffi_fn_constructor_compileddefinitions_load(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_clarity_ffi_fn_method_compileddefinitions_version(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     external fun uniffi_clarity_ffi_fn_func_assemble_prompt(`defs`: RustBuffer.ByValue,`assessment`: Long,`text`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_clarity_ffi_fn_func_assess(`defs`: RustBuffer.ByValue,`allowlist`: Long,`text`: RustBuffer.ByValue,`sender`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -941,6 +945,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_clarity_ffi_checksum_method_assessment_stage() and 0xFFFF) != 25533) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_clarity_ffi_checksum_method_compileddefinitions_version() and 0xFFFF) != 40493) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_clarity_ffi_checksum_constructor_allowlist_from_json() and 0xFFFF) != 26009) {
@@ -2002,6 +2009,14 @@ public object FfiConverterTypeAssessment: FfiConverter<Assessment, Long> {
  */
 public interface CompiledDefinitionsInterface {
     
+    /**
+     * The version this pack declares in its own JSON (`Definitions.version`),
+     * not the Remote Config delivery marker, which can name a different number.
+     * A report records this so the brain gates against the pack that actually
+     * assessed the message.
+     */
+    fun `version`(): kotlin.UInt
+    
     companion object
 }
 
@@ -2109,6 +2124,25 @@ open class CompiledDefinitions: Disposable, AutoCloseable, CompiledDefinitionsIn
             UniffiLib.uniffi_clarity_ffi_fn_clone_compileddefinitions(handle, status)
         }
     }
+
+    
+    /**
+     * The version this pack declares in its own JSON (`Definitions.version`),
+     * not the Remote Config delivery marker, which can name a different number.
+     * A report records this so the brain gates against the pack that actually
+     * assessed the message.
+     */override fun `version`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_clarity_ffi_fn_method_compileddefinitions_version(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
 
     
 

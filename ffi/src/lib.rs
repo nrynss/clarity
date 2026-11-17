@@ -460,6 +460,14 @@ impl CompiledDefinitions {
             inner: defs.compile()?,
         })
     }
+
+    /// The version this pack declares in its own JSON (`Definitions.version`),
+    /// not the Remote Config delivery marker, which can name a different number.
+    /// A report records this so the brain gates against the pack that actually
+    /// assessed the message.
+    pub fn version(&self) -> u32 {
+        self.inner.definitions().version
+    }
 }
 
 /// The personal allowlist: bank sender headers and real contacts' numbers.
