@@ -225,6 +225,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Review passes dispatched for the T5.4a/T6.1a wave (orchestrator `flash`)
+
+One review agent per affected phase, in parallel, offline: `flash/review-p5c` (worktree `.claude/worktrees/flash-review-p5c`) re-verifies T5.4a; `flash/review-p6b` (worktree `.claude/worktrees/flash-review-p6b`) re-verifies T6.1a. Both from `main 6c081bf`, default model. Scope is the new task in each phase plus a regression check that the earlier P5/P6 work is untouched; neither marks a task done. Small doc/test/fixture fixes land on the review branch; structural findings name an owning task. Both tasks stay `in-review` until these passes report and I validate.
+
 ### T5.4a and T6.1a landed for the flash wave (orchestrator `flash`)
 
 Both review-p5b follow-ups are landed ff-only and `main 434df4c` is green. **T5.4a** (`flash/t54a`, `5b58f7c`): deleted the last `runBlocking` bridge in `IntakePipeline.typed`; `ModelStageTest` wraps its one call in `runBlocking` with an explicit null sender and `NoBlockingTest` pins zero uses under `main/`. Orchestrator validation: diff only in the three owned files, one `fun typed`, no `runBlocking` under `main/`, gate green, forced JVM rerun 16 suites / 126 tests / 0 / 0 / 0. **T6.1a** (`flash/t61a`, `434df4c` after a clean rebase onto the moved `main`): `CompiledDefinitions::version()` reads `inner.definitions().version`, bindings regenerated and gate-fresh, `IntakeEngine` takes the report's version from the loaded pack with the bundled constant only for the no-pack case; `activeVersion()` is gone. Orchestrator validation: diff only in the five owned files, gate green before and after the rebase and on `main`, `clarity-ffi` surface 17 passed, forced JVM rerun 17 suites / 129 tests / 0 / 0 / 0, no secret or weakened test. T6.1a's two handoff findings are owned by the new **T6.1b** (`FamilyCatalog.kt` still keys its cache on the Remote Config marker; `ffi/smoke/Smoke.java` does not assert the new checksum 40493). Both tasks are `in-review` and need the wave's review pass before close; default model throughout.
