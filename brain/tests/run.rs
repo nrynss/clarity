@@ -943,3 +943,104 @@ fn a_failed_publish_keeps_the_candidate_and_leaves_the_batch_pending() {
     );
     assert_eq!(consumed(&s), all_fixture_ids());
 }
+
+/// A record store whose write always fails, whatever the backend.
+struct FailingRecorder;
+
+impl clarity_brain::record::RunRecorder for FailingRecorder {
+    fn record(
+        &self,
+        _run_id: &str,
+        _files: &[clarity_brain::record::RecordFile],
+    ) -> anyhow::Result<String> {
+        anyhow::bail!("the record store is unavailable")
+    }
+}
+
+#[test]
+fn a_failed_record_write_after_a_publish_still_consumes_the_batch() {
+    // review-p6: a version is live once publish succeeded. If the record write
+    // then fails, the batch must not stay pending — the next run would pay for
+    // it again and publish v(N+1) from the same submissions.
+    let s = Scratch::fixtures();
+    let cfg = config(5.0);
+    let http = ReplayHttp::new(200, v2_answer());
+    let distiller = LabDistiller::new(&cfg, &http, &NoCredential).expect("the distiller builds");
+    let store = DirSubmissionStore::new(s.submissions());
+    let publisher = DirPublisher {
+        seed: Some(repo().join("definitions")),
+        dir: s.published(),
+    };
+    let result = run_once(
+        &cfg,
+        &Services {
+            store: &store,
+            triage: &PassThroughTriage,
+            distiller: &distiller,
+            publisher: &publisher,
+            recorder: &FailingRecorder,
+        },
+        &RunSettings {
+            run_id: RUN_ID.to_string(),
+            started_at: STARTED_AT.to_string(),
+            dry_run: false,
+        },
+    )
+    .expect_err("the record write failed");
+    assert!(result.to_string().contains("run record"), "{result}");
+    assert_eq!(
+        consumed(&s),
+        all_fixture_ids(),
+        "the live batch was consumed"
+    );
+
+    // A later run finds nothing pending: no call, no spend, no v3.
+    let http = ReplayHttp::new(200, v2_answer());
+    let next = s.run_http(&cfg, &http, &PassThroughTriage, "run-2");
+    assert_eq!(http.calls(), 0);
+    assert!(matches!(next.record.outcome, Outcome::NothingNew { .. }));
+    assert!(!s.published().join("v3.json").exists());
+}
+
+#[test]
+fn an_invalid_document_id_is_consumed_by_its_real_id_but_recorded_safely() {
+    // review-p6: a Firestore document id is caller-chosen. The record shows
+    // `<invalid id>`, as `inputs.rejected` does, while the store still marks
+    // the real id consumed so the document is never paid for twice.
+    let s = Scratch::fixtures();
+    let raw_id = "bad.id~x";
+    let mut doc: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(brain_dir().join("tests/fixtures/submissions/sub-0001.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    doc["consent"]["accepted"] = serde_json::Value::Bool(false);
+    std::fs::write(
+        s.submissions().join(format!("{raw_id}.json")),
+        doc.to_string(),
+    )
+    .unwrap();
+
+    let (report, _) = s.run(&config(5.0), v2_answer());
+    assert!(report.record.outcome.published());
+    let run = s.run_json();
+    assert!(
+        run["inputs"]["rejected"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == "<invalid id>")
+    );
+    assert!(
+        run["consumed"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("<invalid id>"))
+    );
+    let text = String::from_utf8(s.file("run.json")).unwrap();
+    assert!(!text.contains(raw_id), "the raw id never reaches run.json");
+    assert!(
+        consumed(&s).contains(&raw_id.to_string()),
+        "the store consumed the real id"
+    );
+}
