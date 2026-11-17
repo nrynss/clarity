@@ -13,6 +13,8 @@
 use std::fmt;
 use std::path::PathBuf;
 
+use clarity_lab::request::{PROMPT_FILE, SCHEMA_FILE, SYSTEM_FILE, sha256_hex};
+
 /// Every variable [`Config`] reads, with what it is for. `docs/brain.md`
 /// lists the same set.
 pub const VARS: [(&str, &str); 13] = [
@@ -323,6 +325,159 @@ impl Config {
     }
 }
 
+/// One fixed prompt file the user approved, by hash.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ApprovedPrompt {
+    /// The file as the approval table names it (its path in the repository).
+    pub approved_as: &'static str,
+    /// The variable its deployed copy is resolved from.
+    pub var: &'static str,
+    /// Its name under that variable's directory; `None` when the variable
+    /// names the file itself.
+    pub file: Option<&'static str>,
+    pub sha256: &'static str,
+}
+
+/// The four fixed prompt files and the sha256 the user approved for each,
+/// once (dev-diary/ORCHESTRATOR.md, Secrets and spend; a test below reads
+/// that table, so the two cannot drift). They are constants on purpose:
+/// `CLARITY_BRAIN_PROMPTS` and `CLARITY_BRAIN_SUBMISSIONS_PROMPT` can point
+/// anywhere, and an approval read from configuration would approve whatever
+/// it was pointed at. A change to a fixed file needs the user's fresh
+/// approval, the table's new hash, and the same hash here.
+pub const APPROVED_PROMPTS: [ApprovedPrompt; 4] = [
+    ApprovedPrompt {
+        approved_as: "brain/prompts/submissions.md",
+        var: SUBMISSIONS_PROMPT,
+        file: None,
+        sha256: "02d14837b7d10d1bd2d7676ebcbfdbe8b78774988459c9d87222e7ae8f4c58e6",
+    },
+    ApprovedPrompt {
+        approved_as: "lab/prompts/system.md",
+        var: PROMPTS,
+        file: Some(SYSTEM_FILE),
+        sha256: "16180718f80a6291d6821168a6ddc742737acf3e2f2b9c6ec7f59939e31037e5",
+    },
+    ApprovedPrompt {
+        approved_as: "lab/prompts/distill.md",
+        var: PROMPTS,
+        file: Some(PROMPT_FILE),
+        sha256: "138057a51be255a880f03fa15d7609f43b22a1e29a1796eef4aae968ca7512fd",
+    },
+    ApprovedPrompt {
+        approved_as: "lab/prompts/families.schema.json",
+        var: PROMPTS,
+        file: Some(SCHEMA_FILE),
+        sha256: "c5d7655826f787d7d4d9e5387cfaf2898b69ee6cb5e707f09a450bf4d35a1eb0",
+    },
+];
+
+/// The four fixed prompt files exactly as they were hashed. The distiller
+/// builds its request from these strings and reads no prompt file again, so
+/// what is sent is what was checked.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VerifiedPrompts {
+    pub submissions: String,
+    pub system: String,
+    pub distill: String,
+    pub schema: String,
+}
+
+/// Why the distiller may not be called: every fixed prompt file that is
+/// missing or differs from its approved hash, named as the approval table
+/// names it. No path and no content is echoed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PromptRefusal {
+    pub problems: Vec<PromptProblem>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PromptProblem {
+    pub prompt: ApprovedPrompt,
+    pub kind: PromptProblemKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PromptProblemKind {
+    /// The resolved file is missing or cannot be read.
+    Unreadable,
+    /// The resolved file's sha256 is not the approved one.
+    Differs,
+}
+
+impl fmt::Display for PromptRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(
+            f,
+            "the distiller is not called: the prompt files are not the ones the user approved:"
+        )?;
+        for p in &self.problems {
+            let resolved = match p.prompt.file {
+                Some(name) => format!("{name} under {}", p.prompt.var),
+                None => format!("the file {} names", p.prompt.var),
+            };
+            let what = match p.kind {
+                PromptProblemKind::Unreadable => "cannot be read",
+                PromptProblemKind::Differs => "differs from its approved sha256",
+            };
+            writeln!(f, "  {} {what} ({resolved})", p.prompt.approved_as)?;
+        }
+        write!(
+            f,
+            "a changed prompt file needs the user's fresh approval (dev-diary/ORCHESTRATOR.md, Secrets and spend)"
+        )
+    }
+}
+
+impl std::error::Error for PromptRefusal {}
+
+impl Config {
+    /// Read the four fixed prompt files this configuration resolves to and
+    /// check each against its approved hash. The files hashed are the ones
+    /// the variables name, wherever they point, never the repository's
+    /// copies. Every problem is reported at once.
+    pub fn approved_prompts(&self) -> Result<VerifiedPrompts, PromptRefusal> {
+        let mut problems = Vec::new();
+        let mut texts = Vec::with_capacity(APPROVED_PROMPTS.len());
+        for prompt in APPROVED_PROMPTS {
+            let path = match prompt.file {
+                Some(name) => self.prompts.join(name),
+                None => self.submissions_prompt.clone(),
+            };
+            let kind = match std::fs::read(&path) {
+                Err(_) => Some(PromptProblemKind::Unreadable),
+                Ok(bytes) if sha256_hex(&bytes) != prompt.sha256 => {
+                    Some(PromptProblemKind::Differs)
+                }
+                // The approved files are text: bytes that are not UTF-8
+                // cannot be what was approved.
+                Ok(bytes) => match String::from_utf8(bytes) {
+                    Ok(text) => {
+                        texts.push(text);
+                        None
+                    }
+                    Err(_) => Some(PromptProblemKind::Differs),
+                },
+            };
+            if let Some(kind) = kind {
+                problems.push(PromptProblem { prompt, kind });
+            }
+        }
+        // In APPROVED_PROMPTS' order.
+        match <[String; 4]>::try_from(texts) {
+            Ok([submissions, system, distill, schema]) if problems.is_empty() => {
+                Ok(VerifiedPrompts {
+                    submissions,
+                    system,
+                    distill,
+                    schema,
+                })
+            }
+            _ => Err(PromptRefusal { problems }),
+        }
+    }
+}
+
 impl LocalBackends {
     pub fn from_env() -> Result<LocalBackends, ConfigError> {
         LocalBackends::from_lookup(&env_lookup)
@@ -414,5 +569,52 @@ mod tests {
         env.insert(PROMPTS, "/nonexistent/prompts".to_string());
         env.insert(TESTSET, "/nonexistent/testset.jsonl".to_string());
         assert!(RollbackConfig::from_lookup(&|k| env.get(k).cloned()).is_ok());
+    }
+
+    /// The `| path | sha256 |` rows of the approval table in
+    /// dev-diary/ORCHESTRATOR.md, Secrets and spend.
+    fn approval_table() -> Vec<(String, String)> {
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the brain sits in the workspace")
+            .to_path_buf();
+        let text = std::fs::read_to_string(repo.join("dev-diary/ORCHESTRATOR.md"))
+            .expect("ORCHESTRATOR.md is readable");
+        let section = text
+            .split("## Secrets and spend")
+            .nth(1)
+            .expect("ORCHESTRATOR.md has a Secrets and spend section");
+        let mut rows = Vec::new();
+        for line in section.lines() {
+            let cells: Vec<&str> = line
+                .trim()
+                .trim_matches('|')
+                .split('|')
+                .map(|c| c.trim().trim_matches('`'))
+                .collect();
+            if let [path, hash] = cells.as_slice()
+                && hash.len() == 64
+                && hash.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                rows.push((path.to_string(), hash.to_string()));
+            }
+        }
+        rows
+    }
+
+    #[test]
+    fn the_approved_hashes_are_the_approval_tables() {
+        let mut table = approval_table();
+        table.sort();
+        let mut compiled: Vec<(String, String)> = APPROVED_PROMPTS
+            .iter()
+            .map(|p| (p.approved_as.to_string(), p.sha256.to_string()))
+            .collect();
+        compiled.sort();
+        assert_eq!(compiled.len(), 4);
+        assert_eq!(
+            compiled, table,
+            "APPROVED_PROMPTS and ORCHESTRATOR.md's approval table name the same files and hashes"
+        );
     }
 }
