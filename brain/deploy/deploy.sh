@@ -31,10 +31,11 @@
 #
 # Every setting comes from the environment: CLARITY_GCP_PROJECT from
 # tools/env.sh, the rest from CLARITY_BRAIN_* (brain/deploy/env.example lists
-# them). Nothing in this directory names a project, a region, an account, a
-# model, a parameter or a budget. The project id is never printed: wherever
-# it would appear in this script's output, and in gcloud's, it is replaced by
-# the text ${CLARITY_GCP_PROJECT}.
+# them). No project, region, account, model id or parameter value is built
+# in: every one comes from the environment. (env.example carries
+# placeholders and the user's approved US$2 ceiling.) The project id is never
+# printed: wherever it would appear in this script's output, and in gcloud's,
+# it is replaced by the text ${CLARITY_GCP_PROJECT}.
 #
 # The runbook is docs/brain.md, Deploying and Cutover.
 
@@ -90,11 +91,16 @@ mask() {
 
 # gcloud's output, masked. It also names the project by its number (in
 # operation ids and resource paths), which this script never learns, so any
-# run of nine or more digits is replaced too.
+# run of nine or more digits is replaced too. The operator's account (in an
+# error or gcloud's default table) is replaced as well: AGENTS.md forbids
+# printing it, and it is never needed here.
 mask_stream() {
     local line
     while IFS= read -r line || [ -n "$line" ]; do
         line=$(mask "$line")
+        while [[ $line =~ [A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,} ]]; do
+            line=${line//"${BASH_REMATCH[0]}"/<account>}
+        done
         while [[ $line =~ [0-9]{9,} ]]; do
             line=${line//"${BASH_REMATCH[0]}"/<number>}
         done
@@ -436,7 +442,11 @@ step_status() {
     run gcloud run jobs describe "$job" --region "$region" --project "$project" \
         --format "yaml(metadata.name,spec.template.spec.template.spec.containers[0].image,spec.template.spec.template.spec.maxRetries,status.executionCount,status.latestCreatedExecution.name,status.latestCreatedExecution.completionTimestamp)" ||
         die "could not describe the job"
-    run gcloud run jobs executions list --job "$job" --region "$region" --project "$project" --limit 5 ||
+    # An explicit format, because gcloud's default table has a RUN BY column
+    # naming the operator's account. The status step is read-only, not a
+    # reason to put an account on a screen.
+    run gcloud run jobs executions list --job "$job" --region "$region" --project "$project" --limit 5 \
+        --format "table(metadata.name,status.startTime,status.completionTime,status.conditions[0].type,status.conditions[0].status)" ||
         die "could not list the executions"
 }
 
@@ -490,6 +500,8 @@ step_teardown() {
     if [ -n "${CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT:-}" ]; then
         run gcloud scheduler jobs delete "$trigger" --location "$region" --project "$project" --quiet
         run gcloud iam service-accounts delete "$trigger_identity" --project "$project" --quiet
+    else
+        say "    No scheduler service account is configured: a trigger from an earlier deploy, if any, is not touched. Pause or delete it by hand."
     fi
     run gcloud run jobs delete "$job" --region "$region" --project "$project" --quiet
     run gcloud artifacts repositories delete "$repository" --location "$region" --project "$project" --quiet
