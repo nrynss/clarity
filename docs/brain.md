@@ -326,7 +326,7 @@ needs its own approval.
   key. The job runs as it and takes its token from the metadata server
   (`brain/src/identity.rs`). Its roles, and why each is needed:
   `roles/aiplatform.user` on the project (call the distiller);
-  `roles/firebaseremoteconfig.admin` on the project (read the published pair
+  `roles/cloudconfig.admin` on the project (read the published pair
   and write the next one; no narrower predefined role can write);
   `roles/serviceusage.serviceUsageConsumer` on the project (the model call
   names the project as its quota project, which a service account may do only

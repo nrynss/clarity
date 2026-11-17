@@ -88,10 +88,17 @@ mask() {
     fi
 }
 
+# gcloud's output, masked. It also names the project by its number (in
+# operation ids and resource paths), which this script never learns, so any
+# run of nine or more digits is replaced too.
 mask_stream() {
     local line
     while IFS= read -r line || [ -n "$line" ]; do
-        printf '      %s\n' "$(mask "$line")"
+        line=$(mask "$line")
+        while [[ $line =~ [0-9]{9,} ]]; do
+            line=${line//"${BASH_REMATCH[0]}"/<number>}
+        done
+        printf '      %s\n' "$line"
     done
 }
 
@@ -321,14 +328,15 @@ step_identity() {
     fi
     # Each role, and why the run needs it:
     #   aiplatform.user                 call the distiller on Vertex AI
-    #   firebaseremoteconfig.admin      read the published pair and write the
-    #                                   next one (no narrower role can write)
+    #   cloudconfig.admin               Firebase Remote Config Admin: read the
+    #                                   published pair and write the next one
+    #                                   (no narrower predefined role can write)
     #   serviceusage.serviceUsageConsumer
     #                                   the model call names the project as
     #                                   its quota project
     # The state bucket's role is granted on the bucket alone, in `storage`.
     local role
-    for role in roles/aiplatform.user roles/firebaseremoteconfig.admin \
+    for role in roles/aiplatform.user roles/cloudconfig.admin \
         roles/serviceusage.serviceUsageConsumer; do
         bind gcloud projects add-iam-policy-binding "$project" \
             --member "serviceAccount:$identity" --role "$role" \
@@ -486,7 +494,7 @@ step_teardown() {
     run gcloud run jobs delete "$job" --region "$region" --project "$project" --quiet
     run gcloud artifacts repositories delete "$repository" --location "$region" --project "$project" --quiet
     local role
-    for role in roles/aiplatform.user roles/firebaseremoteconfig.admin \
+    for role in roles/aiplatform.user roles/cloudconfig.admin \
         roles/serviceusage.serviceUsageConsumer; do
         run_quiet gcloud projects remove-iam-policy-binding "$project" \
             --member "serviceAccount:$identity" --role "$role" --condition None --quiet
