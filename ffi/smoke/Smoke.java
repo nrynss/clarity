@@ -73,6 +73,7 @@ public class Smoke {
     static native int uniffi_clarity_ffi_checksum_method_assessment_reason();
     static native int uniffi_clarity_ffi_checksum_method_assessment_signals();
     static native int uniffi_clarity_ffi_checksum_method_assessment_stage();
+    static native int uniffi_clarity_ffi_checksum_method_compileddefinitions_version();
     static native int uniffi_clarity_ffi_checksum_constructor_allowlist_from_json();
     static native int uniffi_clarity_ffi_checksum_constructor_compileddefinitions_from_json();
     static native int uniffi_clarity_ffi_checksum_constructor_compileddefinitions_load();
@@ -642,6 +643,8 @@ public class Smoke {
         eq(65252, uniffi_clarity_ffi_checksum_method_assessment_signals() & 0xFFFF,
                 "checksum signals");
         eq(25533, uniffi_clarity_ffi_checksum_method_assessment_stage() & 0xFFFF, "checksum stage");
+        eq(40493, uniffi_clarity_ffi_checksum_method_compileddefinitions_version() & 0xFFFF,
+                "checksum compileddefinitions_version");
         eq(26009, uniffi_clarity_ffi_checksum_constructor_allowlist_from_json() & 0xFFFF,
                 "checksum allowlist_from_json");
         eq(26355, uniffi_clarity_ffi_checksum_constructor_compileddefinitions_from_json() & 0xFFFF,
@@ -660,7 +663,7 @@ public class Smoke {
                 "checksum output_tokens");
         eq(47763, uniffi_clarity_ffi_checksum_func_cloud_output_reserve() & 0xFFFF,
                 "checksum cloud_output_reserve");
-        System.out.println("PASS contract version and 18 API checksums match the generated Kotlin");
+        System.out.println("PASS contract version and 19 API checksums match the generated Kotlin");
 
         long defs = loadDefinitions(
                 root.resolve("core/tests/fixtures/defs_small.json").toString());
