@@ -32,6 +32,12 @@ pub const DIRECTORY_TARGET: &str = "directory";
 pub const REMOTE_CONFIG_URL: &str =
     "https://firebaseremoteconfig.googleapis.com/v1/projects/{project}/remoteConfig";
 
+/// Sent on the template read and the write. The live API returns the `ETag`
+/// only to a request that asks for gzip: without this header it answers 200
+/// with the template and no `ETag`, and nothing could ever be written
+/// (T6.4a). The lab's `ReqwestHttp` decodes the gzip answer.
+pub const ASK_FOR_GZIP: (&str, &str) = ("Accept-Encoding", "gzip");
+
 /// The suffix of the two parameters that keep the previous published version.
 pub const PREVIOUS_SUFFIX: &str = "_previous";
 
@@ -375,7 +381,10 @@ impl<'a> RemoteConfigPublisher<'a> {
         let authorization = format!("Bearer {}", token.expose());
         let (resp, headers) = self
             .http
-            .get_with_headers(&self.url(), &[("Authorization", authorization.as_str())])
+            .get_with_headers(
+                &self.url(),
+                &[("Authorization", authorization.as_str()), ASK_FOR_GZIP],
+            )
             .map_err(|e| anyhow!("{}", scrub_remote(&e.to_string(), &refs(&secrets))))?;
         if resp.status != 200 {
             return Err(api_error(resp.status, &resp.body, &refs(&secrets)));
@@ -422,6 +431,7 @@ impl<'a> RemoteConfigPublisher<'a> {
                 url: self.url(),
                 headers: vec![
                     ("Authorization".to_string(), head.authorization.clone()),
+                    (ASK_FOR_GZIP.0.to_string(), ASK_FOR_GZIP.1.to_string()),
                     ("Content-Type".to_string(), "application/json".to_string()),
                     ("If-Match".to_string(), template.etag.clone()),
                 ],

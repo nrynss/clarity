@@ -132,6 +132,21 @@ fn record(seen: &RefCell<Vec<Seen>>, method: &'static str, req: &HttpRequest) {
     });
 }
 
+/// Whether a request names gzip in `Accept-Encoding`, alone or in a list,
+/// with or without a q-value.
+fn asks_for_gzip(req: &HttpRequest) -> bool {
+    req.headers
+        .iter()
+        .filter(|(k, _)| k.eq_ignore_ascii_case("accept-encoding"))
+        .flat_map(|(_, v)| v.split(','))
+        .any(|coding| {
+            coding
+                .split(';')
+                .next()
+                .is_some_and(|c| c.trim().eq_ignore_ascii_case("gzip"))
+        })
+}
+
 impl Http for FakeRemoteConfig {
     fn post(&self, _req: &HttpRequest) -> anyhow::Result<HttpResponse> {
         panic!("Remote Config is read and written, never POSTed")
@@ -152,11 +167,15 @@ impl Http for FakeRemoteConfig {
         };
         record(&self.seen, "GET", &req);
         let body = serde_json::to_vec(&*self.template.borrow()).unwrap();
+        // Like the live API (T6.4a): the ETag is returned only to a request
+        // that asks for gzip. Any other request gets the template, status
+        // 200, and no ETag.
         let served = self
             .serve_stale_etag
             .borrow()
             .clone()
-            .or_else(|| self.etag.borrow().clone());
+            .or_else(|| self.etag.borrow().clone())
+            .filter(|_| asks_for_gzip(&req));
         let out = served
             .map(|e| vec![("ETag".to_string(), e)])
             .unwrap_or_default();
@@ -424,6 +443,53 @@ fn a_template_without_an_etag_is_refused() {
         fake.puts().is_empty(),
         "nothing was written without If-Match"
     );
+}
+
+#[test]
+fn the_read_and_the_write_ask_for_gzip_as_the_live_api_requires() {
+    // The live API answers 200 without an ETag unless the request sends
+    // `Accept-Encoding: gzip` (T6.5's first deployed run found it). The fake
+    // does the same, so a publisher that does not ask can never write.
+    let fake = FakeRemoteConfig::new(template(Some(("v1-pack", 1)), None));
+    let tokens = FixedToken;
+    let publisher = publisher(&fake, &tokens);
+    let current = publisher
+        .current()
+        .expect("the read gets its ETag")
+        .expect("a version is published");
+    assert_eq!(current.version, 1);
+    publisher.publish(2, "v2-pack").expect("publishes");
+    publisher.rollback().expect("rolls back");
+
+    let requests = fake.requests();
+    assert!(requests.iter().any(|r| r.method == "GET"));
+    assert_eq!(fake.puts().len(), 2);
+    for r in &requests {
+        assert_eq!(
+            r.header("Accept-Encoding"),
+            Some("gzip"),
+            "every {} asks for gzip",
+            r.method
+        );
+    }
+
+    // The fake itself: a read that does not ask gets the template and no
+    // ETag, exactly what the live API returned.
+    let (resp, headers) = fake
+        .get_with_headers(&api_url(), &[("Authorization", "Bearer x")])
+        .unwrap();
+    assert_eq!(resp.status, 200);
+    assert!(headers.is_empty(), "no ETag without gzip");
+    let (_, headers) = fake
+        .get_with_headers(
+            &api_url(),
+            &[
+                ("Authorization", "Bearer x"),
+                ("Accept-Encoding", "gzip;q=1.0, identity;q=0.5"),
+            ],
+        )
+        .unwrap();
+    assert_eq!(headers.len(), 1, "an ETag with gzip in a list");
 }
 
 #[test]
