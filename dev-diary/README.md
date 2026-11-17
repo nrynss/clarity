@@ -226,6 +226,16 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### T8.8 landed: the signed release build proved on the Pixel (orchestrator `fable-a`)
+
+`fable-t88`'s branch landed ff-only after a rebase onto the moved `main`; the diff is T8.8's status line and notes in `dev-diary/PHASE-8-ship.md` only. All six steps are met on the signed release APK: clean install (not debuggable, no debug App Check provider or secret), FAKE by signature scan, ASK and REAL on the device (Nano 4 Fast, 12.3 to 14.0 s), the same FAKE and ASK offline, one accepted cloud answer with no App Check token (enforcement relaxed by the user), a report read back after a force-stop, and the forward opening the SMS composer for an invented contact with nothing sent. Definitions version 1 at the start and at the end. **Spend: one cloud call, US$0.004362 at list**; two earlier fallback tries failed on the phone and are taken as never having left it.
+
+Orchestrator validation, not the report: the evidence logs hold each quoted `MODEL`, `INTAKE`, `REPORT` and `FORWARD` line with matching figures; the offline cold start logs `UnknownHostException` at the start of the offline cases and the offline ASK screenshot shows the airplane icon and "On this phone · Nano 4 Fast" (the `Active default network: none` readings themselves were not saved to a file, so the offline proof rests on those two); the phone now has the release build, `pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`, `READ_CONTACTS: granted=false`, airplane mode off; the client key, the app id, the project id and the App Check debug secret are in no evidence file and not in the notes; the gate passes in the worktree after the rebase and on `main`. One note: two raw logcat files in the evidence directory (outside the repository) contain the project number; nothing in the tree does. Evidence: `~/.local/share/clarity/evidence/t88/`.
+
+**T8.2's clean-phone clause is met by this run** (the release APK installed clean on the real phone and gave verdicts by scan, device model and cloud). T8.8 and T8.2 both stay `in-review` until the P8 review pass. The four findings have owners, all `not-started` in P5: **T5.3f** (a cloud fallback from the background fails with only `UnknownException` and no explanation to the user), **T5.3g** (en-020 malformed on Nano 4 Fast four times out of four), **T5.5b** (the two contact sections read alike, and the trusted contact can only be set through the picker). T6.5's hold is released: T8.8's verdicts are recorded.
+
+Running spend for this session: US$0.0362 (the Carbon probe US$0.0318, T8.8's cloud call US$0.0044).
+
 ### P6 review pass dispatched for the T6.1/T6.1b wave (orchestrator `flash`)
 
 One review agent for the whole P6 wave (both new tasks are in P6), from `main c4ab2a8`, branch `flash/review-p6c`, worktree `.claude/worktrees/flash-review-p6c`, default model. Scope: T6.1 and T6.1b's every Done-when clause, the extended-owns diff, a regression check that the rest of P6 is untouched, the safety invariant and frozen P1 contracts, and the honest limits of the offline rules evidence. Small fixes land on the review branch; structural findings name an owning task. Neither status line is touched by the reviewer. The concurrent `fable-a` worktrees and claims (T6.5, T8.8) are out of scope.

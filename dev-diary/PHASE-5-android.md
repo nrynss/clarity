@@ -504,6 +504,48 @@ status:     not-started
 
 ---
 
+### T5.3f: A cloud fallback from the background says why it failed (T8.8 finding 1)
+```yaml
+requires:   [T5.3e]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/**/model/, android/app/src/test/java/**/model/
+status:     not-started
+```
+T8.8 found that when the app is in the background as the device answer fails, Android blocks its network and AICore refuses the device model, so the cloud fallback fails in about 0.1 s with only `failure=UnknownException` and the user gets the floor verdict with no explanation. Log the exception's real cause, and decide with the user which behaviour to build: retry the fallback once when the app returns to the front, or keep the floor and say on the verdict screen that the check could not finish. The floor stays the verdict either way; the safety invariant is untouched.
+
+**Done when:** the log names the cause of a blocked fallback; the chosen behaviour is built and has a JVM test; the gate passes.
+
+---
+
+### T5.3g: en-020 is malformed on Nano 4 Fast every time (T8.8 finding 2)
+```yaml
+requires:   [T5.3e]
+fixture-ok: yes
+size:       S · mid
+owns:       dev-diary/PHASE-5-android.md (this task's notes only)
+status:     not-started
+```
+On the Pixel, test message en-020 made Nano 4 Fast answer malformed four times out of four (first try 14.4 to 15.4 s), so the whole check took about 28 s through the Nano 3 retry and about 22 s through the cloud. Find out why from the captured raw answers of a debug build: what the malformed answer looks like, whether T5.3e's lenient wrapper should accept it, and how many other test-set messages behave the same. This task investigates and reports; a change to the prompt or to what core accepts is a contract change and becomes its own task, the orchestrator's call.
+
+**Done when:** the notes show the malformed answer's shape, the count of affected test-set messages on the device, and a recommendation with its cost in seconds per check.
+
+---
+
+### T5.5b: The two contact sections read alike; no trusted contact without the picker (T8.8 findings 3 and 4)
+```yaml
+requires:   [T5.5]
+fixture-ok: yes
+size:       XS · light
+owns:       android/app/src/main/res/values/allowlist_strings.xml, android/app/src/main/java/**/allowlist/AllowlistActivity.kt, android/app/src/test/java/**/allowlist/
+status:     not-started
+```
+On the allowlist screen, "Contacts you trust" (Add a contact) allowlists a sender, and "Trusted contact" (Choose from contacts) sets the one person an ASK SOMEONE is forwarded to. During T8.8 the user filled the first when the second was wanted. Reword the second section and its button so the two cannot be confused (for example "Who to ask" / "Choose who to ask"); the wording is the user's to approve. Separately, the only way to set that person is the system contact picker, so someone with no suitable contact (a judge) cannot try the forward: decide with the user whether a number may also be typed in, and build it only if they say so.
+
+**Done when:** the two sections have distinct headings and button labels approved by the user; the typed-number decision is recorded and, if yes, built with a test; the gate passes.
+
+---
+
 ## Exit criteria
 
 - [ ] The demo story runs end to end on a phone: FAKE, ASK SOMEONE and REAL, offline on a Nano 4 device, and with cloud fallback on another. (review-p5b: FAKE, ASK and REAL are proved on the Pixel with the network on; the full offline three-verdict story in one run and the cloud fallback on a phone are not. **T8.8** owns the sideloaded release build's cloud fallback with App Check enforcement relaxed for judging.)
