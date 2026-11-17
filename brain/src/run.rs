@@ -26,7 +26,7 @@ use crate::record::{
     RunRecorder,
 };
 use crate::spend::SpendGuard;
-use crate::submission::{SubmissionStore, accept};
+use crate::submission::{SubmissionStore, accept, safe_id};
 use crate::triage::Triage;
 
 /// The outside world of one run, every part behind a trait.
@@ -329,14 +329,37 @@ impl Run<'_> {
         self.rec.spend = self.guard.clone();
         self.consume.sort();
         self.consume.dedup();
-        self.rec.consumed = self.consume.clone();
+        // A caller-chosen document id can fail the contract's id check. The
+        // store still gets the real id (below), but the record shows ids in
+        // the same safe form `inputs.rejected` does, never the raw string.
+        let mut recorded: Vec<String> = self.consume.iter().map(|id| safe_id(id)).collect();
+        recorded.sort();
+        recorded.dedup();
+        self.rec.consumed = recorded;
         let run_json = serde_json::to_value(&self.rec).context("cannot render run.json")?;
         self.add_json(RUN_FILE, &run_json);
-        let location = self
+        let location = match self
             .svc
             .recorder
             .record(&self.rec.run_id, &self.files)
-            .context("cannot write the run record")?;
+            .context("cannot write the run record")
+        {
+            Ok(location) => location,
+            Err(e) => {
+                // A published version is live: the batch must not stay pending
+                // or the next run pays for it again and publishes v(N+1) from
+                // the same submissions. Consume it even without a record.
+                if self.rec.outcome.published() {
+                    self.svc
+                        .store
+                        .mark_consumed(&self.consume, &self.rec.run_id)
+                        .context(
+                            "a version was published, but the batch could not be marked consumed",
+                        )?;
+                }
+                return Err(e);
+            }
+        };
         self.svc
             .store
             .mark_consumed(&self.consume, &self.rec.run_id)
