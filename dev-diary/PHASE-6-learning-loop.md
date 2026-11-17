@@ -169,6 +169,22 @@ status:     done
 
 ---
 
+### T6.4a: The publisher asks for gzip, so the live API returns its ETag (T6.5 finding)
+```yaml
+requires:   [T6.4]
+fixture-ok: yes
+size:       XS · mid
+owns:       brain/src/publish.rs, brain/tests/publish.rs, lab/Cargo.toml (the reqwest feature list only), lab/src/http.rs, Cargo.lock (the crates that feature adds only)
+status:     claimed:fable-t65@fable-a
+```
+T6.5's first execution on the deployed job (US$0, no model call) failed at the Remote Config read: "the Remote Config API answered without an ETag header; refusing to write". The live API returns the `ETag` only to a request that sends `Accept-Encoding: gzip`. Orchestrator probe, read-only, same template: no header, `identity`, `deflate` and `br` all answer 200 with no ETag; `gzip` (alone or with a q-value) answers 200 with the ETag and a gzip body; `HEAD` returns none. `RemoteConfigPublisher` sends only `Authorization` through the lab's `ReqwestHttp`, whose reqwest is built without `gzip`, so on the real API every read fails, and with it every live run and every rollback. T6.4's tests pass because the fake always returns an ETag.
+
+Make the template read (and the write) ask for gzip and decode the answer; the smallest way is reqwest's `gzip` feature, which sends the header and decompresses transparently. Add a test whose fake returns no ETag unless the request asked for gzip, so this cannot regress. Refusing to write without an ETag stays as it is.
+
+**Done when:** the publisher's read gets an ETag from a fake that behaves like the live API, and the test fails without the fix; `cargo test -p clarity-brain` and the gate pass; the `Cargo.lock` diff holds only the crates the feature adds; the rebuilt job's US$0 execution on the live project records `nothing_new` (evidence in T6.5's notes).
+
+---
+
 ### T6.5: Deploy and cutover ★
 ```yaml
 requires:   [T6.2, T6.4, T0.5, T2.1f]
