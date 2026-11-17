@@ -56,6 +56,23 @@ class ManifestTest {
     }
 
     @Test
+    fun analyticsIdentifierCollectionIsOffInBothVariants() {
+        // T8.7: firebase-analytics adds AD_ID permissions to the merged manifest; these two
+        // flags are what keep advertising-id and SSAI collection off, so pin them in both
+        // variants rather than trusting a later dependency bump to leave them alone.
+        for (variant in listOf("debug", "release")) {
+            val root = merged(variant)
+            val flags =
+                (0 until root.getElementsByTagName("meta-data").length).associate { i ->
+                    val node = root.getElementsByTagName("meta-data").item(i) as Element
+                    node.getAttribute("android:name") to node.getAttribute("android:value")
+                }
+            assertEquals(variant, "false", flags["google_analytics_adid_collection_enabled"])
+            assertEquals(variant, "false", flags["google_analytics_ssaid_collection_enabled"])
+        }
+    }
+
+    @Test
     fun theShareTargetIsDeclaredInBothVariants() {
         for (variant in listOf("debug", "release")) {
             val activities = merged(variant).getElementsByTagName("activity")
