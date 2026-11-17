@@ -1,0 +1,68 @@
+package app.clarity.android.allowlist
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Offline evidence for the allowlist stanza of `firestore.rules`: the signed-in account owns
+ * its document, no client reads or deletes, and the shape is bounded. There is no emulator
+ * here; these pin the committed rules text, the same source-inspection approach as the
+ * submission rules test. They also assert the submission stanza is left as it was.
+ */
+class AllowlistRulesTest {
+    private fun loadRules(): String {
+        var dir = File(".").absoluteFile
+        for (i in 0..8) {
+            val file = File(dir, "firestore.rules")
+            if (file.isFile) return file.readText()
+            dir = dir.parentFile ?: break
+        }
+        error("firestore.rules not found from ${File(".").absolutePath}")
+    }
+
+    private val rules = loadRules()
+
+    /** The allowlist match block, up to the catch-all that closes every other collection. */
+    private fun stanza(): String =
+        rules.substringAfter("match /allowlists/{uid}").substringBefore("match /{document=**}")
+
+    @Test
+    fun theAllowlistHasItsOwnStanzaKeyedByTheSignedInUid() {
+        assertTrue(rules.contains("match /allowlists/{uid}"))
+        val block = stanza()
+        assertTrue(block.contains("request.auth.uid == uid"))
+        assertTrue(block.contains("request.auth != null"))
+        assertTrue(block.contains("verifiedClient()"))
+    }
+
+    @Test
+    fun onlyTheOwnerMayWriteAndNoClientMayReadOrDelete() {
+        val block = stanza()
+        assertTrue(block.contains("allow create, update:"))
+        assertTrue(block.contains("allow get, list: if false;"))
+        assertTrue(block.contains("allow delete: if false;"))
+    }
+
+    @Test
+    fun theSyncedDocumentShapeIsPinnedAndBounded() {
+        val valid = rules.substringAfter("function validAllowlistDocument()").substringBefore('}')
+        for (field in listOf("senders", "contacts", "trusted")) {
+            assertTrue("field '$field' is required", valid.contains("'$field'"))
+        }
+        assertTrue(valid.contains("hasAll(["))
+        assertTrue(valid.contains("hasOnly(["))
+        assertTrue(valid.contains("request.resource.data.senders is list"))
+        assertTrue(valid.contains("request.resource.data.contacts is list"))
+        assertTrue(valid.contains("request.resource.data.trusted is map"))
+        assertTrue("list sizes are bounded", valid.contains(".size() <= 200"))
+    }
+
+    @Test
+    fun theSubmissionStanzaIsUnchanged() {
+        assertTrue(rules.contains("match /submissions/{submissionId}"))
+        assertTrue(rules.contains("request.resource.data.consent.accepted == true"))
+        assertTrue(rules.contains("request.resource.data.created_at == request.time"))
+        assertTrue(rules.contains("allow create: if verifiedClient()"))
+    }
+}
