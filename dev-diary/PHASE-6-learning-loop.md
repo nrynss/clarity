@@ -14,13 +14,15 @@ requires:   [T1.4, T5.4]
 fixture-ok: yes
 size:       M · mid
 owns:       android/app/src/main/java/**/submit/, firestore.rules, android/app/build.gradle.kts (the Firestore dependency line only), android/gradle/libs.versions.toml (the firebase-firestore catalog entry), android/app/src/main/java/app/clarity/android/verdict/VerdictActivity.kt and VerdictPresentation.kt (the submit-with-consent action only, not FamilyCatalog.kt), android/app/src/main/java/app/clarity/android/ClarityApp.kt (the Firestore init hook), android/app/src/main/res/values/strings.xml (the consent strings only), and the tests these need under android/app/src/test/
-status:     claimed:flash-t61@flash
+status:     in-review
 ```
 From an ASK or unrecognised verdict: a consent screen that shows the redacted text exactly as it will be sent, then a Firestore write. Firestore rules allow create-only from App Check-verified clients. The document shape is the brain's input contract: write it down in `docs/brain.md` with T6.2's owner (handoff note).
 
 **Done when:** what is sent equals what was shown; nothing is sent without consent; the rules reject an unverified client.
 
 **From T5.2.** `IntakeResult.text` is normalised plain text, not redacted: apply the core's `redact` before anything leaves the phone.
+
+**Landed (orchestrator `flash`).** `flash/t61` at `571d4f7` after two clean rebases onto the moving `main`, ff-only; 13 files, all inside the owns extended at claim time (recorded in the handoff log). New `submit/` package: `ConsentContent.from(record)` derives `displayedText` and the document map from one `ReportRecord.submission(1)` call, so the shown text is byte-for-byte the `text` written; `Submission.send` is the only write path and refuses anything but `Consent.Accepted`; `FirestoreSubmission` takes Firestore from the same App Check-initialised `FirebaseApp` and uses a transaction for create-only, translating the `ServerTimestamp` sentinel to `FieldValue.serverTimestamp()`. `firestore.rules` allows `create` only for `request.appcheck != null` with the exact nine-field contract, pins `created_at` to `request.time`, and denies `read`/`update`/`delete` and all other paths. The consent button is wired into `VerdictActivity`/`VerdictPresentation` for ASK and model-raised FAKE alongside forward/block-and-report; the dialog is hosted in-activity (no new exported Activity or manifest change), and all words are in `strings.xml`. `docs/brain.md`'s input contract was verified field by field with no drift and left untouched (T6.5 owns its deploy sections). Orchestrator validation: gate green in the worktree, after both rebases and on main; forced offline JVM rerun **19 suites, 139 tests, 0 skipped, 0 failures, 0 errors** (baseline 17/129: +2 suites/+10 tests). The rules' App Check gate is pinned by offline structural assertions (`FirestoreRulesTest`, 5 tests); **no Firestore emulator was run** — stated plainly, not claimed as a rules evaluation. The gate's first Gradle run hit the warm-cache message, retried online and fetched `firebase-firestore` from Google Maven; later runs passed from cache. No handoff findings. Ready for the review pass to close.
 
 ---
 
@@ -55,11 +57,13 @@ requires:   [T6.1a]
 fixture-ok: yes
 size:       XS · light
 owns:       android/app/src/main/java/**/verdict/FamilyCatalog.kt, ffi/smoke/Smoke.java
-status:     claimed:flash-t61b@flash
+status:     in-review
 ```
 Two low consumers left behind by T6.1a. (1) `FamilyCatalog.kt` keys its cache and decides when to re-fetch from `Definitions.activeVersion` (the Remote Config marker); have it use the loaded pack's own version the way `IntakeEngine.kt` now does, so a marker/pack divergence cannot show a stale catalog. (2) `ffi/smoke/Smoke.java` transcribes the UniFFI checksums by hand; add the `compileddefinitions_version` checksum (40493) so the smoke harness covers the whole surface. Neither affects the report record.
 
 **Done when:** the catalog's cache key comes from the loaded pack, the smoke harness asserts the new checksum, and the gate passes.
+
+**Landed (orchestrator `flash`).** `flash/t61b` at `9f4f379` after rebasing onto the moved `main`, ff-only; diff only in `FamilyCatalog.kt`, its unit test and `ffi/smoke/Smoke.java`. `Families.current` now takes its cache key from `packVersion() = Definitions.current?.version()?.toLong() ?: BUNDLED_DEFINITIONS_VERSION` (the bundled constant imported from `intake`, not duplicated; `IntakeEngine.kt` untouched). Only the cache key changed: `fetched` still uses `Definitions.activeVersion` as the "does Remote Config still hold the adopted pack" guard — deliberately kept, since that is not a cache key. Three new source-level JVM tests pin the key, that the RC marker is not it, and the no-pack fallback (the runtime accessor is pinned by `ffi/tests/surface.rs`; the JVM cannot load the arm64 core). `Smoke.java` declares and asserts checksum 40493 in the generated-Kotlin style and its count message now says 19. Orchestrator validation: gate green in the worktree, after the rebase and on main; `FamilyCatalogTest` 6 tests; full JVM 17 suites / 132 tests / 0 skipped / 0 failures / 0 errors. No finding. The agent's only handoff was stale "18 checksums" wording in `ffi/README.md` (outside owns), fixed by the orchestrator in the landing. Ready for the review pass to close.
 
 ---
 

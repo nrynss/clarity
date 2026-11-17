@@ -135,7 +135,7 @@ and an output with no `PT_LOAD` record at all.
 `ffi/smoke/Smoke.java` is a plain-Java transcription of the generated
 bindings' JNA layer (same symbols, same structs, same serialization), so it
 needs only a JDK and the JNA jar. It asserts the uniffi contract version and
-all 18 API checksums the Kotlin asserts, loads the fixture definitions and the
+all 19 API checksums the Kotlin asserts, loads the fixture definitions and the
 test-set allowlist, checks `assess`/`finalize`/`redact` on test-set cases
 against the same verdicts `ffi/tests/surface.rs` pins, and then checks the
 verdict contract through the bindings:
