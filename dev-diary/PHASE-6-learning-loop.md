@@ -188,7 +188,7 @@ requires:   [T6.4]
 fixture-ok: yes
 size:       XS · mid
 owns:       brain/src/publish.rs, brain/tests/publish.rs, lab/Cargo.toml (the reqwest feature list only), lab/src/http.rs, Cargo.lock (the crates that feature adds only)
-status:     claimed:fable-t65@fable-a
+status:     claimed:flash-t64a@flash
 ```
 T6.5's first execution on the deployed job (US$0, no model call) failed at the Remote Config read: "the Remote Config API answered without an ETag header; refusing to write". The live API returns the `ETag` only to a request that sends `Accept-Encoding: gzip`. Orchestrator probe, read-only, same template: no header, `identity`, `deflate` and `br` all answer 200 with no ETag; `gzip` (alone or with a q-value) answers 200 with the ETag and a gzip body; `HEAD` returns none. `RemoteConfigPublisher` sends only `Authorization` through the lab's `ReqwestHttp`, whose reqwest is built without `gzip`, so on the real API every read fails, and with it every live run and every rollback. T6.4's tests pass because the fake always returns an ETag.
 
