@@ -576,8 +576,10 @@ requires:   [T5.3g, T5.3e]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/model/ (HybridVerdictModel, ModelStage, ModelSettings) and its tests, android/README.md (the device section)
-status:     not-started
+status:     superseded
 ```
+**Superseded by the user's decision: keep Nano 4 Fast as the first try.** No agent was dispatched and no code changed; T5.3e's model choice stands. The 6.9–8.6 s Nano 3 figures below stay as T5.3g's recorded measurement, not a plan to build. Accepting duplicate JSON keys in core was also not opened.
+
 T5.3g measured Nano 3 on the Pixel at 6.9–8.6 s (median 7.5 s), 20/20 accepted with zero malformed answers, against Nano 4 Fast's 12.3–14.0 s and the ~28 s cost of en-020's retry. Reversing the first-try model to stable Nano 3 would cut a clean check to ~7.5 s and en-020 from ~28 s to ~8 s. **The user chose Nano 4 Fast first in T5.3e**, so reversing it is the user's product decision: ask before dispatch. If yes, record the decision, re-set the release timeout from the measured numbers and pin the model order with a test. Accepting duplicate JSON keys in core is a **separate frozen-contract task** (`core/src/model_verdict.rs`, `core/tests/model_stage.rs`, `docs/verdict.md` and the fixtures); T5.3g recommends against it and it is the orchestrator's call.
 
 **Done when:** the user's model decision is recorded; if switching, Nano 3 is first with a test and the timeout re-set; the gate passes.

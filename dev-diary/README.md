@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). T6.4a and T6.5 are done (review-p6d): T6.4a's live clause is met by the US$0 `nothing_new` run; T6.5's two paid runs reached the gate and were rejected, and the user waived the passing clause. T6.5a, T5.3f, T5.3g and T5.5b are done (review-p5f, review-p6e). T5.3h is proposed by T5.3g and waits on your model decision; T5.5a stays deferred by your instruction. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are done (review-p5c and review-p6b); T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: the P8 ship chain once T8.1 unblocks. T6.1 and T6.1b are done (review-p6c). T6.4a and T6.5 are done (review-p6d): T6.4a's live clause is met by the US$0 `nothing_new` run; T6.5's two paid runs reached the gate and were rejected, and the user waived the passing clause. T6.5a, T5.3f, T5.3g and T5.5b are done (review-p5f, review-p6e). T5.3h is superseded: you decided to keep Nano 4 Fast as the first try, so no model switch was built; T5.5a stays deferred by your instruction. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -216,7 +216,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3f A cloud fallback from the background says why it failed | done (review-p5f; cause logged, kept-floor explanation, no retry) |
 | T5.3g Why en-020 is always malformed on Nano 4 Fast | done (review-p5f; investigation notes; T5.3h proposed) |
 | T5.5b Reword the two contact sections; picker only | done (review-p5f; exact user labels, picker-only) |
-| T5.3h Make stable Nano 3 the first try on this phone? | not-started (T5.3g recommendation; needs your model decision) |
+| T5.3h Make stable Nano 3 the first try on this phone? | superseded (the user decided to keep Nano 4 Fast; no code change) |
 | T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; judges' App Check: enforcement relaxed (user); the clean-phone clause closes with T8.8) |
 | T8.8 Live Pixel test of the release build ★ | not-started |
 | T8.6 Licence | done |
@@ -232,6 +232,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.3h superseded: keep Nano 4 Fast (user, orchestrator `flash`)
+
+The user answered T5.3h's open model question: **keep Nano 4 Fast as the first try**. T5.3g had measured Nano 3 faster (6.9–8.6 s vs 12.3–14.0 s, with en-020's ~28 s retry) and proposed switching, but the user's T5.3e choice stands. No agent was dispatched, no code or test changed, and accepting duplicate JSON keys in core was not opened (it is a frozen-contract change T5.3g recommends against). T5.3h is `superseded` with the decision recorded in its notes; the measurements remain as evidence, not a plan. Gate unaffected.
+
 
 ### Four follow-ups closed by review (orchestrator `flash`)
 
