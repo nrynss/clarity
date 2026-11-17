@@ -139,7 +139,7 @@ requires:   [T8.2, T5.4, T5.3e]
 fixture-ok: no
 size:       S · mid
 owns:       dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     not-started
+status:     claimed:fable-t88@fable-a
 ```
 **User request:** prove the build judges will install, end to end on the real phone, before the video and the submission. The user relaxes App Check enforcement for the judging window (the user's decision; a sideloaded APK cannot pass Play Integrity), and does that console change themselves; this task proves the result, it changes no console setting.
 
