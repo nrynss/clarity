@@ -478,11 +478,13 @@ requires:   [T5.4]
 fixture-ok: yes
 size:       XS · light
 owns:       android/app/src/main/java/**/intake/IntakePipeline.kt, android/app/src/test/**/model/ModelStageTest.kt, android/app/src/test/**/intake/NoBlockingTest.kt
-status:     claimed:flash-t54a@flash
+status:     in-review
 ```
 `IntakePipeline.typed` keeps a two-argument `runBlocking` bridge in `main/` only so `ModelStageTest.theRecordReachesTheIntakeResult` (a plain function) compiles; `NoBlockingTest` pins it as the one `runBlocking` in `main/`. Wrap that call in `runBlocking { … }` in the test, delete the bridge, and drop the test's count of one. T5.4's handoff #1; no app path calls the bridge today.
 
 **Done when:** the four-argument suspending `typed` is the only one, `main/` holds no `runBlocking`, and the JVM tests and gate pass.
+
+**Landed (orchestrator `flash`).** `flash/t54a` at `5b58f7c`, ff-only onto `main 38f9ddb`; diff only in the three owned files. The bridge and its KDoc and the `runBlocking` import are gone: `IntakePipeline.kt` now has exactly one `typed`, the four-argument suspending one. `ModelStageTest.theRecordReachesTheIntakeResult` calls `runBlocking { pipeline.typed(IntakeSource.PASTE, "a message", null) }`; the explicit null is needed because only `onFloor` has a default. `NoBlockingTest.noRunBlockingInMainCode` pins zero uses under `main/` (its `startsWith` assertion removed) and the app-calls-four-args test is untouched. Orchestrator validation: `grep` finds one `fun typed`, no `runBlocking` under `main/` and no leftover import; `./tools/check.sh` passes with the Android section running; forced offline `:app:testDebugUnitTest --rerun-tasks` gives **16 suites, 126 tests, 0 skipped, 0 failures, 0 errors** (unchanged from baseline). No finding; ready for the review pass to close.
 
 ---
 

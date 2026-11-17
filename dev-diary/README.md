@@ -15,7 +15,7 @@ Each phase document gives an engineer starting cold the complete context for its
 
 **This diary is public.** The repository goes public for submission. Nothing private goes in here: no key, no token, no account e-mail, no IP address, no personal path beyond `~`, no private repository's name.
 
-**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: T6.5 (deploy and cutover), T6.1 (consented submission), and the P8 ship chain once T8.1 unblocks. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
+**Current status:** P0 is done except T0.1 (`ongoing`, user). P1 is closed: every task and follow-up through T1.2d is done (review-p1c). P2's tasks are done through T2.1h (review-p2e closed both and opened T2.1g for one low edge finding; T2.1g and T2.1h are now done); definitions v1 (34 Carbon-written families) passes the gate with zero REAL false FAKEs (English FAKE recall 22 of 107), and vN+1 is P6's. P3 is done (review-p3). P4 is done (T4.1 and T4.2, closed by review-p4 and review-p4b). T5.1 is done (review-p5; its build-hygiene findings are owned by T5.1a). P5 is closed by review-p5b (T5.1a to T5.6 done, T5.3b superseded); its demo-story exit criterion still waits on T8.8's cloud fallback. The two review-p5b follow-ups T5.4a and T6.1a are landed and in review; T6.1a's handoff findings are owned by T6.1b. T6.2 is done (review-p6; findings owned by T6.2a, T6.3, T6.4 and T6.5, with T2.1f landed and closed; T6.4 is now done). T8.6 (Apache-2.0) is done; T8.2 (the signed release APK) is in review with its clean-phone clause and the judges' App Check route still open. Ready on the critical path: T6.5 (deploy and cutover), T6.1 (consented submission), and the P8 ship chain once T8.1 unblocks. Phases P0 to P8 are English only; Hindi and Malayalam are P9.
 
 ---
 
@@ -204,8 +204,9 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | not-started |
-| T6.1a The report record carries the pack's own version | not-started (review-p5b F3) |
-| T5.4a Drop the last runBlocking bridge | not-started (review-p5b F2) |
+| T6.1a The report record carries the pack's own version | in-review (landed; pack's own version on the FFI; gate green; review pass pending) |
+| T5.4a Drop the last runBlocking bridge | in-review (landed; zero runBlocking in main/; gate green; review pass pending) |
+| T6.1b Align the remaining pack-version and FFI checksum consumers | not-started (T6.1a handoff) |
 | T5.5a Firestore sync for the personal allowlist | not-started (review-p5b F5; needs an auth decision) |
 | T6.4 Auto-publish and rollback | done |
 | T8.2 Release APK | in-review (landed; signed with the keyring key; clean-emulator deterministic verdict; judges' App Check: enforcement relaxed (user); the clean-phone clause closes with T8.8) |
@@ -223,6 +224,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T5.4a and T6.1a landed for the flash wave (orchestrator `flash`)
+
+Both review-p5b follow-ups are landed ff-only and `main 434df4c` is green. **T5.4a** (`flash/t54a`, `5b58f7c`): deleted the last `runBlocking` bridge in `IntakePipeline.typed`; `ModelStageTest` wraps its one call in `runBlocking` with an explicit null sender and `NoBlockingTest` pins zero uses under `main/`. Orchestrator validation: diff only in the three owned files, one `fun typed`, no `runBlocking` under `main/`, gate green, forced JVM rerun 16 suites / 126 tests / 0 / 0 / 0. **T6.1a** (`flash/t61a`, `434df4c` after a clean rebase onto the moved `main`): `CompiledDefinitions::version()` reads `inner.definitions().version`, bindings regenerated and gate-fresh, `IntakeEngine` takes the report's version from the loaded pack with the bundled constant only for the no-pack case; `activeVersion()` is gone. Orchestrator validation: diff only in the five owned files, gate green before and after the rebase and on `main`, `clarity-ffi` surface 17 passed, forced JVM rerun 17 suites / 129 tests / 0 / 0 / 0, no secret or weakened test. T6.1a's two handoff findings are owned by the new **T6.1b** (`FamilyCatalog.kt` still keys its cache on the Remote Config marker; `ffi/smoke/Smoke.java` does not assert the new checksum 40493). Both tasks are `in-review` and need the wave's review pass before close; default model throughout.
 
 ### T5.4a and T6.1a claimed for the flash wave (orchestrator `flash`)
 

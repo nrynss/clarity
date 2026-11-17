@@ -30,11 +30,29 @@ requires:   [T5.4, T5.6]
 fixture-ok: yes
 size:       S · light
 owns:       ffi/src/lib.rs, ffi/kotlin/, android/app/src/main/java/**/report/ReportRecord.kt, android/app/src/main/java/**/intake/IntakeEngine.kt, their unit tests
-status:     claimed:flash-t61a@flash
+status:     in-review
 ```
 `ReportRecord.definitions_version` is T5.6's Remote Config marker, or the bundled constant `1`, because `CompiledDefinitions` exposes no `version()`. The brain's input contract expects the pack's own version. Expose `version()` on the FFI object (regenerate the bindings), take the report's version from it, and pin the field with a test. T5.4 handoff #2; coordinate with T6.1, which reads the report.
 
 **Done when:** the report's version is the loaded pack's version, a test pins it, and the gate passes.
+
+**Landed (orchestrator `flash`).** `flash/t61a` at `434df4c` after a clean rebase onto the moved `main`, ff-only; diff only in the five owned paths. `CompiledDefinitions::version()` reads `self.inner.definitions().version` — core already exposes `Compiled::definitions()` and the public `Definitions.version: u32`, so no core change was needed. The Kotlin bindings were regenerated with uniffi (`cargo build --release -p clarity-ffi`, then `cargo run --release -p clarity-ffi --bin uniffi-bindgen … --out-dir ffi/kotlin`) and the gate's bindgen-freshness check confirms they are current. In `IntakeEngine.kt`, `check` and `withAssessment` now snapshot `Definitions.current` and pass it to `packVersion(defs) = defs?.version()?.toLong() ?: BUNDLED_DEFINITIONS_VERSION`; `activeVersion()` and its `DefinitionsProvider` import are gone. The bundled constant `1` remains only for the real no-pack-loaded case. `ReportRecord.kt` needed no change (it already copies `IntakeResult.definitionsVersion`). Orchestrator validation: `./tools/check.sh` green in the worktree before and after the rebase and on `main`; `cargo test --offline -p clarity-ffi --test surface` **17 passed** (new `compiled_definitions_reports_its_own_pack_version` asserts `version() == 1` on the fixture and `version() == 9` on an in-test JSON edit — the fixture has one `"version"` key, so the replacement is unambiguous); forced offline JVM rerun **17 suites, 129 tests, 0 skipped, 0 failures, 0 errors** (new `IntakeDefinitionsVersionTest`, 3 tests). No weakened test, no secret, no frozen-contract change; ready for the review pass to close.
+
+**Handoff findings from the implementer, both owned by the new T6.1b:** (1) `android/app/src/main/java/app/clarity/android/verdict/FamilyCatalog.kt:78` still uses `Definitions.activeVersion` as its cache key and re-fetch trigger. That is a display/caching consumer, not the report's version, and outside this task's owns; if the marker and the pack's own version diverge the catalog can be stale. (2) `ffi/smoke/Smoke.java` asserts the 18 pre-existing API checksums but not the new `version()` checksum (40493); adding the method does not change any existing checksum, so the smoke assertions stay valid, and the smoke test is not part of the gate. The generated Kotlin does assert 40493.
+
+---
+
+### T6.1b: Align the remaining pack-version and FFI checksum consumers (T6.1a handoff)
+```yaml
+requires:   [T6.1a]
+fixture-ok: yes
+size:       XS · light
+owns:       android/app/src/main/java/**/verdict/FamilyCatalog.kt, ffi/smoke/Smoke.java
+status:     not-started
+```
+Two low consumers left behind by T6.1a. (1) `FamilyCatalog.kt` keys its cache and decides when to re-fetch from `Definitions.activeVersion` (the Remote Config marker); have it use the loaded pack's own version the way `IntakeEngine.kt` now does, so a marker/pack divergence cannot show a stale catalog. (2) `ffi/smoke/Smoke.java` transcribes the UniFFI checksums by hand; add the `compileddefinitions_version` checksum (40493) so the smoke harness covers the whole surface. Neither affects the report record.
+
+**Done when:** the catalog's cache key comes from the loaded pack, the smoke harness asserts the new checksum, and the gate passes.
 
 ---
 
