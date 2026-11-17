@@ -281,6 +281,224 @@ An HTTP server is not part of the brain: `run` is the whole interface, which
 is what a Cloud Run job, Cloud Scheduler or an Eventarc trigger on new
 `submissions` documents starts (T6.5).
 
+## Deploying
+
+The brain is deployed as a **Cloud Run job**: one execution is one
+`clarity-brain run`, then exit. A job holds no instance between executions,
+so the idle cost is nothing; that is how "zero minimum instances" is met for a
+process with no server. Everything is in `brain/deploy/`:
+
+| File | What it is |
+|---|---|
+| `deploy.sh` | The one script. A dry run by default; `--apply` does it. |
+| `Dockerfile` | The image: the binary, the four approved prompt files, the gate's test set and allowlist. No credential, project or model id. |
+| `cloudbuild.yaml` | Builds and pushes the image with Cloud Build. |
+| `job.yaml` | The job definition, a template `deploy.sh` fills from the environment. |
+| `env.example` | Every setting, to copy outside the repository and fill. |
+| `check.sh` | Checks the dry run offline: it calls no `gcloud` and prints no project id. |
+
+**Settings.** `CLARITY_GCP_PROJECT` comes from `tools/env.sh`. The nine
+values the brain reads at run time that describe the account and the limits
+(location, both model ids, the two Remote Config parameters, the three limits)
+are the same variables as in Configuration above; `deploy.sh` copies them into
+the job. The four path variables and the two directory variables are set by
+`job.yaml` to where the image and the mounted bucket hold them. The rest
+describe the deployment:
+
+| Setting | Variable |
+|---|---|
+| Cloud Run, Artifact Registry and Cloud Scheduler region | `CLARITY_BRAIN_DEPLOY_REGION` |
+| The job's name (the image and the trigger are named after it) | `CLARITY_BRAIN_DEPLOY_JOB` |
+| The Artifact Registry repository | `CLARITY_BRAIN_DEPLOY_REPOSITORY` |
+| The brain's service account, by name | `CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT` |
+| The state bucket and its location | `CLARITY_BRAIN_DEPLOY_BUCKET`, `CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION` |
+| The longest one run may take, in seconds | `CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS` |
+| The trigger's cron line, time zone and identity (the `schedule` step only) | `CLARITY_BRAIN_DEPLOY_SCHEDULE`, `CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE`, `CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT` |
+
+The user's limits are configuration too: `CLARITY_BRAIN_MAX_USD_PER_RUN=2`
+(US$2 a live run; more is the orchestrator's call), and one model call per
+run. A second or repair call is not something the brain makes; by hand it
+needs its own approval.
+
+**What the deployment is.**
+
+- **Identity.** A dedicated service account, created by `deploy.sh`, with no
+  key. The job runs as it and takes its token from the metadata server
+  (`brain/src/identity.rs`). Its roles, and why each is needed:
+  `roles/aiplatform.user` on the project (call the distiller);
+  `roles/firebaseremoteconfig.admin` on the project (read the published pair
+  and write the next one; no narrower predefined role can write);
+  `roles/serviceusage.serviceUsageConsumer` on the project (the model call
+  names the project as its quota project, which a service account may do only
+  with this role); `roles/storage.objectUser` on the state bucket alone.
+- **State.** One bucket, mounted into the job as a directory (a Cloud Storage
+  volume), so the directory backends work unchanged: `submissions/` is the
+  queue (`<id>.json` documents and `consumed.jsonl`), `records/` holds one
+  directory per run. This stands in until T6.2a's Firestore store and Cloud
+  Storage recorder land; until then a submission reaches the brain only when
+  its document is put under `submissions/`.
+- **The job.** One task, `maxRetries: 0` (a retry would send the model call
+  again and pay twice), the image tagged with the commit it was built from.
+- **The image** is built from the committed files of `HEAD` (`git archive`),
+  never the working tree, so no untracked or ignored file can enter it.
+  `deploy.sh` first checks the four prompt files at `HEAD` against the
+  approved hashes and deploys nothing on a mismatch.
+- **The prompt check at run time.** The brain itself checks the four prompt
+  files its configuration resolves to (`CLARITY_BRAIN_PROMPTS`,
+  `CLARITY_BRAIN_SUBMISSIONS_PROMPT`) against the hashes the user approved
+  (`config::APPROVED_PROMPTS`, pinned to the table in
+  `dev-diary/ORCHESTRATOR.md` by a test) before a distiller exists to call.
+  On any mismatch it exits 2 naming each file as the approval names it, sends
+  nothing, and records nothing; a dry run is refused the same way. The
+  request is built from the bytes that were hashed.
+- **The trigger** is not part of a deploy. The `schedule` step creates a
+  Cloud Scheduler job, pauses it at once, and only then lets its own service
+  account start the job (`roles/run.invoker` on this job alone). Resuming it
+  is a decision: every scheduled run may spend up to the ceiling, so the
+  monthly bound is runs a month times `CLARITY_BRAIN_MAX_USD_PER_RUN`.
+
+**Deploy from a clean checkout.** Needs `git`, `gcloud` (logged in as an
+account that may administer the project) and nothing else; the image is built
+in Cloud Build.
+
+```sh
+# 1. The account and the project. For the lab configuration, plain
+#    `source tools/env.sh`. For a project that is not the configuration's
+#    default (Clarity's dedicated Firebase project), set CLARITY_GCP_PROJECT
+#    yourself first; tools/env.sh leaves it alone.
+CLARITY_GCP=personal source tools/env.sh
+
+# 2. The settings: a filled copy of brain/deploy/env.example, kept outside
+#    the repository.
+source /path/to/brain.env
+
+# 3. The plan. Calls nothing; the project id is shown as ${CLARITY_GCP_PROJECT}.
+brain/deploy/check.sh
+brain/deploy/deploy.sh
+
+# 4. Do it: APIs, identity, bucket, image, job. Safe to run again.
+brain/deploy/deploy.sh --apply
+
+# 5. See it idle (read-only).
+brain/deploy/deploy.sh --apply status
+```
+
+After step 4 nothing runs: there is no trigger, and a job starts only when
+it is executed.
+
+**Prove one live run.** A live run spends, and publishes to whatever the two
+Remote Config parameters name. Before it:
+
+1. *What it will publish to.* With the app's own parameters
+   (`definitions_pack`, `definitions_version`) a passing version reaches every
+   phone at its next fetch. For a rehearsal that must not, deploy the job with
+   two parameter names the app does not read. Those start empty, so that run
+   writes version 1 from nothing, like the lab's v1 run.
+2. *What it will read.* Only documents under `submissions/` in the bucket.
+   With none (or none accepted) the run ends `nothing_new`: it reads Remote
+   Config, calls no model, writes a record, costs nothing. That is the cheap
+   first execution: it proves the image, the identity, the Remote Config read
+   and the mounted bucket before any money is spent.
+3. *The worst case.* The guard refuses a call whose worst case is above what
+   is left of the ceiling: the whole request at two bytes a token plus the
+   full output cap, at list price. For the full prompt and the published v1
+   that is about US$1.60, under the US$2 ceiling; the run's own figure is
+   `calls[0].estimate.worst_case_usd` in `run.json`. If it does not fit, the
+   outcome is `over_budget` and nothing was sent: report the figure, do not
+   raise the ceiling.
+
+```sh
+# The empty-queue execution: no model call, no publish.
+brain/deploy/deploy.sh --apply execute
+
+# Queue what the run should distil, then the one live run.
+gcloud storage cp <documents>/*.json "gs://$CLARITY_BRAIN_DEPLOY_BUCKET/submissions/" --project "$CLARITY_GCP_PROJECT"
+brain/deploy/deploy.sh --apply execute
+
+# Bring the record home; a published vN.json goes to definitions/ and the
+# record to lab/runs/ (T6.6).
+gcloud storage cp --recursive "gs://$CLARITY_BRAIN_DEPLOY_BUCKET/records/<run-id>" <a local directory> --project "$CLARITY_GCP_PROJECT"
+```
+
+`execute` waits for the run and returns its exit code (0 published or
+nothing new, 1 any other recorded outcome, 2 it could not start or record).
+One case first: read its spend (below) before anything else is run.
+
+**Reading the spend.** In the run's `run.json`:
+
+- `spend.spent_usd` is what the run cost at list price, against
+  `spend.ceiling_usd`.
+- `calls[]` has one entry per model call: `sent` (whether the request left),
+  `estimate.worst_case_usd` (what the guard allowed for), `usage` (the
+  token counts the model reported, from `usageMetadata`) and `charged_usd`.
+  A sent call with no usage is charged its worst case; a call that never left
+  is charged nothing.
+- `usage.json` beside it holds the raw `usageMetadata`. Thinking tokens are
+  billed as output.
+- List price is what to budget with. Whether an account gets a promotional
+  rate is not something the record knows.
+
+The spend of every live run goes into the handoff log.
+
+**Roll back.** Three different things can be undone:
+
+- *A published version*: the `rollback` command (Publishing and rollback
+  above), from a desktop with the project selected and the two parameter
+  variables set. It needs no model and no deployment.
+- *A deployment*: build and deploy an earlier commit (check it out, then
+  `deploy.sh --apply image job`); the image tag is the commit. Or point the
+  job back at an image that is still in the repository.
+- *Everything*: `deploy.sh --apply teardown` removes the trigger, the job,
+  the image repository, the role bindings and the service accounts. It keeps
+  the bucket (the run records) and prints the command that removes it. To
+  stop runs without removing anything, pause the trigger
+  (`gcloud scheduler jobs pause`); with no trigger, nothing runs at all.
+
+## Cutover
+
+The brain is proven on the lab project first, then moved to the user's
+personal project, where it stays through judging. The lab project is a
+rehearsal: its Remote Config is not the one the app reads.
+
+**On the lab project.** `source tools/env.sh`, fill the settings, and follow
+Deploying: deploy, the empty-queue execution, then one live run with the
+fixture documents (`brain/tests/fixtures/submissions`), inside the user's
+budget. Record the spend in the handoff log, bring the record home, then
+`teardown` before the lab account lapses, so nothing rolls into paid usage.
+
+**Moving to the personal project.**
+
+1. **Select it.** `CLARITY_GCP=personal`, with `CLARITY_GCP_PROJECT` set to
+   Clarity's dedicated Firebase project (T0.5) before sourcing
+   `tools/env.sh`: the brain publishes to the Remote Config of the project it
+   runs in, and that must be the project the app reads.
+2. **Confirm Carbon answers there, and its price.** One small approved probe
+   at `location=global` (T0.3's, replayed: T0.1's cutover step), costed from
+   its `usageMetadata` against the pricing page; record the price and the
+   probe's spend in the handoff log. The lab's price table
+   (`clarity_lab::cost::PRICE_TABLE`) must hold that price: the guard and the
+   record use it. **If Carbon does not answer, or its price differs from the
+   table, stop for the user.** The distiller stays Carbon; Argon is not used,
+   and no other model is substituted.
+3. **Billing.** The project is on the Blaze plan with a budget alert scoped
+   to it. Both, and the amount, are the user's: `deploy.sh` never touches
+   billing or budgets. A budget alert notifies; it does not stop spending.
+   What bounds the brain's spend is the per-run ceiling, one call a run, no
+   retries, and how often the trigger fires.
+4. **Deploy and prove it**, exactly as in Deploying, with
+   `CLARITY_BRAIN_MAX_USD_PER_RUN=2`. Choose the two Remote Config parameters
+   deliberately (step 1 of "Prove one live run"): the app's own parameters
+   make the run a real publish to every phone.
+5. **Record** the cutover, the run's spend and what was created in the
+   handoff log, and remove the lab deployment if one exists.
+
+**This deployment skipped the lab step.** The lab account's credentials were
+refused before the brain was deployed, and the user called the cutover
+instead of refreshing it, so the brain was deployed straight to the personal
+project and the lab-project run is waived (the user's decision, in the
+handoff log). The procedure above is still the general path for a project
+that has a lab account to rehearse on.
+
 ## Reading a run record
 
 A record is one directory (or prefix) per run, named by its run id

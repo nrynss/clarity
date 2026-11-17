@@ -1,0 +1,14 @@
+# Builds and pushes the brain's image with Cloud Build. deploy.sh submits the
+# staged context (the committed files of HEAD) with both substitutions; nothing
+# here names a project, a region or a repository.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --file=brain/deploy/Dockerfile
+      - --build-arg=RUST_VERSION=${_RUST_VERSION}
+      - --tag=${_IMAGE}
+      - .
+images:
+  - ${_IMAGE}
+timeout: 3600s

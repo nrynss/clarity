@@ -1,0 +1,85 @@
+# The brain as a Cloud Run job: one execution is one `clarity-brain run`, then
+# exit. A job holds no instance between executions, so it costs nothing while
+# idle (the zero-minimum-instances requirement, met by construction: there is
+# no server to keep warm).
+#
+# This is a template. deploy.sh fills every upper-case placeholder between
+# doubled at-signs from the environment
+# (tools/env.sh, CLARITY_BRAIN_* and CLARITY_BRAIN_DEPLOY_*) and hands the
+# result to `gcloud run jobs replace`. Nothing here is a project, a region, an
+# account, a model id, a parameter name or a budget.
+#
+# - serviceAccountName: the brain's own service identity. The process gets
+#   its token from the metadata server (brain/src/identity.rs); no key exists.
+# - maxRetries 0, one task: a retried or parallel task would send the model
+#   call again and pay for it twice.
+# - The state bucket is mounted as a directory, so the directory backends
+#   (submissions and run records) work unchanged until T6.2a's Firestore store
+#   and Cloud Storage recorder land.
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: "@@JOB@@"
+  labels:
+    app: clarity-brain
+spec:
+  template:
+    spec:
+      parallelism: 1
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: "@@RUNTIME_IDENTITY@@"
+          maxRetries: 0
+          timeoutSeconds: "@@TASK_TIMEOUT_SECONDS@@"
+          containers:
+            - image: "@@IMAGE@@"
+              args: ["run"]
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              env:
+                - name: CLARITY_GCP_PROJECT
+                  value: "@@PROJECT@@"
+                - name: CLARITY_BRAIN_LOCATION
+                  value: "@@LOCATION@@"
+                - name: CLARITY_BRAIN_DISTILLER_MODEL
+                  value: "@@DISTILLER_MODEL@@"
+                - name: CLARITY_BRAIN_TRIAGE_MODEL
+                  value: "@@TRIAGE_MODEL@@"
+                - name: CLARITY_BRAIN_RC_PACK_PARAMETER
+                  value: "@@RC_PACK_PARAMETER@@"
+                - name: CLARITY_BRAIN_RC_VERSION_PARAMETER
+                  value: "@@RC_VERSION_PARAMETER@@"
+                - name: CLARITY_BRAIN_MAX_USD_PER_RUN
+                  value: "@@MAX_USD_PER_RUN@@"
+                - name: CLARITY_BRAIN_MAX_OUTPUT_TOKENS
+                  value: "@@MAX_OUTPUT_TOKENS@@"
+                - name: CLARITY_BRAIN_MAX_SUBMISSIONS_PER_RUN
+                  value: "@@MAX_SUBMISSIONS_PER_RUN@@"
+                # Where the image keeps the approved prompt files and the
+                # gate's inputs (Dockerfile), and where the bucket is mounted.
+                - name: CLARITY_BRAIN_PROMPTS
+                  value: /app/lab/prompts
+                - name: CLARITY_BRAIN_SUBMISSIONS_PROMPT
+                  value: /app/brain/prompts/submissions.md
+                - name: CLARITY_BRAIN_TESTSET
+                  value: /app/testset/messages.jsonl
+                - name: CLARITY_BRAIN_ALLOWLIST
+                  value: /app/testset/allowlist.json
+                - name: CLARITY_BRAIN_SUBMISSIONS_DIR
+                  value: /mnt/brain/submissions
+                - name: CLARITY_BRAIN_RECORD_DIR
+                  value: /mnt/brain/records
+              volumeMounts:
+                - name: state
+                  mountPath: /mnt/brain
+          volumes:
+            - name: state
+              csi:
+                driver: gcsfuse.run.googleapis.com
+                readOnly: false
+                volumeAttributes:
+                  bucketName: "@@BUCKET@@"
+                  mountOptions: implicit-dirs

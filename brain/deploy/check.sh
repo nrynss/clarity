@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Checks deploy.sh's dry run, offline:
+#
+#   brain/deploy/check.sh
+#
+# 1. A dry run of every step exits 0 and prints each step's plan.
+# 2. It calls no gcloud: a gcloud that records every call is first on PATH,
+#    and it must record nothing.
+# 3. The project id is in no line of the output.
+# 4. A missing setting and an unfilled placeholder are refused, by name.
+# 5. No other file in this directory holds a service account address or a
+#    region. Only file names are printed, never a match. (A literal project,
+#    model id or credential path is the gate's to catch: brain/tests/constants.rs
+#    reads every file under brain/.)
+#
+# Every value below is invented. Nothing here reads the real environment.
+
+set -uo pipefail
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+
+failures=0
+ok() { printf '  ok    %s\n' "$1"; }
+bad() {
+    printf '  FAIL  %s\n' "$1"
+    failures=$((failures + 1))
+}
+
+mkdir "$work/bin"
+cat >"$work/bin/gcloud" <<EOF
+#!/bin/sh
+echo called >>"$work/gcloud-calls"
+exit 1
+EOF
+chmod +x "$work/bin/gcloud"
+
+all_steps="apis identity storage image job context status schedule execute teardown"
+
+settings() {
+    env -i PATH="$work/bin:$PATH" HOME="$work" \
+        CLARITY_GCP_PROJECT=dry-run-check-project \
+        CLARITY_BRAIN_LOCATION=check-location \
+        CLARITY_BRAIN_DISTILLER_MODEL=check-distiller \
+        CLARITY_BRAIN_TRIAGE_MODEL=check-triage \
+        CLARITY_BRAIN_RC_PACK_PARAMETER=check_pack \
+        CLARITY_BRAIN_RC_VERSION_PARAMETER=check_version \
+        CLARITY_BRAIN_MAX_USD_PER_RUN=2 \
+        CLARITY_BRAIN_MAX_OUTPUT_TOKENS=65536 \
+        CLARITY_BRAIN_MAX_SUBMISSIONS_PER_RUN=50 \
+        CLARITY_BRAIN_DEPLOY_REGION=check-region1 \
+        CLARITY_BRAIN_DEPLOY_JOB=check-brain \
+        CLARITY_BRAIN_DEPLOY_REPOSITORY=check-repository \
+        CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT=check-brain-run \
+        CLARITY_BRAIN_DEPLOY_BUCKET=check-brain-state \
+        CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION=check-region1 \
+        CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=3600 \
+        CLARITY_BRAIN_DEPLOY_SCHEDULE='15 3 * * *' \
+        CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE=Etc/UTC \
+        CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT=check-brain-schedule \
+        "$@"
+}
+
+printf 'deploy.sh dry run\n'
+
+# shellcheck disable=SC2086
+settings "$script_dir/deploy.sh" $all_steps >"$work/out" 2>"$work/err"
+rc=$?
+if [ "$rc" -eq 0 ]; then ok "every step's dry run exits 0"; else
+    bad "the dry run exited $rc"
+    sed 's/^/        /' "$work/err"
+fi
+
+for s in $all_steps; do
+    if grep -q "^==> $s:" "$work/out"; then ok "plans $s"; else bad "no plan for $s"; fi
+done
+
+if [ -e "$work/gcloud-calls" ]; then bad "the dry run called gcloud"; else ok "gcloud was never called"; fi
+
+if grep -q -F dry-run-check-project "$work/out" "$work/err"; then
+    bad "the project id is in the output"
+else
+    ok "the project id is in no line of the output"
+fi
+
+for want in 'gcloud services enable' 'service-accounts create' 'buckets create' \
+    'builds submit' 'run jobs replace' 'maxRetries: 0' 'scheduler jobs pause' \
+    'check-distiller' 'check_pack' 'DRY RUN complete'; do
+    if grep -q -F -- "$want" "$work/out"; then ok "the plan holds: $want"; else bad "the plan lacks: $want"; fi
+done
+
+if grep -q '@@' "$work/out"; then bad "an unfilled @@ placeholder is in the plan"; else ok "every job.yaml placeholder is filled"; fi
+
+# The default set stops short of anything that spends or arms a trigger.
+settings "$script_dir/deploy.sh" >"$work/default" 2>&1
+if grep -q -E '^==> (schedule|execute|teardown):' "$work/default"; then
+    bad "the default steps include schedule, execute or teardown"
+else
+    ok "the default steps are deploy-only (no schedule, no execute, no teardown)"
+fi
+
+settings env -u CLARITY_BRAIN_DEPLOY_BUCKET "$script_dir/deploy.sh" >"$work/missing" 2>&1
+if [ $? -eq 2 ] && grep -q 'CLARITY_BRAIN_DEPLOY_BUCKET is not set' "$work/missing"; then
+    ok "a missing setting is refused by name"
+else
+    bad "a missing setting was not refused"
+fi
+
+settings env CLARITY_BRAIN_DISTILLER_MODEL='<the distiller model id>' "$script_dir/deploy.sh" >"$work/placeholder" 2>&1
+if [ $? -eq 2 ] && grep -q 'CLARITY_BRAIN_DISTILLER_MODEL still holds a placeholder' "$work/placeholder"; then
+    ok "an unfilled placeholder is refused by name"
+else
+    bad "an unfilled placeholder was not refused"
+fi
+
+if [ -e "$work/gcloud-calls" ]; then bad "a refused run called gcloud"; else ok "no run above called gcloud"; fi
+
+printf 'nothing hard-coded under brain/deploy (file names only)\n'
+# brain/tests/constants.rs already fails the gate on a literal project in a
+# resource path, a model id or a credential path anywhere under brain/, this
+# directory included. These two are what it does not look for. This file is
+# left out: it has to spell the patterns.
+p_address='[a-z0-9-]+@[a-z][a-z0-9-]+\.iam\.gserviceaccount\.com'
+p_region='\b(us|europe|asia|australia|northamerica|southamerica|me|africa)-[a-z]+[0-9]\b'
+before=$failures
+for pattern in "$p_address" "$p_region"; do
+    hits=$(grep -r -l -i -E --exclude=check.sh -- "$pattern" "$script_dir")
+    if [ -n "$hits" ]; then
+        bad "a hard-coded value in:"
+        printf '%s\n' "$hits" | sed 's/^/        /'
+    fi
+done
+[ "$failures" -ne "$before" ] || ok "no service account address and no region"
+
+if [ "$failures" -eq 0 ]; then
+    printf 'deploy.sh dry run: all checks passed\n'
+else
+    printf 'deploy.sh dry run: %s check(s) FAILED\n' "$failures"
+    exit 1
+fi
