@@ -53,6 +53,8 @@ data class Screen(
     val source: Line? = null,
     val action: Action = Action.NONE,
     val forward: Line? = null,
+    /** An ASK or an unrecognised verdict can be submitted with consent (T6.1). */
+    val submitWithConsent: Boolean = false,
     val waiting: Boolean = false,
 )
 
@@ -101,6 +103,10 @@ object VerdictPresentation {
     private fun done(r: IntakeResult, look: Lookups): Screen {
         val family = r.families.firstNotNullOfOrNull(look.family)
         val (chip, source) = source(r)
+        // An ASK is unrecognised by definition; a FAKE with no known family was raised by the
+        // model on something new. Both are worth a consented submission. A recognised signature
+        // hit and a REAL are not (the brain rejects REAL).
+        val submitWithConsent = r.verdict == Verdict.ASK || (r.verdict == Verdict.FAKE && family == null)
         return when (r.verdict) {
             Verdict.REAL ->
                 Screen(
@@ -125,6 +131,7 @@ object VerdictPresentation {
                     chip = chip,
                     source = source,
                     action = Action.BLOCK_AND_REPORT,
+                    submitWithConsent = submitWithConsent,
                 )
             Verdict.ASK ->
                 Screen(
@@ -141,6 +148,7 @@ object VerdictPresentation {
                     chip = chip,
                     source = source,
                     action = Action.FORWARD,
+                    submitWithConsent = submitWithConsent,
                     forward = look.trusted?.let { Line(R.string.verdict_forward_to, it.name.ifBlank { it.number }) } ?: Line(R.string.verdict_forward_choose),
                 )
         }

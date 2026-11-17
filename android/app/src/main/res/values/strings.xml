@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- T6.1: consented submission. English only; P9 adds translations. -->
+
+    <!-- The button on the verdict screen that opens the consent screen. -->
+    <string name="submit_button">Help protect others by sharing this</string>
+
+    <string name="submit_consent_title">Share this report?</string>
+    <string name="submit_explanation">If you agree, Clarity sends one anonymous report so it can learn to recognise this scam for everyone. It never includes who you are, your number, your contacts, or the sender of this message. You can check exactly what will be sent below.</string>
+    <string name="submit_preview_label">Exactly what will be sent</string>
+    <string name="submit_accept">Send this report</string>
+    <string name="submit_cancel">Not now</string>
+    <string name="submit_done">Thank you. The report was sent.</string>
+    <string name="submit_failed">The report could not be sent. Nothing was shared.</string>
+    <string name="submit_unavailable">Reporting is not available in this build. Nothing was shared.</string>
+</resources>

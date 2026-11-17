@@ -247,4 +247,12 @@ class VerdictPresentationTest {
             ReportChannel.entries.map { VerdictPresentation.blockSteps(it) },
         )
     }
+
+    @Test
+    fun submitWithConsentIsOfferedOnlyForAnAskOrAnUnrecognisedVerdict() {
+        assertTrue(done(result(Verdict.ASK)).submitWithConsent)
+        assertTrue(done(result(Verdict.FAKE)).submitWithConsent)
+        assertFalse("a known signature hit needs no submission", done(result(Verdict.FAKE, families = listOf("courier-fee"))).submitWithConsent)
+        assertFalse("REAL is never submitted", done(result(Verdict.REAL)).submitWithConsent)
+    }
 }

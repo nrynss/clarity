@@ -39,6 +39,11 @@ import app.clarity.android.intake.IntakeSource
 import app.clarity.android.report.ReportChannel
 import app.clarity.android.report.ReportRecord
 import app.clarity.android.report.Reports
+import app.clarity.android.submit.Consent
+import app.clarity.android.submit.ConsentContent
+import app.clarity.android.submit.FirestoreSubmission
+import app.clarity.android.submit.Submission
+import app.clarity.android.submit.SubmissionSink
 import app.clarity.ffi.redact
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -268,6 +273,16 @@ class VerdictActivity : ComponentActivity() {
             Action.NONE -> Unit
         }
 
+        // T6.1: the consented submission sits alongside forward / block-and-report. It stays
+        // dormant until the person opens the consent screen and explicitly accepts.
+        if (screen.submitWithConsent && done != null) {
+            body.addView(
+                Ui.secondary(ctx, tone, getString(R.string.submit_button)) { showConsent(done) }.apply {
+                    layoutParams = Ui.matchWidth(Ui.dp(ctx, 12))
+                },
+            )
+        }
+
         // --- the message, and the ways on ----------------------------------------------------
         val result = done?.result
         val message = result?.text ?: (state as? VerdictState.Checking)?.provisional?.text
@@ -483,6 +498,77 @@ class VerdictActivity : ComponentActivity() {
                 "REPORT saved verdict=${done.result.verdict} stage=${done.result.stage} channel=${channel.code} " +
                     "sender=${if (done.result.sender == null) "none" else "kept-locally"} reports=$count",
             )
+        }
+    }
+
+    // --- T6.1: consented submission -------------------------------------------------------------
+
+    /**
+     * Shows the consent screen inside this activity. It displays [ConsentContent.displayedText]
+     * verbatim — the same string that goes into the document's `text` — and the only route to a
+     * write is the accept button. Opening this screen sends nothing.
+     */
+    private fun showConsent(done: VerdictState.Done) {
+        val result = done.result
+        val channel = channel ?: ReportChannel.known(result.source) ?: ReportChannel.SMS
+        val record = ReportRecord.create(result, channel, ::redact) ?: return
+        val content = ConsentContent.from(record) ?: return
+        val sink = FirestoreSubmission.sinkOrNull()
+        if (sink == null) {
+            Toast.makeText(this, R.string.submit_unavailable, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val details = Ui.column(this, padH = 24, padV = 8).apply {
+            addView(
+                Ui.text(context, 15f, R.color.clarity_ink).apply {
+                    setText(R.string.submit_explanation)
+                    layoutParams = Ui.matchWidth(Ui.dp(context, 8))
+                },
+            )
+            addView(
+                Ui.text(context, 12f, R.color.clarity_ink_soft, bold = true).apply {
+                    setText(R.string.submit_preview_label)
+                    isAllCaps = true
+                    letterSpacing = 0.1f
+                    layoutParams = Ui.matchWidth(Ui.dp(context, 16))
+                },
+            )
+            addView(
+                Ui.text(context, 16f, R.color.clarity_ink).apply {
+                    // Verbatim: what the person reads is exactly document["text"].
+                    text = content.displayedText
+                    setPadding(Ui.dp(context, 16), Ui.dp(context, 12), Ui.dp(context, 16), Ui.dp(context, 12))
+                    background =
+                        Ui.rounded(
+                            Ui.color(context, R.color.clarity_surface),
+                            Ui.dp(context, 12).toFloat(),
+                            Ui.dp(context, 1),
+                            Ui.color(context, R.color.clarity_line),
+                        )
+                    layoutParams = Ui.matchWidth(Ui.dp(context, 4))
+                },
+            )
+        }
+        val view =
+            ScrollView(this).apply {
+                addView(details, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+            }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.submit_consent_title)
+            .setView(view)
+            .setPositiveButton(R.string.submit_accept) { _, _ -> submit(content, sink) }
+            .setNegativeButton(R.string.submit_cancel, null)
+            .show()
+        Log.i(TAG, "SUBMIT consent shown text_len=${content.displayedText.length}")
+    }
+
+    /** The only write path, called from the accept button with accepted consent. */
+    private fun submit(content: ConsentContent, sink: SubmissionSink) {
+        lifecycleScope.launch {
+            val sent = withContext(Dispatchers.IO) { Submission.send(content, Consent.Accepted, sink) }
+            Toast.makeText(this@VerdictActivity, if (sent) R.string.submit_done else R.string.submit_failed, Toast.LENGTH_LONG).show()
+            Log.i(TAG, "SUBMIT ${if (sent) "sent" else "failed"} text_len=${content.displayedText.length}")
         }
     }
 
