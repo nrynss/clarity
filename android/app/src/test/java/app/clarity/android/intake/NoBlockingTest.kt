@@ -5,9 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * T5.4: nothing in the app's main code blocks a thread on a coroutine. The one `runBlocking`
- * left is [IntakePipeline]'s two-argument `typed` bridge, kept only for `model/ModelStageTest`
- * (outside T5.4's owns), which no app code calls.
+ * T5.4: nothing in the app's main code blocks a thread on a coroutine. No `runBlocking` appears
+ * anywhere under `main/`; every app path calls the suspending `typed` and suspends instead.
  */
 class NoBlockingTest {
     private fun repoDir(relative: String): File {
@@ -21,15 +20,14 @@ class NoBlockingTest {
     }
 
     @Test
-    fun runBlockingAppearsOnlyInTheTestBridge() {
+    fun noRunBlockingInMainCode() {
         val main = repoDir("android/app/src/main/java")
         val uses =
             main.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
                 f.readLines().withIndex().filter { (_, line) -> line.contains("runBlocking {") || line.contains("runBlocking(") }
                     .map { (i, _) -> "${f.relativeTo(main).path}:${i + 1}" }
             }.toList()
-        assertEquals(1, uses.size)
-        assertEquals(true, uses.single().startsWith("app/clarity/android/intake/IntakePipeline.kt:"))
+        assertEquals(0, uses.size)
     }
 
     @Test

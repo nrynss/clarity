@@ -225,7 +225,7 @@ class ModelStageTest {
         val shared = runBlocking { pipeline.run(IntakeInput.Text("a message")) } as IntakeOutcome.Judged
         assertEquals(record, shared.result.model)
         assertEquals(AnswerPath.CLOUD, shared.result.model.path)
-        val pasted = pipeline.typed(IntakeSource.PASTE, "a message") as IntakeOutcome.Judged
+        val pasted = runBlocking { pipeline.typed(IntakeSource.PASTE, "a message", null) } as IntakeOutcome.Judged
         assertEquals(Verdict.FAKE, pasted.result.verdict)
         assertEquals(record, pasted.result.model)
     }

@@ -1,7 +1,6 @@
 package app.clarity.android.intake
 
 import java.io.IOException
-import kotlinx.coroutines.runBlocking
 
 /** Reads the text out of one shared image (on-device OCR in the app, a fake in tests). */
 fun interface ImageTextReader {
@@ -48,14 +47,6 @@ class IntakePipeline(private val reader: ImageTextReader, private val engine: Te
         sender: String?,
         onFloor: (Provisional) -> Unit = {},
     ): IntakeOutcome = judge(source, raw, sender, onFloor)
-
-    /**
-     * The pre-T5.4 blocking form, kept for one caller only: `model/ModelStageTest` (outside
-     * T5.4's owns) calls `typed(source, raw)` from a plain test function. The app never calls
-     * it; every app path uses the suspending [typed] above. When that test wraps its call in
-     * `runBlocking`, delete this bridge.
-     */
-    fun typed(source: IntakeSource, raw: String): IntakeOutcome = runBlocking { typed(source, raw, null) }
 
     private suspend fun images(input: IntakeInput.Images, onFloor: (Provisional) -> Unit): IntakeOutcome {
         val pieces = mutableListOf<String>()
