@@ -71,10 +71,12 @@ pub const SUBMISSIONS_PROMPT: &str = "CLARITY_BRAIN_SUBMISSIONS_PROMPT";
 pub const TESTSET: &str = "CLARITY_BRAIN_TESTSET";
 pub const ALLOWLIST: &str = "CLARITY_BRAIN_ALLOWLIST";
 
-/// The directory backends a live `run` uses until T6.2a adds the Firestore
-/// and Cloud Storage ones. The publisher is Remote Config, so there is no
-/// publish directory here. `--dry-run` takes its directories from flags
-/// instead.
+/// The directory backends a live `run` falls back to when the cloud
+/// configuration is not complete; the cloud pair below takes precedence when
+/// it is. The publisher is Remote Config, so there is no publish directory
+/// here. `--dry-run` takes its directories from flags instead, and the
+/// `rollback` command keeps reading `RECORD_DIR` for its record on every
+/// configuration.
 pub const LOCAL_VARS: [(&str, &str); 2] = [
     (
         SUBMISSIONS_DIR,
@@ -88,6 +90,38 @@ pub const LOCAL_VARS: [(&str, &str); 2] = [
 
 pub const SUBMISSIONS_DIR: &str = "CLARITY_BRAIN_SUBMISSIONS_DIR";
 pub const RECORD_DIR: &str = "CLARITY_BRAIN_RECORD_DIR";
+
+/// The cloud backends a live `run` selects when their configuration is
+/// complete: T6.2a's `FirestoreSubmissionStore` and `CloudStorageRecorder`.
+/// Backend-scoped like `LOCAL_VARS`, not part of `VARS`: `--dry-run` needs
+/// none of them. `RECORD_PREFIX` alone is optional (empty by default); with
+/// the other three, and the project, the cloud configuration is complete.
+pub const CLOUD_VARS: [(&str, &str); 4] = [
+    (
+        FIRESTORE_COLLECTION,
+        "the Firestore collection the phones' submissions are written to",
+    ),
+    (
+        CONSUMED_COLLECTION,
+        "the Firestore collection holding one consumed marker per submission id",
+    ),
+    (
+        STORAGE_BUCKET,
+        "the Cloud Storage bucket run records are written to",
+    ),
+    (
+        RECORD_PREFIX,
+        "an optional object-name prefix in front of each run record, empty by default",
+    ),
+];
+
+// The cloud backends' own variables (T6.2a's constants), named here so the
+// selection and the configuration table can list them; the backends keep
+// their definitions, so each name is spelled once in the crate.
+pub const FIRESTORE_COLLECTION: &str = crate::submission::FIRESTORE_COLLECTION;
+pub const CONSUMED_COLLECTION: &str = crate::submission::CONSUMED_COLLECTION;
+pub const STORAGE_BUCKET: &str = crate::record::STORAGE_BUCKET;
+pub const RECORD_PREFIX: &str = crate::record::RECORD_PREFIX;
 
 /// Model calls never ask for more than the streaming ceiling (research/carbon.md,
 /// question 4): a larger cap would only inflate the worst case.
@@ -155,19 +189,25 @@ pub enum ProblemKind {
     NotFound,
 }
 
+/// One problem's line, as every configuration error prints it: the
+/// variable's name and what it is for, never its value. The caller indents
+/// the line.
+fn write_problem(f: &mut fmt::Formatter<'_>, p: &Problem) -> fmt::Result {
+    match &p.kind {
+        ProblemKind::Missing => writeln!(f, "{} is not set ({})", p.var, p.what),
+        ProblemKind::Invalid(why) => writeln!(f, "{} {why} ({})", p.var, p.what),
+        ProblemKind::NotFound => {
+            writeln!(f, "{} names a path that does not exist ({})", p.var, p.what)
+        }
+    }
+}
+
 impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "the brain's configuration is incomplete:")?;
         for p in &self.problems {
-            match &p.kind {
-                ProblemKind::Missing => writeln!(f, "  {} is not set ({})", p.var, p.what)?,
-                ProblemKind::Invalid(why) => writeln!(f, "  {} {why} ({})", p.var, p.what)?,
-                ProblemKind::NotFound => writeln!(
-                    f,
-                    "  {} names a path that does not exist ({})",
-                    p.var, p.what
-                )?,
-            }
+            write!(f, "  ")?;
+            write_problem(f, p)?;
         }
         write!(f, "see docs/brain.md, Configuration")
     }
@@ -183,6 +223,7 @@ struct Reader<'a> {
 fn what_of(var: &str) -> &'static str {
     VARS.iter()
         .chain(LOCAL_VARS.iter())
+        .chain(CLOUD_VARS.iter())
         .find(|(v, _)| *v == var)
         .map_or("", |(_, w)| w)
 }
@@ -513,6 +554,115 @@ impl LocalBackends {
             record_dir: PathBuf::from(r.text(RECORD_DIR)),
         };
         r.finish(b)
+    }
+}
+
+/// The cloud backends' configuration values, exactly what
+/// `FirestoreSubmissionStore::new` and `CloudStorageRecorder::new` take
+/// (T6.2a's backends). The project is the loader's existing variable; the
+/// other four are `CLOUD_VARS`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CloudBackends {
+    pub project: String,
+    pub firestore_collection: String,
+    pub consumed_collection: String,
+    pub storage_bucket: String,
+    pub record_prefix: String,
+}
+
+impl CloudBackends {
+    pub fn from_env() -> Result<CloudBackends, ConfigError> {
+        CloudBackends::from_lookup(&env_lookup)
+    }
+
+    /// The record prefix is optional (empty by default); the project and
+    /// the other three are required, every problem named at once.
+    pub fn from_lookup(
+        lookup: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<CloudBackends, ConfigError> {
+        let mut r = Reader {
+            lookup,
+            problems: Vec::new(),
+        };
+        let b = CloudBackends {
+            project: r.id(PROJECT),
+            firestore_collection: r.id(FIRESTORE_COLLECTION),
+            consumed_collection: r.id(CONSUMED_COLLECTION),
+            storage_bucket: r.id(STORAGE_BUCKET),
+            // Read exactly as the recorder reads it: unset is the empty
+            // prefix, never a problem.
+            record_prefix: lookup(RECORD_PREFIX).unwrap_or_default(),
+        };
+        r.finish(b)
+    }
+}
+
+/// A live run's input and record backends. `--dry-run` builds its own from
+/// flags and reads none of these variables.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LiveBackends {
+    /// Firestore submissions and Cloud Storage records: the deployed
+    /// configuration.
+    Cloud(CloudBackends),
+    /// Directory submissions and records: a local run or a rehearsal.
+    Local(LocalBackends),
+}
+
+/// Why a live run cannot start: what is missing or wrong in the cloud
+/// configuration and in the directory one. A live run never guesses a
+/// backend, so neither being complete is a refusal, not a fallback.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackendsRefusal {
+    pub cloud: Vec<Problem>,
+    pub local: Vec<Problem>,
+}
+
+impl fmt::Display for BackendsRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "the brain's configuration is incomplete:")?;
+        writeln!(
+            f,
+            "  a live run reads submissions and writes its record through either the cloud backends or the directory backends; neither is complete:"
+        )?;
+        writeln!(f, "  the cloud backends need:")?;
+        for p in &self.cloud {
+            write!(f, "    ")?;
+            write_problem(f, p)?;
+        }
+        writeln!(f, "  the directory backends need:")?;
+        for p in &self.local {
+            write!(f, "    ")?;
+            write_problem(f, p)?;
+        }
+        write!(f, "see docs/brain.md, Configuration")
+    }
+}
+
+impl std::error::Error for BackendsRefusal {}
+
+/// Which backends a live run uses. Cloud takes precedence when both
+/// configurations are complete: the deployed job sets the cloud variables,
+/// so a live run that can reach the real queue never quietly reads a
+/// directory instead. When neither is complete, the start fails naming
+/// what is missing from both.
+pub fn live_backends_from_env() -> Result<LiveBackends, BackendsRefusal> {
+    live_backends_from_lookup(&env_lookup)
+}
+
+/// [`live_backends_from_env`] over any lookup, for tests.
+pub fn live_backends_from_lookup(
+    lookup: &dyn Fn(&str) -> Option<String>,
+) -> Result<LiveBackends, BackendsRefusal> {
+    match (
+        CloudBackends::from_lookup(lookup),
+        LocalBackends::from_lookup(lookup),
+    ) {
+        (Ok(cloud), _) => Ok(LiveBackends::Cloud(cloud)),
+        (Err(_), Ok(local)) => Ok(LiveBackends::Local(local)),
+        (Err(cloud), Err(local)) => Err(BackendsRefusal {
+            cloud: cloud.problems,
+            local: local.problems,
+        }),
     }
 }
 

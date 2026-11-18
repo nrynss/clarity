@@ -4,14 +4,14 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 
-use clarity_brain::config::{Config, LocalBackends, RollbackConfig};
+use clarity_brain::config::{Config, LiveBackends, RollbackConfig, live_backends_from_env};
 use clarity_brain::distiller::LabDistiller;
 use clarity_brain::dry::{NoCredential, ReplayHttp};
 use clarity_brain::identity;
 use clarity_brain::publish::{DirPublisher, RemoteConfigPublisher, RollbackRecord, rollback_id};
-use clarity_brain::record::{DirRecorder, Outcome, RunRecorder};
+use clarity_brain::record::{CloudStorageRecorder, DirRecorder, Outcome, RunRecorder};
 use clarity_brain::run::{RunSettings, Services, now_unix, rfc3339, run_id, run_once};
-use clarity_brain::submission::{ReadOnlyStore, dir_store};
+use clarity_brain::submission::{FirestoreSubmissionStore, ReadOnlyStore, dir_store};
 use clarity_brain::triage::PassThroughTriage;
 use clarity_lab::http::ReqwestHttp;
 
@@ -128,24 +128,58 @@ fn run_command(
         if submissions.is_some() || published.is_some() || response.is_some() || out.is_some() {
             bail!("--submissions, --published, --response and --out are --dry-run flags");
         }
-        let local = LocalBackends::from_env()?;
+        // The live run's backends, selected before any network or credential
+        // is touched: the cloud pair (Firestore submissions, Cloud Storage
+        // records) when the cloud configuration is complete, else the
+        // directory pair. Cloud takes precedence when both are complete —
+        // the deployed job sets the cloud variables — so a live run that
+        // can reach the real queue never quietly reads a directory instead;
+        // neither being complete is a refusal naming both.
+        let backends = live_backends_from_env()?;
         let http = ReqwestHttp::new()?;
         let tokens = identity::adc(&http)?;
         let distiller = LabDistiller::new(cfg, &http, tokens.as_ref())?;
-        let store = dir_store(&local.submissions_dir)?;
         let publisher =
             RemoteConfigPublisher::new(&cfg.project, &cfg.remote_config, &http, tokens.as_ref());
-        let recorder = DirRecorder {
-            root: local.record_dir,
-        };
-        let services = Services {
-            store: &store,
-            triage: &PassThroughTriage,
-            distiller: &distiller,
-            publisher: &publisher,
-            recorder: &recorder,
-        };
-        run_once(cfg, &services, &settings)?
+        match backends {
+            LiveBackends::Cloud(cloud) => {
+                let store = FirestoreSubmissionStore::new(
+                    &cloud.project,
+                    &cloud.firestore_collection,
+                    &cloud.consumed_collection,
+                    &http,
+                    tokens.as_ref(),
+                );
+                let recorder = CloudStorageRecorder::new(
+                    &cloud.storage_bucket,
+                    &cloud.record_prefix,
+                    &http,
+                    tokens.as_ref(),
+                );
+                let services = Services {
+                    store: &store,
+                    triage: &PassThroughTriage,
+                    distiller: &distiller,
+                    publisher: &publisher,
+                    recorder: &recorder,
+                };
+                run_once(cfg, &services, &settings)?
+            }
+            LiveBackends::Local(local) => {
+                let store = dir_store(&local.submissions_dir)?;
+                let recorder = DirRecorder {
+                    root: local.record_dir,
+                };
+                let services = Services {
+                    store: &store,
+                    triage: &PassThroughTriage,
+                    distiller: &distiller,
+                    publisher: &publisher,
+                    recorder: &recorder,
+                };
+                run_once(cfg, &services, &settings)?
+            }
+        }
     };
 
     println!(
