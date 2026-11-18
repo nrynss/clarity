@@ -258,7 +258,7 @@ context_paths="Cargo.toml Cargo.lock rust-toolchain.toml core ffi lab brain test
 rust_version=$(git show HEAD:rust-toolchain.toml | sed -n 's/^channel *= *"\([0-9][0-9.]*\)".*/\1/p')
 [ -n "$rust_version" ] || die "rust-toolchain.toml at HEAD names no numbered channel"
 
-# The four fixed prompt files the image will carry must be the ones the user
+# The five fixed prompt files the image will carry must be the ones the user
 # approved by hash. The brain checks this itself before any distiller call;
 # checking here as well means an image that could only refuse is never built.
 check_prompts() {
@@ -275,7 +275,7 @@ check_prompts() {
     done <<EOF
 $table
 EOF
-    [ "$rows" -eq 4 ] || die "dev-diary/ORCHESTRATOR.md at HEAD lists $rows approved prompt files, not four"
+    [ "$rows" -eq 5 ] || die "dev-diary/ORCHESTRATOR.md at HEAD lists $rows approved prompt files, not five"
 }
 check_prompts
 
