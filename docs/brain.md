@@ -43,7 +43,9 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   case is checked against what is left of it: the whole request body as input
   at two bytes a token, the full output cap used, at list price
   (`clarity_lab::cost`). A call that does not fit is not sent and the run
-  stops with the `over_budget` outcome. After a call, the list cost its
+  stops: `over_budget` for the distil call, and `failed("triage")` with the
+  batch pending for the triage call (T6.3's rule: the guard stopped before
+  anything was sent, so nothing was settled). After a call, the list cost its
   `usageMetadata` reports is charged, at the configured model's list price
   (`clarity_lab::cost::prices_for`). A call whose request was sent and then
   ended in an error (an error status, a broken stream) is charged its worst
