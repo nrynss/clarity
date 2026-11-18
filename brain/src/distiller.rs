@@ -110,7 +110,7 @@ impl<'a> LabDistiller<'a> {
     /// live run or a dry run.
     pub fn new(cfg: &Config, http: &'a dyn Http, tokens: &'a dyn TokenSource) -> Result<Self> {
         let prices = prices_for(&cfg.distiller_model)?;
-        // The approval check, before anything can be sent: the four fixed
+        // The approval check, before anything can be sent: the fixed
         // prompt files, as this configuration resolves them, must be the ones
         // the user approved by hash. The request is built from the very
         // text that was hashed; no prompt file is read again.
@@ -297,7 +297,9 @@ mod prompt_approval_tests {
     use std::path::{Path, PathBuf};
 
     use super::*;
-    use crate::config::{APPROVED_PROMPTS, PromptProblemKind, PromptRefusal, RemoteConfigTarget};
+    use crate::config::{
+        APPROVED_PROMPTS, PromptProblemKind, PromptRefusal, RemoteConfigTarget, TRIAGE_FILE,
+    };
     use crate::dry::{NoCredential, ReplayHttp};
 
     fn repo() -> PathBuf {
@@ -429,6 +431,7 @@ mod prompt_approval_tests {
         )
         .unwrap();
         std::fs::write(elsewhere.join(SCHEMA_FILE), "{\"type\": \"array\"}\n").unwrap();
+        std::fs::write(elsewhere.join(TRIAGE_FILE), "Another triage prompt.\n").unwrap();
         cfg.prompts = elsewhere;
         let refused = refusal(&cfg);
         let mut named: Vec<&str> = refused
@@ -443,6 +446,7 @@ mod prompt_approval_tests {
                 "lab/prompts/distill.md",
                 "lab/prompts/families.schema.json",
                 "lab/prompts/system.md",
+                "lab/prompts/triage.md",
             ]
         );
         assert!(

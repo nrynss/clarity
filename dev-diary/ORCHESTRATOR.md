@@ -169,9 +169,11 @@ anything unmet, and anything surprising.
   | `lab/prompts/system.md` | `16180718f80a6291d6821168a6ddc742737acf3e2f2b9c6ec7f59939e31037e5` |
   | `lab/prompts/distill.md` | `138057a51be255a880f03fa15d7609f43b22a1e29a1796eef4aae968ca7512fd` |
   | `lab/prompts/families.schema.json` | `c5d7655826f787d7d4d9e5387cfaf2898b69ee6cb5e707f09a450bf4d35a1eb0` |
+  | `lab/prompts/triage.md` | `a18cc79c08980520e441381778d2bbe675b1661e071f440dc6413c7ef5009802` |
 
   How it works:
-  - An automatic brain run may call Carbon only while all four files match these hashes. The brain should check this before calling; T6.5 wires the check if T6.2 does not.
+  - An automatic brain run may call Carbon only while the four distiller files (the table's first four rows) match these hashes. The brain checks this before calling (`Config::approved_prompts`).
+  - The fifth row is the triage prompt, and it is not Carbon's: it is sent to `CLARITY_BRAIN_TRIAGE_MODEL`, which the user set to gemini-4-hydrogen for T6.3. The user approved it once, by hash, on the same footing; the triage's model call carries the same budget guard as the distiller's.
   - The variable parts, the previous definitions and the redacted submissions, are data.
   - Each run is capped by `CLARITY_BRAIN_MAX_USD_PER_RUN`.
   - Any change to a fixed file needs a fresh approval.

@@ -54,8 +54,9 @@ fn the_fixed_prompt_files_match_their_approved_hashes() {
             "lab/prompts/distill.md",
             "lab/prompts/families.schema.json",
             "lab/prompts/system.md",
+            "lab/prompts/triage.md",
         ],
-        "the approval table names the four fixed files"
+        "the approval table names the five fixed files"
     );
     for (path, hash) in &rows {
         let bytes = std::fs::read(repo().join(path)).unwrap();

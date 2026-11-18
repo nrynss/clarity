@@ -338,14 +338,20 @@ pub struct ApprovedPrompt {
     pub sha256: &'static str,
 }
 
-/// The four fixed prompt files and the sha256 the user approved for each,
+/// The triage prompt's name under `CLARITY_BRAIN_PROMPTS`. The lab names its
+/// own three; this one is the brain's, so its name lives here.
+pub const TRIAGE_FILE: &str = "triage.md";
+
+/// The five fixed prompt files and the sha256 the user approved for each,
 /// once (dev-diary/ORCHESTRATOR.md, Secrets and spend; a test below reads
-/// that table, so the two cannot drift). They are constants on purpose:
+/// that table, so the two cannot drift). Four are the distiller's, sent to
+/// Carbon; the fifth is the triage's, sent to `CLARITY_BRAIN_TRIAGE_MODEL`
+/// (the user set hydrogen). They are constants on purpose:
 /// `CLARITY_BRAIN_PROMPTS` and `CLARITY_BRAIN_SUBMISSIONS_PROMPT` can point
 /// anywhere, and an approval read from configuration would approve whatever
 /// it was pointed at. A change to a fixed file needs the user's fresh
 /// approval, the table's new hash, and the same hash here.
-pub const APPROVED_PROMPTS: [ApprovedPrompt; 4] = [
+pub const APPROVED_PROMPTS: [ApprovedPrompt; 5] = [
     ApprovedPrompt {
         approved_as: "brain/prompts/submissions.md",
         var: SUBMISSIONS_PROMPT,
@@ -370,17 +376,27 @@ pub const APPROVED_PROMPTS: [ApprovedPrompt; 4] = [
         file: Some(SCHEMA_FILE),
         sha256: "c5d7655826f787d7d4d9e5387cfaf2898b69ee6cb5e707f09a450bf4d35a1eb0",
     },
+    ApprovedPrompt {
+        approved_as: "lab/prompts/triage.md",
+        var: PROMPTS,
+        file: Some(TRIAGE_FILE),
+        sha256: "a18cc79c08980520e441381778d2bbe675b1661e071f440dc6413c7ef5009802",
+    },
 ];
 
-/// The four fixed prompt files exactly as they were hashed. The distiller
-/// builds its request from these strings and reads no prompt file again, so
-/// what is sent is what was checked.
+/// The five fixed prompt files exactly as they were hashed. The distiller
+/// builds its request from the first four and reads no prompt file again;
+/// the triage builds its call from `triage`. What is sent is what was
+/// checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VerifiedPrompts {
     pub submissions: String,
     pub system: String,
     pub distill: String,
     pub schema: String,
+    /// The triage prompt (`lab/prompts/triage.md`), sent to
+    /// `CLARITY_BRAIN_TRIAGE_MODEL`.
+    pub triage: String,
 }
 
 /// Why the distiller may not be called: every fixed prompt file that is
@@ -432,7 +448,7 @@ impl fmt::Display for PromptRefusal {
 impl std::error::Error for PromptRefusal {}
 
 impl Config {
-    /// Read the four fixed prompt files this configuration resolves to and
+    /// Read the five fixed prompt files this configuration resolves to and
     /// check each against its approved hash. The files hashed are the ones
     /// the variables name, wherever they point, never the repository's
     /// copies. Every problem is reported at once.
@@ -464,13 +480,14 @@ impl Config {
             }
         }
         // In APPROVED_PROMPTS' order.
-        match <[String; 4]>::try_from(texts) {
-            Ok([submissions, system, distill, schema]) if problems.is_empty() => {
+        match <[String; 5]>::try_from(texts) {
+            Ok([submissions, system, distill, schema, triage]) if problems.is_empty() => {
                 Ok(VerifiedPrompts {
                     submissions,
                     system,
                     distill,
                     schema,
+                    triage,
                 })
             }
             _ => Err(PromptRefusal { problems }),
@@ -611,7 +628,7 @@ mod tests {
             .map(|p| (p.approved_as.to_string(), p.sha256.to_string()))
             .collect();
         compiled.sort();
-        assert_eq!(compiled.len(), 4);
+        assert_eq!(compiled.len(), 5);
         assert_eq!(
             compiled, table,
             "APPROVED_PROMPTS and ORCHESTRATOR.md's approval table name the same files and hashes"

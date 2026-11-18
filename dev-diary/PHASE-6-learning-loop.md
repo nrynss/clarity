@@ -174,13 +174,15 @@ requires:   [T6.2, T6.1]
 fixture-ok: yes
 size:       M · mid
 owns:       brain/src/triage.rs, brain/src/run.rs (triage outcomes and the render-failure rule only), brain/tests/triage.rs
-status:     not-started
+status:     claimed:flash-t63@flash
 ```
 Drop submissions the current definitions already catch; cluster the rest with the configured triage model; pass only genuinely new clusters to the distiller, in one batch per run.
 
 **Done when:** a recorded batch with known duplicates and two new scams yields exactly the two new clusters (offline test).
 
 **From review-p6.** A triage error or over-budget becomes `failed("triage")`, never `over_budget`; a failing triage's calls are dropped from the record though the guard was charged for them; `Dropped.reason` is a free `String` where docs/brain.md promises a fixed set. A deterministic render failure (a cluster naming an unknown submission) is `failed("distil call")` with the batch pending, so it repeats every run: treat it as a settled failure.
+
+**Claim (orchestrator `flash`).** The user approved the triage prompt and picked its model: `CLARITY_BRAIN_TRIAGE_MODEL` is **gemini-4-hydrogen**, and `lab/prompts/triage.md` is approved once by hash (ORCHESTRATOR.md, Secrets and spend) with its enforcement — the fifth `APPROVED_PROMPTS` entry, `VerifiedPrompts.triage`, and both table-reading tests — landed by the orchestrator so the gate stays green across the approval. The task's `owns` are extended at claim time, recorded here: `brain/src/main.rs` (the triage wiring only, live and dry-run paths), `brain/src/dry.rs` (the replay's answer for a triage call only), `brain/src/distiller.rs` (the render-failure signal only), `lab/src/cost.rs` (the hydrogen price entry only, from the user's own list prices — a price is never guessed), and `brain/tests/{run.rs,cloud.rs,cli.rs}` (triage-related assertions only). `docs/brain.md` stays with the parallel T6.2b: T6.3's doc updates are handoff notes the orchestrator folds at landing. The two tasks share `brain/src/main.rs` — T6.2b owns the backend-selection lines, T6.3 the triage lines; the orchestrator reconciles at landing.
 
 ---
 
