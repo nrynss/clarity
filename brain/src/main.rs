@@ -12,7 +12,7 @@ use clarity_brain::publish::{DirPublisher, RemoteConfigPublisher, RollbackRecord
 use clarity_brain::record::{CloudStorageRecorder, DirRecorder, Outcome, RunRecorder};
 use clarity_brain::run::{RunSettings, Services, now_unix, rfc3339, run_id, run_once};
 use clarity_brain::submission::{FirestoreSubmissionStore, ReadOnlyStore, dir_store};
-use clarity_brain::triage::PassThroughTriage;
+use clarity_brain::triage::LabTriage;
 use clarity_lab::http::ReqwestHttp;
 
 /// Clarity's brain: one run turns new submissions into the next definitions
@@ -43,8 +43,12 @@ enum Command {
         /// --dry-run: the published versions (vN.json), read only.
         #[arg(long, requires = "dry_run")]
         published: Option<PathBuf>,
-        /// --dry-run: the recorded model answer every call receives (an SSE
+        /// --dry-run: the recorded answer the triage call receives (an SSE
         /// stream or a generateContent JSON body).
+        #[arg(long, requires = "dry_run")]
+        triage_response: Option<PathBuf>,
+        /// --dry-run: the recorded model answer every distil call receives
+        /// (an SSE stream or a generateContent JSON body).
         #[arg(long, requires = "dry_run")]
         response: Option<PathBuf>,
         /// --dry-run: where the published version and the record go.
@@ -73,11 +77,20 @@ fn run(cli: Cli) -> Result<ExitCode> {
             dry_run,
             submissions,
             published,
+            triage_response,
             response,
             out,
         } => {
             let cfg = Config::from_env()?;
-            run_command(&cfg, dry_run, submissions, published, response, out)
+            run_command(
+                &cfg,
+                dry_run,
+                submissions,
+                published,
+                triage_response,
+                response,
+                out,
+            )
         }
         Command::Rollback { by, why } => rollback_command(&by, &why),
     }
@@ -88,6 +101,7 @@ fn run_command(
     dry_run: bool,
     submissions: Option<PathBuf>,
     published: Option<PathBuf>,
+    triage_response: Option<PathBuf>,
     response: Option<PathBuf>,
     out: Option<PathBuf>,
 ) -> Result<ExitCode> {
@@ -101,12 +115,21 @@ fn run_command(
     let report = if dry_run {
         let submissions = need("submissions", submissions)?;
         let published = need("published", published)?;
+        let triage_answer = need("triage-response", triage_response)?;
         let response = need("response", response)?;
         let out = need("out", out)?;
         let body = std::fs::read(&response)
             .with_context(|| format!("cannot read {}", response.display()))?;
-        let http = ReplayHttp::new(200, body);
+        let triage_body = std::fs::read(&triage_answer)
+            .with_context(|| format!("cannot read {}", triage_answer.display()))?;
+        // The dry run makes two model calls, the triage's and the distiller's,
+        // each answered by its own recorded response.
+        let http = ReplayHttp::by_model(vec![
+            (cfg.triage_model.as_str(), 200, triage_body),
+            (cfg.distiller_model.as_str(), 200, body),
+        ]);
         let tokens = NoCredential;
+        let triage = LabTriage::new(cfg, &http, &tokens)?;
         let distiller = LabDistiller::new(cfg, &http, &tokens)?;
         let store = ReadOnlyStore(dir_store(&submissions)?);
         let publisher = DirPublisher {
@@ -118,15 +141,22 @@ fn run_command(
         };
         let services = Services {
             store: &store,
-            triage: &PassThroughTriage,
+            triage: &triage,
             distiller: &distiller,
             publisher: &publisher,
             recorder: &recorder,
         };
         run_once(cfg, &services, &settings)?
     } else {
-        if submissions.is_some() || published.is_some() || response.is_some() || out.is_some() {
-            bail!("--submissions, --published, --response and --out are --dry-run flags");
+        if submissions.is_some()
+            || published.is_some()
+            || triage_response.is_some()
+            || response.is_some()
+            || out.is_some()
+        {
+            bail!(
+                "--submissions, --published, --triage-response, --response and --out are --dry-run flags"
+            );
         }
         // The live run's backends, selected before any network or credential
         // is touched: the cloud pair (Firestore submissions, Cloud Storage
@@ -138,6 +168,7 @@ fn run_command(
         let backends = live_backends_from_env()?;
         let http = ReqwestHttp::new()?;
         let tokens = identity::adc(&http)?;
+        let triage = LabTriage::new(cfg, &http, tokens.as_ref())?;
         let distiller = LabDistiller::new(cfg, &http, tokens.as_ref())?;
         let publisher =
             RemoteConfigPublisher::new(&cfg.project, &cfg.remote_config, &http, tokens.as_ref());
@@ -158,7 +189,7 @@ fn run_command(
                 );
                 let services = Services {
                     store: &store,
-                    triage: &PassThroughTriage,
+                    triage: &triage,
                     distiller: &distiller,
                     publisher: &publisher,
                     recorder: &recorder,
@@ -172,7 +203,7 @@ fn run_command(
                 };
                 let services = Services {
                     store: &store,
-                    triage: &PassThroughTriage,
+                    triage: &triage,
                     distiller: &distiller,
                     publisher: &publisher,
                     recorder: &recorder,

@@ -1,5 +1,6 @@
 //! `clarity-brain run --dry-run` end to end, as a process: fixture
-//! submissions, `definitions/` as the published version, a recorded answer,
+//! submissions, `definitions/` as the published version, a recorded answer
+//! for each of the run's two model calls (the triage's and the distiller's),
 //! everything written under --out and nothing elsewhere.
 
 use std::path::{Path, PathBuf};
@@ -19,7 +20,9 @@ fn brain_command(repo: &Path) -> Command {
         .env("CLARITY_GCP_PROJECT", "dry-run-project")
         .env("CLARITY_BRAIN_LOCATION", clarity_lab::request::LOCATION)
         .env("CLARITY_BRAIN_DISTILLER_MODEL", clarity_lab::request::MODEL)
-        .env("CLARITY_BRAIN_TRIAGE_MODEL", "dry-run-triage")
+        // The triage model must have a price entry: the guard fails closed
+        // on a model it cannot bound.
+        .env("CLARITY_BRAIN_TRIAGE_MODEL", clarity_lab::tune::MODEL)
         .env("CLARITY_BRAIN_RC_PACK_PARAMETER", "definitions_pack")
         .env("CLARITY_BRAIN_RC_VERSION_PARAMETER", "definitions_version")
         .env("CLARITY_BRAIN_MAX_USD_PER_RUN", "5")
@@ -35,24 +38,55 @@ fn brain_command(repo: &Path) -> Command {
     c
 }
 
-#[test]
-fn dry_run_writes_only_under_out() {
+/// The recorded triage answer for the fixture queue: sub-0001 the current
+/// definitions already catch (`gas-water-cut`), so the call sees sub-0002 and
+/// sub-0003 and clusters them as one new scam each.
+fn triage_answer() -> Vec<u8> {
+    let answer = serde_json::json!({
+        "clusters": [
+            {"id": "c1", "submission_ids": ["sub-0002"]},
+            {"id": "c2", "submission_ids": ["sub-0003"]},
+        ],
+        "dropped": [],
+    });
+    let chunk = serde_json::json!({
+        "candidates": [{"content": {"role": "model", "parts": [{"text": answer.to_string()}]}, "finishReason": "STOP"}],
+        "usageMetadata": {"promptTokenCount": 500, "candidatesTokenCount": 100, "totalTokenCount": 600},
+    });
+    format!("data: {chunk}\n\n").into_bytes()
+}
+
+/// A dry run against the fixture queue with `distil` as the recorded distil
+/// answer. The tempdir is returned: it holds the recorded answer and
+/// everything the run wrote.
+fn dry_run(distil: &Path) -> (std::process::Output, PathBuf, tempfile::TempDir) {
     let repo = repo();
     let tmp = tempfile::tempdir().unwrap();
     let out = tmp.path().join("out");
-    // A real recording: the gate fails it, so the dry run exits 1 having
-    // published nothing and recorded why.
+    let triage = tmp.path().join("triage-answer.sse");
+    std::fs::write(&triage, triage_answer()).unwrap();
     let run = brain_command(&repo)
         .args(["run", "--dry-run", "--submissions"])
         .arg(repo.join("brain/tests/fixtures/submissions"))
         .arg("--published")
         .arg(repo.join("definitions"))
+        .arg("--triage-response")
+        .arg(&triage)
         .arg("--response")
-        .arg(repo.join("lab/runs/v1/response.sse"))
+        .arg(distil)
         .arg("--out")
         .arg(&out)
         .output()
         .expect("the binary runs");
+    (run, out, tmp)
+}
+
+#[test]
+fn dry_run_writes_only_under_out() {
+    // A real recording as the distil answer: the gate fails it, so the dry
+    // run exits 1 having published nothing and recorded why. The triage call
+    // happened first: sub-0001 is dropped as already caught.
+    let (run, out, _tmp) = dry_run(&repo().join("lab/runs/v1/response.sse"));
     let stdout = String::from_utf8_lossy(&run.stdout);
     assert_eq!(
         run.status.code(),
@@ -66,11 +100,23 @@ fn dry_run_writes_only_under_out() {
     assert!(record.starts_with(out.join("runs")));
     assert!(record.join("run.json").exists());
     assert!(record.join("gate.json").exists());
+    assert!(record.join("triage.request.json").exists());
     assert!(!out.join("published").exists(), "nothing published");
     assert!(!out.join("work").exists(), "the scratch space is removed");
+    // The real triage ran: its call is in the record, and sub-0001, which
+    // the current definitions catch, is set aside before it.
+    let run_json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(record.join("run.json")).unwrap()).unwrap();
+    assert_eq!(run_json["config"]["triage"], "model");
+    assert_eq!(run_json["calls"][0]["label"], "triage");
+    assert_eq!(run_json["calls"][1]["label"], "distil");
+    assert_eq!(
+        run_json["triage"]["dropped"],
+        serde_json::json!([{"id": "sub-0001", "reason": "already_caught"}])
+    );
     // Read only: the fixtures are not marked consumed.
     assert!(
-        !repo
+        !repo()
             .join("brain/tests/fixtures/submissions/consumed.jsonl")
             .exists()
     );
@@ -78,20 +124,7 @@ fn dry_run_writes_only_under_out() {
 
 #[test]
 fn dry_run_publishes_a_passing_version_under_out() {
-    let repo = repo();
-    let tmp = tempfile::tempdir().unwrap();
-    let out = tmp.path().join("out");
-    let run = brain_command(&repo)
-        .args(["run", "--dry-run", "--submissions"])
-        .arg(repo.join("brain/tests/fixtures/submissions"))
-        .arg("--published")
-        .arg(repo.join("definitions"))
-        .arg("--response")
-        .arg(repo.join("brain/tests/fixtures/answer-v2.sse"))
-        .arg("--out")
-        .arg(&out)
-        .output()
-        .expect("the binary runs");
+    let (run, out, _tmp) = dry_run(&repo().join("brain/tests/fixtures/answer-v2.sse"));
     let stdout = String::from_utf8_lossy(&run.stdout);
     assert!(
         run.status.success(),
@@ -105,9 +138,38 @@ fn dry_run_publishes_a_passing_version_under_out() {
     let published = std::fs::read(out.join("published/v2.json")).unwrap();
     assert_eq!(std::fs::read(record.join("v2.json")).unwrap(), published);
     assert!(
-        !repo.join("definitions/v2.json").exists(),
+        !repo().join("definitions/v2.json").exists(),
         "definitions/ is read only"
     );
+}
+
+#[test]
+fn a_dry_run_refuses_a_triage_model_with_no_price() {
+    // Fail closed at start: a triage model the price table does not hold
+    // cannot be bounded, so no run happens and nothing is written.
+    let repo = repo();
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let triage = tmp.path().join("triage-answer.sse");
+    std::fs::write(&triage, triage_answer()).unwrap();
+    let run = brain_command(&repo)
+        .env("CLARITY_BRAIN_TRIAGE_MODEL", "dry-run-triage")
+        .args(["run", "--dry-run", "--submissions"])
+        .arg(repo.join("brain/tests/fixtures/submissions"))
+        .arg("--published")
+        .arg(repo.join("definitions"))
+        .arg("--triage-response")
+        .arg(&triage)
+        .arg("--response")
+        .arg(repo.join("brain/tests/fixtures/answer-v2.sse"))
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .expect("the binary runs");
+    assert_eq!(run.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("no list price"), "{stderr}");
+    assert!(!out.exists(), "no run was made");
 }
 
 #[test]
