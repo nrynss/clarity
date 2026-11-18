@@ -19,6 +19,7 @@ use clarity_lab::ids;
 use clarity_lab::probes;
 use clarity_lab::request::{self, DEFAULT_MAX_OUTPUT_TOKENS, endpoint};
 use clarity_lab::secret::Secret;
+use clarity_lab::tune;
 use serde_json::{Value, json};
 
 const PROJECT: &str = "test-project-fixture";
@@ -2522,7 +2523,14 @@ fn the_price_table_holds_carbons_prices_and_nothing_invented() {
     assert_eq!(p, cost::CARBON_PRICES);
     assert_eq!(p.input_usd_per_mtok, cost::LIST_INPUT_USD_PER_MTOK);
     assert_eq!(p.output_usd_per_mtok, cost::LIST_OUTPUT_USD_PER_MTOK);
-    assert_eq!(cost::PRICE_TABLE.len(), 1);
+    // Two recorded entries: Carbon's and hydrogen's (the user's own price,
+    // for the brain's triage model), and nothing invented.
+    assert_eq!(cost::PRICE_TABLE.len(), 2);
+    let h = cost::prices_for(tune::MODEL).unwrap();
+    assert_eq!(h, cost::HYDROGEN_PRICES);
+    assert_eq!(h.input_usd_per_mtok, 1.50);
+    assert_eq!(h.output_usd_per_mtok, 7.50);
+    assert_eq!(h.promo_net_fraction, 1.0);
     // The default entry points are the Carbon ones.
     assert_eq!(
         cost::estimate(1000, 100),

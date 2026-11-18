@@ -49,12 +49,32 @@ pub const CARBON_PRICES: Prices = Prices {
     promo_net_fraction: PROMO_NET_FRACTION,
 };
 
-/// The price table: every model the guard knows a price for. Only Carbon's is
-/// here, because it is the only one with a recorded source. A model absent
-/// from the table cannot be called: [`prices_for`] fails and nothing is sent
-/// (the guard fails closed). Argon's price is added when the user decides the
-/// cutover, from the user's own source, never guessed.
-pub const PRICE_TABLE: [(&str, Prices); 1] = [(crate::request::MODEL, CARBON_PRICES)];
+/// Hydrogen's list prices: the user supplied them from their own source (the
+/// Vertex AI generative AI pricing page, Gemini 4, "Gemini 4 Hydrogen",
+/// region Global, per 1M tokens; recorded in the dev-diary handoff log).
+/// Input covers text, image, video and audio alike on that page; output is
+/// "Text output (response and reasoning)", thinking included. No
+/// promotional credit is stated for hydrogen, so the net fraction is 1.0.
+/// Cache reads bill less, which only makes real spend cheaper than the
+/// guard's bound. The model id lives in [`crate::tune::MODEL`].
+pub const HYDROGEN_PRICES: Prices = Prices {
+    input_usd_per_mtok: 1.50,
+    output_usd_per_mtok: 7.50,
+    promo_net_fraction: 1.0,
+};
+
+/// The price table: every model the guard knows a price for. Carbon's came
+/// from the lab's own recording; hydrogen's (the app's cloud model, the id
+/// in [`crate::tune::MODEL`]) was supplied by the user from the pricing
+/// page, and its entry exists so the guard can bound the brain's triage
+/// calls to it. A model absent from the table cannot be called:
+/// [`prices_for`] fails and nothing is sent (the guard fails closed).
+/// Another model's price (Argon's, at the cutover) is added the same way,
+/// from the user's own source, never guessed.
+pub const PRICE_TABLE: [(&str, Prices); 2] = [
+    (crate::request::MODEL, CARBON_PRICES),
+    (crate::tune::MODEL, HYDROGEN_PRICES),
+];
 
 /// The prices of `model`, or an error naming it when the table has none.
 pub fn prices_for(model: &str) -> Result<Prices> {
