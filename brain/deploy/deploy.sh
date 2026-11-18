@@ -12,7 +12,7 @@
 #
 #   apis       enable the APIs the deployment needs
 #   identity   the brain's service account and its roles (no key is created)
-#   storage    the state bucket: submissions/ and records/
+#   storage    the records bucket the live run writes its record to
 #   image      the Artifact Registry repository, then build and push the image
 #              from the committed files of HEAD
 #   job        the Cloud Run job, from job.yaml
@@ -195,6 +195,7 @@ re_name='^[a-z][a-z0-9-]{1,61}[a-z0-9]$'
 re_account='^[a-z][a-z0-9-]{4,28}[a-z0-9]$'
 re_id='^[A-Za-z0-9][A-Za-z0-9._:-]*$'
 re_bucket='^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$'
+re_prefix='^[A-Za-z0-9][A-Za-z0-9._/-]*$'
 re_usd='^[0-9]+(\.[0-9]+)?$'
 re_count='^[1-9][0-9]*$'
 
@@ -209,8 +210,7 @@ need CLARITY_BRAIN_DEPLOY_JOB "$re_name" "the Cloud Run job's name"
 need CLARITY_BRAIN_DEPLOY_REPOSITORY "$re_name" "the Artifact Registry repository"
 need CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT "$re_account" "the brain's service account, by name"
 need CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT "$re_account" "the Cloud Build identity, by name"
-need CLARITY_BRAIN_DEPLOY_BUCKET "$re_bucket" "the state bucket"
-need CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION "$re_id" "the state bucket's location"
+need CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION "$re_id" "the records bucket's location, used only when this script creates it"
 need CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS "$re_count" "the longest one run may take"
 need CLARITY_BRAIN_LOCATION "$re_id" "the Vertex AI location of the models"
 need CLARITY_BRAIN_DISTILLER_MODEL "$re_id" "the model id that writes families"
@@ -220,6 +220,14 @@ need CLARITY_BRAIN_RC_VERSION_PARAMETER "$re_id" "the Remote Config parameter ho
 need CLARITY_BRAIN_MAX_USD_PER_RUN "$re_usd" "the run's cost ceiling in US dollars"
 need CLARITY_BRAIN_MAX_OUTPUT_TOKENS "$re_count" "one model call's output cap"
 need CLARITY_BRAIN_MAX_SUBMISSIONS_PER_RUN "$re_count" "how many submissions one run takes"
+need CLARITY_BRAIN_FIRESTORE_COLLECTION "$re_id" "the Firestore collection the phones' submissions are written to"
+need CLARITY_BRAIN_CONSUMED_COLLECTION "$re_id" "the Firestore collection holding one consumed marker per submission id"
+need CLARITY_BRAIN_STORAGE_BUCKET "$re_bucket" "the Cloud Storage bucket run records are written to"
+# The record prefix is optional (empty by default); when it is set it must be
+# a plain object-name prefix, never a placeholder left unfilled.
+if [ -n "${CLARITY_BRAIN_RECORD_PREFIX:-}" ]; then
+    need CLARITY_BRAIN_RECORD_PREFIX "$re_prefix" "the object-name prefix in front of each run record"
+fi
 if wants schedule; then
     need CLARITY_BRAIN_DEPLOY_SCHEDULE '^[0-9A-Za-z*/,? -]+$' "the trigger's cron line"
     need CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE '^[A-Za-z0-9_/+-]+$' "the cron line's time zone"
@@ -235,7 +243,10 @@ fi
 region=$CLARITY_BRAIN_DEPLOY_REGION
 job=$CLARITY_BRAIN_DEPLOY_JOB
 repository=$CLARITY_BRAIN_DEPLOY_REPOSITORY
-bucket=$CLARITY_BRAIN_DEPLOY_BUCKET
+# The records bucket the live run writes to, read straight from the brain's
+# own variable: the job is configured with exactly what the code reads, so
+# this script can never grant on a bucket the run would not use.
+records_bucket=$CLARITY_BRAIN_STORAGE_BUCKET
 identity_domain="$project.iam.gserviceaccount.com"
 identity="$CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT@$identity_domain"
 # Cloud Build's dedicated build identity, built from the same configuration.
@@ -311,7 +322,10 @@ render_job() {
     text=${text//@@MAX_USD_PER_RUN@@/$CLARITY_BRAIN_MAX_USD_PER_RUN}
     text=${text//@@MAX_OUTPUT_TOKENS@@/$CLARITY_BRAIN_MAX_OUTPUT_TOKENS}
     text=${text//@@MAX_SUBMISSIONS_PER_RUN@@/$CLARITY_BRAIN_MAX_SUBMISSIONS_PER_RUN}
-    text=${text//@@BUCKET@@/$bucket}
+    text=${text//@@FIRESTORE_COLLECTION@@/$CLARITY_BRAIN_FIRESTORE_COLLECTION}
+    text=${text//@@CONSUMED_COLLECTION@@/$CLARITY_BRAIN_CONSUMED_COLLECTION}
+    text=${text//@@STORAGE_BUCKET@@/$records_bucket}
+    text=${text//@@RECORD_PREFIX@@/${CLARITY_BRAIN_RECORD_PREFIX:-}}
     case "$text" in
         *@@*) die "job.yaml holds a placeholder this script does not fill" ;;
     esac
@@ -346,7 +360,12 @@ step_identity() {
     #   serviceusage.serviceUsageConsumer
     #                                   the model call names the project as
     #                                   its quota project
-    # The state bucket's role is granted on the bucket alone, in `storage`.
+    # The records bucket's role is granted on the bucket alone, in `storage`.
+    # One role is deliberately not granted here: the live run also reads
+    # submissions and writes consumed markers through the Firestore API,
+    # which needs roles/datastore.user on the project -- the operator's
+    # cutover step (docs/brain.md, Deploying), recorded there, not done by
+    # this script.
     local role
     for role in roles/aiplatform.user roles/cloudconfig.admin \
         roles/serviceusage.serviceUsageConsumer; do
@@ -357,34 +376,22 @@ step_identity() {
 }
 
 step_storage() {
-    step "storage: the state bucket (submissions/ and records/)"
-    if absent gcloud storage buckets describe "gs://$bucket" --project "$project"; then
-        run gcloud storage buckets create "gs://$bucket" \
+    step "storage: the records bucket"
+    if absent gcloud storage buckets describe "gs://$records_bucket" --project "$project"; then
+        run gcloud storage buckets create "gs://$records_bucket" \
             --project "$project" --location "$CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION" \
             --uniform-bucket-level-access --public-access-prevention ||
             die "could not create the bucket"
     else
         say "    the bucket exists"
     fi
-    # objectUser on this bucket only: read the queue, append consumed.jsonl,
-    # write each run's record.
-    bind gcloud storage buckets add-iam-policy-binding "gs://$bucket" \
+    # objectUser on this bucket only: write each run's record. The run reads
+    # its submissions from Firestore, so nothing else on the bucket is
+    # needed; the bucket may be one an earlier deploy mounted as its state
+    # bucket, and the old submissions/ objects in it are simply not read.
+    bind gcloud storage buckets add-iam-policy-binding "gs://$records_bucket" \
         --member "serviceAccount:$identity" --role roles/storage.objectUser \
         --project "$project" || die "could not grant the bucket role"
-    # The queue must exist as a directory before the first run. A text file
-    # makes it one; the store reads only <id>.json documents.
-    if absent gcloud storage objects describe "gs://$bucket/submissions/README.txt" --project "$project"; then
-        local note=""
-        if [ "$apply" -eq 1 ]; then
-            stage=${stage:-$(mktemp -d)}
-            note="$stage/README.txt"
-            printf 'One <id>.json per consented, redacted submission (docs/brain.md, Input contract).\n' >"$note"
-        fi
-        run gcloud storage cp "${note:-README.txt}" "gs://$bucket/submissions/README.txt" \
-            --project "$project" || die "could not create submissions/"
-    else
-        say "    submissions/ exists"
-    fi
 }
 
 step_image() {
@@ -496,11 +503,12 @@ step_schedule() {
 
 step_execute() {
     step "execute: ONE LIVE RUN (ceiling US\$$CLARITY_BRAIN_MAX_USD_PER_RUN, set in the deployed job)"
-    say "    It reads gs://$bucket/submissions/, may call $CLARITY_BRAIN_DISTILLER_MODEL once, and publishes a"
+    say "    It reads the Firestore collection $CLARITY_BRAIN_FIRESTORE_COLLECTION (consumed markers in"
+    say "    $CLARITY_BRAIN_CONSUMED_COLLECTION), may call $CLARITY_BRAIN_DISTILLER_MODEL once, and publishes a"
     say "    passing version to the Remote Config parameters $CLARITY_BRAIN_RC_PACK_PARAMETER and $CLARITY_BRAIN_RC_VERSION_PARAMETER."
     run gcloud run jobs execute "$job" --region "$region" --project "$project" --wait
     local rc=$?
-    say "    exit $rc; the record is under gs://$bucket/records/ (docs/brain.md, Reading a run record)"
+    say "    exit $rc; the record is under gs://$records_bucket/${CLARITY_BRAIN_RECORD_PREFIX:-}<run-id> (docs/brain.md, Reading a run record)"
     return "$rc"
 }
 
@@ -520,11 +528,11 @@ step_teardown() {
         run_quiet gcloud projects remove-iam-policy-binding "$project" \
             --member "serviceAccount:$identity" --role "$role" --condition None --quiet
     done
-    run_quiet gcloud storage buckets remove-iam-policy-binding "gs://$bucket" \
+    run_quiet gcloud storage buckets remove-iam-policy-binding "gs://$records_bucket" \
         --member "serviceAccount:$identity" --role roles/storage.objectUser --project "$project"
     run gcloud iam service-accounts delete "$identity" --project "$project" --quiet
-    say "    Kept: gs://$bucket (run records). Copy what must be committed, then, if it should go:"
-    say "      gcloud storage rm --recursive gs://$bucket --project $project"
+    say "    Kept: gs://$records_bucket (run records). Copy what must be committed, then, if it should go:"
+    say "      gcloud storage rm --recursive gs://$records_bucket --project $project"
     say "    Kept: the enabled APIs, and Cloud Build's own source bucket."
 }
 
@@ -536,7 +544,7 @@ if [ "$apply" -eq 1 ]; then
 else
     say "DRY RUN: nothing is called. This is what --apply would run, for steps:$(printf ' %s' $steps)"
 fi
-say "  job $job in $region, image tag $commit, identity $CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT, bucket $bucket"
+say "  job $job in $region, image tag $commit, identity $CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT, records bucket $records_bucket"
 say "  Cloud Build identity $CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT (build and push only)"
 say "  distiller $CLARITY_BRAIN_DISTILLER_MODEL at $CLARITY_BRAIN_LOCATION, ceiling US\$$CLARITY_BRAIN_MAX_USD_PER_RUN a run"
 say "  publishes to the Remote Config parameters $CLARITY_BRAIN_RC_PACK_PARAMETER and $CLARITY_BRAIN_RC_VERSION_PARAMETER"

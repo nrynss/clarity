@@ -8,7 +8,9 @@
 #    and it must record nothing.
 # 3. The project id is in no line of the output.
 # 4. A missing setting and an unfilled placeholder are refused, by name.
-# 5. No other file in this directory holds a service account address or a
+# 5. The plan's job runs the cloud backends: it sets the four cloud
+#    variables, sets no directory variable and mounts no volume.
+# 6. No other file in this directory holds a service account address or a
 #    region. Only file names are printed, never a match. (A literal project,
 #    model id or credential path is the gate's to catch: brain/tests/constants.rs
 #    reads every file under brain/.)
@@ -49,12 +51,15 @@ settings() {
         CLARITY_BRAIN_MAX_USD_PER_RUN=2 \
         CLARITY_BRAIN_MAX_OUTPUT_TOKENS=65536 \
         CLARITY_BRAIN_MAX_SUBMISSIONS_PER_RUN=50 \
+        CLARITY_BRAIN_FIRESTORE_COLLECTION=check_subs \
+        CLARITY_BRAIN_CONSUMED_COLLECTION=check_consumed \
+        CLARITY_BRAIN_STORAGE_BUCKET=check-brain-records \
+        CLARITY_BRAIN_RECORD_PREFIX=records/ \
         CLARITY_BRAIN_DEPLOY_REGION=check-region1 \
         CLARITY_BRAIN_DEPLOY_JOB=check-brain \
         CLARITY_BRAIN_DEPLOY_REPOSITORY=check-repository \
         CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT=check-brain-run \
         CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT=check-build \
-        CLARITY_BRAIN_DEPLOY_BUCKET=check-brain-state \
         CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION=check-region1 \
         CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=3600 \
         CLARITY_BRAIN_DEPLOY_SCHEDULE='15 3 * * *' \
@@ -87,8 +92,26 @@ fi
 
 for want in 'gcloud services enable' 'service-accounts create' 'buckets create' \
     'builds submit' 'run jobs replace' 'maxRetries: 0' 'scheduler jobs pause' \
-    'check-distiller' 'check_pack' 'DRY RUN complete'; do
+    'check-distiller' 'check_pack' 'CLARITY_BRAIN_FIRESTORE_COLLECTION' \
+    'CLARITY_BRAIN_CONSUMED_COLLECTION' 'CLARITY_BRAIN_STORAGE_BUCKET' \
+    'check_subs' 'check_consumed' 'check-brain-records' 'records/' \
+    'DRY RUN complete'; do
     if grep -q -F -- "$want" "$work/out"; then ok "the plan holds: $want"; else bad "the plan lacks: $want"; fi
+done
+
+# The job runs the cloud backends: no state volume is mounted into it, and
+# it sets no directory variables.
+if grep -q -E 'gcsfuse|volumeMounts' "$work/out"; then
+    bad "the job mounts a volume"
+else
+    ok "no volume is mounted into the job"
+fi
+for gone in 'CLARITY_BRAIN_SUBMISSIONS_DIR' 'CLARITY_BRAIN_RECORD_DIR'; do
+    if grep -q -F -- "$gone" "$work/out"; then
+        bad "the job sets the directory variable $gone"
+    else
+        ok "the job sets no $gone"
+    fi
 done
 
 if grep -q -F '_BUILD_IDENTITY=projects/' "$work/out"; then
@@ -107,19 +130,23 @@ else
     ok "the default steps are deploy-only (no schedule, no execute, no teardown)"
 fi
 
-settings env -u CLARITY_BRAIN_DEPLOY_BUCKET "$script_dir/deploy.sh" >"$work/missing" 2>&1
-if [ $? -eq 2 ] && grep -q 'CLARITY_BRAIN_DEPLOY_BUCKET is not set' "$work/missing"; then
-    ok "a missing setting is refused by name"
-else
-    bad "a missing setting was not refused"
-fi
+for missing in CLARITY_BRAIN_STORAGE_BUCKET CLARITY_BRAIN_FIRESTORE_COLLECTION; do
+    settings env -u "$missing" "$script_dir/deploy.sh" >"$work/missing" 2>&1
+    if [ $? -eq 2 ] && grep -q "$missing is not set" "$work/missing"; then
+        ok "a missing setting is refused by name: $missing"
+    else
+        bad "a missing setting was not refused: $missing"
+    fi
+done
 
-settings env CLARITY_BRAIN_DISTILLER_MODEL='<the distiller model id>' "$script_dir/deploy.sh" >"$work/placeholder" 2>&1
-if [ $? -eq 2 ] && grep -q 'CLARITY_BRAIN_DISTILLER_MODEL still holds a placeholder' "$work/placeholder"; then
-    ok "an unfilled placeholder is refused by name"
-else
-    bad "an unfilled placeholder was not refused"
-fi
+for var in CLARITY_BRAIN_DISTILLER_MODEL CLARITY_BRAIN_STORAGE_BUCKET CLARITY_BRAIN_RECORD_PREFIX; do
+    settings env "$var"='<...>' "$script_dir/deploy.sh" >"$work/placeholder" 2>&1
+    if [ $? -eq 2 ] && grep -q "$var still holds a placeholder" "$work/placeholder"; then
+        ok "an unfilled placeholder is refused by name: $var"
+    else
+        bad "an unfilled placeholder was not refused: $var"
+    fi
+done
 
 if [ -e "$work/gcloud-calls" ]; then bad "a refused run called gcloud"; else ok "no run above called gcloud"; fi
 

@@ -13,9 +13,11 @@
 #   its token from the metadata server (brain/src/identity.rs); no key exists.
 # - maxRetries 0, one task: a retried or parallel task would send the model
 #   call again and pay for it twice.
-# - The state bucket is mounted as a directory, so the directory backends
-#   (submissions and run records) work unchanged until T6.2a's Firestore store
-#   and Cloud Storage recorder land.
+# - The job's live run selects the cloud backends: it reads submissions from
+#   the two Firestore collections and writes its record to the records
+#   bucket through the Storage API (T6.2a's backends, wired by T6.2b), as its
+#   service identity. No volume is mounted, and the job sets no directory
+#   variables, so the selection always picks cloud here.
 apiVersion: run.googleapis.com/v1
 kind: Job
 metadata:
@@ -59,7 +61,7 @@ spec:
                 - name: CLARITY_BRAIN_MAX_SUBMISSIONS_PER_RUN
                   value: "@@MAX_SUBMISSIONS_PER_RUN@@"
                 # Where the image keeps the approved prompt files and the
-                # gate's inputs (Dockerfile), and where the bucket is mounted.
+                # gate's inputs (Dockerfile).
                 - name: CLARITY_BRAIN_PROMPTS
                   value: /app/lab/prompts
                 - name: CLARITY_BRAIN_SUBMISSIONS_PROMPT
@@ -68,18 +70,14 @@ spec:
                   value: /app/testset/messages.jsonl
                 - name: CLARITY_BRAIN_ALLOWLIST
                   value: /app/testset/allowlist.json
-                - name: CLARITY_BRAIN_SUBMISSIONS_DIR
-                  value: /mnt/brain/submissions
-                - name: CLARITY_BRAIN_RECORD_DIR
-                  value: /mnt/brain/records
-              volumeMounts:
-                - name: state
-                  mountPath: /mnt/brain
-          volumes:
-            - name: state
-              csi:
-                driver: gcsfuse.run.googleapis.com
-                readOnly: false
-                volumeAttributes:
-                  bucketName: "@@BUCKET@@"
-                  mountOptions: implicit-dirs
+                # The cloud backends the live run selects: the collections it
+                # reads submissions and writes consumed markers in, and the
+                # bucket (with an optional prefix) its record goes to.
+                - name: CLARITY_BRAIN_FIRESTORE_COLLECTION
+                  value: "@@FIRESTORE_COLLECTION@@"
+                - name: CLARITY_BRAIN_CONSUMED_COLLECTION
+                  value: "@@CONSUMED_COLLECTION@@"
+                - name: CLARITY_BRAIN_STORAGE_BUCKET
+                  value: "@@STORAGE_BUCKET@@"
+                - name: CLARITY_BRAIN_RECORD_PREFIX
+                  value: "@@RECORD_PREFIX@@"
