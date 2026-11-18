@@ -71,6 +71,11 @@ pub struct DistilRequest<'a> {
 pub enum DistilFailure {
     /// The guard refused the call; nothing was sent.
     OverBudget(String),
+    /// The body could not be rendered: a deterministic failure the same
+    /// inputs cannot fix (a cluster naming a submission the run does not
+    /// hold), so a retry sends nothing and cannot succeed. The run
+    /// settles the batch on it rather than repeating it every run.
+    Render(String),
     /// The call could not be made or was answered with an error.
     Call(String),
     /// The call was answered, but not with usable families.
@@ -205,7 +210,7 @@ impl Distiller for LabDistiller<'_> {
         let body = match self.render(req) {
             Ok(b) => b,
             Err(e) => {
-                return fail(DistilFailure::Call(format!(
+                return fail(DistilFailure::Render(format!(
                     "cannot render the body: {e:#}"
                 )));
             }

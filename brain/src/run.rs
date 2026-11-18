@@ -5,9 +5,11 @@
 //! Submissions are marked consumed only after the record is written, and only
 //! when the run reached a decision that spent or settled them: a publish, a
 //! gate failure, an unusable answer, a call that was sent and failed (it may
-//! be billed, so the batch is never paid for twice), nothing new, or a
-//! rejected document. A run the guard stopped, or one that failed before a
-//! request left, leaves its accepted submissions pending for the next run.
+//! be billed, so the batch is never paid for twice), a deterministic
+//! distil-call render failure (a retry cannot fix it, so the batch is
+//! settled, not repeated), nothing new, or a rejected document. A run the
+//! guard stopped, or one that failed before a request left, leaves its
+//! accepted submissions pending for the next run.
 
 use anyhow::{Context, Result};
 use clarity_core::Definitions;
@@ -235,6 +237,14 @@ impl Run<'_> {
         let families = match d.result {
             Ok(f) => f,
             Err(DistilFailure::OverBudget(why)) => return Outcome::OverBudget { reason: why },
+            Err(DistilFailure::Render(why)) => {
+                // A deterministic failure: the same batch renders the same
+                // way, so a retry would fail identically and repeat the run
+                // for ever. The batch is settled here, and the record says
+                // why. Nothing was sent and nothing was charged for it.
+                self.consume.extend(accepted_ids);
+                return failed("distil render", why);
+            }
             Err(DistilFailure::Call(why)) => {
                 if sent {
                     // The request left: it may be billed, so it is not resent.
