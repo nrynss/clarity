@@ -152,14 +152,33 @@ echoed.
 | `CLARITY_BRAIN_TESTSET` | The gate's test set (`testset/messages.jsonl`). |
 | `CLARITY_BRAIN_ALLOWLIST` | The gate's allowlist (`testset/allowlist.json`). |
 
-Until T6.2a's Firestore store and Cloud Storage recorder land, a live `run`
-uses directory backends, which need two more. The publisher is Remote Config
-on every live run; there is no publish directory.
+A live `run` selects its input and record backends from two configurations,
+and never guesses (`brain/src/config.rs`):
+
+- **The cloud backends** — the deployed configuration — when the three
+  cloud variables below are complete (`CLARITY_BRAIN_RECORD_PREFIX` is
+  optional): the run reads submissions from Firestore and writes its
+  record to Cloud Storage, through the runtime's service identity.
+- **The directory backends** when the cloud variables are not complete
+  and the two directory variables are: a local run or a rehearsal.
+- **Cloud takes precedence** when both are complete. When neither is, the
+  start fails naming what is missing from both — a half-configured queue
+  is never silently run as something else.
+
+The publisher is Remote Config on every live run; there is no publish
+directory.
+
+| Variable | Meaning |
+|---|---|
+| `CLARITY_BRAIN_FIRESTORE_COLLECTION` | The Firestore collection the phones' submissions are written to (T6.1 writes `submissions`). The cloud run lists it and checks each document against the input contract. |
+| `CLARITY_BRAIN_CONSUMED_COLLECTION` | The Firestore collection holding one consumed marker per submission id, outside the submissions themselves, so a document stays exactly what the phone wrote. |
+| `CLARITY_BRAIN_STORAGE_BUCKET` | The Cloud Storage bucket run records are written to, as objects named `<prefix><run-id>/<file>`. |
+| `CLARITY_BRAIN_RECORD_PREFIX` | Optional: a prefix in front of every record's object name, empty by default. |
 
 | Variable | Meaning |
 |---|---|
 | `CLARITY_BRAIN_SUBMISSIONS_DIR` | A directory of documents, `<id>.json` each; consumed ids are appended to `consumed.jsonl` in it. |
-| `CLARITY_BRAIN_RECORD_DIR` | Run and rollback records are written under it, one directory per run. |
+| `CLARITY_BRAIN_RECORD_DIR` | Run and rollback records are written under it, one directory per run. The `rollback` command reads it on every configuration, whatever a run selected. |
 
 **Credentials are not configuration.** The brain uses Application Default
 Credentials in ADC's order (`brain/src/identity.rs`): when
@@ -265,8 +284,11 @@ directory writes `v3`.
 
 **A live run** calls the configured distiller, spends up to the ceiling and
 publishes a passing version to Remote Config: `source tools/env.sh`, set the
-variables above (with real limits) and the two directory variables, then
-`cargo run -p clarity-brain -- run`. The
+variables above (with real limits) and either the four cloud variables (the
+deployed configuration) or the two directory variables (a local run), then
+`cargo run -p clarity-brain -- run`. When both are complete the run selects
+the cloud backends; when neither is, it refuses to start and names what is
+missing from both. The
 brain's submissions section is part of the Carbon prompt, so AGENTS.md rule 5
 applies. The user approved the four fixed prompt files once, by hash:
 `brain/prompts/submissions.md` and the lab's `system.md`, `distill.md` and
@@ -299,13 +321,14 @@ process with no server. Everything is in `brain/deploy/`:
 | `env.example` | Every setting, to copy outside the repository and fill. |
 | `check.sh` | Checks the dry run offline: it calls no `gcloud` and prints no project id. |
 
-**Settings.** `CLARITY_GCP_PROJECT` comes from `tools/env.sh`. The eight
-values the brain reads at run time that describe the models, the Remote Config
-target and the limits (location, both model ids, the two Remote Config
-parameters, the three limits) are the same variables as in Configuration
-above; `deploy.sh` copies them into the job. The four path variables and the
-two directory variables are set by `job.yaml` to where the image and the
-mounted bucket hold them. The rest describe the deployment:
+**Settings.** `CLARITY_GCP_PROJECT` comes from `tools/env.sh`. The twelve
+values the brain reads at run time that describe the models, the Remote
+Config target, the limits and the cloud backends (location, both model ids,
+the two Remote Config parameters, the three limits, the two Firestore
+collections, the records bucket and its prefix) are the same variables as in
+Configuration above; `deploy.sh` copies them into the job. The four path
+variables are set by `job.yaml` to where the image holds them. The rest
+describe the deployment:
 
 | Setting | Variable |
 |---|---|
@@ -314,7 +337,7 @@ mounted bucket hold them. The rest describe the deployment:
 | The Artifact Registry repository | `CLARITY_BRAIN_DEPLOY_REPOSITORY` |
 | The brain's service account, by name | `CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT` |
 | The Cloud Build identity, by name (build and push only) | `CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT` |
-| The state bucket and its location | `CLARITY_BRAIN_DEPLOY_BUCKET`, `CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION` |
+| The records bucket's location, used only when `deploy.sh` creates it | `CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION` |
 | The longest one run may take, in seconds | `CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS` |
 | The trigger's cron line, time zone and identity (the `schedule` step only) | `CLARITY_BRAIN_DEPLOY_SCHEDULE`, `CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE`, `CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT` |
 
@@ -333,7 +356,12 @@ needs its own approval.
   and write the next one; no narrower predefined role can write);
   `roles/serviceusage.serviceUsageConsumer` on the project (the model call
   names the project as its quota project, which a service account may do only
-  with this role); `roles/storage.objectUser` on the state bucket alone.
+  with this role); `roles/storage.objectUser` on the records bucket alone.
+  One role is the operator's cutover step, not a grant `deploy.sh` makes:
+  `roles/datastore.user` on the project, because the live run reads
+  submissions and writes consumed markers through the Firestore API.
+  Until it is granted, the first cloud-backed run fails at the submissions
+  read and records why; it spends nothing.
 - **Cloud Build identity.** A second, dedicated service account is created once
   by the operator (not by `deploy.sh`) and named by
   `CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT`. Cloud Build builds and pushes
@@ -343,12 +371,18 @@ needs its own approval.
   logs to Cloud Logging because a custom build identity cannot write to a
   Google-owned log bucket. `tools/check.sh` gates the deploy dry run, so a
   broken plan fails the gate.
-- **State.** One bucket, mounted into the job as a directory (a Cloud Storage
-  volume), so the directory backends work unchanged: `submissions/` is the
-  queue (`<id>.json` documents and `consumed.jsonl`), `records/` holds one
-  directory per run. This stands in until T6.2a's Firestore store and Cloud
-  Storage recorder land; until then a submission reaches the brain only when
-  its document is put under `submissions/`.
+- **Backends.** The job runs on the cloud backends: it reads submissions
+  from the two Firestore collections and writes its record to the records
+  bucket through the Storage API, both as its service identity. No volume is
+  mounted and the job sets no directory variables, so the selection in the
+  image always picks cloud here. The records bucket may be the bucket an
+  earlier deploy mounted as its state bucket — the records are the same
+  files, only reached through the API now; with
+  `CLARITY_BRAIN_RECORD_PREFIX=records/` new records sit beside the ones the
+  mount wrote, and that bucket's old `submissions/` objects are simply not
+  read. A submission reaches the brain when a phone writes it (T6.1); a
+  rehearsal queues documents into the configured Firestore collection by
+  hand.
 - **The job.** One task, `maxRetries: 0` (a retry would send the model call
   again and pay twice), the image tagged with the commit it was built from.
 - **The image** is built from the committed files of `HEAD` (`git archive`),
@@ -406,11 +440,12 @@ Remote Config parameters name. Before it:
    phone at its next fetch. For a rehearsal that must not, deploy the job with
    two parameter names the app does not read. Those start empty, so that run
    writes version 1 from nothing, like the lab's v1 run.
-2. *What it will read.* Only documents under `submissions/` in the bucket.
-   With none (or none accepted) the run ends `nothing_new`: it reads Remote
-   Config, calls no model, writes a record, costs nothing. That is the cheap
-   first execution: it proves the image, the identity, the Remote Config read
-   and the mounted bucket before any money is spent.
+2. *What it will read.* Only documents in the configured Firestore
+   collection. With none (or none accepted) the run ends `nothing_new`: it
+   reads Remote Config, calls no model, writes a record, costs nothing. That
+   is the cheap first execution: it proves the image, the identity, the
+   Remote Config read, the Firestore read and the records bucket before any
+   money is spent.
 3. *The worst case.* The guard refuses a call whose worst case is above what
    is left of the ceiling: the whole request at two bytes a token plus the
    full output cap, at list price. For the full prompt and the published v1
@@ -423,19 +458,45 @@ Remote Config parameters name. Before it:
 # The empty-queue execution: no model call, no publish.
 brain/deploy/deploy.sh --apply execute
 
-# Queue what the run should distil, then the one live run.
-gcloud storage cp <documents>/*.json "gs://$CLARITY_BRAIN_DEPLOY_BUCKET/submissions/" --project "$CLARITY_GCP_PROJECT"
+# Queue what the run should distil, then the one live run. A real submission
+# arrives from a phone (T6.1); a rehearsal writes the fixture documents into
+# the configured Firestore collection by hand (the Firebase console, or the
+# Firestore REST API with your ADC).
 brain/deploy/deploy.sh --apply execute
 
 # Bring the record home; a published vN.json goes to definitions/ and the
 # record to lab/runs/ (T6.6).
-gcloud storage cp --recursive "gs://$CLARITY_BRAIN_DEPLOY_BUCKET/records/<run-id>" <a local directory> --project "$CLARITY_GCP_PROJECT"
+gcloud storage cp --recursive \
+  "gs://$CLARITY_BRAIN_STORAGE_BUCKET/${CLARITY_BRAIN_RECORD_PREFIX:-}<run-id>" \
+  <a local directory> --project "$CLARITY_GCP_PROJECT"
 ```
 
 `execute` waits for the run and exits non-zero when the execution fails. The
 brain's own code is 0 for published or nothing new, 1 for any other recorded
 outcome and 2 when it could not start or record; `run.json`'s `outcome` is the
 record. One case first: read its spend (below) before anything else is run.
+
+**Moving the deployed job to the cloud backends.** The deploy above runs the
+cloud backends; a job deployed before them (T6.5's, which mounted a state
+bucket) moves over in four operator steps, recorded here, none of them done
+by the task that wired the selection:
+
+1. Fill the four cloud settings in your copy of `env.example` (the records
+   bucket may be that deploy's state bucket) and re-deploy:
+   `brain/deploy/deploy.sh --apply`. Every step is safe to run again; the
+   image is rebuilt from `HEAD` and the job re-created with the cloud
+   variables and no mount.
+2. Grant the job's service account `roles/datastore.user` on the project:
+   `gcloud projects add-iam-policy-binding "$CLARITY_GCP_PROJECT" --member
+   "serviceAccount:$CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT@$CLARITY_GCP_PROJECT.iam.gserviceaccount.com"
+   --role roles/datastore.user`. The run reads submissions and writes
+   consumed markers through the Firestore API; the records bucket's
+   `roles/storage.objectUser` came with the re-deploy's `storage` step.
+3. Prove the cloud path with the empty-queue execution (no model call, no
+   publish): it reads Firestore, reads Remote Config and writes its record
+   to the bucket.
+4. Then the one live run, inside the budget, with its spend in the handoff
+   log.
 
 **Reading the spend.** In the run's `run.json`:
 
@@ -581,11 +642,11 @@ the rollback was applied but not recorded.
 
 | Trait | File | Here | To come |
 |---|---|---|---|
-| `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore` | **T6.2a**: a Firestore store: reads `submissions` (typed values converted to the plain JSON above), keeps consumed ids outside the documents (for example a `brain_consumed/{id}` collection written by the service identity), so a document stays exactly what the phone wrote. |
+| `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore`, and `FirestoreSubmissionStore`: the live run's cloud choice (T6.2a), which reads the configured collection (typed values converted to the plain JSON above) and keeps consumed ids in the configured marker collection, so a document stays exactly what the phone wrote | — |
 | `Triage` (`triage`) | `triage.rs` | `PassThroughTriage`: every accepted submission in one cluster | **T6.3**: drop what the current definitions catch, cluster the rest with `CLARITY_BRAIN_TRIAGE_MODEL`, pass only new clusters on, one batch per run; check the `SpendGuard` before each model call and return each call as a `CallRecord` (with a file prefix such as `triage.`). |
 | `Distiller` (`distil`) | `distiller.rs` | `LabDistiller`, on the lab's request path | (the lab handoffs below) |
 | `Publisher` (`current`, `publish`) | `publish.rs` | `RemoteConfigPublisher` (the live path: the two configured parameters, the `_previous` pair, `rollback`), `DirPublisher` (`--dry-run`: `vN.json` files) | — |
-| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` (run and rollback records) | **T6.2a**: a Cloud Storage recorder for the deployed service, same files under the run id. |
+| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` (run and rollback records), and `CloudStorageRecorder`: the live run's cloud choice (T6.2a), same files under the run id in the records bucket | — |
 
 - **T6.1** writes documents in the shape above, from a consent screen that
   shows exactly `text`, with Firestore rules that allow create only, from App
@@ -596,12 +657,15 @@ the rollback was applied but not recorded.
 - **T6.5** deploys `clarity-brain run` as a Cloud Run job (the option T0.4's
   notes show), sets every variable above in the job, gives it a service
   identity with only the roles it needs (Vertex AI user, Remote Config, the
-  record bucket; Firestore is T6.2a's), and makes the brain refuse a Carbon
+  record bucket; the Firestore role is the operator's cutover step in
+  Deploying), and makes the brain refuse a Carbon
   call when a fixed prompt file's hash differs from the approved one. The
   budget alert pre-existed on the project (T0.1/T0.5); `deploy.sh` never
   touches billing and the task did not create or read it. No trigger is
   wired: the job is manual unless the user asks for a schedule.
-- **T6.2a** adds the Firestore store and the Cloud Storage recorder.
+- **T6.2a** added the Firestore store and the Cloud Storage recorder;
+  **T6.2b** wired the live run's selection between them and the directory
+  pair.
 
 ## Handoffs
 

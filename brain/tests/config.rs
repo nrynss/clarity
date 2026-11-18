@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use clarity_brain::config::{
-    Config, LOCAL_VARS, LocalBackends, MAX_OUTPUT_TOKENS, MAX_USD_PER_RUN, PROJECT, ProblemKind,
-    TESTSET, VARS,
+    CLOUD_VARS, Config, LOCAL_VARS, LocalBackends, MAX_OUTPUT_TOKENS, MAX_USD_PER_RUN, PROJECT,
+    ProblemKind, TESTSET, VARS,
 };
 
 fn repo() -> PathBuf {
@@ -165,6 +165,7 @@ fn docs_brain_md_lists_exactly_the_variables_the_loader_reads() {
     let mut expected: Vec<&str> = VARS
         .iter()
         .chain(LOCAL_VARS.iter())
+        .chain(CLOUD_VARS.iter())
         .map(|(v, _)| *v)
         .collect();
     expected.sort();
