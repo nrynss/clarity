@@ -152,6 +152,21 @@ T6.2 left the cloud backends unowned. Add a Firestore `SubmissionStore` (reads T
 
 
 ---
+### T6.2b: Live cloud-backend selection and deploy configuration
+```yaml
+requires:   [T6.2a, T6.5]
+fixture-ok: yes
+size:       S · mid
+owns:       brain/src/main.rs (the live-run backend selection only), brain/src/config.rs (the cloud-backend env readers and the selection only), brain/deploy/, docs/brain.md (the store and recorder rows of the traits table, the Configuration table, the deploy and runbook sections), brain/tests/ (the selection tests; config-table rows for the new variables only)
+status:     claimed:flash-t62b@flash
+```
+T6.2a's backends are built but unwired: a live run still selects the directory backends from `LOCAL_VARS`, and the deployed job mounts a state bucket to make that work. Add the four cloud variables to configuration (`CLARITY_BRAIN_FIRESTORE_COLLECTION`, `CLARITY_BRAIN_CONSUMED_COLLECTION`, `CLARITY_BRAIN_STORAGE_BUCKET`, optional `CLARITY_BRAIN_RECORD_PREFIX`), select the cloud backends when they are set — a half-configured queue fails closed, never silently — and put the variables into the deploy template, its filler and the env example; the mount and the job's two directory variables leave with the selection. `LOCAL_VARS` stay for local runs and the rollback's record.
+
+**Done when:** offline tests pin the selection (cloud when the cloud variables are set, directory when only the local pair is, a refusal naming both when neither is complete, cloud taking precedence documented); the deploy dry run passes with the new variables and no mount; the runbook's tables match the code; no project id, bucket or account is hard-coded; the gate passes.
+
+**Live cutover, recorded not done:** re-deploying the job, the runtime identity's Firestore role, and the first cloud-backed live run stay the orchestrator's and the user's steps.
+
+---
 
 ### T6.3: Triage and clustering
 ```yaml
