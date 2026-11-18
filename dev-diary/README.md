@@ -204,7 +204,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
 | T6.2a Firestore submissions and Cloud Storage run records | done (review-p6f; faked-API parity, 3 findings fixed; wiring handoff recorded) |
-| T6.2b Live cloud-backend selection and deploy configuration | claimed:flash-t62b@flash |
+| T6.2b Live cloud-backend selection and deploy configuration | in-review (landed; fail-closed selection pinned by 12 tests; mountless deploy; cutover recorded) |
 | T6.3 Triage and clustering | claimed:flash-t63@flash (hydrogen; prompt approved and hash-pinned) |
 | T6.1a The report record carries the pack's own version | done (review-p6b; the pack's own version on the FFI; gate green) |
 | T5.4a Drop the last runBlocking bridge | done (review-p5c; zero runBlocking in main/; gate green) |
@@ -235,6 +235,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T6.2b landed in review; T6.3 still running (orchestrator `flash`)
+
+**T6.2b** (`flash/t62b`) landed ff-only at `5732013` after a conflict-free rebase onto `8312088` (predicted by the agent's read-only `merge-tree` check) and gates green in the worktree and on main. The live run now selects its backends before any network or credential: cloud when the four cloud variables are complete (precedence pinned by test), else the directory pair, and neither complete is a typed `BackendsRefusal` that names both configurations and exits 2 — never a silent half-configured queue. The deployed job sets the four cloud variables and mounts nothing; the state-bucket setting left with the gcsfuse mount, and the runbook's cutover section records what only the operator can do: the Firestore IAM role (deliberately not granted by `deploy.sh`), the empty-queue cloud-path proof, then the one budgeted live run. `brain/tests/selection.rs` holds 12 tests including a real negative control; the docs-table enumeration pins the runbook's Configuration tables to exactly what the loaders read; workspace 428 passed, nothing hard-coded. The one flake in its gate runs was the known lab HTTP loopback family, untouched and passing in isolation. **T6.3** continues in its worktree; its `main.rs` triage lines reconcile against T6.2b's backend lines at its landing, as both briefs recorded, and the P6 review pass runs once both are in.
+
 
 ### The triage prompt approved; T6.3 claimed (orchestrator `flash`)
 
