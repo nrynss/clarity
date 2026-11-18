@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"{\"clusters\":[{\"id\":\"c1\",\"submission_ids\":[\"sub-0002\"]},{\"id\":\"c2\",\"submission_ids\":[\"sub-0003\"]}],\"dropped\":[]}"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":500,"candidatesTokenCount":100,"totalTokenCount":600}}
+

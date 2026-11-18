@@ -15,7 +15,9 @@ The code is `brain/src/`; the tests, all offline, are `brain/tests/`.
 ```text
 SubmissionStore.pending()      new documents, oldest first, up to the per-run cap
   -> accept()                  the input contract, then clarity_core::redact again
-  -> Triage.triage()           clusters (T6.3; a pass-through for now)
+  -> Triage.triage()           clusters (two-stage: the current definitions'
+                                catches are dropped before any call; one guarded
+                                model call clusters the rest)
   -> Distiller.distil()        the clusters and the published definitions, one model call
   -> wrap + the lab's gate     zero REAL-set false FAKEs, recall no worse than
                               published, and the id checks (T2.1f)
@@ -50,7 +52,9 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
 - **Consuming submissions.** After the record is written, the run marks as
   consumed every document it settled: rejected documents, and the accepted
   ones once a model call was sent (published, gate failed, answer unusable,
-  or call failed after sending), so no batch is ever paid for twice. When the
+  call failed after sending, or a deterministic distil render failure that
+  can never succeed on retry), so no batch is ever paid for twice and no
+  failure repeats forever. When the
   guard stopped the run, or it failed before a request was sent, the accepted
   documents stay pending for the next run, and so do documents the per-run cap
   deferred. "Sent" means an HTTP send was attempted
@@ -191,8 +195,14 @@ Run). No key is in the code, the image or the repository.
 `CLARITY_BRAIN_LOCATION` are used as given. The brain refuses at start a model
 that has no entry in the lab's price table (`clarity_lab::cost::PRICE_TABLE`),
 because the cost guard cannot bound a call it has no price for. The table holds
-Carbon only; another model's price (Argon's, at the cutover) is added when the
-user decides it.
+Carbon's and hydrogen's prices; hydrogen's (the triage model, the user's
+choice) came from the user's own list rates, never guessed. Another model's
+price is added the same way, when the user supplies it.
+
+**The triage model.** `CLARITY_BRAIN_TRIAGE_MODEL` clusters what the current
+definitions do not already catch: one guarded call a run, under the same
+ceiling as the distiller's. An unpriced triage model refuses the start,
+exit 2, exactly like an unpriced distiller.
 
 ## Publishing and rollback
 
@@ -256,7 +266,7 @@ never marked consumed):
 export CLARITY_GCP_PROJECT=dry-run-project
 export CLARITY_BRAIN_LOCATION=global
 export CLARITY_BRAIN_DISTILLER_MODEL=<the lab's model, clarity_lab::request::MODEL>
-export CLARITY_BRAIN_TRIAGE_MODEL=dry-run-triage
+export CLARITY_BRAIN_TRIAGE_MODEL=gemini-4-hydrogen
 export CLARITY_BRAIN_RC_PACK_PARAMETER=definitions_pack
 export CLARITY_BRAIN_RC_VERSION_PARAMETER=definitions_version
 export CLARITY_BRAIN_MAX_USD_PER_RUN=5
@@ -270,12 +280,16 @@ export CLARITY_BRAIN_ALLOWLIST=testset/allowlist.json
 cargo run -p clarity-brain -- run --dry-run \
   --submissions brain/tests/fixtures/submissions \
   --published definitions \
+  --triage-response brain/tests/fixtures/answer-triage.sse \
   --response brain/tests/fixtures/answer-v2.sse \
   --out /tmp/brain-dry-run
 ```
 
-With `answer-v2.sse` (v1's families plus one for the fixtures' water-board
-scam) the run publishes `v2` under `/tmp/brain-dry-run/published/` and exits
+The run makes two recorded model calls: `answer-triage.sse` answers the
+triage (sub-0001 the published v1 already catches, so the call sees
+sub-0002 and sub-0003, one new scam each), and `answer-v2.sse` (v1's
+families plus one for the fixtures' water-board scam) answers the distil,
+so the run publishes `v2` under `/tmp/brain-dry-run/published/` and exits
 0. With `--response lab/runs/v1/response.sse` (T2.3's answer that named
 third-party marks) the gate fails, nothing is published, and it exits 1.
 `--published` is read only. Use an empty `--out` each time: versions already
@@ -290,11 +304,13 @@ deployed configuration) or the two directory variables (a local run), then
 the cloud backends; when neither is, it refuses to start and names what is
 missing from both. The
 brain's submissions section is part of the Carbon prompt, so AGENTS.md rule 5
-applies. The user approved the four fixed prompt files once, by hash:
-`brain/prompts/submissions.md` and the lab's `system.md`, `distill.md` and
-`families.schema.json` (the table is in `dev-diary/ORCHESTRATOR.md`, Secrets
-and spend). A live run may call Carbon only while all four match; any change
-needs a fresh approval. `brain/tests/prompts.rs` checks the repository's
+applies. The user approved the five fixed prompt files once, by hash:
+`brain/prompts/submissions.md`, the lab's `system.md`, `distill.md` and
+`families.schema.json` (the distiller's four), and `lab/prompts/triage.md`
+(sent to the triage model, not to Carbon). The table is in
+`dev-diary/ORCHESTRATOR.md`, Secrets and spend. A live run may call Carbon
+only while the four distiller files match; the triage call needs its own
+approved file; any change needs a fresh approval. `brain/tests/prompts.rs` checks the repository's
 copies against that table, and the brain itself refuses a call when the
 configured files differ: `Config::approved_prompts` hashes the files the
 configuration resolves to before the distiller exists, and the process exits 2
@@ -586,6 +602,10 @@ A record is one directory (or prefix) per run, named by its run id
 | `response.sse` | an answer came | The raw stream, scrubbed of the token and the project. |
 | `response.json` | the stream merged | One `generateContent` response. |
 | `usage.json` | an answer came | `usageMetadata`, the estimate and the actual cost. |
+
+The triage call's record sits beside them under a `triage.` prefix:
+`triage.request.json`, `triage.response.sse`, `triage.response.json` and
+`triage.usage.json`, written for the run's one triage call.
 | `error.json` | the call was answered with a non-200 | The scrubbed error body. |
 | `gate.json` | the run reached the gate | `clarity_core::gate::GateResult`: `passed`, `failures`, `warnings`, the report and the baseline recall. |
 | `vN.json` | the version was published, or the gated candidate when a publish failed | The definitions file, byte for byte what was (or would have been) published. Keeping it on a publish failure means a version that passed the gate is never lost; the batch stays pending, so the next run retries it at the model call's cost, and the kept bytes are what a manual recovery would publish. |
@@ -601,16 +621,22 @@ A record is one directory (or prefix) per run, named by its run id
   cap), `accepted` (each id with its verdict, stage, definitions version,
   language, channel, `created_at` and `redaction_changed`; never its text)
   and `rejected` (id and a fixed reason);
-- `triage`: the clusters (ids of their submissions) and anything dropped;
+- `triage`: the clusters (ids of their submissions) and anything dropped, each
+  with a fixed reason — `already_caught` (the current definitions catch it,
+  dropped before any call) or `no_scam` (the triage model's judgment);
 - `calls`: per model call its label, whether it was `sent`, the request hash,
   the worst-case `estimate`, the reported `usage` and what was `charged_usd`;
 - `spend`: `ceiling_usd` and `spent_usd` (list price);
 - `gate`: the same report as `gate.json`;
 - `outcome`: `kind` is `published` (with `version` and `target`),
   `gate_failed` (with `version` and `failures`), `nothing_new`,
-  `over_budget` or `failed` (with `stage` and `reason`). `target` is a name
-  (`remote-config`, `directory`), never a filesystem path: a record is
-  committed to the repository;
+  `over_budget` or `failed` (with `stage` and `reason`; the stages are `gate
+  inputs`, `published version`, `submissions`, `triage`, `distil call`,
+  `distil answer`, `distil render`, `publish` and `run record` — `distil
+  render` is deterministic, so the batch is settled and consumed rather
+  than repeating every run). `target` is a name (`remote-config`,
+  `directory`), never a filesystem path: a record is committed to the
+  repository;
 - `consumed`: the ids marked consumed after the record was written.
 
 To check a run by hand: `outcome.kind` says what happened; for a gate
@@ -643,7 +669,7 @@ the rollback was applied but not recorded.
 | Trait | File | Here | To come |
 |---|---|---|---|
 | `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore`, and `FirestoreSubmissionStore`: the live run's cloud choice (T6.2a), which reads the configured collection (typed values converted to the plain JSON above) and keeps consumed ids in the configured marker collection, so a document stays exactly what the phone wrote | — |
-| `Triage` (`triage`) | `triage.rs` | `PassThroughTriage`: every accepted submission in one cluster | **T6.3**: drop what the current definitions catch, cluster the rest with `CLARITY_BRAIN_TRIAGE_MODEL`, pass only new clusters on, one batch per run; check the `SpendGuard` before each model call and return each call as a `CallRecord` (with a file prefix such as `triage.`). |
+| `Triage` (`triage`) | `triage.rs` | `LabTriage`: the two-stage triage (T6.3) — drop what the current definitions catch, one guarded `CLARITY_BRAIN_TRIAGE_MODEL` call for the rest, pass only genuinely new clusters on; `PassThroughTriage` stays as the tests' stub | the call is checked with the `SpendGuard` and returned as a `CallRecord` with the `triage.` file prefix; the answer contract is strict and a violation is a triage error |
 | `Distiller` (`distil`) | `distiller.rs` | `LabDistiller`, on the lab's request path | (the lab handoffs below) |
 | `Publisher` (`current`, `publish`) | `publish.rs` | `RemoteConfigPublisher` (the live path: the two configured parameters, the `_previous` pair, `rollback`), `DirPublisher` (`--dry-run`: `vN.json` files) | — |
 | `RunRecorder` (`record`) | `record.rs` | `DirRecorder` (run and rollback records), and `CloudStorageRecorder`: the live run's cloud choice (T6.2a), same files under the run id in the records bucket | — |
@@ -652,7 +678,8 @@ the rollback was applied but not recorded.
   shows exactly `text`, with Firestore rules that allow create only, from App
   Check-verified clients, with exactly these fields and `created_at ==
   request.time`.
-- **T6.3** replaces `PassThroughTriage` in `triage.rs`.
+- **T6.3** replaced `PassThroughTriage` with the two-stage `LabTriage` in
+  `triage.rs`.
 - **T6.4** publishes to Remote Config and adds rollback in `publish.rs`.
 - **T6.5** deploys `clarity-brain run` as a Cloud Run job (the option T0.4's
   notes show), sets every variable above in the job, gives it a service
@@ -675,7 +702,7 @@ Done in T2.1f. What the brain takes from `lab/src/`:
    location, model)` and `SendOptions { location, model, .. }`. The brain
    passes `CLARITY_BRAIN_LOCATION` and `CLARITY_BRAIN_DISTILLER_MODEL`.
 2. **A price table per model:** `cost::PRICE_TABLE` and `prices_for(model)`,
-   Carbon only today. A model with no entry is refused at start (the brain)
+   Carbon's and hydrogen's today. A model with no entry is refused at start (the brain)
    and before any call (the lab): the guard fails closed. `tune.rs` keeps its
    own flash-lite constants.
 3. **A call that returns its files:** `distill::call_in_memory` returns the
