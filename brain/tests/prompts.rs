@@ -3,8 +3,11 @@
 //! approval record; this test reads it, so a change to any fixed file fails
 //! the gate until the user approves the new hash and the table records it.
 //!
-//! The brain does not check these hashes itself before a call yet (T6.5);
-//! this test covers the files in the repository, not a deployed directory.
+//! The brain checks the same hashes itself before any call
+//! (`Config::approved_prompts`, landed with T6.5): the files its
+//! configuration resolves to, wherever they point, with no model call on a
+//! mismatch. This test covers the repository's copies, which the approval
+//! table names.
 
 use std::path::PathBuf;
 
