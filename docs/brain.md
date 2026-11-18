@@ -602,14 +602,14 @@ A record is one directory (or prefix) per run, named by its run id
 | `response.sse` | an answer came | The raw stream, scrubbed of the token and the project. |
 | `response.json` | the stream merged | One `generateContent` response. |
 | `usage.json` | an answer came | `usageMetadata`, the estimate and the actual cost. |
-
-The triage call's record sits beside them under a `triage.` prefix:
-`triage.request.json`, `triage.response.sse`, `triage.response.json` and
-`triage.usage.json`, written for the run's one triage call.
 | `error.json` | the call was answered with a non-200 | The scrubbed error body. |
 | `gate.json` | the run reached the gate | `clarity_core::gate::GateResult`: `passed`, `failures`, `warnings`, the report and the baseline recall. |
 | `vN.json` | the version was published, or the gated candidate when a publish failed | The definitions file, byte for byte what was (or would have been) published. Keeping it on a publish failure means a version that passed the gate is never lost; the batch stays pending, so the next run retries it at the model call's cost, and the kept bytes are what a manual recovery would publish. |
 | `run.json` | always | The summary, below. |
+
+The triage call's record sits beside them under a `triage.` prefix:
+`triage.request.json`, `triage.response.sse`, `triage.response.json` and
+`triage.usage.json`, written for the run's one triage call.
 
 `run.json`:
 
