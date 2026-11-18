@@ -158,7 +158,7 @@ requires:   [T6.2a, T6.5]
 fixture-ok: yes
 size:       S · mid
 owns:       brain/src/main.rs (the live-run backend selection only), brain/src/config.rs (the cloud-backend env readers and the selection only), brain/deploy/, docs/brain.md (the store and recorder rows of the traits table, the Configuration table, the deploy and runbook sections), brain/tests/ (the selection tests; config-table rows for the new variables only)
-status:     in-review
+status:     done
 ```
 T6.2a's backends are built but unwired: a live run still selects the directory backends from `LOCAL_VARS`, and the deployed job mounts a state bucket to make that work. Add the four cloud variables to configuration (`CLARITY_BRAIN_FIRESTORE_COLLECTION`, `CLARITY_BRAIN_CONSUMED_COLLECTION`, `CLARITY_BRAIN_STORAGE_BUCKET`, optional `CLARITY_BRAIN_RECORD_PREFIX`), select the cloud backends when they are set — a half-configured queue fails closed, never silently — and put the variables into the deploy template, its filler and the env example; the mount and the job's two directory variables leave with the selection. `LOCAL_VARS` stay for local runs and the rollback's record.
 
@@ -182,7 +182,7 @@ requires:   [T6.2, T6.1]
 fixture-ok: yes
 size:       M · mid
 owns:       brain/src/triage.rs, brain/src/run.rs (triage outcomes and the render-failure rule only), brain/tests/triage.rs
-status:     in-review
+status:     done
 ```
 Drop submissions the current definitions already catch; cluster the rest with the configured triage model; pass only genuinely new clusters to the distiller, in one batch per run.
 
