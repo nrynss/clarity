@@ -98,7 +98,7 @@ fn is_family_id(id: &str) -> bool {
 /// or a variant of it — the base followed by a hyphen and more words.
 /// `digital-arrest-parcel` covers `digital-arrest`; `digital-arrestx` covers
 /// nothing but itself.
-fn covers(base: &str, id: &str) -> bool {
+pub fn covers(base: &str, id: &str) -> bool {
     id == base
         || id
             .strip_prefix(base)
