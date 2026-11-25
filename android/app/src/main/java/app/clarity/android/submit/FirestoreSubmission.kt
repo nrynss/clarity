@@ -6,7 +6,6 @@ import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.Transaction
 
 private const val TAG = "ClaritySubmit"
 const val SUBMISSIONS_COLLECTION = "submissions"
@@ -24,7 +23,7 @@ object FirestoreSubmission {
     fun init(app: FirebaseApp) {
         sink =
             try {
-                FirestoreSubmissionSink(FirebaseFirestore.getInstance(app))
+                FirestoreSubmissionSink(firestoreWriter(FirebaseFirestore.getInstance(app)))
             } catch (e: Exception) {
                 Log.w(TAG, "firestore: unavailable; consented submissions disabled (${e.javaClass.simpleName})")
                 null
@@ -35,10 +34,27 @@ object FirestoreSubmission {
 }
 
 /**
- * A create-only Firestore sink. A transaction checks the document first and refuses to touch it
- * when it already exists; the rules deny `update` and `delete` as a second line of defence.
+ * Writes one document, blocking until Firestore answers; throws on any failure. The only
+ * operation a submission needs: there is deliberately no read here.
  */
-class FirestoreSubmissionSink(private val firestore: FirebaseFirestore) : SubmissionSink {
+fun interface DocumentWriter {
+    fun set(collection: String, id: String, data: Map<String, Any>)
+}
+
+/** The live writer: one awaited `set` on the document, no read and no transaction. */
+fun firestoreWriter(firestore: FirebaseFirestore): DocumentWriter =
+    DocumentWriter { collection, id, data ->
+        Tasks.await(firestore.collection(collection).document(id).set(data))
+    }
+
+/**
+ * A create-only Firestore sink. It writes the document with a single `set` on its random id and
+ * never reads it first. There is no pre-read on purpose (T6.6): the deployed rules deny every
+ * client read of a submission (`allow get, list: if false`), so a read-then-write transaction is
+ * refused as a whole; and the rules already enforce create-only (`allow update, delete: if
+ * false`), so a write to an id that exists is an update and is denied, never an overwrite.
+ */
+class FirestoreSubmissionSink(private val writer: DocumentWriter) : SubmissionSink {
     override fun create(id: String, document: Map<String, Any>): Boolean =
         try {
             // The only change to the shown map: the sentinel becomes Firestore's server timestamp,
@@ -47,12 +63,8 @@ class FirestoreSubmissionSink(private val firestore: FirebaseFirestore) : Submis
                 document.mapValues { (_, value) ->
                     if (value === ServerTimestamp) FieldValue.serverTimestamp() else value
                 }
-            val create =
-                Transaction.Function<Boolean> { tx ->
-                    val ref = firestore.collection(SUBMISSIONS_COLLECTION).document(id)
-                    if (tx.get(ref).exists()) false else { tx.set(ref, write); true }
-                }
-            Tasks.await(firestore.runTransaction(create))
+            writer.set(SUBMISSIONS_COLLECTION, id, write)
+            true
         } catch (e: Exception) {
             Log.w(TAG, "submission: write failed (${e.javaClass.simpleName})")
             false
