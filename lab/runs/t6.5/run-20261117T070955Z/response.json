@@ -1,0 +1,1092 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"families\": [\n    {\n      \"id\": \"kyc-block\",\n      \"name\": { \"en\": \"Fake KYC account freeze alert"
+          },
+          {
+            "text": "\" },\n      \"impersonates\": \"bank\",\n      \"severity\": \"medium\",\n      \"asks_for\":"
+          },
+          {
+            "text": " [\"personal_info\", \"link_click\"],\n      \"phrases\": [\n        \"incomplete kyc\",\n        \"kyc non-compliance\",\n        \"kyc failure\",\n        \"kyc documents are outdated\",\n        \""
+          },
+          {
+            "text": "photos of your aadhaar\",\n        \"pan card photo\",\n        \"aadhaar front and back\",\n        \""
+          },
+          {
+            "text": "update kyc by link\"\n      ],\n      \"regex\": [\n        \"\\\\b(blocked|frozen"
+          },
+          {
+            "text": "|suspended|deactivated)\\\\b[^.]{0,40}\\\\bkyc\\\\b\",\n        \"\\\\bky"
+          },
+          {
+            "text": "c\\\\b[^.]{0,40}\\\\b(https?://|share pan|aadhaar otp|atm pin)\\\\"
+          },
+          {
+            "text": "b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2,\n      \"explanation\": { \"en\": \"Banks never ask for KYC documents or links over chat or threatens instant freeze.\" },\n      \"action\":"
+          },
+          {
+            "text": " { \"en\": \"Do not click links or send ID photos. Visit your bank branch directly.\" }\n    },\n    {\n      \"id\": \"courier-fee\",\n      \"name\": { \"en\": \"Fake parcel"
+          },
+          {
+            "text": " delivery fee\" },\n      \"impersonates\": \"courier\",\n      \"severity\": \"medium\",\n      "
+          },
+          {
+            "text": "\"asks_for\": [\"money\", \"link_click\"],\n      \"phrases\": [\n        \"redel"
+          },
+          {
+            "text": "ivery fee\",\n        \"redelivery charge\",\n        \"weight mismatch\",\n        \"weight verification\",\n        \"weight correction"
+          },
+          {
+            "text": " fee\",\n        \"address is incomplete\",\n        \"incomplete address\",\n        \"address verification fee\",\n        \"missing"
+          },
+          {
+            "text": " flat number\"\n      ],\n      \"regex\": [\n        \"\\\\b(parcel|package|courier|shipment)\\\\b[^.]{0"
+          },
+          {
+            "text": ",50}\\\\b(handling|correction|verification|redelivery) (fee|charge)\\\\b\",\n        "
+          },
+          {
+            "text": "\"\\\\b(stuck at the hub|held at our hub|on hold)\\\\b[^.]{0,5"
+          },
+          {
+            "text": "0}\\\\bpay rs\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2,"
+          },
+          {
+            "text": "\n      \"explanation\": { \"en\": \"Couriers do not demand small UPI fees to fix an address or weight issue.\" },\n      "
+          },
+          {
+            "text": "\"action\": { \"en\": \"Do not pay or click the link. Check your order inside the official shopping app.\" }\n    "
+          },
+          {
+            "text": "},\n    {\n      \"id\": \"power-disconnection\",\n      \"name\": { \"en\":"
+          },
+          {
+            "text": " \"Fake power cut tonight threat\" },\n      \"impersonates\": \"electricity board\",\n      \"severity\":"
+          },
+          {
+            "text": " \"medium\",\n      \"asks_for\": [\"money\", \"call_back\"],\n      \"phrases\": ["
+          },
+          {
+            "text": "\n        \"disconnection tonight\",\n        \"power cut tonight\",\n        \"electricity officer\",\n        \"not"
+          },
+          {
+            "text": " updated in our system\",\n        \"not updated in the system\",\n        \"sit without light\",\n        \""
+          },
+          {
+            "text": "will be in darkness\",\n        \"disconnection team is on site\"\n      ],\n      \"regex\": [\n        \"\\\\b(electricity"
+          },
+          {
+            "text": "|power)\\\\b[^.]{0,60}\\\\b(tonight|within [0-9]+ hours|after [0-9]+"
+          },
+          {
+            "text": " pm)\\\\b\",\n        \"\\\\b(cut|disconnected|stopped) tonight\\\\b[^.]{0,50}\\\\b(call"
+          },
+          {
+            "text": "|pay|officer)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2,\n      \"explanation\": { \"en\": \"Power boards do not threaten same-night cuts or ask you to call personal numbers.\" },\n      \"action"
+          },
+          {
+            "text": "\": { \"en\": \"Do not call the number or pay via links. Check your bill in your official utility app.\" }\n    },"
+          },
+          {
+            "text": "\n    {\n      \"id\": \"digital-arrest\",\n      \"name\": { \"en\": \"Digital"
+          },
+          {
+            "text": " arrest and police threat\" },\n      \"impersonates\": \"police\",\n      \"severity\": \"high\",\n      \"asks"
+          },
+          {
+            "text": "_for\": [\"money\", \"call_back\"],\n      \"phrases\": [\n        \"digital arrest\",\n        \"money laundering case\",\n        \"non-bailable warrant\",\n        \"government verification account\",\n        \"stay"
+          },
+          {
+            "text": " on this video call\",\n        \"keep the video call on\",\n        \"prove my innocence\",\n        \"illegal items"
+          },
+          {
+            "text": " in your name\",\n        \"parcel in your name\"\n      ],\n      \"regex\": [\n        \"\\\\"
+          },
+          {
+            "text": "b(drugs|heroin|mdma|illegal items|money laundering)\\\\b[^.]{0,60}\\\\b(arrest|warrant"
+          },
+          {
+            "text": "|video call|fir)\\\\b\",\n        \"\\\\btransfer[^.]{0,40}\\\\b(safe account|verification account|"
+          },
+          {
+            "text": "security deposit)\\\\b[^.]{0,40}\\\\barrest\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Law enforcement never puts people"
+          },
+          {
+            "text": " on digital arrest or asks for verification money.\" },\n      \"action\": { \"en\": \"Hang up the call"
+          },
+          {
+            "text": " immediately. Do not transfer money, and report to cyber police.\" }\n    },\n    {\n      \"id\": \"task"
+          },
+          {
+            "text": "-scam\",\n      \"name\": { \"en\": \"Prepaid online rating task scam\" },\n      \"im"
+          },
+          {
+            "text": "personates\": \"employer\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"personal_info\"],"
+          },
+          {
+            "text": "\n      \"phrases\": [\n        \"like videos and earn\",\n        \"video liking task\",\n        \""
+          },
+          {
+            "text": "rate hotels\",\n        \"rate movies\",\n        \"rate products\",\n        \"premium tasks\",\n        \"merchant task\",\n        \""
+          },
+          {
+            "text": "merchant tasks\",\n        \"prepaid task\",\n        \"prepaid member\"\n      ],\n      \"regex"
+          },
+          {
+            "text": "\": [\n        \"\\\\b(deposit|pay)\\\\b[^.]{0,40}\\\\bunlock[^"
+          },
+          {
+            "text": ".]{0,30}\\\\btasks\\\\b\",\n        \"\\\\bearn rs ?[0-9]+"
+          },
+          {
+            "text": "[^.]{0,30}\\\\bper (like|rating|review)\\\\b\"\n      ],\n      \""
+          },
+          {
+            "text": "sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Real jobs never pay per"
+          },
+          {
+            "text": " video like or ask you to deposit money to unlock tasks.\" },\n      \"action\": { \"en\": \"Stop"
+          },
+          {
+            "text": " paying immediately. You cannot recover stuck deposits by paying more.\" }\n    },\n    {\n      \"id\": \"lottery-fee"
+          },
+          {
+            "text": "\",\n      \"name\": { \"en\": \"Fake lucky draw prize fee\" },\n      \"impersonates\": \"contest organizer\","
+          },
+          {
+            "text": "\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"personal_info\"],\n      \"phrases\": [\n        \"lucky draw winner\",\n        \"lucky draw prize\",\n        \"mega lucky draw\",\n        \"bum"
+          },
+          {
+            "text": "per prize\",\n        \"diwali jackpot\",\n        \"won a luxury car\",\n        \"won a car\","
+          },
+          {
+            "text": "\n        \"claim your prize\",\n        \"forfeit the prize\"\n      ],\n      \"regex\": [\n        \""
+          },
+          {
+            "text": "\\\\b(won|winner|selected for)\\\\b[^.]{0,50}\\\\b(lucky draw|jack"
+          },
+          {
+            "text": "pot|cash prize|quiz)\\\\b[^.]{0,60}\\\\b(fee|gst|tax|"
+          },
+          {
+            "text": "charges)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2"
+          },
+          {
+            "text": ",\n      \"explanation\": { \"en\": \"Real contests never ask winners to pay taxes, GST or fees upfront to claim a prize.\" },"
+          },
+          {
+            "text": "\n      \"action\": { \"en\": \"Do not send any fee or ID documents. Block the sender.\" }\n    },\n    {"
+          },
+          {
+            "text": "\n      \"id\": \"relative-new-number\",\n      \"name\": { \"en\": \"Fake relative"
+          },
+          {
+            "text": " on a new number\" },\n      \"impersonates\": \"relative\",\n      \"severity\": \"medium\",\n      \"asks_"
+          },
+          {
+            "text": "for\": [\"money\"],\n      \"phrases\": [\n        \"phone fell in water\",\n        \"using friend"
+          },
+          {
+            "text": "'s phone\",\n        \"using a borrowed phone\",\n        \"using a friend's phone\",\n        \"using my colleague'"
+          },
+          {
+            "text": "s phone\",\n        \"old phone lost\",\n        \"lost my phone\",\n        \"phone got stolen\",\n        \"phone was stolen\",\n        \"don't call old number\",\n        \"don't call,"
+          },
+          {
+            "text": " only text\"\n      ],\n      \"regex\": [\n        \"\\\\b(lost my phone|phone stolen"
+          },
+          {
+            "text": "|phone broke|borrowed phone|friend's phone)\\\\b[^.]{0,80}\\\\b(need rs"
+          },
+          {
+            "text": "|send rs|transfer rs|upi)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": "
+          },
+          {
+            "text": "2,\n      \"explanation\": { \"en\": \"Scammers pretend to be family with a broken or lost phone to"
+          },
+          {
+            "text": " ask for urgent money.\" },\n      \"action\": { \"en\": \"Call the person on their old saved number or"
+          },
+          {
+            "text": " check with another relative before paying.\" }\n    },\n    {\n      \"id\": \"otp-hijack\","
+          },
+          {
+            "text": "\n      \"name\": { \"en\": \"Trick to steal your OTP code\" },\n      \"impersonates\": \"bank help"
+          },
+          {
+            "text": "desk\",\n      \"severity\": \"high\",\n      \"asks_for\": [\"otp\"],\n      \"phrases"
+          },
+          {
+            "text": "\": [\n        \"reply with otp to unblock\",\n        \"share the otp sent to\",\n        \"forward the otp sent"
+          },
+          {
+            "text": "\",\n        \"share otp from sms\",\n        \"share the 6-digit code sent\",\n        \""
+          },
+          {
+            "text": "accidentally sent a upi request\",\n        \"read it back to him\",\n        \"disburse now by sharing the otp\"\n      ],\n      \"regex\": [\n        \"\\\\b(share|forward|reply with|read out)\\\\"
+          },
+          {
+            "text": "b[^.]{0,30}\\\\b(otp|6-digit code)\\\\b[^.]{0,"
+          },
+          {
+            "text": "40}\\\\b(unblock|reverse|cancel|release|avoid|verify)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \""
+          },
+          {
+            "text": "en\": \"No genuine bank, courier or friend ever needs your OTP to cancel, unblock or verify.\" },\n      \"action\": {"
+          },
+          {
+            "text": " \"en\": \"Never share or read out any OTP. Hang up immediately.\" }\n    },\n    {\n      \"id\": \"wrong-transfer\",\n      \"name\": { \"en\": \"Fake mistaken money transfer\" },\n      \"im"
+          },
+          {
+            "text": "personates\": \"stranger\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\"],\n      \"phrases"
+          },
+          {
+            "text": "\": [\n        \"credited to your account by mistake\",\n        \"mistaken transfer\",\n        \"mistaken"
+          },
+          {
+            "text": "ly sent to your account\",\n        \"wrongly credited\",\n        \"accidentally transferred\",\n        \"sent"
+          },
+          {
+            "text": " to your account by error\",\n        \"return funds to upi\"\n      ],\n      \"regex\": [\n        \"\\\\b(by"
+          },
+          {
+            "text": " mistake|mistakenly|wrongly|accidentally|by error)\\\\b[^.]{0,60}\\\\b(send"
+          },
+          {
+            "text": " back|send it back|return|refund)[^.]{0,30}\\\\b(to|via)\\\\b\"\n      ],\n      "
+          },
+          {
+            "text": "\"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Scammers send fake credit"
+          },
+          {
+            "text": " alerts and pressure you into returning money you never got.\" },\n      \"action\": { \"en\": \"Check your actual bank balance inside your bank app"
+          },
+          {
+            "text": ". Never send money to a stranger's UPI.\" }\n    },\n    {\n      \"id\": \"reward-points\",\n      \"name\": { \"en\": \"Expiring reward points cash trap\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"bank\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"credentials\", \"otp"
+          },
+          {
+            "text": "\", \"link_click\"],\n      \"phrases\": [\n        \"reward points\",\n        \"points are expiring"
+          },
+          {
+            "text": "\",\n        \"expiring today\",\n        \"expiring tonight\",\n        \"redeem for cash\",\n        \"redeem 4 cash\",\n        \"instant cash credit\"\n      ],\n      \"regex\": [\n        \"\\\\b"
+          },
+          {
+            "text": "(reward )?points\\\\b[^.]{0,40}\\\\bexpir(ing|e)\\\\b[^.]{0,6"
+          },
+          {
+            "text": "0}\\\\b(cash|rs|redeem|click)\\\\b\",\n        \"\\\\breward points\\\\b[^.]{0,"
+          },
+          {
+            "text": "60}\\\\b(otp|cvv|card details|upi pin)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2,\n      \"explanation\": { \"en\": \"Banks never ask for card CV"
+          },
+          {
+            "text": "V, UPI PIN or OTP on a link to turn points into cash.\" },\n      \"action\": { \"en\": \"Ignore"
+          },
+          {
+            "text": " the link. Check reward points only inside your official banking app.\" }\n    },\n    {\n      \"id"
+          },
+          {
+            "text": "\": \"tax-refund\",\n      \"name\": { \"en\": \"Fake tax refund verification\" },\n      \"impersonates\":"
+          },
+          {
+            "text": " \"tax department\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"credentials\", \"otp\", \"link"
+          },
+          {
+            "text": "_click\"],\n      \"phrases\": [\n        \"income tax refund\",\n        \"it refund\",\n        "
+          },
+          {
+            "text": "\"eligible for tax refund\",\n        \"verify bank details now\",\n        \"verify your bank account details\",\n        \"avoid forfeiture\",\n        \"refund will be cancelled\"\n      ],\n      \"regex\": [\n        "
+          },
+          {
+            "text": "\"\\\\b(income tax|tax|it) refund\\\\b[^.]{0,60}\\\\b(https"
+          },
+          {
+            "text": "?://|otp|pending due to kyc|on hold|invalid)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      "
+          },
+          {
+            "text": "\"min_hits\": 2,\n      \"explanation\": { \"en\": \"Tax refunds go straight to your filed bank account without"
+          },
+          {
+            "text": " links or OTP calls.\" },\n      \"action\": { \"en\": \"Do not click links or share OTPs. Check refund"
+          },
+          {
+            "text": " status only on the official tax portal.\" }\n    },\n    {\n      \"id\": \"remote-access\",\n      \"name\": {"
+          },
+          {
+            "text": " \"en\": \"Screen-sharing support app trap\" },\n      \"impersonates\": \"customer support\",\n      \"severity\": \"high\",\n      \"asks_for\": [\"remote_access\"],\n      \"phrases\": [\n        "
+          },
+          {
+            "text": "\"install our secure refund app\",\n        \"install our secure app\",\n        \"screen sharing app\",\n        \"screen share"
+          },
+          {
+            "text": " app\",\n        \"remote support tool\",\n        \"remote desktop app\",\n        \"secure remote session\",\n        \"share the 6-digit code shown\",\n        \"share the code shown\",\n        \"tell me the code it shows\"\n      "
+          },
+          {
+            "text": "],\n      \"regex\": [\n        \"\\\\b(install|download)\\\\b[^.]{0,4"
+          },
+          {
+            "text": "0}\\\\bapp\\\\b[^.]{0,40}\\\\b(code shown|code displayed|read the"
+          },
+          {
+            "text": " code|remotely)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1"
+          },
+          {
+            "text": ",\n      \"explanation\": { \"en\": \"Support staff never ask you to install an app and read a code to view your screen.\" },\n      \"action\": { \"en\": \"Do not install the app. If installed, uninstall it immediately and hang up"
+          },
+          {
+            "text": ".\" }\n    },\n    {\n      \"id\": \"qr-to-receive\",\n      \"name"
+          },
+          {
+            "text": "\": { \"en\": \"Scan QR or PIN to receive money\" },\n      \"impersonates\": \"buyer or refund desk\",\n      "
+          },
+          {
+            "text": "\"severity\": \"high\",\n      \"asks_for\": [\"money\", \"credentials\"],\n      \"phrases\":"
+          },
+          {
+            "text": " [\n        \"scan qr and enter upi pin\",\n        \"scan the qr sent\",\n        \"enter up"
+          },
+          {
+            "text": "i pin to claim\",\n        \"scan & enter upi pin\",\n        \"scan qr to get\",\n        \"scan"
+          },
+          {
+            "text": " this qr to get\",\n        \"enter your upi pin to get\",\n        \"accept it and enter your pin\"\n      ],\n      "
+          },
+          {
+            "text": "\"regex\": [\n        \"\\\\b(receive|claim|withdraw|get)\\\\b[^.]{0,4"
+          },
+          {
+            "text": "0}\\\\b(refund|cashback|reward|rs)\\\\b[^.]{0,40}\\\\b(scan[^"
+          },
+          {
+            "text": ".]{0,20}qr|upi pin)\\\\b\",\n        \"\\\\bscan[^.]{0,2"
+          },
+          {
+            "text": "5}qr\\\\b[^.]{0,35}\\\\benter[^.]{0,15}pin"
+          },
+          {
+            "text": "\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,"
+          },
+          {
+            "text": "\n      \"explanation\": { \"en\": \"Scanning a QR code or entering your UPI PIN always sends money out, never receives it"
+          },
+          {
+            "text": ".\" },\n      \"action\": { \"en\": \"Never enter your UPI PIN to receive a payment or refund. Decline the request.\""
+          },
+          {
+            "text": " }\n    },\n    {\n      \"id\": \"investment-group\",\n      \"name\": { \""
+          },
+          {
+            "text": "en\": \"Guaranteed return trading group\" },\n      \"impersonates\": \"investment advisor\",\n      \"severity\": \""
+          },
+          {
+            "text": "medium\",\n      \"asks_for\": [\"money\", \"personal_info\"],\n      \"phrases\": [\n        \"vip group\",\n        \"vip stock tips\",\n        \"stock market tips\",\n        \"10x returns\","
+          },
+          {
+            "text": "\n        \"guaranteed returns\",\n        \"guaranteed 5%\",\n        \"pre-ipo allocations\",\n        \"crypto trading"
+          },
+          {
+            "text": " bot\",\n        \"profit withdrawal\",\n        \"100% accurate stock tips\"\n      ],\n      "
+          },
+          {
+            "text": "\"regex\": [\n        \"\\\\b([0-9]+% return|[0-9]+x return|guaranteed return)\\\\b[^.]{"
+          },
+          {
+            "text": "0,50}\\\\b(deposit|join|vip|stock|crypto|ipo)\\\\b\",\n        \"\\\\"
+          },
+          {
+            "text": "bwithdraw[^.]{0,30}profit\\\\b[^.]{0,40}\\\\b(fee"
+          },
+          {
+            "text": "|kyc)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2,\n      \"explanation\": { \"en\": \"No genuine broker guarantees high stock or crypto returns or charges fees to withdraw.\" },\n      \"action\": {"
+          },
+          {
+            "text": " \"en\": \"Leave the chat group and do not deposit money or pay withdrawal fees.\" }\n    },\n    {\n      \"id"
+          },
+          {
+            "text": "\": \"sim-deactivation\",\n      \"name\": { \"en\": \"Fake SIM block or misuse alert\" },\n      \"imperson"
+          },
+          {
+            "text": "ates\": \"telecom operator\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"otp\","
+          },
+          {
+            "text": " \"personal_info\", \"call_back\"],\n      \"phrases\": [\n        \"mobile number will be deactivated\",\n        \""
+          },
+          {
+            "text": "sim has been reported for misuse\",\n        \"sim card kyc is expired\",\n        \"sim flagged for kyc\","
+          },
+          {
+            "text": "\n        \"esim upgrade\",\n        \"press 1 to connect\",\n        \"press 1 now\","
+          },
+          {
+            "text": "\n        \"scheduled for deactivation\"\n      ],\n      \"regex\": [\n        \"\\\\b(sim|mobile number|mobile"
+          },
+          {
+            "text": " no\\\\.)\\\\b[^.]{0,45}\\\\b(deactivated|deactivation)\\\\b[^.]{0,5"
+          },
+          {
+            "text": "0}\\\\b(kyc|otp|aadhaar|aadhar|pan|call)\\\\b\"\n      ],\n      \""
+          },
+          {
+            "text": "sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\":"
+          },
+          {
+            "text": " \"Telecom operators and regulators never call asking to press 1 or share OTPs to keep a SIM.\" },\n      \"action\":"
+          },
+          {
+            "text": " { \"en\": \"Hang up and never share an eSIM or verification OTP. Call your carrier's official number.\" }\n    "
+          },
+          {
+            "text": "},\n    {\n      \"id\": \"loan-fee\",\n      \"name\": { \"en\": \""
+          },
+          {
+            "text": "Advance fee for instant loan\" },\n      \"impersonates\": \"lender\",\n      \"severity\": \"medium\",\n      \"asks"
+          },
+          {
+            "text": "_for\": [\"money\"],\n      \"phrases\": [\n        \"file opening charge\",\n        \"file opening"
+          },
+          {
+            "text": " fee\",\n        \"file charge\",\n        \"file fee\",\n        \"gst and insurance charge\",\n        \"pre"
+          },
+          {
+            "text": "-approved loan is ready\",\n        \"to release the amount\",\n        \"pay just\"\n      ],\n      \"regex\":"
+          },
+          {
+            "text": " [\n        \"\\\\bloan\\\\b[^.]{0,50}\\\\b(approved|sanctioned|ready|stuck"
+          },
+          {
+            "text": ")\\\\b[^.]{0,60}\\\\bpay[^.]{0,30}\\\\b(processing|"
+          },
+          {
+            "text": "gst|insurance|file|document|verification)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": "
+          },
+          {
+            "text": "1,\n      \"explanation\": { \"en\": \"Genuine lenders deduct fees from the loan itself and never ask for UPI transfers upfront.\" },\n      "
+          },
+          {
+            "text": "\"action\": { \"en\": \"Do not pay any upfront fee, GST or insurance via UPI to release a loan.\" }\n    },\n    {\n      \"id\": \"customs-gift\",\n      \"name\": { \"en\": \"Overse"
+          },
+          {
+            "text": "as gift stuck at customs\" },\n      \"impersonates\": \"customs officer\",\n      \"severity\": \"medium\",\n      "
+          },
+          {
+            "text": "\"asks_for\": [\"money\", \"personal_info\"],\n      \"phrases\": [\n        \"gift parcel"
+          },
+          {
+            "text": " from\",\n        \"gift from abroad\",\n        \"parcel from abroad\",\n        \"undeclared goods\",\n        \"undeclared"
+          },
+          {
+            "text": " money\",\n        \"jewellery from dubai\",\n        \"gold jewellery and perfume\",\n        \"diamond necklace\""
+          },
+          {
+            "text": "\n      ],\n      \"regex\": [\n        \"\\\\b(gift|jewellery|gold|cash)\\\\"
+          },
+          {
+            "text": "b[^.]{0,50}\\\\b(customs|airport)\\\\b[^.]{0,50}\\\\b(fee"
+          },
+          {
+            "text": "|duty|fine|penalty|clearance)\\\\b\",\n        \"\\\\bdetained at [a-z]+ airport\\\\b[^"
+          },
+          {
+            "text": ".]{0,50}\\\\bpay\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \""
+          },
+          {
+            "text": "min_hits\": 1,\n      \"explanation\": { \"en\": \"Scammers invent expensive gifts from abroad to trick"
+          },
+          {
+            "text": " you into paying fake customs fees.\" },\n      \"action\": { \"en\": \"Do not pay any clearance fee via"
+          },
+          {
+            "text": " UPI. Verify directly with any friend claimed.\" }\n    },\n    {\n      \"id\": \"challan\","
+          },
+          {
+            "text": "\n      \"name\": { \"en\": \"Fake traffic challan payment link\" },\n      \"impersonates\": \"traffic police\","
+          },
+          {
+            "text": "\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"link_click\", \""
+          },
+          {
+            "text": "personal_info\"],\n      \"phrases\": [\n        \"e-challan\",\n        \"pending challan"
+          },
+          {
+            "text": "\",\n        \"pending challans\",\n        \"outstanding challan\",\n        \"licence suspension\",\n        \""
+          },
+          {
+            "text": "driving licence will be suspended\",\n        \"red light violation\",\n        \"overspeeding\"\n      ],\n      \"regex\": [\n        \"\\\\b(e-?challan|challan)\\\\b[^.]{0"
+          },
+          {
+            "text": ",60}\\\\b(https?://|upi|licence|court|warrant|aadhaar)\\\\b\"\n      ],\n      \""
+          },
+          {
+            "text": "sender_patterns\": [],\n      \"min_hits\": 2,\n      \"explanation\": { \"en\":"
+          },
+          {
+            "text": " \"Traffic police never demand instant UPI transfers or send non-government payment links.\" },\n      \"action\": { \"en\": \""
+          },
+          {
+            "text": "Do not click the link. Check challans yourself on the official government transport site.\" }\n    },\n    {"
+          },
+          {
+            "text": "\n      \"id\": \"pension\",\n      \"name\": { \"en\": \"Fake pension life certificate stop\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"pension office\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"personal_info"
+          },
+          {
+            "text": "\", \"otp\", \"money\", \"link_click\"],\n      \"phrases\": [\n        \"pension life certificate\",\n        \"life certificate"
+          },
+          {
+            "text": " is pending\",\n        \"life certificate not received\",\n        \"life certificate has not been submitted\",\n        \"pension will stop\",\n        \""
+          },
+          {
+            "text": "pension has been halted\",\n        \"pension stopped\",\n        \"pension kyc\",\n        \"dear pensioner\"\n      ],\n      "
+          },
+          {
+            "text": "\"regex\": [\n        \"\\\\b(pension|pensioner|life certificate)\\\\b[^.]{0,60}\\\\b("
+          },
+          {
+            "text": "https?://|otp|upi|processing fee|correction fee|ifsc)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 2,\n      \"explanation\": { \"en\": \"The pension office never charges fees on"
+          },
+          {
+            "text": " UPI or asks for OTPs over chat to continue pension.\" },\n      \"action\": { \"en\": \"Never"
+          },
+          {
+            "text": " share OTPs or pay fees. Submit your life certificate at your bank or official centre.\" }\n    },\n    {"
+          },
+          {
+            "text": "\n      \"id\": \"scholarship\",\n      \"name\": { \"en\": \"Fake student scholarship fee\" },\n      \"impersonates\":"
+          },
+          {
+            "text": " \"education board\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"personal_info\","
+          },
+          {
+            "text": " \"otp\"],\n      \"phrases\": [\n        \"scholarship grant\",\n        \"merit scholarship\",\n        \"education grant"
+          },
+          {
+            "text": "\",\n        \"govt scholarship\",\n        \"scholarship helpline\",\n        \"student aid cell\"\n      ],\n      \"regex\": [\n        \"\\\\b(scholarship|education grant)\\\\b[^.]{0,60}\\\\b(registration fee|processing"
+          },
+          {
+            "text": " fee|verification fee|kyc fee|admin fee|verification charge)\\\\b\",\n        \"\\\\bscholarship\\\\b[^.]{0"
+          },
+          {
+            "text": ",60}\\\\b(share otp|selfie with your aadhaar)\\\\b\"\n      ],\n      \""
+          },
+          {
+            "text": "sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\":"
+          },
+          {
+            "text": " \"Real scholarships never ask students or parents to pay a fee or share OTPs to get funds.\" },\n      \"action\":"
+          },
+          {
+            "text": " { \"en\": \"Do not pay any registration fee or share OTPs. Check status with your school or college.\" }\n    },\n    {"
+          },
+          {
+            "text": "\n      \"id\": \"job-deposit\",\n      \"name\": { \"en\": \"Fake job offer asking"
+          },
+          {
+            "text": " for fees\" },\n      \"impersonates\": \"recruiter\",\n      \"severity\": \"medium\",\n      \"asks_for"
+          },
+          {
+            "text": "\": [\"money\", \"personal_info\"],\n      \"phrases\": [\n        \"visa processing fee\",\n        "
+          },
+          {
+            "text": "\"visa processing and\",\n        \"uniform and kit fee\",\n        \"uniform & security deposit\",\n        \"security"
+          },
+          {
+            "text": " deposit and uniform\",\n        \"mandatory training fee\",\n        \"refundable after joining\",\n        \"adjusted in your joining bonus\","
+          },
+          {
+            "text": "\n        \"offer goes to next candidate\"\n      ],\n      \"regex\": [\n        \"\\\\b("
+          },
+          {
+            "text": "job|selected|shortlisted|offer)\\\\b[^.]{0,60}\\\\bpay[^.]{0,30}\\\\"
+          },
+          {
+            "text": "b(security deposit|visa|uniform|training|medical|kyc fee)\\\\b\"\n      ],\n      \"sender_patterns\": [],"
+          },
+          {
+            "text": "\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Genuine employers never charge"
+          },
+          {
+            "text": " candidates for security deposits, uniforms, training or visas.\" },\n      \"action\": { \"en\": \"Do not"
+          },
+          {
+            "text": " pay any money to secure a job offer. Block the recruiter.\" }\n    },\n    {\n      \"id\": \""
+          },
+          {
+            "text": "romance-gift\",\n      \"name\": { \"en\": \"Online partner airport or gift fee\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"online partner\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\"],\n      \"phrases\": [\n        "
+          },
+          {
+            "text": "\"gift from lover\",\n        \"online gf\",\n        \"online bf\",\n        \"online boyfriend\",\n        \"met"
+          },
+          {
+            "text": " me on a dating site\",\n        \"excess baggage and customs\",\n        \"visa fine\",\n        \"get"
+          },
+          {
+            "text": " deported\"\n      ],\n      \"regex\": [\n        \"\\\\b(stuck at (the )?airport|flight"
+          },
+          {
+            "text": " lands|board the flight)\\\\b[^.]{0,60}\\\\b(visa|fine|customs|ticket|send"
+          },
+          {
+            "text": " rs|upi)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": "
+          },
+          {
+            "text": "1,\n      \"explanation\": { \"en\": \"Online romance scammers invent airport emergencies, visa fines and gift duties"
+          },
+          {
+            "text": " for money.\" },\n      \"action\": { \"en\": \"Never send money to someone you have only met online,"
+          },
+          {
+            "text": " whatever the emergency.\" }\n    },\n    {\n      \"id\": \"water-disconnection\",\n      \""
+          },
+          {
+            "text": "name\": { \"en\": \"Fake water cut or meter app trap\" },\n      \"impersonates\": \"water board\",\n      \""
+          },
+          {
+            "text": "severity\": \"medium\",\n      \"asks_for\": [\"money\", \"link_click\", \"remote_access"
+          },
+          {
+            "text": "\"],\n      \"phrases\": [\n        \"water connection will be cut\",\n        \"water board notice\",\n        \"supply to your house stops\",\n        \"reconnection charge\",\n        \"send a screenshot to this number"
+          },
+          {
+            "text": "\",\n        \"check the reading remotely\"\n      ],\n      \"regex\": [\n        \"\\\\bwater"
+          },
+          {
+            "text": " (connection|board|supply|office)\\\\b[^.]{0,60}\\\\b(cut tonight|stops today|reconnection charge|"
+          },
+          {
+            "text": "screenshot|install an app)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Water utilities never threaten tonight's cut via chat screenshots or remote meter apps.\" },\n      \"action"
+          },
+          {
+            "text": "\": { \"en\": \"Do not pay via links or install any app. Check your water bill at the official portal"
+          },
+          {
+            "text": ".\" }\n    },\n    {\n      \"id\": \"gas-disconnection\",\n      \"name\":"
+          },
+          {
+            "text": " { \"en\": \"Fake piped gas disconnection\" },\n      \"impersonates\": \"gas utility\",\n      \""
+          },
+          {
+            "text": "severity\": \"medium\",\n      \"asks_for\": [\"money\", \"call_back\", \"remote_access\"],"
+          },
+          {
+            "text": "\n      \"phrases\": [\n        \"gas connection will be disconnected\",\n        \"gas supply will be stopped tonight\",\n        \"piped"
+          },
+          {
+            "text": " gas bill is not updated\",\n        \"gas officer\"\n      ],\n      \"regex\": [\n        \"\\\\b(pip"
+          },
+          {
+            "text": "ed gas|gas connection|gas supply)\\\\b[^.]{0,50}\\\\b(disconnected tonight|cut tonight|stopped tonight|not"
+          },
+          {
+            "text": " updated)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Gas utilities do not threaten same-night disconnection or ask you to call mobile"
+          },
+          {
+            "text": " numbers.\" },\n      \"action\": { \"en\": \"Do not call the number or click links. Check your gas bill in the"
+          },
+          {
+            "text": " official supplier app.\" }\n    },\n    {\n      \"id\": \"toll-tag-kyc\",\n      "
+          },
+          {
+            "text": "\"name\": { \"en\": \"Fake vehicle toll-tag KYC block\" },\n      \"impersonates\":"
+          },
+          {
+            "text": " \"highway toll service\",\n      \"severity\": \"low\",\n      \"asks_for\": [\"link_click\", \"credentials"
+          },
+          {
+            "text": "\"],\n      \"phrases\": [\n        \"toll tag blacklisted\",\n        \"toll tag will be deactivated\",\n        \"update vehicle"
+          },
+          {
+            "text": " tag kyc\",\n        \"tag kyc is incomplete\"\n      ],\n      \"regex\": [\n        \""
+          },
+          {
+            "text": "\\\\b(toll tag|vehicle tag)\\\\b[^.]{0,45}\\\\b(blacklisted|de"
+          },
+          {
+            "text": "activated|blocked)\\\\b[^.]{0,45}\\\\bkyc\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Scammers send fake toll-tag blacklist"
+          },
+          {
+            "text": " messages with phishing links to steal card details.\" },\n      \"action\": { \"en\": \"Never update toll-tag KYC via SMS links."
+          },
+          {
+            "text": " Use your issuing bank's official app.\" }\n    },\n    {\n      \"id\": \"card-"
+          },
+          {
+            "text": "limit-upgrade\",\n      \"name\": { \"en\": \"Fake credit card limit upgrade\" },\n      \"impersonates\":"
+          },
+          {
+            "text": " \"bank\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"otp\", \"credentials\","
+          },
+          {
+            "text": " \"link_click\"],\n      \"phrases\": [\n        \"increase your credit limit\",\n        \"credit card"
+          },
+          {
+            "text": " limit upgrade\",\n        \"lifetime free card upgrade\",\n        \"deactivate international charges\"\n      ],\n      \"regex\": [\n        \"\\\\"
+          },
+          {
+            "text": "b(credit limit|limit upgrade|deactivate [a-z]+ charges)\\\\b[^.]{0,55"
+          },
+          {
+            "text": "}\\\\b(share[^.]{0,15}otp|cvv|install[^.]{0,15}"
+          },
+          {
+            "text": "app)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1"
+          },
+          {
+            "text": ",\n      \"explanation\": { \"en\": \"Banks never need your CVV, OTP or an installed app to raise card"
+          },
+          {
+            "text": " limits or stop charges.\" },\n      \"action\": { \"en\": \"Do not share CVV or OTP."
+          },
+          {
+            "text": " Manage card limits and settings inside your banking app.\" }\n    },\n    {\n      \"id\": \"fake"
+          },
+          {
+            "text": "-helpline\",\n      \"name\": { \"en\": \"Fake customer care callback trap\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"customer support\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"remote_access\", \"credentials\", \"money"
+          },
+          {
+            "text": "\"],\n      \"phrases\": [\n        \"fill the complaint form link\",\n        \"pay rs 2 to"
+          },
+          {
+            "text": " verify complaint\",\n        \"pay rs 5 for refund registration\",\n        \"refund complaint ticket\"\n      ],\n      \"regex"
+          },
+          {
+            "text": "\": [\n        \"\\\\b(complaint|helpline|customer care)\\\\b[^.]{0,45}\\\\b(pay rs ["
+          },
+          {
+            "text": "1-9]\\\\b|upi pin|screen shar)\"\n      ],\n      \"sender_patterns\": [],\n      \"min"
+          },
+          {
+            "text": "_hits\": 1,\n      \"explanation\": { \"en\": \"Fake helpline agents ask for tiny test payments,"
+          },
+          {
+            "text": " PINs or screen sharing to drain accounts.\" },\n      \"action\": { \"en\": \"Hang up immediately."
+          },
+          {
+            "text": " Only use helpline numbers printed on your card or official app.\" }\n    },\n    {\n      \"id\": \""
+          },
+          {
+            "text": "video-blackmail\",\n      \"name\": { \"en\": \"Video call recording extortion\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"stranger or police\",\n      \"severity\": \"high\",\n      \"asks_for\": [\"money\"],\n      \"phrases\":"
+          },
+          {
+            "text": " [\n        \"upload your video on social media\",\n        \"send your video to all contacts\",\n        \"delete your private"
+          },
+          {
+            "text": " video\",\n        \"compromise video recorded\",\n        \"social media crime officer\"\n      ],\n      \"regex\": [\n        \""
+          },
+          {
+            "text": "\\\\b(private video|nude video|recorded your video)\\\\b[^.]{0,55}\\\\b(pay|delete"
+          },
+          {
+            "text": "|contacts|upload|viral)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": "
+          },
+          {
+            "text": "1,\n      \"explanation\": { \"en\": \"Extortionists use morphed video calls and fake police threats to demand hush"
+          },
+          {
+            "text": " money.\" },\n      \"action\": { \"en\": \"Do not pay anything; paying leads to more demands. Block them"
+          },
+          {
+            "text": " and report to cyber crime.\" }\n    },\n    {\n      \"id\": \"insurance-bonus\",\n      \"name\": {"
+          },
+          {
+            "text": " \"en\": \"Fake insurance bonus or lapse fee\" },\n      \"impersonates\": \"insurance office\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"personal_info\"],\n      \"phrases\": [\n        "
+          },
+          {
+            "text": "\"unclaimed insurance bonus\",\n        \"policy maturity bonus approved\",\n        \"revive lapsed policy without penalty\",\n        \"insurance grievance officer"
+          },
+          {
+            "text": "\"\n      ],\n      \"regex\": [\n        \"\\\\b(insurance|policy) (bonus|maturity)\\\\"
+          },
+          {
+            "text": "b[^.]{0,55}\\\\bpay[^.]{0,25}\\\\b(gst|noc|clearance"
+          },
+          {
+            "text": "|processing) (fee|charge)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\":"
+          },
+          {
+            "text": " 1,\n      \"explanation\": { \"en\": \"Insurers never call asking for NOC or GST transfers"
+          },
+          {
+            "text": " via personal UPI to release maturity.\" },\n      \"action\": { \"en\": \"Do not transfer fees. Contact"
+          },
+          {
+            "text": " your insurer directly with your policy document in hand.\" }\n    },\n    {\n      \"id\": \"govt"
+          },
+          {
+            "text": "-subsidy-fee\",\n      \"name\": { \"en\": \"Fake government scheme subsidy\" },\n      \"impersonates\":"
+          },
+          {
+            "text": " \"government scheme\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"link"
+          },
+          {
+            "text": "_click\", \"personal_info\"],\n      \"phrases\": [\n        \"solar rooftop subsidy approved\",\n        "
+          },
+          {
+            "text": "\"free laptop scheme registration\",\n        \"housing subsidy sanctioned\",\n        \"pm scheme cash benefit\"\n      ],\n      \"regex"
+          },
+          {
+            "text": "\": [\n        \"\\\\b(subsidy|free laptop|welfare scheme)\\\\b[^.]{0,50}\\\\b("
+          },
+          {
+            "text": "approved|sanctioned)\\\\b[^.]{0,50}\\\\bpay[^.]{0,25}\\\\b(registration|file"
+          },
+          {
+            "text": "|kyc) fee\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,"
+          },
+          {
+            "text": "\n      \"explanation\": { \"en\": \"Government welfare schemes do not collect registration fees via UPI or chat messages.\" },\n      \"action\": {"
+          },
+          {
+            "text": " \"en\": \"Do not pay or submit ID documents. Verify schemes at a local service centre.\" }\n    },"
+          },
+          {
+            "text": "\n    {\n      \"id\": \"apk-malware-file\",\n      \"name\": { \"en\": \"Malicious APK app file"
+          },
+          {
+            "text": " trap\" },\n      \"impersonates\": \"bank or wedding host\",\n      \"severity\": \"high\",\n      \"asks_for\":"
+          },
+          {
+            "text": " [\"remote_access\", \"credentials\"],\n      \"phrases\": [\n        \"install this apk\",\n        \"open the apk file\","
+          },
+          {
+            "text": "\n        \"kyc update apk\",\n        \"wedding invitation apk\",\n        \"challan receipt apk\",\n        \"allow"
+          },
+          {
+            "text": " sms permission\"\n      ],\n      \"regex\": [\n        \"\\\\b(install|download|open)\\\\"
+          },
+          {
+            "text": "b[^.]{0,35}\\\\.apk\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_"
+          },
+          {
+            "text": "hits\": 1,\n      \"explanation\": { \"en\": \"APK files sent over chat steal your SMS OTP"
+          },
+          {
+            "text": "s and take control of your banking.\" },\n      \"action\": { \"en\": \"Never open or install an ."
+          },
+          {
+            "text": "apk file received in a chat. Delete the message.\" }\n    },\n    {\n      \"id\": \"call-forwarding"
+          },
+          {
+            "text": "-ussd\",\n      \"name\": { \"en\": \"Call forwarding code OTP theft\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"courier or telecom\",\n      \"severity\": \"high\",\n      \"asks_for\": [\"otp\", \"call_back\"],"
+          },
+          {
+            "text": "\n      \"phrases\": [\n        \"dial *401*\",\n        \"dial *21*\",\n        \"dial **"
+          },
+          {
+            "text": "21*\",\n        \"dial **61*\"\n      ],\n      \"regex\": [\n        \"\\\\b"
+          },
+          {
+            "text": "(dial|call)\\\\b[^.]{0,15}(\\\\*401\\\\*|\\\\*\\\\*?"
+          },
+          {
+            "text": "21\\\\*|\\\\*\\\\*?61\\\\*|\\\\*\\\\*?67\\\\*)[0-9]+\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation"
+          },
+          {
+            "text": "\": { \"en\": \"Dialing star codes forwards all your calls and voice OTPs straight to the scammer's phone.\""
+          },
+          {
+            "text": " },\n      \"action\": { \"en\": \"Never dial codes starting with *401* or *21*."
+          },
+          {
+            "text": " Dial ##002# if you already did.\" }\n    },\n    {\n      \"id\": \"hospital-friend"
+          },
+          {
+            "text": "-emergency\",\n      \"name\": { \"en\": \"Fake hospital ICU emergency plea\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"friend or doctor\",\n      \"severity\": \"low\",\n      \"asks_for\": [\"money\"],\n      \"phrases\":"
+          },
+          {
+            "text": " [\n        \"admitted in icu after accident\",\n        \"urgent surgery deposit needed\",\n        \"my upi"
+          },
+          {
+            "text": " limit exceeded please pay doctor\"\n      ],\n      \"regex\": [\n        \"\\\\b(admitted in icu|severe accident|"
+          },
+          {
+            "text": "urgent surgery)\\\\b[^.]{0,55}\\\\b(upi limit|send to doctor|pay hospital)\\\\b\"\n      ],\n      "
+          },
+          {
+            "text": "\"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en"
+          },
+          {
+            "text": "\": \"Scammers impersonate a friend claiming UPI failure during an ICU emergency to rush payment.\" },\n      \"action\":"
+          },
+          {
+            "text": " { \"en\": \"Call your friend directly and verify which hospital before transferring any money.\" }\n    },\n    "
+          },
+          {
+            "text": "{\n      \"id\": \"army-buyer-advance\",\n      \"name\": { \"en\": \"Fake"
+          },
+          {
+            "text": " army officer marketplace buyer\" },\n      \"impersonates\": \"marketplace buyer\",\n      \"severity\": \"medium\",\n      "
+          },
+          {
+            "text": "\"asks_for\": [\"money\", \"credentials\"],\n      \"phrases\": [\n        \"army canteen payment card\",\n        \"posted at border"
+          },
+          {
+            "text": " cant meet\",\n        \"army jawans courier pickup\",\n        \"send rs 1 to activate army transfer\"\n      ],\n      "
+          },
+          {
+            "text": "\"regex\": [\n        \"\\\\b(army officer|cisf officer|posted at border)\\\\b[^.]{0,6"
+          },
+          {
+            "text": "0}\\\\b(buying your|courier will pick|scan qr|upi)\\\\b\"\n      ],\n      \""
+          },
+          {
+            "text": "sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\":"
+          },
+          {
+            "text": " \"Scammers pose as soldiers buying your listed item remotely to trick you on UPI.\" },\n      \"action\": { \"en\": \"Deal locally"
+          },
+          {
+            "text": " in person and never scan a QR or send test money to a buyer.\" }\n    },\n    {\n      \"id\": \"franchise"
+          },
+          {
+            "text": "-dealership-fee\",\n      \"name\": { \"en\": \"Fake dealership or tower allotment\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"company allotment cell\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"money\", \"personal_info\"],"
+          },
+          {
+            "text": "\n      \"phrases\": [\n        \"mobile tower installation on your land\",\n        \"tower rent per month\","
+          },
+          {
+            "text": "\n        \"ev charging station dealership approved\",\n        \"dealership allotment letter fee\"\n      ],\n      \""
+          },
+          {
+            "text": "regex\": [\n        \"\\\\b(mobile tower|tower installation|dealership allotment)\\\\b[^.]{0,6"
+          },
+          {
+            "text": "0}\\\\b(agreement fee|noc fee|registration fee|security deposit)\\\\b\"\n      ],\n      \"sender_patterns"
+          },
+          {
+            "text": "\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \"en\": \"Fake tower"
+          },
+          {
+            "text": " and franchise offers promise big monthly rent to collect upfront agreement fees.\" },\n      \"action\": { \"en\": \"Do not pay"
+          },
+          {
+            "text": " agreement or NOC fees. Telecom firms do not rent rooftops over SMS or chat.\" }\n    },\n    {\n      \"id\": \""
+          },
+          {
+            "text": "refund-reversal-call\",\n      \"name\": { \"en\": \"Fake refund that needs approval\" },\n      \"impersonates"
+          },
+          {
+            "text": "\": \"shop helpdesk\",\n      \"severity\": \"medium\",\n      \"asks_for\": [\"otp\","
+          },
+          {
+            "text": " \"credentials\"],\n      \"phrases\": [\n        \"refund is stuck\",\n        \"approve the refund request\","
+          },
+          {
+            "text": "\n        \"refund will be credited after you\",\n        \"failed order double payment refund\"\n      ],\n      \"regex"
+          },
+          {
+            "text": "\": [\n        \"\\\\brefund\\\\b[^.]{0,40}\\\\b(enter|share|approve)\\\\"
+          },
+          {
+            "text": "b[^.]{0,20}\\\\b(upi pin|otp|collect request)\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,\n      \"explanation\": { \""
+          },
+          {
+            "text": "en\": \"A genuine order refund never requires your UPI PIN, OTP or approving a collect request.\" },\n      \"action\": {"
+          },
+          {
+            "text": " \"en\": \"Do not approve or share anything. Check order refunds inside the shopping app.\" }\n    },\n    {\n      \"id\": \"credit-score-fix\",\n      \"name\": { \"en\": \"Paid credit score removal"
+          },
+          {
+            "text": " scam\" },\n      \"impersonates\": \"credit bureau\",\n      \"severity\": \"low\",\n      "
+          },
+          {
+            "text": "\"asks_for\": [\"money\", \"personal_info\"],\n      \"phrases\": [\n        \"clear loan"
+          },
+          {
+            "text": " default from credit report\",\n        \"increase credit score to 800\",\n        \"credit bureau settlement fee"
+          },
+          {
+            "text": "\"\n      ],\n      \"regex\": [\n        \"\\\\b(increase|boost|fix) credit score\\\\b[^.]{0"
+          },
+          {
+            "text": ",45}\\\\bpay rs\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_hits\": 1,"
+          },
+          {
+            "text": "\n      \"explanation\": { \"en\": \"Nobody can erase loan defaults or instantly boost your credit score for a UPI fee.\" },\n      "
+          },
+          {
+            "text": "\"action\": { \"en\": \"Do not pay agents promising score fixes. Dispute errors only with your lender or bureau.\" }\n    "
+          },
+          {
+            "text": "},\n    {\n      \"id\": \"hotel-booking-advance\",\n      \"name\": { \"en"
+          },
+          {
+            "text": "\": \"Fake hotel or homestay booking desk\" },\n      \"impersonates\": \"hotel reservation\",\n      \"severity\": \""
+          },
+          {
+            "text": "low\",\n      \"asks_for\": [\"money\"],\n      \"phrases\": [\n        \"pay 100% refundable security deposit"
+          },
+          {
+            "text": " before check-in\",\n        \"booking id not generated pay again\",\n        \"resend exact amount with booking code\"\n      ],\n      \""
+          },
+          {
+            "text": "regex\": [\n        \"\\\\b(booking id not generated|wrong narration)\\\\b[^.]{0,4"
+          },
+          {
+            "text": "5}\\\\bpay again\\\\b\"\n      ],\n      \"sender_patterns\": [],\n      \"min_"
+          },
+          {
+            "text": "hits\": 1,\n      \"explanation\": { \"en\": \"Fake hotel desks claim your payment lacked a code"
+          },
+          {
+            "text": " so you pay the full amount twice.\" },\n      \"action\": { \"en\": \"Stop sending repeat payments. Book only through verified travel"
+          },
+          {
+            "text": " apps or websites.\" }\n    }\n  ]\n}"
+          },
+          {
+            "text": "",
+            "thoughtSignature": "AY89a1/H1dqJ0UF267RDwX1KcH6fRcEBaslvQTSJJsRopCD86yAfXCFusV9O/IInJs2W+T/4EGLmmD5KH5L7+rFpFu7N+eWUJz1nRg9NgeosW/vc57FFflFQzEycfM34dlVcfUcgt0yb7gbBfinJKx7gVPjOfMkR1777ByRxNEt/mcjosSzeGrU="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "modelVersion": "gemini-4-carbon",
+  "responseId": "xP37avL7CsnI-O4P5bGh2Qw",
+  "usageMetadata": {
+    "candidatesTokenCount": 10236,
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 10236
+      }
+    ],
+    "promptTokenCount": 33791,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 33791
+      }
+    ],
+    "totalTokenCount": 44027,
+    "trafficType": "ON_DEMAND"
+  }
+}

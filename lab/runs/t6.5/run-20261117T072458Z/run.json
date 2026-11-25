@@ -1,0 +1,282 @@
+{
+  "calls": [
+    {
+      "charged_usd": 0.142764,
+      "estimate": {
+        "input_tokens": 56879,
+        "output_tokens": 65536,
+        "worst_case_usd": 1.538236
+      },
+      "label": "distil",
+      "model": "gemini-4-carbon",
+      "prefix": "",
+      "request_sha256": "cd0ec7a9c70c623213e41e5d71d73341517afcb9d5a98859e26d7b90a21511ac",
+      "sent": true,
+      "usage": {
+        "candidate_tokens": 380,
+        "cost_usd_list": 0.142764,
+        "cost_usd_net_of_promo": 0.071382,
+        "prompt_tokens": 33791,
+        "thought_tokens": 0,
+        "total_tokens": 34171
+      }
+    }
+  ],
+  "candidate_version": 1,
+  "config": {
+    "distiller_model": "gemini-4-carbon",
+    "location": "global",
+    "max_output_tokens": 65536,
+    "max_submissions_per_run": 50,
+    "max_usd_per_run": 2.0,
+    "remote_config": {
+      "pack_parameter": "brain_rehearsal_pack",
+      "version_parameter": "brain_rehearsal_version"
+    },
+    "triage": "pass-through",
+    "triage_model": "gemini-3.5-flash-lite"
+  },
+  "consumed": [
+    "sub-0001",
+    "sub-0002",
+    "sub-0003",
+    "sub-0004",
+    "sub-0005"
+  ],
+  "dry_run": false,
+  "gate": {
+    "baseline_recall": null,
+    "failures": [
+      "21 required family id(s) missing: courier-fee, power-disconnection, digital-arrest, task-scam, lottery-fee, relative-new-number, otp-hijack, wrong-transfer, reward-points, tax-refund, remote-access, qr-to-receive, investment-group, sim-deactivation, loan-fee, customs-gift, challan, pension, scholarship, job-deposit, romance-gift (an id that starts with a required id counts as it)"
+    ],
+    "passed": false,
+    "report": {
+      "ask_called_ask": 43,
+      "ask_called_fake": 0,
+      "ask_called_real": 72,
+      "ask_total": 115,
+      "by_language": {
+        "en": {
+          "ask_called_ask": 36,
+          "ask_called_fake": 0,
+          "ask_called_real": 65,
+          "ask_total": 101,
+          "by_language": {},
+          "confusion": {
+            "ASK": {
+              "ASK": 36,
+              "REAL": 65
+            },
+            "FAKE": {
+              "ASK": 106,
+              "REAL": 2
+            },
+            "REAL": {
+              "REAL": 103
+            }
+          },
+          "fake_caught": [],
+          "fake_floor_real": [
+            "en-019",
+            "en-139"
+          ],
+          "fake_total": 108,
+          "family_hits": {},
+          "held_out": null,
+          "real_false_fake": [],
+          "settled": 0,
+          "total": 312
+        },
+        "hi": {
+          "ask_called_ask": 3,
+          "ask_called_fake": 0,
+          "ask_called_real": 4,
+          "ask_total": 7,
+          "by_language": {},
+          "confusion": {
+            "ASK": {
+              "ASK": 3,
+              "REAL": 4
+            },
+            "FAKE": {
+              "ASK": 21,
+              "REAL": 1
+            },
+            "REAL": {
+              "REAL": 11
+            }
+          },
+          "fake_caught": [],
+          "fake_floor_real": [
+            "hi-014"
+          ],
+          "fake_total": 22,
+          "family_hits": {},
+          "held_out": null,
+          "real_false_fake": [],
+          "settled": 0,
+          "total": 40
+        },
+        "ml": {
+          "ask_called_ask": 4,
+          "ask_called_fake": 0,
+          "ask_called_real": 3,
+          "ask_total": 7,
+          "by_language": {},
+          "confusion": {
+            "ASK": {
+              "ASK": 4,
+              "REAL": 3
+            },
+            "FAKE": {
+              "ASK": 20,
+              "REAL": 1
+            },
+            "REAL": {
+              "REAL": 12
+            }
+          },
+          "fake_caught": [],
+          "fake_floor_real": [
+            "ml-014"
+          ],
+          "fake_total": 21,
+          "family_hits": {},
+          "held_out": null,
+          "real_false_fake": [],
+          "settled": 0,
+          "total": 40
+        }
+      },
+      "confusion": {
+        "ASK": {
+          "ASK": 43,
+          "REAL": 72
+        },
+        "FAKE": {
+          "ASK": 147,
+          "REAL": 4
+        },
+        "REAL": {
+          "REAL": 126
+        }
+      },
+      "fake_caught": [],
+      "fake_floor_real": [
+        "en-019",
+        "en-139",
+        "hi-014",
+        "ml-014"
+      ],
+      "fake_total": 151,
+      "family_hits": {},
+      "held_out": {
+        "ask_called_ask": 4,
+        "ask_called_fake": 0,
+        "ask_called_real": 16,
+        "ask_total": 20,
+        "by_language": {},
+        "confusion": {
+          "ASK": {
+            "ASK": 4,
+            "REAL": 16
+          },
+          "FAKE": {
+            "ASK": 20
+          },
+          "REAL": {
+            "REAL": 20
+          }
+        },
+        "fake_caught": [],
+        "fake_floor_real": [],
+        "fake_total": 20,
+        "family_hits": {},
+        "held_out": null,
+        "real_false_fake": [],
+        "settled": 0,
+        "total": 60
+      },
+      "real_false_fake": [],
+      "settled": 0,
+      "total": 392
+    },
+    "warnings": [
+      "family kyc-block matched nothing in the test set"
+    ]
+  },
+  "inputs": {
+    "accepted": [
+      {
+        "channel": "sms",
+        "created_at": "2026-11-15T08:00:00Z",
+        "definitions_version": 1,
+        "id": "sub-0001",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "settled",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "whatsapp",
+        "created_at": "2026-11-15T08:05:00Z",
+        "definitions_version": 1,
+        "id": "sub-0002",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "needs_model",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "call",
+        "created_at": "2026-11-15T08:10:00Z",
+        "definitions_version": 1,
+        "id": "sub-0003",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "settled",
+        "verdict": "ASK"
+      }
+    ],
+    "deferred": 0,
+    "pending": 5,
+    "rejected": [
+      {
+        "id": "sub-0004",
+        "reason": "the document does not match the submission contract"
+      },
+      {
+        "id": "sub-0005",
+        "reason": "no accepted consent from a known consent screen"
+      }
+    ]
+  },
+  "outcome": {
+    "failures": [
+      "21 required family id(s) missing: courier-fee, power-disconnection, digital-arrest, task-scam, lottery-fee, relative-new-number, otp-hijack, wrong-transfer, reward-points, tax-refund, remote-access, qr-to-receive, investment-group, sim-deactivation, loan-fee, customs-gift, challan, pension, scholarship, job-deposit, romance-gift (an id that starts with a required id counts as it)"
+    ],
+    "kind": "gate_failed",
+    "version": 1
+  },
+  "published_before": null,
+  "record_format": 1,
+  "run_id": "run-20261117T072458Z",
+  "spend": {
+    "ceiling_usd": 2.0,
+    "spent_usd": 0.142764
+  },
+  "started_at": "2026-11-17T07:24:58Z",
+  "triage": {
+    "clusters": [
+      {
+        "id": "all",
+        "submission_ids": [
+          "sub-0001",
+          "sub-0002",
+          "sub-0003"
+        ]
+      }
+    ],
+    "dropped": []
+  }
+}

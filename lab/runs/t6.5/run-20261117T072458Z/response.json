@@ -1,0 +1,78 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"families\": [\n    {\n      \"id\": \"kyc-block\",\n      \"name\": { \"en\": \"Fake KYC account block"
+          },
+          {
+            "text": " threat\" },\n      \"impersonates\": \"bank\",\n      \"severity\": \"high\",\n      \""
+          },
+          {
+            "text": "asks_for\": [\"personal_info\", \"link_click\"],\n      \"phrases\": [\"blocked due to incomplete kyc\", \"frozen"
+          },
+          {
+            "text": " in 24 hours due to incomplete kyc\", \"suspended for kyc failure\", \"deactivated due to k"
+          },
+          {
+            "text": "yc non-compliance\", \"aadhaar front and back\", \"pan card photo\", \"update kyc over the phone\","
+          },
+          {
+            "text": " \"update kyc by link\"],\n      \"regex\": [\"(account|wallet|card|upi)[^.]{0,35"
+          },
+          {
+            "text": "}(blocked|frozen|suspended|deactivated)[^.]{0,35}(kyc|pan|aad"
+          },
+          {
+            "text": "haar)\", \"(update|complete|submit)[^.]{0,25}kyc[^.]{0,"
+          },
+          {
+            "text": "35}(https?://|photo|within [0-9]+|blocked|frozen|suspended)\", \"share[^.]{0,2"
+          },
+          {
+            "text": "5}(pan|aadhaar)[^.]{0,25}(avoid suspension|unblock|frozen|blocked)'],"
+          },
+          {
+            "text": "\" ,\n      \"sender_patterns\"\n    ]\n  ,\n    \"sender_patterns\": [],\n      \"min_hits\": "
+          },
+          {
+            "text": "2,\n      \"explanation\": { \"en\": \"A bank never blocks your account suddenly or asks for KYC documents by chat"
+          },
+          {
+            "text": " or link.\" },\n      \"action\": { \"en\": \"Do not click links or send ID photos. Visit your branch if"
+          },
+          {
+            "text": " unsure.\" }\n    }\n  ]\n}"
+          },
+          {
+            "text": "",
+            "thoughtSignature": "AY89a1+pInyNzWdcq/flqHUrLwhl3175MmTxHg6zNkKjebiXjk2o8wWkX7UaxdJW0sx1IjZKNo5hz+H+tCKxBxvJPHO6mSo3eAGw9jWzgieOWHL89yP7pHf8bt4TYykvU2G9bVIe15CcMhm4zZv0RK/J6KzMxxea8HuNDQ+087dRF6mkETgQbMc="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "modelVersion": "gemini-4-carbon",
+  "responseId": "SwH8arWAGrr0ld8Pnqza8AI",
+  "usageMetadata": {
+    "candidatesTokenCount": 380,
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 380
+      }
+    ],
+    "promptTokenCount": 33791,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 33791
+      }
+    ],
+    "totalTokenCount": 34171,
+    "trafficType": "ON_DEMAND"
+  }
+}

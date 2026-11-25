@@ -1,0 +1,132 @@
+{
+  "calls": [
+    {
+      "charged_usd": 0.339884,
+      "estimate": {
+        "input_tokens": 56879,
+        "output_tokens": 65536,
+        "worst_case_usd": 1.538236
+      },
+      "label": "distil",
+      "model": "gemini-4-carbon",
+      "prefix": "",
+      "request_sha256": "cd0ec7a9c70c623213e41e5d71d73341517afcb9d5a98859e26d7b90a21511ac",
+      "sent": true,
+      "usage": {
+        "candidate_tokens": 10236,
+        "cost_usd_list": 0.339884,
+        "cost_usd_net_of_promo": 0.169942,
+        "prompt_tokens": 33791,
+        "thought_tokens": 0,
+        "total_tokens": 44027
+      }
+    }
+  ],
+  "candidate_version": 1,
+  "config": {
+    "distiller_model": "gemini-4-carbon",
+    "location": "global",
+    "max_output_tokens": 65536,
+    "max_submissions_per_run": 50,
+    "max_usd_per_run": 2.0,
+    "remote_config": {
+      "pack_parameter": "brain_rehearsal_pack",
+      "version_parameter": "brain_rehearsal_version"
+    },
+    "triage": "pass-through",
+    "triage_model": "gemini-3.5-flash-lite"
+  },
+  "consumed": [
+    "sub-0001",
+    "sub-0002",
+    "sub-0003",
+    "sub-0004",
+    "sub-0005"
+  ],
+  "dry_run": false,
+  "gate": {
+    "baseline_recall": null,
+    "failures": [
+      "[tax-refund] [\"verify bank details now\", \"verify your bank account details\"] are made only of common words; with min_hits 2 at most 1 such pattern(s) are allowed",
+      "[army-buyer-advance] names a third-party mark (\"cisf\"): \"\\\\b(army officer|cisf officer|posted at border)\\\\b[^.]{0,60}\\\\b(buying your|courier will pick|scan qr|upi)\\\\b\""
+    ],
+    "passed": false,
+    "report": null,
+    "warnings": []
+  },
+  "inputs": {
+    "accepted": [
+      {
+        "channel": "sms",
+        "created_at": "2026-11-15T08:00:00Z",
+        "definitions_version": 1,
+        "id": "sub-0001",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "settled",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "whatsapp",
+        "created_at": "2026-11-15T08:05:00Z",
+        "definitions_version": 1,
+        "id": "sub-0002",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "needs_model",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "call",
+        "created_at": "2026-11-15T08:10:00Z",
+        "definitions_version": 1,
+        "id": "sub-0003",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "settled",
+        "verdict": "ASK"
+      }
+    ],
+    "deferred": 0,
+    "pending": 5,
+    "rejected": [
+      {
+        "id": "sub-0004",
+        "reason": "the document does not match the submission contract"
+      },
+      {
+        "id": "sub-0005",
+        "reason": "no accepted consent from a known consent screen"
+      }
+    ]
+  },
+  "outcome": {
+    "failures": [
+      "[tax-refund] [\"verify bank details now\", \"verify your bank account details\"] are made only of common words; with min_hits 2 at most 1 such pattern(s) are allowed",
+      "[army-buyer-advance] names a third-party mark (\"cisf\"): \"\\\\b(army officer|cisf officer|posted at border)\\\\b[^.]{0,60}\\\\b(buying your|courier will pick|scan qr|upi)\\\\b\""
+    ],
+    "kind": "gate_failed",
+    "version": 1
+  },
+  "published_before": null,
+  "record_format": 1,
+  "run_id": "run-20261117T070955Z",
+  "spend": {
+    "ceiling_usd": 2.0,
+    "spent_usd": 0.339884
+  },
+  "started_at": "2026-11-17T07:09:55Z",
+  "triage": {
+    "clusters": [
+      {
+        "id": "all",
+        "submission_ids": [
+          "sub-0001",
+          "sub-0002",
+          "sub-0003"
+        ]
+      }
+    ],
+    "dropped": []
+  }
+}

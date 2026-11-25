@@ -1,0 +1,10 @@
+{
+  "baseline_recall": null,
+  "failures": [
+    "[tax-refund] [\"verify bank details now\", \"verify your bank account details\"] are made only of common words; with min_hits 2 at most 1 such pattern(s) are allowed",
+    "[army-buyer-advance] names a third-party mark (\"cisf\"): \"\\\\b(army officer|cisf officer|posted at border)\\\\b[^.]{0,60}\\\\b(buying your|courier will pick|scan qr|upi)\\\\b\""
+  ],
+  "passed": false,
+  "report": null,
+  "warnings": []
+}

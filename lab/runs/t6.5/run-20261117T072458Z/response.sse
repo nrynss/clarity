@@ -1,0 +1,30 @@
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "{\n  \"families\": [\n    {\n      \"id\": \"kyc-block\",\n      \"name\": { \"en\": \"Fake KYC account block"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " threat\" },\n      \"impersonates\": \"bank\",\n      \"severity\": \"high\",\n      \""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "asks_for\": [\"personal_info\", \"link_click\"],\n      \"phrases\": [\"blocked due to incomplete kyc\", \"frozen"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " in 24 hours due to incomplete kyc\", \"suspended for kyc failure\", \"deactivated due to k"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "yc non-compliance\", \"aadhaar front and back\", \"pan card photo\", \"update kyc over the phone\","}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " \"update kyc by link\"],\n      \"regex\": [\"(account|wallet|card|upi)[^.]{0,35"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}(blocked|frozen|suspended|deactivated)[^.]{0,35}(kyc|pan|aad"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "haar)\", \"(update|complete|submit)[^.]{0,25}kyc[^.]{0,"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "35}(https?://|photo|within [0-9]+|blocked|frozen|suspended)\", \"share[^.]{0,2"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}(pan|aadhaar)[^.]{0,25}(avoid suspension|unblock|frozen|blocked)'],"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\" ,\n      \"sender_patterns\"\n    ]\n  ,\n    \"sender_patterns\": [],\n      \"min_hits\": "}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "2,\n      \"explanation\": { \"en\": \"A bank never blocks your account suddenly or asks for KYC documents by chat"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or link.\" },\n      \"action\": { \"en\": \"Do not click links or send ID photos. Visit your branch if"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " unsure.\" }\n    }\n  ]\n}"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "","thoughtSignature": "AY89a1+pInyNzWdcq/flqHUrLwhl3175MmTxHg6zNkKjebiXjk2o8wWkX7UaxdJW0sx1IjZKNo5hz+H+tCKxBxvJPHO6mSo3eAGw9jWzgieOWHL89yP7pHf8bt4TYykvU2G9bVIe15CcMhm4zZv0RK/J6KzMxxea8HuNDQ+087dRF6mkETgQbMc="}]},"finishReason": "STOP"}],"usageMetadata": {"promptTokenCount": 33791,"candidatesTokenCount": 380,"totalTokenCount": 34171,"trafficType": "ON_DEMAND","promptTokensDetails": [{"modality": "TEXT","tokenCount": 33791}],"candidatesTokensDetails": [{"modality": "TEXT","tokenCount": 380}]},"modelVersion": "gemini-4-carbon","createTime": "2026-11-17T07:24:59.426037Z","responseId": "SwH8arWAGrr0ld8Pnqza8AI"}
+
