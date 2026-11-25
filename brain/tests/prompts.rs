@@ -70,3 +70,25 @@ fn the_fixed_prompt_files_match_their_approved_hashes() {
         );
     }
 }
+
+/// The image carries every approved prompt file (T6.6). The deployed job's
+/// start refused when the Dockerfile copied four of the five: `triage.md`,
+/// added by T6.3, was missing, so the job exited 2 before any call.
+#[test]
+fn the_image_copies_every_approved_prompt_file() {
+    let dockerfile = std::fs::read_to_string(repo().join("brain/deploy/Dockerfile")).unwrap();
+    let copies: Vec<&str> = dockerfile
+        .lines()
+        .filter(|l| l.starts_with("COPY --from=build"))
+        .collect();
+    for p in clarity_brain::config::APPROVED_PROMPTS {
+        let source = format!("/src/{}", p.approved_as);
+        assert!(
+            copies
+                .iter()
+                .any(|l| l.split_whitespace().any(|w| w == source)),
+            "the image does not copy {}",
+            p.approved_as
+        );
+    }
+}

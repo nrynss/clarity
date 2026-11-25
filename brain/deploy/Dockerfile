@@ -26,9 +26,10 @@ FROM gcr.io/distroless/cc-debian12
 WORKDIR /app
 COPY --from=build /src/target/release/clarity-brain /usr/local/bin/clarity-brain
 # The same relative layout as the repository, so the job's path variables read
-# like the ones in docs/brain.md. The brain refuses to call the distiller
-# unless these four files match the hashes the user approved.
-COPY --from=build /src/lab/prompts/distill.md /src/lab/prompts/families.schema.json /src/lab/prompts/system.md lab/prompts/
+# like the ones in docs/brain.md. The brain refuses to start unless these five
+# files match the hashes the user approved (T6.3 added triage.md;
+# brain/tests/prompts.rs checks this list against APPROVED_PROMPTS).
+COPY --from=build /src/lab/prompts/distill.md /src/lab/prompts/families.schema.json /src/lab/prompts/system.md /src/lab/prompts/triage.md lab/prompts/
 COPY --from=build /src/brain/prompts/submissions.md brain/prompts/
 COPY --from=build /src/testset/messages.jsonl /src/testset/allowlist.json testset/
 COPY --from=build /removals lab/runs/
