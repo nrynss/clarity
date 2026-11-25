@@ -1,0 +1,47 @@
+{
+  "baseline": {
+    "version": 1,
+    "families": 34,
+    "real_false_fake": 0,
+    "en_fake_recall": 0.2037037037037037,
+    "held_out_recall": 0.05,
+    "ask_called_fake": 0,
+    "ask_submissions_now_fake": [
+      1,
+      4
+    ]
+  },
+  "rows": [
+    {
+      "model": "gemini-4-carbon",
+      "verdict": "passed",
+      "failures": [],
+      "required_present": [
+        22,
+        22
+      ],
+      "real_false_fake": 0,
+      "en_fake_recall": 0.2037037037037037,
+      "held_out_recall": 0.05,
+      "ask_called_fake": 0,
+      "ask_submissions_now_fake": [
+        4,
+        4
+      ],
+      "families_answered": 38,
+      "families_merged": 36,
+      "severity_mix": [
+        4,
+        25,
+        7
+      ],
+      "prompt_tokens": 40139,
+      "candidate_tokens": 7823,
+      "thought_tokens": 0,
+      "list_usd": 0.317016,
+      "net_usd": 0.158508,
+      "wall_secs": 9.842732913,
+      "record": "lab/runs/t6.6/v2-candidate/gemini-4-carbon/runs/compare-gemini-4-carbon"
+    }
+  ]
+}
