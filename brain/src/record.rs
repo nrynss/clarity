@@ -266,7 +266,9 @@ impl<'a> CloudStorageRecorder<'a> {
         written: &[String],
     ) -> Result<()> {
         for attempt in 0..self.attempts {
-            let result = self.http.put(&HttpRequest {
+            // A media upload is a POST; the API has no PUT route here and
+            // answers 404 (T6.6: the first live cloud record write).
+            let result = self.http.post(&HttpRequest {
                 url: url.to_string(),
                 headers: vec![
                     ("Authorization".to_string(), authorization.to_string()),

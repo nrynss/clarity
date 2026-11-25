@@ -125,7 +125,8 @@ pub struct FakeCloud {
     consumed_ids: RefCell<Vec<String>>,
     pub objects: RefCell<BTreeMap<String, Vec<u8>>>,
     pub seen: RefCell<Vec<Seen>>,
-    /// Number of uploads to answer with HTTP 503 before succeeding.
+    /// Number of uploads to answer with HTTP 503 before succeeding (the
+    /// name predates T6.6, when uploads were wrongly sent as PUT).
     pub fail_puts: Cell<u32>,
     /// Split each list into two pages to exercise page tokens.
     pub paginate: bool,
@@ -198,6 +199,44 @@ impl FakeCloud {
     }
 }
 
+/// Cloud Storage's media upload is `POST /upload/storage/v1/b/{bucket}/o`.
+/// The live API has no `PUT` route there: it answers 404, and so does this
+/// fake (T6.6: the first live cloud record write failed exactly that way).
+const UPLOAD_PATH: &str = "/upload/storage/v1/b/";
+
+impl FakeCloud {
+    /// The record uploads, in order.
+    pub fn uploads(&self) -> Vec<Seen> {
+        self.calls("POST")
+            .into_iter()
+            .filter(|s| s.url.contains(UPLOAD_PATH))
+            .collect()
+    }
+
+    fn upload(&self, req: &HttpRequest) -> Result<HttpResponse> {
+        let fail = self.fail_puts.get();
+        if fail > 0 {
+            self.fail_puts.set(fail - 1);
+            return Ok(HttpResponse {
+                status: 503,
+                body: Vec::new(),
+            });
+        }
+        let name = req
+            .url
+            .rsplit("name=")
+            .next()
+            .expect("an upload names its object");
+        self.objects
+            .borrow_mut()
+            .insert(unescape(name), req.body.clone());
+        Ok(HttpResponse {
+            status: 200,
+            body: br#"{"name":"stored"}"#.to_vec(),
+        })
+    }
+}
+
 impl Http for FakeCloud {
     fn post(&self, req: &HttpRequest) -> Result<HttpResponse> {
         self.seen.borrow_mut().push(Seen::of(
@@ -209,6 +248,9 @@ impl Http for FakeCloud {
                 .map(|(k, v)| (k.as_str(), v.as_str()))
                 .collect::<Vec<_>>(),
         ));
+        if req.url.contains(UPLOAD_PATH) {
+            return self.upload(req);
+        }
         let id = req
             .url
             .rsplit("documentId=")
@@ -243,25 +285,10 @@ impl Http for FakeCloud {
                 .map(|(k, v)| (k.as_str(), v.as_str()))
                 .collect::<Vec<_>>(),
         ));
-        let fail = self.fail_puts.get();
-        if fail > 0 {
-            self.fail_puts.set(fail - 1);
-            return Ok(HttpResponse {
-                status: 503,
-                body: Vec::new(),
-            });
-        }
-        let name = req
-            .url
-            .rsplit("name=")
-            .next()
-            .expect("an upload names its object");
-        self.objects
-            .borrow_mut()
-            .insert(unescape(name), req.body.clone());
+        // No such route on the live API.
         Ok(HttpResponse {
-            status: 200,
-            body: br#"{"name":"stored"}"#.to_vec(),
+            status: 404,
+            body: br#"{"error":{"code":404,"message":"Not Found"}}"#.to_vec(),
         })
     }
 }

@@ -455,6 +455,15 @@ impl clarity_lab::http::Http for PreconditionCloud<'_> {
         &self,
         req: &clarity_lab::http::HttpRequest,
     ) -> anyhow::Result<clarity_lab::http::HttpResponse> {
+        if req.url.contains("/upload/storage/v1/b/") {
+            let name = req.url.rsplit("name=").next().unwrap();
+            if self.0.objects.borrow().contains_key(&unescape(name)) {
+                return Ok(clarity_lab::http::HttpResponse {
+                    status: 412,
+                    body: Vec::new(),
+                });
+            }
+        }
         self.0.post(req)
     }
 
@@ -470,13 +479,6 @@ impl clarity_lab::http::Http for PreconditionCloud<'_> {
         &self,
         req: &clarity_lab::http::HttpRequest,
     ) -> anyhow::Result<clarity_lab::http::HttpResponse> {
-        let name = req.url.rsplit("name=").next().unwrap();
-        if self.0.objects.borrow().contains_key(&unescape(name)) {
-            return Ok(clarity_lab::http::HttpResponse {
-                status: 412,
-                body: Vec::new(),
-            });
-        }
         self.0.put(req)
     }
 }
@@ -495,7 +497,8 @@ fn the_cloud_recorder_retries_a_transient_upload_failure() {
     recorder
         .record("run-retry", &files)
         .expect("the third try succeeds");
-    assert_eq!(cloud.calls("PUT").len(), 3);
+    assert_eq!(cloud.uploads().len(), 3);
+    assert!(cloud.calls("PUT").is_empty(), "an upload is a POST");
     assert_eq!(
         cloud.objects.borrow().get("run-retry/run.json").unwrap(),
         &b"x".to_vec()
@@ -507,7 +510,7 @@ fn the_cloud_recorder_retries_a_transient_upload_failure() {
     cloud.fail_puts.set(5);
     recorder.attempts = 1;
     assert!(recorder.record("run-fails", &files).is_err());
-    assert_eq!(cloud.calls("PUT").len(), 1);
+    assert_eq!(cloud.uploads().len(), 1);
 }
 
 #[test]
