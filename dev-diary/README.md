@@ -231,7 +231,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
-| T2.1i The gzip PUT test stops resetting its own connection | claimed:sonnet-flake@opus-a |
+| T2.1i The gzip PUT test stops resetting its own connection | in-review (landed; 6/30 failures before, 0/50 after) |
 | T2.1h A list entry with whitespace before its period parses | done |
 | P3 to P6, the rest of P8 | not-started (P6 rewritten: brain service; T8.7 added) |
 | P7 Chrome extension | held |
