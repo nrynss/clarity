@@ -139,19 +139,23 @@ or calls a model.
 | Rust target | `rustup target add aarch64-linux-android` | the core library for the phone |
 
 Gradle is the pinned wrapper in `android/`; it downloads its dependencies on
-the first build.
+the first build. So does cargo for the Rust crates: the first build on a new
+machine needs a network, and later builds do not.
 
 ### 1. The gate
 
 ```sh
+export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk
 ./tools/check.sh
 ```
 
 It runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test
 --workspace`, the brain's deploy dry run, the Android debug build with its
-unit tests, and a secret scan. It needs no network and no credential. Without
-a JDK 21 or an Android SDK it prints `android: skipped (...)` and still
-passes; `CLARITY_ANDROID=required ./tools/check.sh` makes that a failure.
+unit tests, and a secret scan. It needs no credential. Export the two paths
+first, as above: without a JDK 21 or an Android SDK it prints
+`android: skipped (...)` and still passes, so the Android build and its unit
+tests do not run; `CLARITY_ANDROID=required ./tools/check.sh` makes that a
+failure.
 
 ### 2. The Android app
 
