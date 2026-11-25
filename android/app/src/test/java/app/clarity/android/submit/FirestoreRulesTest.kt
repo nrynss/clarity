@@ -24,11 +24,16 @@ class FirestoreRulesTest {
     private val validSubmission: String get() = rules.substringAfter("function validSubmission()")
 
     @Test
-    fun theCreateRuleRequiresAnAppCheckVerifiedClient() {
+    fun appCheckIsEnforcedAtTheServiceLevelNotInTheRules() {
+        // Firestore rules cannot see App Check: `request.appcheck` does not exist, so a rule that
+        // reads it errors and denies every write (T6.6). App Check is enforced for Cloud Firestore
+        // at the service level instead, and the rules say so.
+        assertTrue("no rule reads request.appcheck", !rules.contains("request.appcheck"))
+        assertTrue("no verifiedClient gate", !rules.contains("verifiedClient"))
+        assertTrue("the service-level enforcement is documented", rules.contains("App Check is enforced at the service level"))
         val create = rules.lineSequence().first { it.trimStart().startsWith("allow create:") }
-        assertTrue("create calls the App Check gate", create.contains("verifiedClient()"))
-        val gate = rules.substringAfter("function verifiedClient()").substringBefore('}')
-        assertTrue("the gate is the verified-App-Check condition", gate.contains("request.appcheck != null"))
+        assertTrue("create still checks the id and the contract", create.contains("validId(submissionId)"))
+        assertTrue("and the contract", rules.substringAfter("allow create:").substringBefore(";").contains("validSubmission()"))
     }
 
     @Test

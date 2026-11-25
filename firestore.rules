@@ -2,7 +2,13 @@ rules_version = '2';
 
 // Consented, redacted submissions from the Android app (T6.1). One document per consent, in the
 // `submissions` collection, with the exact brain-contract shape from docs/brain.md ("Input
-// contract"). Create-only, App Check-verified clients; no read, update or delete, ever.
+// contract"). Create-only; no read, update or delete, ever.
+//
+// App Check is enforced at the service level: Cloud Firestore's App Check enforcement is
+// ENFORCED for the project, so a request without a valid App Check token is rejected before
+// these rules run. Firestore rules cannot see App Check (`request` has only auth, method, path,
+// query, resource and time), so no rule here checks it (T6.6: an earlier rule that read App Check
+// from `request` could never evaluate and made every create an error).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /submissions/{submissionId} {
@@ -10,8 +16,7 @@ service cloud.firestore {
       allow get, list: if false;
 
       // The only permitted write. Create-only: an existing document is an update, denied below.
-      allow create: if verifiedClient()
-                    && validId(submissionId)
+      allow create: if validId(submissionId)
                     && validSubmission();
 
       // Never overwrite or erase a consented submission.
@@ -23,8 +28,7 @@ service cloud.firestore {
     // phone keeps its own local copy) and no client may delete it.
     match /allowlists/{uid} {
       allow get, list: if false;
-      allow create, update: if verifiedClient()
-                            && request.auth != null
+      allow create, update: if request.auth != null
                             && request.auth.uid == uid
                             && validAllowlistDocument();
       allow delete: if false;
@@ -34,12 +38,6 @@ service cloud.firestore {
     match /{document=**} {
       allow read, write: if false;
     }
-  }
-
-  // Firebase verifies the App Check token before rules evaluate, so a non-null request.appcheck
-  // is a verified client; an unverified or tokenless request has request.appcheck == null.
-  function verifiedClient() {
-    return request.appcheck != null;
   }
 
   // The document id is random on the phone (1-64 of [A-Za-z0-9_-]), never device or person data.

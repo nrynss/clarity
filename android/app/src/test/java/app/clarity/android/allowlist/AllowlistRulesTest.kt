@@ -33,7 +33,8 @@ class AllowlistRulesTest {
         val block = stanza()
         assertTrue(block.contains("request.auth.uid == uid"))
         assertTrue(block.contains("request.auth != null"))
-        assertTrue(block.contains("verifiedClient()"))
+        // App Check is enforced for Firestore at the service level, not in the rules (T6.6).
+        assertTrue(!block.contains("verifiedClient") && !block.contains("request.appcheck"))
     }
 
     @Test
@@ -63,6 +64,6 @@ class AllowlistRulesTest {
         assertTrue(rules.contains("match /submissions/{submissionId}"))
         assertTrue(rules.contains("request.resource.data.consent.accepted == true"))
         assertTrue(rules.contains("request.resource.data.created_at == request.time"))
-        assertTrue(rules.contains("allow create: if verifiedClient()"))
+        assertTrue(rules.contains("allow create: if validId(submissionId)"))
     }
 }
