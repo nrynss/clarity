@@ -59,7 +59,9 @@
 # and need no App Check. A sideloaded APK cannot get the PLAY_RECOGNIZED
 # verdict by default, so the cloud path needs that requirement relaxed in the
 # project's App Check settings for the judging window. That is a console
-# change and the user's call; it is still open.
+# change in the project the APK is built for. For this entry it was made for
+# the judging window (a sideloaded release build got a cloud answer); for a
+# build of your own it is yours to make.
 
 set -euo pipefail
 
@@ -361,16 +363,18 @@ note "Android apps -> add package name $PACKAGE and the SHA-1 above -> Save."
 note "Leave the key's API restrictions alone (the Firebase AI Logic API must stay"
 note "allowed); this is the application restriction that locks the key to the app."
 
-step "App Check for judges (still open)"
+step "App Check for judges (a console step in the project the APK is built for)"
 
 note "This release APK uses Play Integrity. It contains no debug App Check provider"
 note "and no debug secret: the debug provider is a debug-only dependency."
 note "- On-device verdicts (Gemini Nano) make no cloud call and need no App Check."
 note "- The cloud fallback goes through Firebase AI Logic, which requires App Check."
 note "  A sideloaded APK is not a Play install, so by default it cannot get the"
-note "  PLAY_RECOGNIZED verdict. For the judging window the project's App Check"
-note "  Play Integrity settings must have that requirement relaxed (a console"
-note "  change and the user's call). Until then, judges get on-device verdicts where"
-note "  Nano is available and no cloud answer elsewhere."
+note "  PLAY_RECOGNIZED verdict. Judges with a sideloaded build get the cloud fallback"
+note "  only if that project's App Check Play Integrity settings have that requirement"
+note "  relaxed for the judging window (a console change). For this entry it was"
+note "  relaxed; for a build of your own it is yours to make, and until you make it"
+note "  the build gets on-device verdicts where Nano is available and no cloud answer"
+note "  elsewhere."
 
 printf '\nDone: %s\n' "$SIGNED_APK"
