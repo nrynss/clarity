@@ -399,3 +399,94 @@ A new scam submitted from a phone reaches the brain, which writes vN+1, gates it
 - **Spend against the US$4 list task budget.** Billed, expected: US$0.317016 list (US$0.158508 net). Counted by the guard: US$1.020822 (Carbon actual plus Neon's worst case). Task running total, before the loop: **US$0.317016 list expected, US$1.020822 at most**. That leaves US$2.98 to US$3.68 for step 5.
 - **Recommendation: Carbon for vN+1**, on this evidence. It is the only distiller that answered. Its answer passed the unchanged gate, kept 0 REAL false FAKEs and FAKE recall level, covered all 22 required ids and turned all four ASK submissions FAKE. It cost US$0.32 list. Neon cannot be judged: this project's billing account is not eligible for it ("eligible paid billing account in a supported region"). Comparing them needs the user to fix that eligibility and approve one new Neon call, about US$0.28 list at these token counts.
 - **One concern before Carbon's candidate is published.** `army-buyer-advance` holds the phrase `cisef personnel buying`, a misspelling of an agency acronym that `core/src/brands.rs` lists (`cisf`). It is the same mark that failed T6.5's first answer, now spelt so that the tripwire misses it. The family is low severity, and the gate passed it. Under AGENTS.md rule 6 it should not ship. The brands tripwire belongs to core, outside these owns: it is a handoff to its owner, and a decision for the user and orchestrator before step 5 publishes anything.
+
+**Notes (T6.6 after the decision "Carbon, block removed ids", `opus-t6.6`; the task stays claimed).** Offline only: no model call, deploy, job execution, Remote Config read or write, or spend. Files: `brain/src/removed.rs` (new), `brain/src/{run,candidate,config,record,compare,main,lib,merge}.rs`, the Config literals in the brain's tests, `brain/tests/run.rs` (new tests), `brain/deploy/Dockerfile` and `job.yaml` (the records in the image, the new setting), `docs/brain.md`, `lab/src/ids.rs` (`covers` made public, unchanged, so the brain reuses the lab's variant rule), `lab/runs/t6.6/v2-candidate/`.
+- **Removed ids are blocked.** A new required setting, `CLARITY_BRAIN_REMOVALS` (the runs directory, `lab/runs`), points the brain at the user's removal records. Before it spends, it reads every `*/removed.json` whose `decided_by` is `user`; a record that does not parse stops the run there. The run then:
+  - drops, before the merge, every family in the answer whose id is a removed id or a variant of one under `clarity_lab::ids::covers`;
+  - drops the same from what the merge would carry back from the published version;
+  - hands the removed ids to the gate as its removal record, the same record the lab's CLI gate reads.
+
+  Each drop is kept in `run.json`'s `blocked` with the id, the removed id it matched, the record, and `from` (`answer` or `published`). The image now carries every removal record and the job sets the variable; neither is deployed.
+- **`insurance-bonus-lapse` is caught by the variant rule, not by a stated reason.** T2.3b removed `insurance-bonus`; `covers("insurance-bonus", "insurance-bonus-lapse")` holds, since the base is followed by a hyphen. The rule was not widened. The removal record's reason ("names irda…") is about the old family's words, and Carbon's `insurance-bonus-lapse` does not name `irda`. It is blocked because the user removed the id and its variants, not because of its content.
+- **Tests.** All pass in `./tools/check.sh`.
+  - Carbon's step-3 answer loses exactly `army-buyer-advance` and `insurance-bonus-lapse` and keeps `govt-subsidy-fee` and `fake-court-summons`.
+  - A removed id in an answer (`crypto-doubling`) never reaches `gate.json` or the published file.
+  - With an empty removals directory, nothing is blocked and both families publish, as they passed the gate in step 3.
+  - A published version holding `insurance-bonus` does not carry it into v2, and that drop passes the gate.
+  - Only `decided_by: user` records count; a malformed record is an error; the repository's records remove exactly T2.3b's four ids.
+- **The v2 candidate, re-gated offline.** Carbon's recorded step-3 answer was replayed through `compare --dry-run` with the block (no model call; the record says `dry_run: true`, and the replay's cost lines restate step 3's call, nothing new was spent). The request is byte-identical to step 3's. The candidate is `lab/runs/t6.6/v2-candidate/gemini-4-carbon/held/v2.json` (36,653 bytes, sha256 `6b71487aa3ae2451…`, `generated_by` Carbon):
+
+| | published v1 | v2 candidate |
+|---|---|---|
+| gate | published | **passed** (no failures) |
+| required ids present | n/a | 22/22 |
+| REAL false FAKEs (must be 0) | 0 | 0 |
+| FAKE recall, all languages | 0.1457 (22/151) | 0.1457 (22/151), no worse |
+| English FAKE recall | 20.4% | 20.4% |
+| held-out FAKE recall | 5.0% | 5.0% |
+| ASK cases called FAKE | 0 | 0 |
+| ASK submissions now FAKE | 1/4 | **4/4** (`govt-subsidy-fee` catches the solar-subsidy scam) |
+| families | 34 | 36 (38 answered, 2 blocked; 34 rewritten, `govt-subsidy-fee` and `fake-court-summons` added) |
+| severity low / medium / high | | 4 / 25 / 7 |
+
+- **The brands grep** (`lab/runs/t6.6/v2-candidate/brands_grep.py`, output `brands_grep.txt`). Every mark in `core/src/brands.rs` (`BLOCKED`, `BLOCKED_EMBEDDED`, `BLOCKED_HEADER`, 222 strings) was compared with every word 1-, 2- and 3-gram of every string in the candidate, at edit distance 0, 1 or 2.
+  - **No exact hit.** `cisef`, `cisf`, `irda`, `mudra` and `usdt` are absent.
+  - **Distance 1:** every hit is an ordinary word or a regex artefact (`\bpay` read as `bpay`): apply/apple, bot/bob, job/bob, bot/boi, canada/canara (`parcel from (dubai|uk|usa|london|canada|abroad)`, a country), delivery/delhivery, bpay/gpay, pay/gpay, bphone/iphone, phone/iphone, kyc/kbc, via/nia, old/ola, old/olx, role/rolex, trap/trai, up/ups, upi/ups.
+  - **Distance 2:** marks of five letters or more give only ordinary words (become, balance, bonus, dear, earn, fee, small, group, money, media, phone, pay, reply, using, ipo, cell…). Shorter marks give hundreds of two-letter-edit matches of common words, listed in full in the file.
+  - Judgement: no third-party mark in the candidate.
+- **Step 5 plan, not run.** The redeploy and the publish each need the user's approval; none of this was done.
+  1. **Set the project without the wrong default.** `CLARITY_GCP=personal` resolves `CLARITY_GCP_PROJECT` to the personal configuration's default project, which is not the brain's. Until `tools/env.sh` changes (handoff below), set it before sourcing, to the project that holds the `clarity-brain` job, never printed:
+     ```sh
+     export CLARITY_GCP_PROJECT="$(for p in $(gcloud projects list --format='value(projectId)'); do gcloud run jobs list --project "$p" --format='value(name)' | grep -qx clarity-brain && printf '%s' "$p"; done)"
+     CLARITY_GCP=personal source tools/env.sh
+     source <the operator's filled copy of brain/deploy/env.example>
+     ```
+     The settings copy must name the **app's real pair**: `CLARITY_BRAIN_RC_PACK_PARAMETER=definitions_pack` and `CLARITY_BRAIN_RC_VERSION_PARAMETER=definitions_version`. It must also set:
+     - `CLARITY_BRAIN_DISTILLER_MODEL` to Carbon's id;
+     - `CLARITY_BRAIN_TRIAGE_MODEL` to hydrogen's id (`clarity_lab::tune::MODEL`). T6.5's settings named an unpriced flash-lite id, which the new image's triage refuses at start;
+     - `CLARITY_BRAIN_MAX_OUTPUT_TOKENS=32768` and `CLARITY_BRAIN_MAX_USD_PER_RUN=1.25`;
+     - the four cloud settings (Firestore `submissions`, the consumed collection, the records bucket, `CLARITY_BRAIN_RECORD_PREFIX=records/`).
+  2. **Redeploy (approval 1).** From a clean checkout of this branch once landed (the image is built from committed `HEAD`):
+     ```sh
+     brain/deploy/deploy.sh                      # the plan, calls nothing
+     brain/deploy/deploy.sh --apply image job    # build and push the image from HEAD, re-create the job
+     ```
+     If the job still mounts T6.5's state bucket, follow docs/brain.md, "Moving the deployed job to the cloud backends": `deploy.sh --apply` (every step), then grant `roles/datastore.user` to the job's identity. Then run `brain/deploy/deploy.sh --apply status` (read-only).
+  3. **Prove the path for US$0.** Run `brain/deploy/deploy.sh --apply execute` on an empty queue: it should end in `nothing_new` with `calls 0`, `spend 0.0`.
+     - Before this, list `submissions` read-only to confirm the queue holds nothing that should not be distilled: `gcloud firestore documents list` is not a gcloud command, so use the console or the REST `documents:list` read.
+     - If old documents are pending, they are distilled too. Decide on them first.
+  4. **The phone submits.** On the Pixel `4C061FDAP003D2`, unlocked by the user, with no settings changed: share or paste the message "Your solar rooftop subsidy is approved. Pay the registration charge of Rs 1,250 at https://solar-desk.example/r7k2 within 24 hours to release the subsidy to your account." into Clarity.
+     - Expect ASK on definitions v1.
+     - Tap the T6.1 submit action and accept the consent screen. The document's `text` is the redacted form, with the link cut to `solar-desk.example/[PATH]`, as in `sub-0006`.
+     - Read the `submissions` collection to confirm exactly one new pending document.
+  5. **The loop run (approval 2, a paid call that publishes to phones).** Run `brain/deploy/deploy.sh --apply execute`. It makes one hydrogen triage call and one Carbon distil call, merges, blocks removed ids, gates, and publishes v2 to `definitions_pack`/`definitions_version`, the **real pair every phone reads**.
+     - This is a new Carbon answer. The held candidate above is the evidence of what passes and the reference to compare it with; the brain has no command that publishes a held file.
+     - If the new answer fails the gate, nothing is published. A second attempt needs a new approval.
+  6. **The phone flips.** Restart Clarity (Remote Config's fetch) and check the same message again: expect FAKE, with the subsidy family's warning.
+     - Then bring the record home with `gcloud storage cp -r "gs://$CLARITY_BRAIN_STORAGE_BUCKET/records/<run-id>" lab/runs/t6.6/loop/`.
+     - Commit `v2.json` to `definitions/` and the record to `lab/runs/t6.6/loop/`.
+     - Put the spend in the handoff log.
+     - If v2 misbehaves: `clarity-brain rollback --by <role> --why "<reason>"` puts v1 back in one step.
+- **Step 5's guard and spend.**
+  - **Worst case:** the Carbon body is about 141,500 bytes, so 70,762 × US$4 + 32,768 × US$20 = US$0.938. Hydrogen triage is a few kilobytes plus 32,768 × US$7.50, about US$0.25. That is US$1.19, under `CLARITY_BRAIN_MAX_USD_PER_RUN=1.25`.
+  - **Expected:** about US$0.33 for Carbon (about 42,000 in and 8,000 out at list; about US$0.16 net while the promotion lasts, through 30 Nov 2026, and the same US$0.33 net from 1 Dec) plus under US$0.01 for hydrogen, so **about US$0.34 list**.
+  - **Task budget:** after step 3, between US$0.317016 and US$1.020822 of the US$4 list budget is spent. The higher figure counts Neon's refused call at the guard's worst case. With step 5's worst case: 1.020822 + 1.25 = **US$2.27 ≤ US$4.00**. Expected task total: about **US$0.66 list**.
+- **Handoffs.**
+  1. **`tools/env.sh`:** let a named gcloud configuration supply the project, so `CLARITY_GCP=personal` stops resolving to the wrong one. Proposed change: where it reads the active configuration, use `CLARITY_GCP_CONFIGURATION` when set:
+     ```sh
+     _clarity_active=
+     if [ -n "${CLARITY_GCP_CONFIGURATION:-}" ]; then
+         _clarity_active=$CLARITY_GCP_CONFIGURATION
+     elif [ -f "$_clarity_active_file" ]; then
+         IFS= read -r _clarity_active <"$_clarity_active_file" || true
+     fi
+     ```
+     The rest of the reading stays as it is. A missing `config_<name>` is reported by name, as today, and `CLARITY_GCP_CONFIGURATION` is documented in the header. The user creates the configuration once, without activating it:
+     ```sh
+     gcloud config configurations create clarity-app --no-activate
+     gcloud config set project <the app project> --configuration clarity-app
+     ```
+     After that, `CLARITY_GCP=personal CLARITY_GCP_CONFIGURATION=clarity-app source tools/env.sh` exports the app's project and nothing hard-codes it.
+  2. **The misspelt-mark gap in `core/src/brands.rs`** is a core task, as recorded in the decision. The block above keeps the known instance out; it does not catch a new misspelling in a new id.
+  3. **`ORCHESTRATOR.md`:** the deploy settings need the new `CLARITY_BRAIN_REMOVALS` (set by `job.yaml`, nothing for the operator) and hydrogen as the triage model.
+  4. **The new Docker step was not built here.** It copies `lab/runs/*/removed.json` into the image's build stage. `brain/deploy/check.sh` passes, but the redeploy's Cloud Build is its first real build.
