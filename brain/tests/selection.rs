@@ -313,6 +313,7 @@ fn the_binary_refuses_a_live_run_when_neither_backend_is_configured() {
         )
         .env("CLARITY_BRAIN_TESTSET", p("testset/messages.jsonl"))
         .env("CLARITY_BRAIN_ALLOWLIST", p("testset/allowlist.json"))
+        .env("CLARITY_BRAIN_REMOVALS", p("lab/runs"))
         .output()
         .expect("the binary runs");
     assert_eq!(out.status.code(), Some(2), "a live run cannot start");

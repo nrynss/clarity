@@ -28,6 +28,7 @@ use crate::record::{
     GATE_FILE, Inputs, Outcome, RECORD_FORMAT, RUN_FILE, RecordFile, RecordedConfig, RunRecord,
     RunRecorder,
 };
+use crate::removed::{block, load_removals, removed_id_list};
 use crate::spend::SpendGuard;
 use crate::submission::{SubmissionStore, accept, safe_id};
 use crate::triage::Triage;
@@ -95,6 +96,7 @@ pub fn run_once(cfg: &Config, svc: &Services<'_>, settings: &RunSettings) -> Res
             triage: None,
             calls: Vec::new(),
             merge: None,
+            blocked: Vec::new(),
             spend: SpendGuard::new(cfg.max_usd_per_run),
             gate: None,
             outcome: Outcome::NothingNew {
@@ -134,6 +136,13 @@ impl Run<'_> {
             Ok(r) => r,
             Err(e) => return failed("gate inputs", format!("{e:#}")),
         };
+        // The user's removal records: read before anything is spent, so a
+        // record that does not parse stops the run here.
+        let removals = match load_removals(&cfg.removals) {
+            Ok(r) => r,
+            Err(e) => return failed("gate inputs", format!("{e:#}")),
+        };
+        let removed_ids = removed_id_list(&removals);
 
         let published = match self.svc.publisher.current() {
             Ok(p) => p,
@@ -279,8 +288,15 @@ impl Run<'_> {
         // Merge the answer over the published version, so an answer that
         // holds only the families it adds or changes means the same as the
         // whole set; the gate then judges the whole merged set (merge.rs).
+        // A family the user removed never reaches the merge or the gate:
+        // the answer's are dropped first, and so is anything the merge would
+        // carry back from the published version (removed.rs).
+        let (families, mut blocked) = block(families, &removals, "answer");
         let (families, merge) = merge_over_published(published_json.as_ref(), families);
+        let (families, carried_back) = block(families, &removals, "published");
+        blocked.extend(carried_back);
         self.rec.merge = Some(merge);
+        self.rec.blocked = blocked;
 
         // Wrap and gate.
         let gate = match wrap(version, self.svc.distiller.model(), generated_at, families) {
@@ -289,6 +305,7 @@ impl Run<'_> {
                     &text,
                     published_defs.as_ref(),
                     &required,
+                    &removed_ids,
                     &allowlist,
                     &cases,
                 ),

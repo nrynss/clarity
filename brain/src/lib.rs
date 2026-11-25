@@ -25,6 +25,7 @@ pub mod identity;
 pub mod merge;
 pub mod publish;
 pub mod record;
+pub mod removed;
 pub mod run;
 #[cfg(test)]
 mod sent_tests;

@@ -9,13 +9,13 @@
 //! * the required ids are the distill prompt's own
 //!   (`clarity_lab::ids::required_ids` over the configured prompt directory,
 //!   read by the run before it spends);
-//! * the removal record is **none**. The brain has no mechanism that records a
-//!   user's decision to drop a published family, so [`NO_REMOVALS`] is empty and
-//!   any family id the published version holds that the candidate does not
-//!   cover fails the gate. That is fail-safe by construction: a drop is never
-//!   excused by anything the brain can reach. Excusing one needs a recorded
-//!   decision first (docs/brain.md, Handoffs); this is never weakened by
-//!   letting the model or a file the run writes supply the record.
+//! * the removal record is the user's own (T6.6): the ids of every
+//!   `removed.json` under `CLARITY_BRAIN_REMOVALS` whose `decided_by` is
+//!   `user` (`removed.rs`), committed to the repository and built into the
+//!   image. A published family id the candidate does not cover fails the gate
+//!   unless the user removed it. Neither the model nor any file a run writes
+//!   can supply a removal: the records are read from the configured
+//!   directory, never from a run's output.
 
 use std::collections::HashSet;
 
@@ -26,16 +26,14 @@ use clarity_core::{Allowlist, testset::Case};
 use clarity_lab::distill::{IdRules, gate_defs, not_gated};
 use serde_json::Value;
 
-/// The removal record the brain supplies: none.
-pub const NO_REMOVALS: &[String] = &[];
-
 /// Gate a candidate against the published version. The candidate's version
 /// must be above the published one. `required` is the distill prompt's
-/// required family ids.
+/// required family ids; `removed` the user's removed ids.
 pub fn gate_candidate(
     text: &str,
     published: Option<&Definitions>,
     required: &[String],
+    removed: &[String],
     allowlist: &Allowlist,
     cases: &[Case],
 ) -> GateResult {
@@ -50,10 +48,7 @@ pub fn gate_candidate(
     gate_defs(
         text,
         published,
-        &IdRules {
-            required,
-            removed: NO_REMOVALS,
-        },
+        &IdRules { required, removed },
         allowlist,
         cases,
     )

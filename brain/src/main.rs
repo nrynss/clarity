@@ -135,6 +135,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 published: &published,
                 out: &out,
                 started_at: &started_at,
+                dry_run,
             };
             let comparison = if dry_run {
                 let mut answers = Vec::new();

@@ -51,6 +51,9 @@ pub struct RunRecord {
     /// How the answer was merged over the published version (T6.6), when
     /// the run got an answer to merge.
     pub merge: Option<crate::merge::MergeSummary>,
+    /// Families dropped because the user removed their id (T6.6), from the
+    /// answer or from what the merge would have carried.
+    pub blocked: Vec<crate::removed::Blocked>,
     pub spend: SpendGuard,
     /// The gate report (also `gate.json`), when the run reached the gate.
     pub gate: Option<Value>,

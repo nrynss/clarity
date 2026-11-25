@@ -34,7 +34,8 @@ fn brain_command(repo: &Path) -> Command {
             p("brain/prompts/submissions.md"),
         )
         .env("CLARITY_BRAIN_TESTSET", p("testset/messages.jsonl"))
-        .env("CLARITY_BRAIN_ALLOWLIST", p("testset/allowlist.json"));
+        .env("CLARITY_BRAIN_ALLOWLIST", p("testset/allowlist.json"))
+        .env("CLARITY_BRAIN_REMOVALS", p("lab/runs"));
     c
 }
 

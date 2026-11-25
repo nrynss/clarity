@@ -19,8 +19,11 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
                                 catches are dropped before any call; one guarded
                                 model call clusters the rest)
   -> Distiller.distil()        the clusters and the published definitions, one model call
+  -> block removed ids         drop every family the user removed (T6.6)
+  -> merge over published      the answer replaces by id; the rest is carried (T6.6)
   -> wrap + the lab's gate     zero REAL-set false FAKEs, recall no worse than
                               published, and the id checks (T2.1f)
+  -> relevance check           an added or changed family must catch a submission (T6.6)
   -> Publisher.publish()       only when the gate passed (T6.4: Remote Config)
   -> RunRecorder.record()      always, whatever the outcome
   -> SubmissionStore.mark_consumed()
@@ -32,12 +35,41 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   (`Definitions::validate`), zero REAL-set false FAKEs, and FAKE recall no
   worse than the published version) plus the lab's two id checks (T2.1e):
   every required id of the distill prompt, and every family id the published
-  version holds still covered (the brain supplies no removal record, so a
-  drop always fails). The candidate's version must be above
+  version holds still covered, unless the user's removal records remove it
+  (below). The candidate's version must be above
   the published one. A run that fails the gate publishes nothing and records
   why. The brain can only add or change families; it never touches the core's
   signals or `invariant::enforce`, so nothing it publishes can make a message
   REAL around the safety invariant.
+- **Nothing published, nothing run (T6.6).** The brain writes vN+1 over a
+  published version. When the configured parameters hold nothing, the run
+  stops with `failed("published version")` before it reads the queue or
+  spends, and the submissions stay pending. Version 1 is the lab's job: both
+  of T6.5's paid runs wrote "version 1" from nothing and failed the gate.
+- **The merge (T6.6, `merge.rs`).** The answer's families replace the
+  published families with the same id; new ids are appended; a published
+  family the answer leaves out is carried unchanged. So a whole-set answer and
+  a changes-only answer mean the same thing, and the gate, unchanged, judges
+  the whole merged set. A published family cannot be dropped by leaving it
+  out. `run.json` keeps `merge`: answered, replaced, carried, added, merged.
+- **Removed ids are blocked (T6.6, the user's decision; `removed.rs`).** The
+  user removes a family with a removal record, `removed.json` beside a
+  version's run in `lab/runs/` (T2.3b's shape: `removed: [{id, reason}]`,
+  `decided_by: "user"`). The brain reads every such record under
+  `CLARITY_BRAIN_REMOVALS` before it spends; a record that does not parse
+  stops the run there, and a record with any other `decided_by` is not a
+  removal. A family in the answer whose id is a removed id, or a variant of
+  one under the lab's variant rule (`clarity_lab::ids::covers`:
+  `insurance-bonus-lapse` is a variant of `insurance-bonus`), is dropped
+  before the merge; so is anything the merge would carry back from the
+  published version. The removed ids are the gate's removal record, so a
+  published family the user removed may leave. Each drop is in `run.json`'s
+  `blocked`. Neither the model nor a run's own files can add a removal.
+- **The relevance check (T6.6, `candidate.rs`).** One check beyond the lab's
+  gate, which only ever adds a failure: at least one family the answer added
+  or changed must settle FAKE (a medium or high hit) a submission the run
+  distilled. An answer that changes nothing the run asked about is not
+  published, even when it is valid and no worse.
 - **The spend guard.** Each run has one ceiling,
   `CLARITY_BRAIN_MAX_USD_PER_RUN`. Before every model call the lab's worst
   case is checked against what is left of it: the whole request body as input
@@ -157,6 +189,7 @@ echoed.
 | `CLARITY_BRAIN_SUBMISSIONS_PROMPT` | The brain's submissions section, appended to the user turn, with a `{{submissions}}` placeholder (`brain/prompts/submissions.md`). |
 | `CLARITY_BRAIN_TESTSET` | The gate's test set (`testset/messages.jsonl`). |
 | `CLARITY_BRAIN_ALLOWLIST` | The gate's allowlist (`testset/allowlist.json`). |
+| `CLARITY_BRAIN_REMOVALS` | The runs directory whose `*/removed.json` are the user's removal records (`lab/runs`; the image carries every one of them). |
 
 A live `run` selects its input and record backends from two configurations,
 and never guesses (`brain/src/config.rs`):
@@ -197,9 +230,14 @@ Run). No key is in the code, the image or the repository.
 `CLARITY_BRAIN_LOCATION` are used as given. The brain refuses at start a model
 that has no entry in the lab's price table (`clarity_lab::cost::PRICE_TABLE`),
 because the cost guard cannot bound a call it has no price for. The table holds
-Carbon's and hydrogen's prices; hydrogen's (the triage model, the user's
-choice) came from the user's own list rates, never guessed. Another model's
-price is added the same way, when the user supplies it.
+Carbon's, hydrogen's and Neon's prices. Hydrogen's (the triage model, the
+user's choice) and Neon's (`gemini-4-neon`: US$3.00 input and US$15.00 output
+per 1M tokens, thinking as output, no promotional credit; T6.6) came from the
+user's own source, never guessed. Another model's price is added the same way,
+when the user supplies it. Every distil body sets thinking LOW explicitly,
+whatever the model. **Carbon is the chosen distiller** (the user's decision
+after T6.6's comparison: Carbon's answer passed the gate; Neon was refused
+with HTTP 403, the brain project's billing account not being eligible for it).
 
 **The triage model.** `CLARITY_BRAIN_TRIAGE_MODEL` clusters what the current
 definitions do not already catch: one guarded call a run, under the same
@@ -278,6 +316,7 @@ export CLARITY_BRAIN_PROMPTS=lab/prompts
 export CLARITY_BRAIN_SUBMISSIONS_PROMPT=brain/prompts/submissions.md
 export CLARITY_BRAIN_TESTSET=testset/messages.jsonl
 export CLARITY_BRAIN_ALLOWLIST=testset/allowlist.json
+export CLARITY_BRAIN_REMOVALS=lab/runs
 
 cargo run -p clarity-brain -- run --dry-run \
   --submissions brain/tests/fixtures/submissions \
@@ -318,6 +357,30 @@ configured files differ: `Config::approved_prompts` hashes the files the
 configuration resolves to before the distiller exists, and the process exits 2
 naming the file (T6.5). The brain's gate is the lab's,
 id checks included (T2.1f, see Handoffs).
+
+**Comparing distillers** (T6.6): `compare` sends the same submissions,
+prompt files and published version once per `--model` through the brain's own
+run, and writes a side-by-side table. Nothing is published (a passing
+candidate is held under `--out`), the submissions are read only, and triage is
+its deterministic stage alone, so every model gets the same clusters and no
+triage model is called. Each run has its own guard at
+`CLARITY_BRAIN_MAX_USD_PER_RUN`, and a failed or refused call stops the
+comparison before the next model.
+
+```sh
+cargo run -p clarity-brain -- compare \
+  --model <the first model> --model <the second model> \
+  --submissions lab/runs/t6.6/submissions --published definitions \
+  --out lab/runs/<task>/compare
+```
+
+With `--dry-run --response MODEL=PATH` (one per model) it replays recorded
+answers instead. It writes each run's record, `compare.json` and
+`compare.md`: the gate's verdict and failures, required ids present, REAL
+false FAKEs, English and held-out FAKE recall, ASK cases called FAKE, ASK
+submissions now FAKE, families answered and merged, the severity mix, tokens,
+list and net cost, and wall time. Every model call is a paid call: the same
+approval and budget rules apply.
 
 An HTTP server is not part of the brain: `run` is the whole interface, which
 is what a Cloud Run job, Cloud Scheduler or an Eventarc trigger on new
@@ -628,6 +691,11 @@ The triage call's record sits beside them under a `triage.` prefix:
   dropped before any call) or `no_scam` (the triage model's judgment);
 - `calls`: per model call its label, whether it was `sent`, the request hash,
   the worst-case `estimate`, the reported `usage` and what was `charged_usd`;
+- `merge`: how the answer was merged over the published version (answered,
+  replaced, carried, added, merged);
+- `blocked`: each family dropped because the user removed its id: `id`, the
+  `removed` id it is or varies, the `record` that removed it
+  (`v1/removed.json`) and `from` (`answer` or `published`);
 - `spend`: `ceiling_usd` and `spent_usd` (list price);
 - `gate`: the same report as `gate.json`;
 - `outcome`: `kind` is `published` (with `version` and `target`),
@@ -646,10 +714,9 @@ failure, `gate.json`'s `failures` say why; `spend.spent_usd` is the run's
 cost at list price. A published run's `vN.json` can be re-gated with
 `cargo run -p clarity-lab --bin clarity-lab -- gate <file> --previous definitions/v<N-1>.json`.
 The brain's gate is the lab's (T2.1f), id checks included, so a pass there
-agrees with `gate.json`. The one difference: the CLI gate also reads a removal
-record beside the run (`lab/runs/vN/removed.json`), which the brain never
-supplies, so a drop the user recorded there can pass the CLI gate that the
-brain's gate refused. A gate failure keeps no candidate file; its families are
+agrees with `gate.json`; since T6.6 both read the user's removal records (the
+CLI the one beside the run, the brain all of them under
+`CLARITY_BRAIN_REMOVALS`). A gate failure keeps no candidate file; its families are
 in `response.json`.
 
 A rollback record is a sibling directory named by its own id
@@ -704,7 +771,7 @@ Done in T2.1f. What the brain takes from `lab/src/`:
    location, model)` and `SendOptions { location, model, .. }`. The brain
    passes `CLARITY_BRAIN_LOCATION` and `CLARITY_BRAIN_DISTILLER_MODEL`.
 2. **A price table per model:** `cost::PRICE_TABLE` and `prices_for(model)`,
-   Carbon's and hydrogen's today. A model with no entry is refused at start (the brain)
+   Carbon's, hydrogen's and Neon's today. A model with no entry is refused at start (the brain)
    and before any call (the lab): the guard fails closed. `tune.rs` keeps its
    own flash-lite constants.
 3. **A call that returns its files:** `distill::call_in_memory` returns the
@@ -713,10 +780,8 @@ Done in T2.1f. What the brain takes from `lab/src/`:
    keeps no scratch directory.
 4. **One wrapper and gate for both:** `distill::wrap` and `distill::gate_defs`.
    The brain's gate equals the lab's: the core's gate, the distill prompt's
-   required ids, and the previous version's dropped-id check. The brain has no
-   removal record, so it supplies none (`candidate::NO_REMOVALS`), and any
-   previous family id the candidate does not cover fails the gate. Excusing a
-   drop in the brain needs a recorded user decision and a way to carry it (a
-   new task, when it is needed).
+   required ids, and the previous version's dropped-id check. Since T6.6 the
+   brain supplies the user's removal records (`removed.rs`) as the gate's
+   removal record; nothing else excuses a drop.
 5. **GET on the Http trait:** `Http::get` (the default refuses; `ReqwestHttp`
    implements it). The metadata token is read through it.

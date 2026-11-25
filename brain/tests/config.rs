@@ -48,6 +48,7 @@ fn full() -> HashMap<&'static str, String> {
         ),
         ("CLARITY_BRAIN_TESTSET", p("testset/messages.jsonl")),
         ("CLARITY_BRAIN_ALLOWLIST", p("testset/allowlist.json")),
+        ("CLARITY_BRAIN_REMOVALS", p("lab/runs")),
     ])
 }
 

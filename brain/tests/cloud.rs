@@ -58,6 +58,7 @@ fn config(max_usd: f64) -> Config {
         submissions_prompt: brain_dir().join("prompts/submissions.md"),
         testset: repo.join("testset/messages.jsonl"),
         allowlist: repo.join("testset/allowlist.json"),
+        removals: repo.join("lab/runs"),
     }
 }
 

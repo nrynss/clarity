@@ -17,7 +17,7 @@ use clarity_lab::request::{PROMPT_FILE, SCHEMA_FILE, SYSTEM_FILE, sha256_hex};
 
 /// Every variable [`Config`] reads, with what it is for. `docs/brain.md`
 /// lists the same set.
-pub const VARS: [(&str, &str); 13] = [
+pub const VARS: [(&str, &str); 14] = [
     (
         PROJECT,
         "the GCP project the models are billed to (from the active gcloud configuration)",
@@ -55,6 +55,10 @@ pub const VARS: [(&str, &str); 13] = [
     ),
     (TESTSET, "the gate's labelled test set (JSON lines)"),
     (ALLOWLIST, "the gate's allowlist"),
+    (
+        REMOVALS,
+        "the runs directory whose */removed.json are the user's removal records",
+    ),
 ];
 
 pub const PROJECT: &str = "CLARITY_GCP_PROJECT";
@@ -70,6 +74,7 @@ pub const PROMPTS: &str = "CLARITY_BRAIN_PROMPTS";
 pub const SUBMISSIONS_PROMPT: &str = "CLARITY_BRAIN_SUBMISSIONS_PROMPT";
 pub const TESTSET: &str = "CLARITY_BRAIN_TESTSET";
 pub const ALLOWLIST: &str = "CLARITY_BRAIN_ALLOWLIST";
+pub const REMOVALS: &str = "CLARITY_BRAIN_REMOVALS";
 
 /// The directory backends a live `run` falls back to when the cloud
 /// configuration is not complete; the cloud pair below takes precedence when
@@ -141,6 +146,9 @@ pub struct Config {
     pub submissions_prompt: PathBuf,
     pub testset: PathBuf,
     pub allowlist: PathBuf,
+    /// The runs directory whose `*/removed.json` are the user's removal
+    /// records (`lab/runs`; T6.6, removed.rs).
+    pub removals: PathBuf,
 }
 
 /// Where T6.4's publisher writes in Remote Config: the app reads the pack
@@ -361,6 +369,7 @@ impl Config {
             submissions_prompt: r.path(SUBMISSIONS_PROMPT),
             testset: r.path(TESTSET),
             allowlist: r.path(ALLOWLIST),
+            removals: r.path(REMOVALS),
         };
         r.finish(cfg)
     }

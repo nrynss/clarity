@@ -41,6 +41,7 @@ use crate::distiller::LabDistiller;
 use crate::merge::merge_over_published;
 use crate::publish::DirPublisher;
 use crate::record::{DirRecorder, Outcome, RunRecord};
+use crate::removed::{Removal, block, load_removals};
 use crate::run::{RunSettings, Services, run_once};
 use crate::spend::SpendGuard;
 use crate::submission::{ReadOnlyStore, Submission, SubmissionStore, accept, dir_store};
@@ -139,6 +140,7 @@ pub struct Comparison {
 
 /// What every row is scored with.
 struct Scoring {
+    removals: Vec<Removal>,
     published: Value,
     published_version: u32,
     required: Vec<String>,
@@ -234,7 +236,10 @@ impl Scoring {
             return row;
         };
         row.families_answered = Some(answer.len());
+        // Blocked and merged exactly as the run does it.
+        let (answer, _) = block(answer, &self.removals, "answer");
         let (merged, _) = merge_over_published(Some(&self.published), answer);
+        let (merged, _) = block(merged, &self.removals, "published");
         row.families_merged = Some(merged.len());
         let ids: Vec<&str> = merged
             .iter()
@@ -331,6 +336,9 @@ pub struct CompareSet<'a> {
     pub out: &'a Path,
     /// Every run's start time and `generated_at`.
     pub started_at: &'a str,
+    /// The answers are recorded replays, not model calls: the records say
+    /// so (`dry_run: true`).
+    pub dry_run: bool,
 }
 
 /// Run the comparison: once per model, in order, each over the same
@@ -349,6 +357,7 @@ pub fn compare(
         published,
         out,
         started_at,
+        dry_run,
     } = *set;
     if models.is_empty() {
         bail!("name at least one model to compare");
@@ -360,6 +369,7 @@ pub fn compare(
         .filter_map(|raw| accept(raw).ok())
         .collect();
     let scoring = Scoring {
+        removals: load_removals(&cfg.removals)?,
         published: published_json,
         published_version,
         required: required_ids(&cfg.prompts)?,
@@ -401,7 +411,7 @@ pub fn compare(
             &RunSettings {
                 run_id: run_id.clone(),
                 started_at: started_at.to_string(),
-                dry_run: false,
+                dry_run,
             },
         )?;
         let wall = t0.elapsed().as_secs_f64();

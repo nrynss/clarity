@@ -14,6 +14,11 @@ FROM rust:${RUST_VERSION}-slim-bookworm AS build
 WORKDIR /src
 COPY . .
 RUN cargo build --release --locked -p clarity-brain
+# The user's removal records (lab/runs/*/removed.json, T6.6), every one, in
+# their repository layout: the brain blocks the ids they remove.
+RUN mkdir -p /removals \
+    && cd /src/lab/runs \
+    && for f in */removed.json; do mkdir -p "/removals/${f%/*}" && cp "$f" "/removals/$f"; done
 
 # glibc, libgcc and the CA roots, and no shell. The process runs as the
 # image's default user so that it can write the mounted state bucket.
@@ -26,5 +31,6 @@ COPY --from=build /src/target/release/clarity-brain /usr/local/bin/clarity-brain
 COPY --from=build /src/lab/prompts/distill.md /src/lab/prompts/families.schema.json /src/lab/prompts/system.md lab/prompts/
 COPY --from=build /src/brain/prompts/submissions.md brain/prompts/
 COPY --from=build /src/testset/messages.jsonl /src/testset/allowlist.json testset/
+COPY --from=build /removals lab/runs/
 ENTRYPOINT ["/usr/local/bin/clarity-brain"]
 CMD ["run"]

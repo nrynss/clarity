@@ -332,6 +332,7 @@ mod prompt_approval_tests {
             submissions_prompt,
             testset: repo.join("testset/messages.jsonl"),
             allowlist: repo.join("testset/allowlist.json"),
+            removals: repo.join("lab/runs"),
         }
     }
 

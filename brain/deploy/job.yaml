@@ -70,6 +70,8 @@ spec:
                   value: /app/testset/messages.jsonl
                 - name: CLARITY_BRAIN_ALLOWLIST
                   value: /app/testset/allowlist.json
+                - name: CLARITY_BRAIN_REMOVALS
+                  value: /app/lab/runs
                 # The cloud backends the live run selects: the collections it
                 # reads submissions and writes consumed markers in, and the
                 # bucket (with an optional prefix) its record goes to.

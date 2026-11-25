@@ -53,6 +53,7 @@ pub fn config(max_usd: f64) -> Config {
         submissions_prompt: brain_dir().join("prompts/submissions.md"),
         testset: repo.join("testset/messages.jsonl"),
         allowlist: repo.join("testset/allowlist.json"),
+        removals: repo.join("lab/runs"),
     }
 }
 
@@ -620,6 +621,9 @@ fn gate_unmerged(families: Vec<Value>) -> clarity_core::gate::GateResult {
         &text,
         Some(&published),
         &required_ids(&cfg.prompts).unwrap(),
+        &clarity_brain::removed::removed_id_list(
+            &clarity_brain::removed::load_removals(&cfg.removals).unwrap(),
+        ),
         &load_allowlist(&cfg.allowlist).unwrap(),
         &load_cases(&cfg.testset).unwrap(),
     )
@@ -639,8 +643,8 @@ fn v1_without(id: &str) -> Vec<Value> {
 fn the_brains_gate_still_fails_a_candidate_that_drops_a_published_family_id() {
     // The cross-check finding T2.1f closes: the brain's gate is the lab's, so
     // a candidate that drops a family id the published version holds cannot
-    // pass. The brain supplies no removal record (`NO_REMOVALS`), so the drop
-    // always fails. `gas-water-cut` fires nowhere on the test set and is not
+    // pass. Only the user's removal records excuse a drop, and they do not
+    // name `gas-water-cut`, so the drop fails. `gas-water-cut` fires nowhere on the test set and is not
     // one of the prompt's required ids, so the drop is the only failure.
     // T6.6's merge means a run never hands the gate such a candidate (the
     // next test); the gate itself is unchanged and still refuses one.
@@ -1342,4 +1346,120 @@ fn neon_goes_through_the_carbon_path_at_low_thinking_and_its_own_price() {
     let (_, carbon_http) = carbon.run(&config(5.0), v2_answer());
     assert_eq!(carbon.file("request.json"), s.file("request.json"));
     assert!(carbon_http.urls()[0].contains(&format!("/models/{}:", clarity_lab::request::MODEL)));
+}
+
+// --- removed ids are blocked (T6.6, the user's decision) -------------------
+
+/// Carbon's answer from T6.6 step 3, kept under `lab/runs/t6.6/compare/`.
+fn carbon_step3_answer() -> Vec<u8> {
+    std::fs::read(
+        repo().join(
+            "lab/runs/t6.6/compare/gemini-4-carbon/runs/compare-gemini-4-carbon/response.sse",
+        ),
+    )
+    .expect("the step-3 record is committed")
+}
+
+fn published_ids(s: &Scratch) -> Vec<String> {
+    let v2: Value =
+        serde_json::from_str(&std::fs::read_to_string(s.published().join("v2.json")).unwrap())
+            .unwrap();
+    ids(&v2["families"])
+}
+
+#[test]
+fn carbons_step3_answer_loses_exactly_the_two_removed_families() {
+    let s = Scratch::fixtures();
+    let (report, _) = s.run(&config(5.0), carbon_step3_answer());
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+    let got = published_ids(&s);
+    for gone in ["army-buyer-advance", "insurance-bonus-lapse"] {
+        assert!(!got.contains(&gone.to_string()), "{gone} was published");
+    }
+    for kept in ["govt-subsidy-fee", "fake-court-summons"] {
+        assert!(got.contains(&kept.to_string()), "{kept} was dropped");
+    }
+    let run = s.run_json();
+    assert_eq!(
+        run["blocked"],
+        serde_json::json!([
+            {"id": "army-buyer-advance", "removed": "army-buyer-advance", "record": "v1/removed.json", "from": "answer"},
+            {"id": "insurance-bonus-lapse", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "answer"}
+        ])
+    );
+    assert_eq!(run["merge"]["answered"], 36, "38 answered, 2 blocked first");
+}
+
+#[test]
+fn a_removed_id_never_reaches_the_gate_or_a_publish() {
+    // A removed id in the answer, under its own name: it is gone before the
+    // gate scores anything, so its hits are nowhere in the gate's report.
+    let s = Scratch::fixtures();
+    let mut removed = water_family();
+    removed["id"] = serde_json::json!("crypto-doubling");
+    let mut answer = v1()["families"].as_array().unwrap().clone();
+    answer.push(water_family());
+    answer.push(removed);
+    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(answer)));
+    assert!(report.record.outcome.published());
+    assert!(!published_ids(&s).contains(&"crypto-doubling".to_string()));
+    let gate = String::from_utf8(s.file("gate.json")).unwrap();
+    assert!(!gate.contains("crypto-doubling"), "the gate never saw it");
+    assert_eq!(s.run_json()["blocked"][0]["id"], "crypto-doubling");
+}
+
+#[test]
+fn with_no_removal_records_nothing_is_blocked() {
+    // The same Carbon answer with an empty removals directory: both families
+    // reach the gate, which passed them in step 3, and publish.
+    let s = Scratch::fixtures();
+    let empty = s.tmp.path().join("no-removals");
+    std::fs::create_dir_all(&empty).unwrap();
+    let mut cfg = config(5.0);
+    cfg.removals = empty;
+    let (report, _) = s.run(&cfg, carbon_step3_answer());
+    assert!(report.record.outcome.published());
+    let got = published_ids(&s);
+    assert!(got.contains(&"army-buyer-advance".to_string()));
+    assert!(got.contains(&"insurance-bonus-lapse".to_string()));
+    assert_eq!(s.run_json()["blocked"], serde_json::json!([]));
+}
+
+#[test]
+fn a_removed_id_the_published_version_holds_is_not_carried_back() {
+    // v1 holds no removed id; this published version does (`insurance-bonus`,
+    // removed by T2.3b). An answer that leaves it out would have it carried
+    // by the merge: the block drops it there too, and the gate, given the
+    // user's removal record, does not count it as dropped.
+    let s = Scratch::fixtures();
+    let seed = s.tmp.path().join("seed");
+    std::fs::create_dir_all(&seed).unwrap();
+    let mut published = v1();
+    let mut removed = water_family();
+    removed["id"] = serde_json::json!("insurance-bonus");
+    removed["phrases"] = serde_json::json!(["policy bonus pending", "bonus release charge"]);
+    published["families"].as_array_mut().unwrap().push(removed);
+    std::fs::write(seed.join("v1.json"), published.to_string()).unwrap();
+    let publisher = DirPublisher {
+        seed: Some(seed),
+        dir: s.published(),
+    };
+    let http = ReplayHttp::new(200, answer_with(&serde_json::json!([water_family()])));
+    let report = s.run_publisher(&config(5.0), &http, &publisher, &PassThroughTriage, RUN_ID);
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+    assert!(!published_ids(&s).contains(&"insurance-bonus".to_string()));
+    assert_eq!(
+        s.run_json()["blocked"],
+        serde_json::json!([
+            {"id": "insurance-bonus", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "published"}
+        ])
+    );
 }

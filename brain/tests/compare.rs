@@ -47,6 +47,7 @@ fn config() -> Config {
         submissions_prompt: repo.join("brain/prompts/submissions.md"),
         testset: repo.join("testset/messages.jsonl"),
         allowlist: repo.join("testset/allowlist.json"),
+        removals: repo.join("lab/runs"),
     }
 }
 
@@ -143,6 +144,7 @@ fn the_comparison_runs_each_model_on_the_same_set_and_publishes_nothing() {
             published: &published,
             out: &out,
             started_at: STARTED_AT,
+            dry_run: true,
         },
         &http,
         &NoCredential,
@@ -261,6 +263,7 @@ fn a_bad_answer_is_a_failed_column_not_a_published_one() {
             published: &published,
             out: &out,
             started_at: STARTED_AT,
+            dry_run: true,
         },
         &http,
         &NoCredential,
@@ -300,6 +303,7 @@ fn a_failed_call_stops_the_comparison_before_the_next_model() {
             published: &published,
             out: &out,
             started_at: STARTED_AT,
+            dry_run: true,
         },
         &http,
         &NoCredential,

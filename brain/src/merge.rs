@@ -21,9 +21,9 @@
 //!   hygiene and budget, zero REAL-set false FAKEs, FAKE recall no worse than
 //!   published, the required ids and the published ids. Nothing is checked
 //!   less; the merged candidate is what would be published, byte for byte.
-//! * A published family cannot be dropped by leaving it out. The brain has
-//!   no removal record (`candidate::NO_REMOVALS`), so a drop failed the gate
-//!   before; now it cannot happen. Coverage only grows or is changed by a
+//! * A published family cannot be dropped by leaving it out; a drop failed
+//!   the gate before, now it cannot happen. Only the user's removal records
+//!   take a family out (`removed.rs`, applied around the merge). Coverage only grows or is changed by a
 //!   same-id replacement, and a weaker replacement is still caught by the
 //!   recall check.
 //! * Nothing the answer holds is discarded or repaired. A family without a
