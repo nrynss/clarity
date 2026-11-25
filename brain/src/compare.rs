@@ -406,6 +406,15 @@ pub fn compare(
         )?;
         let wall = t0.elapsed().as_secs_f64();
         rows.push(scoring.row(model, &report.record, &dir.join("runs").join(&run_id), wall));
+        // A call that failed or was refused stops the comparison: no later
+        // model is called, so a failure never turns into an unapproved
+        // extra call. A gate failure is a result, not a failed call.
+        if matches!(
+            report.record.outcome,
+            Outcome::Failed { .. } | Outcome::OverBudget { .. }
+        ) {
+            break;
+        }
     }
     let comparison = Comparison { baseline, rows };
     std::fs::create_dir_all(out)?;

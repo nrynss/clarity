@@ -279,3 +279,37 @@ fn a_bad_answer_is_a_failed_column_not_a_published_one() {
     assert_eq!(r.ask_submissions_now_fake, Some((1, 4)));
     assert!(!out.join(NEON).join("held/v2.json").exists());
 }
+
+#[test]
+fn a_failed_call_stops_the_comparison_before_the_next_model() {
+    // Carbon's call is answered with an error: it is recorded, and Neon is
+    // never called.
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let models = vec![CARBON.to_string(), NEON.to_string()];
+    let http = ReplayHttp::by_model(vec![
+        (CARBON, 500, b"{}".to_vec()),
+        (NEON, 200, whole_set()),
+    ]);
+    let published = repo().join("definitions");
+    let c = compare(
+        &config(),
+        &CompareSet {
+            models: &models,
+            submissions: &set_dir(),
+            published: &published,
+            out: &out,
+            started_at: STARTED_AT,
+        },
+        &http,
+        &NoCredential,
+    )
+    .unwrap();
+    assert_eq!(http.calls(), 1, "only Carbon was called");
+    assert_eq!(c.rows.len(), 1);
+    assert!(
+        c.rows[0].verdict.starts_with("failed"),
+        "{}",
+        c.rows[0].verdict
+    );
+}
