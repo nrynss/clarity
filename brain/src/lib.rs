@@ -21,6 +21,7 @@ pub mod config;
 pub mod distiller;
 pub mod dry;
 pub mod identity;
+pub mod merge;
 pub mod publish;
 pub mod record;
 pub mod run;

@@ -48,6 +48,9 @@ pub struct RunRecord {
     pub triage: Option<TriageOutcome>,
     /// Every model call, sent or refused by the guard.
     pub calls: Vec<CallRecord>,
+    /// How the answer was merged over the published version (T6.6), when
+    /// the run got an answer to merge.
+    pub merge: Option<crate::merge::MergeSummary>,
     pub spend: SpendGuard,
     /// The gate report (also `gate.json`), when the run reached the gate.
     pub gate: Option<Value>,

@@ -200,7 +200,13 @@ pub fn water_family() -> serde_json::Value {
         "impersonates": "water board",
         "severity": "medium",
         "asks_for": ["money", "link_click"],
-        "phrases": ["water connection will be cut", "reconnection charge", "water supply stops"],
+        "phrases": [
+            "water connection will be cut",
+            "reconnection charge",
+            "water supply stops",
+            "supply to your house stops",
+            "clear the pending dues"
+        ],
         "regex": [],
         "sender_patterns": [],
         "min_hits": 2,
@@ -232,9 +238,12 @@ pub fn v1() -> serde_json::Value {
         .unwrap()
 }
 
+use clarity_brain::candidate::gate_candidate;
 use clarity_brain::record::Outcome;
 use clarity_core::Definitions;
+use clarity_core::testset::{load_allowlist, load_cases};
 use clarity_lab::cost::Usage;
+use clarity_lab::ids::required_ids;
 use clarity_lab::stream::merge_stream;
 use serde_json::Value;
 
@@ -413,10 +422,25 @@ fn a_gate_failure_publishes_nothing_and_records_why() {
 
 #[test]
 fn a_version_that_loses_recall_fails_the_gate() {
-    // v1's first three families only: valid, but FAKE recall falls below v1.
+    // Ten of v1's families replaced under their own ids by a family that only
+    // fires on water notices: valid, every id kept (so the merge carries
+    // nothing in their place), but FAKE recall falls below v1. Before T6.6's
+    // merge this test sent v1's first three families alone; the merge now
+    // keeps the other 31, so a weaker answer has to replace families to lose
+    // recall, and the gate still refuses it.
     let s = Scratch::fixtures();
-    let fewer = Value::Array(v1()["families"].as_array().unwrap()[..3].to_vec());
-    let (report, _) = s.run(&config(5.0), answer_with(&fewer));
+    let weaker: Vec<Value> = v1()["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .take(10)
+        .map(|f| {
+            let mut w = water_family();
+            w["id"] = f["id"].clone();
+            w
+        })
+        .collect();
+    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(weaker)));
     let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
         panic!("expected a gate failure, got {:?}", report.record.outcome);
     };
@@ -425,6 +449,8 @@ fn a_version_that_loses_recall_fails_the_gate() {
         "{failures:?}"
     );
     assert!(!s.published().join("v2.json").exists());
+    let run = s.run_json();
+    assert_eq!(run["merge"]["replaced"].as_array().unwrap().len(), 10);
 }
 
 #[test]
@@ -583,68 +609,238 @@ fn a_version_that_calls_a_real_message_fake_fails_the_gate() {
     assert!(!s.published().join("v2.json").exists());
 }
 
-#[test]
-fn an_answer_that_drops_a_published_family_id_fails_the_brains_gate() {
-    // The cross-check finding T2.1f closes: the brain's gate is the lab's, so
-    // a candidate that drops a family id the published version holds cannot
-    // publish. The brain supplies no removal record (`NO_REMOVALS`), so the
-    // drop always fails. `gas-water-cut` fires nowhere on the test set and is
-    // not one of the prompt's required ids, so the drop is the only failure.
-    let s = Scratch::fixtures();
-    let families: Vec<Value> = v1()["families"]
+/// The brain's gate on a candidate as it stands, without the run's merge:
+/// v1 as the published version, the repository's gate inputs.
+fn gate_unmerged(families: Vec<Value>) -> clarity_core::gate::GateResult {
+    let cfg = config(5.0);
+    let text = clarity_lab::distill::wrap(2, clarity_lab::request::MODEL, STARTED_AT, families)
+        .expect("the candidate wraps");
+    let published = Definitions::from_json(&v1().to_string()).unwrap();
+    gate_candidate(
+        &text,
+        Some(&published),
+        &required_ids(&cfg.prompts).unwrap(),
+        &load_allowlist(&cfg.allowlist).unwrap(),
+        &load_cases(&cfg.testset).unwrap(),
+    )
+}
+
+fn v1_without(id: &str) -> Vec<Value> {
+    v1()["families"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|f| f["id"] != serde_json::json!("gas-water-cut"))
+        .filter(|f| f["id"] != serde_json::json!(id))
         .cloned()
-        .collect();
-    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(families)));
-    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
-        panic!("expected a gate failure, got {:?}", report.record.outcome);
-    };
-    assert_eq!(failures.len(), 1, "{failures:?}");
+        .collect()
+}
+
+#[test]
+fn the_brains_gate_still_fails_a_candidate_that_drops_a_published_family_id() {
+    // The cross-check finding T2.1f closes: the brain's gate is the lab's, so
+    // a candidate that drops a family id the published version holds cannot
+    // pass. The brain supplies no removal record (`NO_REMOVALS`), so the drop
+    // always fails. `gas-water-cut` fires nowhere on the test set and is not
+    // one of the prompt's required ids, so the drop is the only failure.
+    // T6.6's merge means a run never hands the gate such a candidate (the
+    // next test); the gate itself is unchanged and still refuses one.
+    let r = gate_unmerged(v1_without("gas-water-cut"));
+    assert!(!r.passed);
+    assert_eq!(r.failures.len(), 1, "{:?}", r.failures);
     assert!(
-        failures[0].contains("gas-water-cut") && failures[0].contains("dropped"),
+        r.failures[0].contains("gas-water-cut") && r.failures[0].contains("dropped"),
         "{}",
-        failures[0]
+        r.failures[0]
     );
-    assert!(!s.published().join("v2.json").exists(), "nothing published");
+}
+
+#[test]
+fn an_answer_that_leaves_out_a_published_family_carries_it_unchanged() {
+    // The same drop through a whole run, with the new family the
+    // submissions call for: the merge keeps `gas-water-cut` byte for byte as
+    // published, so nothing is dropped and the version publishes, with the
+    // carried id in the record.
+    let s = Scratch::fixtures();
+    let mut answer = v1_without("gas-water-cut");
+    answer.push(water_family());
+    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(answer)));
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+    let v2: Value =
+        serde_json::from_str(&std::fs::read_to_string(s.published().join("v2.json")).unwrap())
+            .unwrap();
+    let carried = v2["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == serde_json::json!("gas-water-cut"))
+        .expect("v2 keeps gas-water-cut");
+    let published = v1()["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == serde_json::json!("gas-water-cut"))
+        .cloned()
+        .unwrap();
+    assert_eq!(carried, &published);
+    let run = s.run_json();
+    assert_eq!(
+        run["merge"]["carried"],
+        serde_json::json!(["gas-water-cut"])
+    );
     // Answered and billed: the batch is not paid for again.
     assert_eq!(consumed(&s), all_fixture_ids());
 }
 
 #[test]
-fn an_answer_missing_a_required_id_fails_the_brains_gate() {
-    // The required-id half of the lab's gate, live in the brain's run:
-    // `pension` is one of the distill prompt's 22 required ids and fires
-    // nowhere, so dropping it adds the required failure (and, against the
-    // published version as previous, the dropped failure too).
+fn the_brains_gate_still_fails_a_candidate_missing_a_required_id() {
+    // The required-id half of the lab's gate: `pension` is one of the distill
+    // prompt's 22 required ids and fires nowhere, so dropping it adds the
+    // required failure (and, against the published version as previous, the
+    // dropped failure too). Unchanged by T6.6.
+    let r = gate_unmerged(v1_without("pension"));
+    assert!(!r.passed);
+    assert_eq!(r.failures.len(), 2, "{:?}", r.failures);
+    assert!(
+        r.failures
+            .iter()
+            .any(|f| f.contains("pension") && f.contains("required")),
+        "{:?}",
+        r.failures
+    );
+    assert!(
+        r.failures
+            .iter()
+            .any(|f| f.contains("pension") && f.contains("dropped")),
+        "{:?}",
+        r.failures
+    );
+}
+
+#[test]
+fn a_required_id_the_published_version_lacks_still_fails_a_run() {
+    // The merge can only carry what is published. A published version
+    // without `pension` (seeded here as v1 less that family, version 1) and
+    // an answer that does not supply it: the run's merged candidate still
+    // misses a required id, and the gate refuses it.
     let s = Scratch::fixtures();
-    let families: Vec<Value> = v1()["families"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["id"] != serde_json::json!("pension"))
-        .cloned()
-        .collect();
-    let (report, _) = s.run(&config(5.0), answer_with(&Value::Array(families)));
+    let seed = s.tmp.path().join("seed");
+    std::fs::create_dir_all(&seed).unwrap();
+    let mut published = v1();
+    published["families"] = Value::Array(v1_without("pension"));
+    std::fs::write(seed.join("v1.json"), published.to_string()).unwrap();
+    let publisher = DirPublisher {
+        seed: Some(seed),
+        dir: s.published(),
+    };
+    let http = ReplayHttp::new(200, answer_with(&serde_json::json!([water_family()])));
+    let report = s.run_publisher(&config(5.0), &http, &publisher, &PassThroughTriage, RUN_ID);
     let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
         panic!("expected a gate failure, got {:?}", report.record.outcome);
     };
-    assert_eq!(failures.len(), 2, "{failures:?}");
     assert!(
         failures
             .iter()
             .any(|f| f.contains("pension") && f.contains("required")),
         "{failures:?}"
     );
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+}
+
+#[test]
+fn a_changes_only_answer_publishes_after_the_merge() {
+    // The T6.5 failure in its fixed form: an answer holding only the family
+    // the submissions call for. Before T6.6's merge the gate saw that one
+    // family alone and refused it on 33 dropped ids and 21 missing required
+    // ids; merged over v1 it is v1 plus the new family, the same version the
+    // whole-set fixture answer publishes.
+    let s = Scratch::fixtures();
+    let (report, _) = s.run(
+        &config(5.0),
+        answer_with(&serde_json::json!([water_family()])),
+    );
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+    let changes_only = std::fs::read(s.published().join("v2.json")).unwrap();
+
+    let whole = Scratch::fixtures();
+    let (report, _) = whole.run(&config(5.0), v2_answer());
+    assert!(report.record.outcome.published());
+    assert_eq!(
+        changes_only,
+        std::fs::read(whole.published().join("v2.json")).unwrap(),
+        "a changes-only answer and the whole set publish the same bytes"
+    );
+    let run = s.run_json();
+    assert_eq!(run["merge"]["answered"], 1);
+    assert_eq!(
+        run["merge"]["added"],
+        serde_json::json!(["water-reconnection-fee"])
+    );
+    assert_eq!(
+        run["merge"]["carried"].as_array().unwrap().len(),
+        v1()["families"].as_array().unwrap().len()
+    );
+}
+
+/// T6.5's two paid answers, kept under `lab/runs/t6.5/`.
+fn t65_answer(run: &str) -> Vec<u8> {
+    std::fs::read(repo().join("lab/runs/t6.5").join(run).join("response.sse"))
+        .expect("the T6.5 record is committed")
+}
+
+#[test]
+fn t65_first_answer_still_fails_on_its_hygiene_over_v1() {
+    // `clarity-brain-rr8j2`: a whole from-scratch set of 38 families. Merged
+    // over v1 it replaces 23 and adds 15; its two invented families that broke
+    // hygiene (`tax-refund`'s common-word patterns replace v1's, and
+    // `army-buyer-advance` names a third-party mark) still fail the gate.
+    let s = Scratch::fixtures();
+    let (report, _) = s.run(&config(5.0), t65_answer("run-20261117T070955Z"));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert!(
+        failures.iter().any(|f| f.contains("[tax-refund]")),
+        "{failures:?}"
+    );
     assert!(
         failures
             .iter()
-            .any(|f| f.contains("pension") && f.contains("dropped")),
+            .any(|f| f.contains("[army-buyer-advance]") && f.contains("third-party mark")),
         "{failures:?}"
     );
-    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    assert!(!s.published().join("v2.json").exists());
+}
+
+#[test]
+fn a_run_with_nothing_published_refuses_before_any_call() {
+    // Both T6.5 runs were made against an empty parameter pair: the brain
+    // wrote "version 1" from nothing, with no previous definitions in the
+    // request. It now refuses that before reading the queue or spending; the
+    // submissions stay pending.
+    let s = Scratch::fixtures();
+    let publisher = DirPublisher {
+        seed: None,
+        dir: s.published(),
+    };
+    let http = ReplayHttp::new(200, v2_answer());
+    let report = s.run_publisher(&config(5.0), &http, &publisher, &PassThroughTriage, RUN_ID);
+    assert_eq!(http.calls(), 0, "nothing was sent");
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a refusal, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "published version");
+    assert!(reason.contains("nothing is published"), "{reason}");
+    assert_eq!(report.record.spend.spent_usd, 0.0);
+    assert!(consumed(&s).is_empty(), "every submission stays pending");
+    assert!(!s.published().join("v1.json").exists(), "nothing published");
 }
 
 /// A triage that spends, as T6.3's model calls will: it charges the guard
@@ -1042,5 +1238,46 @@ fn an_invalid_document_id_is_consumed_by_its_real_id_but_recorded_safely() {
     assert!(
         consumed(&s).contains(&raw_id.to_string()),
         "the store consumed the real id"
+    );
+}
+
+#[test]
+fn t65_second_answer_fails_because_it_does_not_address_the_run() {
+    // `clarity-brain-qrp7f`: 380 tokens, one family, `kyc-block`, with two
+    // garbled regex entries and nothing for the water-cut submissions.
+    // Merged over v1 the lab's gate alone would pass it (recall no worse, no
+    // false FAKE); the brain's relevance check refuses it, and it is the
+    // only failure.
+    let s = Scratch::fixtures();
+    let (report, _) = s.run(&config(5.0), t65_answer("run-20261117T072458Z"));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(
+        failures[0].contains("does not address the run"),
+        "{failures:?}"
+    );
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
+    let run = s.run_json();
+    assert_eq!(run["merge"]["replaced"], serde_json::json!(["kyc-block"]));
+    assert_eq!(run["merge"]["carried"].as_array().unwrap().len(), 33);
+    let gate: Value = serde_json::from_slice(&s.file("gate.json")).unwrap();
+    assert_eq!(gate["passed"], false, "gate.json carries the refusal too");
+}
+
+#[test]
+fn an_answer_that_changes_nothing_is_not_published() {
+    // v1 returned unchanged: valid and no worse, but no family was added or
+    // changed for the water-cut submissions, so nothing is published.
+    let s = Scratch::fixtures();
+    let (report, _) = s.run(&config(5.0), answer_with(&v1()["families"]));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(
+        failures[0].contains("does not address the run"),
+        "{failures:?}"
     );
 }

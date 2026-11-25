@@ -19,9 +19,10 @@ use clarity_lab::ids::required_ids;
 use clarity_lab::secret::scrub;
 use serde_json::Value;
 
-use crate::candidate::gate_candidate;
+use crate::candidate::{gate_candidate, relevance_failure};
 use crate::config::Config;
 use crate::distiller::{DistilFailure, DistilRequest, Distiller};
+use crate::merge::merge_over_published;
 use crate::publish::Publisher;
 use crate::record::{
     GATE_FILE, Inputs, Outcome, RECORD_FORMAT, RUN_FILE, RecordFile, RecordedConfig, RunRecord,
@@ -93,6 +94,7 @@ pub fn run_once(cfg: &Config, svc: &Services<'_>, settings: &RunSettings) -> Res
             inputs: Inputs::default(),
             triage: None,
             calls: Vec::new(),
+            merge: None,
             spend: SpendGuard::new(cfg.max_usd_per_run),
             gate: None,
             outcome: Outcome::NothingNew {
@@ -155,7 +157,22 @@ impl Run<'_> {
                 self.rec.published_before = Some(p.version);
                 (Some(defs), Some(json))
             }
-            None => (None, None),
+            // The brain writes vN+1 over a published version; it does not
+            // write version 1 from nothing (T6.6). Both of T6.5's paid runs
+            // did exactly that against an empty parameter pair: the request
+            // carried no previous definitions, so the model was asked for the
+            // lab's whole 36-to-42-family task while the submissions section
+            // spoke of previous families that were not there, and the gate
+            // refused both answers. Stop before anything is read or spent;
+            // the submissions stay pending.
+            None => {
+                return failed(
+                    "published version",
+                    "nothing is published at the configured parameters: the brain extends a \
+                     published version and does not write version 1 from nothing (publish the \
+                     repository's definitions there first)",
+                );
+            }
         };
         let version = published.as_ref().map_or(1, |p| p.version + 1);
 
@@ -259,6 +276,12 @@ impl Run<'_> {
             }
         };
 
+        // Merge the answer over the published version, so an answer that
+        // holds only the families it adds or changes means the same as the
+        // whole set; the gate then judges the whole merged set (merge.rs).
+        let (families, merge) = merge_over_published(published_json.as_ref(), families);
+        self.rec.merge = Some(merge);
+
         // Wrap and gate.
         let gate = match wrap(version, self.svc.distiller.model(), generated_at, families) {
             Ok(text) => (
@@ -273,7 +296,22 @@ impl Run<'_> {
             ),
             Err(why) => (not_gated(why), None),
         };
-        let (result, text) = gate;
+        let (mut result, text) = gate;
+        // The brain's one check beyond the lab's gate: a family the answer
+        // added or changed must settle FAKE at least one submission this run
+        // distilled (candidate.rs). It only ever adds a failure.
+        if let (true, Some(t)) = (result.passed, &text) {
+            let distilled: Vec<&str> = clusters
+                .iter()
+                .flat_map(|c| &c.submission_ids)
+                .filter_map(|id| accepted.iter().find(|s| &s.id == id))
+                .map(|s| s.text.as_str())
+                .collect();
+            if let Some(why) = relevance_failure(t, published_json.as_ref(), &distilled) {
+                result.passed = false;
+                result.failures.push(why);
+            }
+        }
         let gate_json = serde_json::to_value(&result).unwrap_or(Value::Null);
         self.add_json(GATE_FILE, &gate_json);
         self.rec.gate = Some(gate_json);
