@@ -11,12 +11,20 @@ Read first: the hackathon brief's "Submission checklist" and "Judging"; [`../pro
 requires:   [T5.4, T6.3]
 fixture-ok: yes
 size:       M · frontier
-owns:       README.md, docs/
-status:     not-started
+owns:       README.md, docs/ except docs/brain.md (T6.6 may edit it; read it, and put any change it needs in a handoff note)
+status:     claimed:opus-t8.1@opus-a
 ```
-The value proposition; **exactly where hybrid inference happens** (signature scan in Rust, residue to Nano 4 on device, cloud fallback, Carbon in the lab only), stated so an automated judge finds it; run instructions; the summary of what was built during the event and the disclosure of pre-existing code; the accuracy claim, citing T3.2's held-out numbers only.
+The value proposition; **exactly where hybrid inference happens** (signature scan in Rust; the residue to Gemini Nano 4 on device through Firebase AI Logic, Nano 4 Fast first and one Nano 3 retry; the cloud fallback on `gemini-4-hydrogen`; and the brain, a hosted service that distils new scam families into definitions and publishes them through Remote Config, never per message and never on the phone path), stated so an automated judge finds it; run instructions; the summary of what was built during the event and the disclosure of pre-existing code; the accuracy claim, citing T3.2's held-out numbers only.
 
 **Done when:** a cold reader can build and run from the README; every checklist item about the repository is met.
+
+**Brief updates at claim (orchestrator `opus-a`).**
+- **The distiller's name is open.** T6.6 is comparing Carbon and Neon and the user picks one. Write the brain's model as a single marked placeholder (`{{DISTILLER}}`, once in the README and once in the submission text), and say in the notes where it is. Do not write "Carbon in the lab only": the brain runs its distiller in the cloud since T6.5.
+- **Sources of truth, read, not edited:** `product.md`, `docs/*.md`, `android/README.md`, the phase notes (T5.3e and T8.8 for the device timings, T3.2 and `research/tuning.md` for the held-out numbers, T6.5 for the deploy), and the hackathon brief's submission checklist (`~/work/hackathons/firebase-hybrid-ai.md`, "Submission checklist (rules §6)"; read it, never edit it).
+- **What the README carries:** the value proposition in a few lines; the three verdicts and the safety invariant; the hybrid split above as a diagram and a table with each step's model, where it runs and what it costs (T8.8's timings: scan 0 s, Nano 4 Fast about 13 s, Nano 3 retry about 28 s, cloud about 22 s); build and run (the gate, the Android build, the release APK from `tools/release.sh`, the brain's deploy pointing at `docs/brain.md`), with no project id, account or credential path; what was built during the event and what existed before (the pre-diary drafts, `c46b5479`'s commit and earlier, disclosed plainly); privacy (redaction before anything leaves the phone, consented submission only, and T8.7's telemetry note, exact words from `docs/telemetry.md`); the licence (Apache-2.0).
+- **The submission text** (`docs/submission.md`): the Devpost fields the checklist names, ready to paste, consistent with the README, with the same placeholder.
+- **Claims:** accuracy only from T3.2's held-out result as recorded; device numbers only from T5.3e and T8.8; no claim the evidence does not show. No third-party brand, no real name, number or URL.
+- **Done when (added):** a checklist table in the notes, each repository item from the hackathon brief with where the README or submission text meets it, or "not met" and why.
 
 ---
 

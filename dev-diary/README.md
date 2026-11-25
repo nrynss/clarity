@@ -221,6 +221,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.5b Reword the two contact sections; picker only | done (review-p5f; exact user labels, picker-only) |
 | T5.3h Make stable Nano 3 the first try on this phone? | superseded (the user decided to keep Nano 4 Fast; no code change) |
 | T6.6 Definitions vN+1 end to end ★ | claimed:opus-t6.6@opus-a (Carbon against Neon first; steps 1 and 2 offline, no paid call yet) |
+| T8.1 README and submission text ★ | claimed:opus-t8.1@opus-a (distiller name a placeholder until T6.6) |
 | T8.2 Release APK | in-review (landed; signed with the keyring key; the clean-phone clause met by T8.8's Pixel run; judges' App Check: enforcement relaxed (user), proven by T8.8) |
 | T8.8 Live Pixel test of the release build ★ | in-review (run by `fable-a`; all six steps met on the Pixel, release APK; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b) |
 | T8.6 Licence | done |
