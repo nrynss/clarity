@@ -49,6 +49,7 @@ The value proposition; **exactly where hybrid inference happens** (signature sca
 | Judge access: APK link, free until judging ends, credentials if needed | README "Try it"; `docs/submission.md`, "Testing instructions" (no login needed; App Check relaxed for judging) | instructions met; **link not met**: `{{APK_URL}}`, T8.2 in review, then T8.4/T8.5 |
 | No production keys, live project secrets, confidential data or PII | both files name configuration by environment variable only; a grep for a project id, `@`, home paths, service-account addresses and URLs finds none; the gate's secret scan passes | met for these files; the history scan is T8.4's |
 | No third-party advertising, slogans, logos or trademarks implying sponsorship | the `brands.rs` list run over both files matches only `google` (and `youtube`, inside the quoted telemetry text): Google's own platform names, used to describe the stack; no real person, number or non-`.example` URL | met, subject to the orchestrator's view on naming the host's products and the test phone (Pixel 9 Pro) |
+| The same item's second half: nothing that infringes publicity, privacy or IP rights (row added at review-p8b) | every test message and definition uses invented names, undiallable numbers and `.example` URLs (guideline 6, pinned by the brand tripwire in the gate); the app ships no image or font of its own (`res/raw` and `res/values` only); the third-party libraries are the declared dependencies, under their own licences | met for the text and the test material; the dependencies' licences are T8.4's to confirm |
 
 - **Handoffs.** (1) `docs/brain.md`: no change needed for the README; it names Carbon in places, which T6.6 owns once the distiller is chosen. (2) When T6.6 lands, the README's "Where the learning loop stands" paragraph and the submission text's Challenges and What's next bullets about the loop must be updated, and `{{DISTILLER}}` filled. (3) When T8.3, T8.2/T8.4 land, fill `{{VIDEO_URL}}`, `{{APK_URL}}`, `{{REPO_URL}}`.
 - **Surprising or worth a look.** (1) The quoted telemetry text says "We do not collect your ... phone numbers, names, contacts"; it is about visit counting, but with Google sign-in the allowlist (sender headers, contact numbers) is synced to Firestore. The README states the sync just above the quote and introduces the quote as being about counting judge visits; the wording is `docs/telemetry.md`'s to change if wanted. (2) Both files say "built with AI coding agents working from the task diary", with no product name; whether to say more is the user's call. (3) The repository's first commit, `ba817fb`, is the drafts commit; nothing earlier exists, so "and earlier" adds nothing. The README does not say when the drafts were written, only that they predate the diary.
@@ -62,6 +63,13 @@ The value proposition; **exactly where hybrid inference happens** (signature sca
 - **Surprising.** The first launch of the debug app on the emulator was killed once for a start-up ANR while the host was under a load of about 20; five later starts, two of them first launches after a clean install, took 2 to 2.5 s. Not reproduced, cause not established, no owner unless it recurs. `main` moved on to T6.6's offline work while this review ran: nothing under review changed there, and nothing in it changes these two files yet (the distiller decision it records is a handoff for when T6.6 lands).
 - **Gate.** `./tools/check.sh` exits 0 on this branch with every section running.
 
+**After review-p8b (orchestrator `zcode`).** The review's seven commits landed, after a clean rebase of its branch onto `main a91a7b0`. The orchestrator re-read the whole diff, confirmed that the release script's code is unchanged once its comments, `note` and `step` lines are removed, and re-checked the findings against their sources and the saved evidence.
+
+- **Fixed at close.** The submission text said the prompt was tuned "against a synthetic test set of 392 labelled messages"; it now says the English tuning cases of a set that now holds 392 (`research/tuning.md`: 251 and 252 tuning cases).
+- **Still `in-review`, for two reasons.** The second Done-when clause is met only up to T8.3, T8.4 and T8.5, and is not redefined. Four wording calls are the user's and are unanswered: (1) which accuracy rows the public text shows (every number is right; one held-out message was swapped between the two runs); (2) whether the quoted telemetry sentence is scoped to the counting, with the redaction heading and the advertising-id sentence; (3) whether "what existed before" says plainly that the first commit was made after submissions opened; (4) the clean-ups before the repository goes public, listed under T8.4. The orchestrator's recommendations are in the handoff log.
+- **Open low items, owner T8.1 until it closes.** The `STABLE` row's model name (Nano 3 on the test phone, Nano 3 or 2 elsewhere); the scope of the debug build's median and max (over the 16 accepted first tries); how Google sign-in is switched on (the console steps are under T5.5a in `dev-diary/PHASE-5-android.md`); one sentence in `docs/telemetry.md` that the release manifest declares the advertising-id permission through the Analytics library, with two flags turning its collection off; one sentence in the testing instructions that the forward needs a contact chosen first. When T6.6 lands, fill `{{DISTILLER}}` (the user's decision there: Carbon) and rewrite the loop paragraph.
+- **Closing.** A short doc-only pass once the text is final.
+
 ---
 
 ### T8.2: Release APK
@@ -70,9 +78,9 @@ requires:   [T5.6]
 fixture-ok: no
 size:       S · mid
 owns:       tools/release.sh
-status:     in-review
+status:     done
 ```
-A signed release APK (keystore from the keyring, never committed) and the App Check debug token arrangement for judges, valid until judging ends.
+A signed release APK (keystore from the keyring, never committed) and the App Check debug token arrangement for judges, valid until judging ends. *(Orchestrator note, review-p8b: the judges' App Check route is the user's decision recorded in the notes below, relaxed enforcement and no debug token in the release build.)*
 
 **Done when:** the APK installs on a clean phone and gets verdicts; signing material appears in no file.
 
@@ -105,6 +113,8 @@ A signed release APK (keystore from the keyring, never committed) and the App Ch
 - **Findings.** (1) Should fix, fixed in `364441f`: the header did not name `jq` or `python3`, did not say a missing Firebase client config is a warning, and promised "outside the tree", "any exit" and "no value is printed" more widely than the code holds. (2) Should fix, fixed in `32d4a4d`: the header and the last section said the App Check relaxation "is still open" and "until then ... no cloud answer", stale since the user's decision and T8.8's cloud answer; comments and printed notes only, and the code with them removed is line for line what it was. (3) Should fix, open, owner a new small task or T8.5's pre-submission check: re-run the final APK on the phone before it is published, since the model path cannot be shown on an emulator. (4) Low, open, owner T8.2 before it closes: under `set -x` the keyring entry and the password would be traced, so the script should refuse a trace; a `TMPDIR` inside the tree would put the decoded keystore inside it; the two password variables are exported before `zipalign` runs, which inherits them for nothing; the parsers' stderr is not silenced (with fake malformed text on this machine no fragment was echoed); a missing `curl` is reported as no network. (5) Low, fixed in `e656237`: the notes called the second rebuild "on the final tree". (6) Low, open, owner the orchestrator: the task text, T8.5's Done when and `product.md` still speak of a debug token for judges.
 - **Gate.** `./tools/check.sh` exits 0 on this branch with every section running.
 
+**Closed by review-p8b (orchestrator `zcode`).** Both Done-when clauses hold: no signing material in any file (the review's leak check by file name, before and after two full runs), and the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`. The review's open findings now have owners: (3), the APK to be published has no run on a phone, is **T8.9**; (4), the five hardening items, is **T8.2a**; (6), this task's sentence and T8.5's Done when are aligned here with the user's decision, and `product.md`'s two lines are on T8.4's list (the user's file).
+
 ---
 
 ### T8.3: Demo video ★
@@ -118,6 +128,8 @@ status:     not-started
 At most three minutes, English, public on YouTube, showing the app on Android: the on-device path on **Gemini Nano 4** (the rules name it; T5.3d's setup, with the probe's model name on screen or in the description) and the cloud-fallback path explicitly, the three verdicts, and the learning loop. Synthetic messages only; no real logos, numbers or names on screen.
 
 **Done when:** the video is public and its link is in the submission text.
+
+**Note for the recording (review-p8b).** On an emulator, under a host load of about 20, the review saw the debug app killed once for a start-up ANR at its first launch; five later starts took 2 to 2.5 s. Not reproduced, cause not established. Let the release build's first launch settle before recording.
 
 ---
 
@@ -133,6 +145,16 @@ History scanned for secrets, the repository made public with Apache-2.0 shown in
 
 **Done when:** the licence shows in About; a history scan finds no secret.
 
+**Before the switch (from review-p8b; each the user's call).**
+
+- `product.md` names the Sprint 1 lab project's id in one table row, against guideline 7. The id is not repeated here.
+- The phone's adb serial is in seven lines of three phase files (P5, P6, and the T8.8 task text and notes).
+- Both are in the history as well: the id since the root commit, which the private remote holds too. Removing them there means rewriting the history and a forced push.
+- The history carries an author name and e-mail on every commit (one old commit, `75e6303`, under the name "agent").
+- Paths to files on the user's machine (the private brief, the evidence directory) are named in four tracked files. A public reader does not have them.
+- `product.md` still speaks of a debug token for judges in two places; the user's decision is relaxed enforcement.
+- The third-party libraries' licences. Nothing in the tree is third-party art: the app ships no image or font of its own.
+
 ---
 
 ### T8.5: Submission
@@ -145,7 +167,7 @@ status:     not-started
 ```
 The Devpost submission, platform Android. The user's action.
 
-**Done when:** submitted, and the repository, video, APK and debug token are confirmed working through the end of judging.
+**Done when:** submitted, and the repository, video, APK and its cloud path (App Check enforcement relaxed for the judging window, the user's decision under T8.2; no debug token) are confirmed working through the end of judging. T8.9's phone run of the APK to be published comes first.
 
 ---
 
@@ -196,7 +218,7 @@ requires:   [T8.2, T5.4, T5.3e]
 fixture-ok: no
 size:       S · mid
 owns:       dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     in-review
+status:     done
 ```
 **User request:** prove the build judges will install, end to end on the real phone, before the video and the submission. The user relaxes App Check enforcement for the judging window (the user's decision; a sideloaded APK cannot pass Play Integrity), and does that console change themselves; this task proves the result, it changes no console setting.
 
@@ -255,13 +277,14 @@ Leave the phone as found: test data deleted, the debug build reinstalled if the 
   2. **en-020 made Nano 4 Fast answer malformed four times out of four** in this run (`first_outcome=REJECTED first_rejection=MALFORMED`, first try 14.4 to 15.4 s), as it did in T5.3d and T5.3e. Each time the cost was the retry: about 28 s instead of about 14 s.
   3. **The allowlist screen's two contact sections read alike, and the user filled the wrong one first.** "Contacts you trust" ("Pick people from your contacts. A message from their number is still checked by the model; only the number is stored, on the phone.", button ADD A CONTACT) allowlists a sender. "Trusted contact" ("When a verdict is ASK SOMEONE, one tap forwards the message to this person.", button CHOOSE FROM CONTACTS) sets who an ASK is forwarded to. Asked for the second, the user added the contact under the first.
   4. **A release build offers no way to set a trusted contact except the contacts picker**, so a judge with no suitable contact cannot try the forward.
+- **Added at review-p8b (orchestrator `zcode`), from the saved files.** The first try at forcing the cloud (`logs-08-cloud-attempt1.txt`) was en-015, which Nano 4 Fast answered on the device in 13.1 s; the step 6 table lists that timing. Not saved: the uninstall and install outputs, the installed file's digest, the package flags, the `run-as` answer, the `strings` counts, the keyring grep, the `pidof` output, the SMS list check, the permission state, the second blocked try's raw log (its `MODEL` line is in `logs-10`; the raw capture named for the third and fourth tries holds the fourth's lines only) and the `dumpsys netpolicy` outputs. The first blocked try's raw log does hold its network block.
 
 **Review (review-p8b).** The record only, on `zcode/review-p8b` from `main be078f5`: no phone, no adb against a device, no model call, no spend, nothing in the console. All 21 screenshots were viewed; the raw logs and `release.log` were read only for time, level and tag, never whole.
 
 - **Step 1: met.** Every quoted start-up line is in `logs-01-first-start.txt`; `release.log` holds `exit=0`, `Verifies`, 18,851,731 bytes and the notes' two digests; `dex-packages.txt` has 0 matches for `DevSecretHandoff`, `RawAnswerCapture`, `DebugModelSettings` and `appcheck.debug` and 4 for `playintegrity`; the recorded `manifest.xml` lists the Play Integrity registrar and no debug provider. Not saved: the uninstall and install outputs, the installed file's digest, the flags, the `run-as` answer, the `strings` counts and the keyring grep. Commit `2e9689a` is an ancestor that holds the release script and T5.4's verdict screen.
 - **Step 2: met.** The en-016, en-054 and REAL lines are in `logs-02`, `logs-05` and `logs-07` with the quoted figures (14038 ms, 12306 ms; 135, 117 and 67 characters), and screenshots 02, 05, 06, 07, 09 and 10 show what the notes say.
 - **Step 3: met; the offline proof is exactly as strong as the notes say.** `logs-13` holds the `UnknownHostException` at the cold start; the airplane icon is on screenshots 14, 15 and 16, with the signal and Wi-Fi icons gone; both `MODEL` lines are on the device path or on no path. No `Active default network: none` reading, ping or `dumpsys` output was saved, so nothing shows the network state between those moments, and the notes say so.
-- **Step 4: met, with a difference.** `logs-11` holds the cloud line with every quoted figure (21914 ms, first try 15446 ms, 2,068 in, 65 out, 103 thought, US$0.004362, which is 2,068 × 1.50 and 168 × 7.50 per million). The excerpts hold exactly one `MODEL` line with `path=CLOUD` and nine others on the device or on no path. The raw log of that attempt shows the device refusal and the SDK's "Falling back" 6.3 s before the answer and the failed App Check token 3.6 s before it. The two blocked tries are each shown by their `MODEL` line; for the first, the raw log also shows the network block and 110 ms between the App Check attempt and the end; the raw capture of the second holds two lines, so its "54 ms" and its network block are not in the saved files, and no `dumpsys netpolicy` output was saved for either. The excerpt named `logs-08-cloud-attempt1.txt` was en-015 (123 characters), answered on the device in 13.1 s: the step 6 table uses that timing, but the notes do not say it was the first try at forcing the cloud.
+- **Step 4: met, with a difference.** `logs-11` holds the cloud line with every quoted figure (21914 ms, first try 15446 ms, 2,068 in, 65 out, 103 thought, US$0.004362, which is 2,068 × 1.50 and 168 × 7.50 per million). The excerpts hold exactly one `MODEL` line with `path=CLOUD` and nine others on the device or on no path. The raw log of that attempt shows the device refusal and the SDK's "Falling back" 6.3 s before the answer and the failed App Check token 3.6 s before it. The two blocked tries are each shown by their `MODEL` line; for the first, the raw log also shows the network block and 110 ms between the App Check attempt and the end; the raw capture named for the second holds only the fourth try's two app lines, so the second's "54 ms" and its network block are not in the saved files, and no `dumpsys netpolicy` output was saved for either. The excerpt named `logs-08-cloud-attempt1.txt` was en-015 (123 characters), answered on the device in 13.1 s: the step 6 table uses that timing, but the notes do not say it was the first try at forcing the cloud.
 - **Step 5: met.** `logs-03`, `logs-04` (a new process after the force-stop), `logs-06` and `logs-16` hold the quoted lines; screenshots 03, 04, 18, 19 and 20 show "Report saved", the count of 1, "Ask Asha Nair", the composer with one recipient and the Clarity text, and the emptied box. Not saved: the `pidof` output, the SMS app's list check and the permission state.
 - **Step 6: met.** Every figure equals the one in the excerpts: 12306, 13052, 14038, 14012; 27907 as 15085 + 12822; 21914 as 15446 + 6468.
 - **Definitions version: met.** 1 at the start and 1 after the data was cleared, with a server answer proving the network was on. In the pinned Remote Config library `status=-1` is the success status, and version 1 with a 34,370-character pack is not the in-app default of 0 and empty, so the server did answer.
@@ -271,3 +294,40 @@ Leave the phone as found: test data deleted, the debug build reinstalled if the 
 - **Done when: met, with limits.** Every step has its log line or screenshot; the cloud step shows an accepted answer with enforcement relaxed (the start-up check had failed with 403 and the token fetch failed 3.6 s before the answer); T8.2's clause is closed for the APK that was tested, which is not the APK of the current tree (see T8.2's review).
 - **Findings.** (1) Low, open, owner T8.8's notes (the orchestrator's doc fix): the notes could say in one sentence which supporting outputs were not saved (above). (2) Low, open, owner T8.8's notes: the first try at forcing the cloud used en-015 and was answered on the device; the notes do not say so. (3) Low, open, owner T8.4: the T8.8 task text and the first line of its notes carry the phone's serial, a device identifier a public diary does not need; `adb -s <serial>` or "the Pixel" says the same. No status line was changed by this review.
 
+**Closed by review-p8b (orchestrator `zcode`).** Every step's log line and screenshot is where the notes say: the orchestrator opened three of the 21 screenshots and read the excerpts of the two blocked tries and of the en-015 first try. The two note findings are fixed above; the serial is on T8.4's list. The clause is met for the APK built at `2e9689a`; the APK to be published is T8.9's.
+
+---
+
+### T8.2a: Harden the release script
+```yaml
+requires:   [T8.2]
+fixture-ok: yes
+size:       S · mid
+owns:       tools/release.sh, android/app/src/debug/AndroidManifest.xml (the one stale comment only), README.md ("3. The release APK" only, if its wording must follow)
+status:     not-started
+```
+From review-p8b: five low items in `tools/release.sh` and one stale comment.
+
+- The script refuses to run under a trace (`set -x`, `bash -x`): a trace would print the keyring entry and the password.
+- It refuses a `TMPDIR` inside the repository, where the decoded keystore would land.
+- The two password variables are exported right before `apksigner sign` and unset right after, so `zipalign` no longer inherits them.
+- The parsers' stderr is silenced while the keyring entry is read, and the entry is read only after the check that `jq` or `python3` exists.
+- A missing `curl` is reported as "could not check the network", not as no network.
+- The comment in `android/app/src/debug/AndroidManifest.xml` that says release keeps 30 s and the SDK's default model: release is 90 s and Nano 4 Fast first (`ModelStage.kt`).
+- Optional, if cheap: the script finds the Firebase client config the way the Gradle build does, so the Gradle property works for it too. Otherwise the README's sentence about it stays.
+
+**Done when:** each refusal is shown by a negative control that fails for the right reason; a full run still prints the notes' certificate; the leak check by file name finds nothing in any file; the gate passes.
+
+---
+
+### T8.9: The APK to be published, on the Pixel ★
+```yaml
+requires:   [T8.2, T8.2a, T8.8]
+fixture-ok: no
+size:       S · mid
+owns:       dev-diary/PHASE-8-ship.md (this task's notes only)
+status:     not-started
+```
+T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 changed the app after it. Run T8.8's six steps again on the release APK built from the final tree, once no task will change `android/`, `core/` or `ffi/` again and before the APK is published (T8.4, T8.5). Same rules as T8.8: the user unlocks the phone, changes no setting and enters no PIN; App Check enforcement is already relaxed; one or two cloud calls, about US$0.01 at list, stated in the notes. Save what T8.8 did not: the uninstall and install outputs, the installed file's digest, the package flags, both blocked tries' raw logs and the `dumpsys` outputs.
+
+**Done when:** a clean install of the final APK, the three verdicts through the UI, the same FAKE and ASK offline, one accepted cloud answer, a report read back after a force-stop and a forward that is never sent, each with its log line or screenshot in the notes; the installed APK's digest equals the file to be published; the gate passes.
