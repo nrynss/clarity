@@ -414,6 +414,7 @@ A new scam submitted from a phone reaches the brain, which writes vN+1, gates it
   - With an empty removals directory, nothing is blocked and both families publish, as they passed the gate in step 3.
   - A published version holding `insurance-bonus` does not carry it into v2, and that drop passes the gate.
   - Only `decided_by: user` records count; a malformed record is an error; the repository's records remove exactly T2.3b's four ids.
+  - One earlier test changed with the block. T6.5's first answer (`rr8j2`) still fails on `tax-refund`, but its `army-buyer-advance`, which failed the gate on a mark, is now blocked before the gate; the test asserts the block in place of that gate failure. The gate also reports that 38-family answer over the en/hi/ml prompt budget (about 2,249 tokens against 2,000); the 36-family v2 candidate is within it.
 - **The v2 candidate, re-gated offline.** Carbon's recorded step-3 answer was replayed through `compare --dry-run` with the block (no model call; the record says `dry_run: true`, and the replay's cost lines restate step 3's call, nothing new was spent). The request is byte-identical to step 3's. The candidate is `lab/runs/t6.6/v2-candidate/gemini-4-carbon/held/v2.json` (36,653 bytes, sha256 `6b71487aa3ae2451…`, `generated_by` Carbon):
 
 | | published v1 | v2 candidate |
