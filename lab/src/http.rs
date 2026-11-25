@@ -191,7 +191,10 @@ mod tests {
     ];
     const PLAIN: &[u8] = br#"{"ok":true}"#;
 
-    /// The request head, lower-cased, and whether it asked for gzip.
+    /// The whole request, lower-cased: the head, then exactly
+    /// `Content-Length` bytes of body. Reading the body before answering
+    /// keeps the socket from closing with unread data, which would reset
+    /// the connection under the client's feet.
     fn read_head(stream: &mut TcpStream) -> String {
         let mut head = Vec::new();
         let mut byte = [0u8; 1];
@@ -201,7 +204,14 @@ mod tests {
             }
             head.push(byte[0]);
         }
-        String::from_utf8_lossy(&head).to_ascii_lowercase()
+        let text = String::from_utf8_lossy(&head).to_ascii_lowercase();
+        let length = text
+            .lines()
+            .find_map(|l| l.strip_prefix("content-length:"))
+            .map_or(0, |v| v.trim().parse::<usize>().unwrap());
+        let mut body = vec![0u8; length];
+        stream.read_exact(&mut body).unwrap();
+        text + &String::from_utf8_lossy(&body).to_ascii_lowercase()
     }
 
     /// Serves one request the way the live Remote Config API does: a gzip
