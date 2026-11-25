@@ -1,0 +1,291 @@
+# Clarity
+
+**A scam check for your phone.** Share a suspicious message with Clarity and it
+answers **REAL**, **FAKE** or **ASK SOMEONE**. A deterministic Rust engine on
+the phone checks every message first and settles what it can. Only the rest
+goes to **Gemini Nano on the device** through **Firebase AI Logic**, with a
+cloud model as the fallback. New scam families are learnt in the cloud, by a hosted
+service we call the brain, and reach every phone as small definition files
+through Remote Config.
+
+Our entry for #BuildHybridAI 2026. Platform: Android. Licence: Apache-2.0.
+
+## Where hybrid inference happens
+
+The device/cloud split is the product. Every message takes the cheapest path
+that can answer it: a message the engine settles never reaches a model, and
+the cloud model is asked only when the phone's own model cannot answer.
+
+```text
+ PHONE, every message                                            CLOUD
+ ┌──────────────────────────────────────────────────────┐
+ │ 1. Intake: share sheet, paste, screenshot (on-device │
+ │    OCR) or a typed post-call note                    │
+ │ 2. clarity-core (Rust, offline): signature scan      │
+ │    against the definitions, allowlist, risk signals  │
+ │      settled? ── yes ──► verdict, no model call      │
+ │      no: the residue goes to the model               │
+ │ 3. Firebase AI Logic, ON THE DEVICE (AICore):        │
+ │      Gemini Nano 4 Fast                              │
+ │        └ answer rejected or failed ──► Nano 3, once  │
+ │ 4. Firebase AI Logic, CLOUD FALLBACK, only when the  │
+ │    device has no model or the retry fails on it ─────┼──► gemini-4-hydrogen
+ │ 5. clarity-core checks the answer and applies the    │     (redacted prompt)
+ │    safety invariant ──► final verdict                │
+ └──────────────────────────────────────────────────────┘
+              ▲ definitions vN, through Remote Config
+              │
+ BRAIN, a hosted Cloud Run job, per batch, never per message:
+   consented, redacted reports (Firestore) ──► triage (gemini-4-hydrogen)
+   ──► the distiller writes new families ──► clarity-core gate ──► Remote Config
+```
+
+| Step | Model | Where it runs | Cost | Time on our test phone |
+|---|---|---|---|---|
+| Signature scan, allowlist, invariant | none (Rust, `clarity-core`) | phone, offline | free | 0 s |
+| First model try | Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 13 s |
+| Retry after a rejected or failed Nano 4 answer | Gemini Nano 3 (`STABLE`, `PREFER_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 28 s for the whole message |
+| Cloud fallback | `gemini-4-hydrogen`, thinking `LOW` | cloud, through Firebase AI Logic (Vertex AI backend, `global`) | US$0.004362 for the one measured call, at list price | about 22 s for the whole message |
+| Learning new scam families | triage: `gemini-4-hydrogen`; distil: `{{DISTILLER}}` | cloud, the brain (Cloud Run job) | one guarded call each per run, under `CLARITY_BRAIN_MAX_USD_PER_RUN` | per batch, never on the phone path |
+
+The times are from the signed release build on a Pixel 9 Pro, where Nano 4
+Fast runs on the CPU. The 28 s and 22 s include a first Nano 4 try that
+failed; the cloud leg alone took 6.5 s. Across 20 test messages on the same
+phone, a debug build saw Nano 4 Fast accepted on 16 first tries (median 23.0 s,
+max 41.9 s), and Nano 3 accepted all 4 retries. Nano 4 is a preview model: a
+phone gets it only when its owner enrols in the AICore Developer Preview.
+Without it the app asks the phone's stable Nano model first; without any
+on-device model it goes to the cloud.
+
+**Where the learning loop stands.** Definitions v1 (34 families) was
+distilled in the cloud and ships in the app and through Remote Config. The
+brain is deployed, and its live path has run end to end twice; its gate
+refused both answers, so nothing new has been published yet and phones still
+run v1.
+
+**In the code:**
+
+- The hybrid call: `android/app/src/main/java/app/clarity/android/model/`.
+  `HybridVerdictModel.kt` builds the Firebase AI Logic models
+  (`Firebase.ai(...).generativeModel(..., onDeviceConfig = ...)`) and calls
+  `generateContent`; `ModelConfig.kt` holds the inference modes and the cloud
+  model; `ModelStage.kt` runs first try, retry and timeout.
+- The decision before and after the model: `core/src/engine.rs` (routing),
+  `core/src/invariant.rs` (the safety invariant), `core/src/prompt.rs` (the
+  prompt, built from the definitions), `core/src/model_verdict.rs` (the answer
+  check). Kotlin reaches the core through `ffi/` (uniffi).
+- The brain: `brain/`, documented in [`docs/brain.md`](docs/brain.md).
+
+**The rule of thumb:** Rust decides what to ask the model and whether to
+trust the answer; Kotlin makes the call.
+
+## The three verdicts
+
+| Verdict | When | What the app offers |
+|---|---|---|
+| **REAL** | An allowlisted sender (a bank or utility header, or one of your contacts) whose message the model does not raise; or an unknown message the model checked and did not flag. Nothing else. | nothing to do |
+| **FAKE** | A definition matched, or the model found a scam. A matched family is named and explained. | report it |
+| **ASK SOMEONE** | Unsure. Treated as suspicious. | forward it in one tap to the person you chose to ask |
+
+**The safety invariant.** Anything asking for money, an OTP, credentials or
+urgency can never be REAL, whatever the model says. The model can only move a
+verdict towards suspicion, never towards safe, so a small model's mistake
+fails safe. This lives in one tested function, `invariant::enforce` in
+`core/src/invariant.rs`, used by the lab, the brain and the phone.
+
+## How accurate it is
+
+Measured on a held-out slice of 60 synthetic English messages (20 REAL, 20
+FAKE, 20 ASK), scored once, at the end, with the final verdict prompt. These
+numbers are for the cloud model. The on-device models were not scored on
+this slice.
+
+| Held-out run | Model | REAL kept REAL | FAKE caught | ASK messages |
+|---|---|---|---|---|
+| T3.2a (the app's cloud model) | `gemini-4-hydrogen` | 20 of 20 | 20 of 20 | 13 ASK, 5 FAKE, 2 REAL |
+| T3.2 (the first tuning model) | `gemini-3.5-flash-lite` | 20 of 20 | 20 of 20 | 9 ASK, 3 FAKE, 8 REAL |
+
+No REAL message was called FAKE in either run. Every message is invented: no
+real numbers, names or brands. The full record, with each prompt hash and
+confusion matrix, is in
+[`dev-diary/research/tuning.md`](dev-diary/research/tuning.md).
+
+## Try it
+
+- **Demo video:** {{VIDEO_URL}}
+- **Release APK:** {{APK_URL}}
+
+Install the APK on an Android phone (Android 8.0 or later; the native library
+is `arm64-v8a`). No login is needed. Share a message to Clarity from any
+messaging app, or open the app and paste one. The signature scan works
+offline on any phone. The model path needs Gemini Nano on the phone, or a
+network connection for the cloud fallback. App Check enforcement is relaxed
+for the judging window, so a sideloaded build can reach the cloud fallback.
+
+## Build and run
+
+Everything runs from the repository root. Nothing here spends money, deploys
+or calls a model.
+
+### What you need
+
+| Tool | Version | Used for |
+|---|---|---|
+| Rust | pinned by `rust-toolchain.toml` (rustup installs it) | the core, lab, brain and FFI |
+| JDK | 21, found at `$JAVA_HOME` | the Android build |
+| Android SDK | `platforms/android-36` and build-tools, found at `$ANDROID_HOME` | the Android build |
+| Android NDK | r30 (`30.0.16248370`) | the core library for the phone |
+| cargo-ndk | 4.1.2 (`cargo install cargo-ndk --version 4.1.2`) | the core library for the phone |
+| Rust target | `rustup target add aarch64-linux-android` | the core library for the phone |
+
+Gradle is the pinned wrapper in `android/`; it downloads its dependencies on
+the first build.
+
+### 1. The gate
+
+```sh
+./tools/check.sh
+```
+
+It runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test
+--workspace`, the brain's deploy dry run, the Android debug build with its
+unit tests, and a secret scan. It needs no network and no credential. Without
+a JDK 21 or an Android SDK it prints `android: skipped (...)` and still
+passes; `CLARITY_ANDROID=required ./tools/check.sh` makes that a failure.
+
+### 2. The Android app
+
+```sh
+export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk
+tools/build-android-lib.sh       # the core as libclarity_ffi.so, for arm64-v8a
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+**Firebase needs your own project.** The app reads a Firebase client config
+file at build time from `-Pclarity.firebaseConfig=/path` or
+`CLARITY_FIREBASE_CONFIG=/path`. It is never copied into the repository.
+Without it the app still builds and runs: the signature scan, the allowlist
+and the invariant work, the start-up log says `no client values in this
+build`, and no model is called. With it you also need, in the Firebase
+console: Firebase AI Logic on the Vertex AI backend, App Check (a debug
+token for a debug build, kept in your keyring; see
+[`android/README.md`](android/README.md)), Remote Config, and Firestore with
+`firestore.rules`. Google sign-in for allowlist sync is optional and off when
+it is not configured.
+
+The device steps (checking which Nano model a phone has, trying it offline,
+reading the `MODEL` log line) are in [`android/README.md`](android/README.md).
+
+### 3. The release APK
+
+```sh
+tools/release.sh
+```
+
+It builds, zipaligns, signs and verifies
+`android/app/build/outputs/apk/release/clarity-release.apk`. **It needs a
+signing key** in your keyring (`secret-tool`, `service android-keystore
+account clarity`); `tools/release.sh --help` gives its format. Without a key,
+`./gradlew :app:assembleRelease` in `android/` builds an unsigned APK.
+
+### 4. The brain
+
+The brain is a Rust service deployed as a Cloud Run job. Its offline dry run
+(recorded model answers, no network, no credential) and its deploy runbook
+are in [`docs/brain.md`](docs/brain.md), "Running it" and "Deploying".
+A deploy needs a Google Cloud project with billing, `gcloud`, and
+Application Default Credentials; the project is read from
+`CLARITY_GCP_PROJECT` and every other setting from `CLARITY_BRAIN_*`
+variables. A live run calls a paid model under a per-run ceiling.
+
+## Privacy
+
+- **Nothing is read without you.** No SMS permission and no call audio. A
+  message reaches Clarity only when you share, paste or type it.
+- **The phone decides first.** A message the engine settles, or Nano answers,
+  never leaves the phone. Only the residue goes to the cloud model, and only
+  when the phone has no on-device model or its model fails.
+- **Redaction before anything leaves the phone.** The model prompt is built
+  by `clarity-core` from redacted text (OTP digits, account numbers and
+  similar removed), on the device path and the cloud path alike.
+- **Reports are sent only with consent.** "Report this scam" saves a redacted
+  record on the phone and sends nothing. From an ASK verdict, or a FAKE no
+  definition named, you can also submit the message to the brain: the
+  consent screen shows the redacted text exactly as it will be sent, and
+  nothing is written until you accept. The document holds the redacted text
+  and a few labels; no sender, device id or account.
+- **Allowlist sync is opt-in.** The allowlist lives on the phone. Only if you
+  sign in with a Google account is it synced to Firestore under that account;
+  signing in is the consent for those sender headers and contact numbers to
+  leave the phone.
+
+Counting judge visits, in the words of [`docs/telemetry.md`](docs/telemetry.md):
+
+> **Privacy.** To see whether people looked at the entry, we count only aggregate opens of
+> the release build, APK downloads and repository views/clones. We do not collect your
+> messages, phone numbers, names, contacts, device or advertising identifiers, or any
+> information about who you are; we never read your SMS. Video views are read by hand in
+> YouTube Studio.
+
+That page lists exactly what is counted and what is not.
+
+## Built during the event, and what existed before
+
+**Before.** The repository's first commit, `ba817fb`, holds drafts written
+before the task diary was opened: the Cargo workspace, a first
+`clarity-core` (definitions schema, signature scan, risk signals and the
+safety invariant, allowlist, redaction, test-set evaluation), 140 synthetic
+test messages, the product plan and the Apache-2.0 licence: about 1,900
+lines of Rust. Third-party libraries are the dependencies declared in the
+Cargo manifests and in `android/gradle/libs.versions.toml`.
+
+**During the event**, everything after `ba817fb`, task by task in
+[`dev-diary/`](dev-diary/):
+
+- the core finished and frozen: definitions schema and gate, risk signals,
+  routing, redaction, the verdict contract and its answer check;
+- the synthetic test set, now 392 labelled messages, with a held-out slice;
+- the lab: definitions v1 (34 families) distilled in the cloud with
+  `gemini-4-carbon`, and the verdict prompt tuned on cloud models;
+- the uniffi bindings and the Android library;
+- the Android app: intake (share sheet, OCR, paste, post-call note), the
+  hybrid verdict call through Firebase AI Logic, the verdict screen, the
+  personal allowlist with optional sync, the one-tap forward, consented
+  reports, App Check, Remote Config delivery of definitions, and the release
+  build;
+- the brain: triage, distillation, the gate, auto-publish to Remote Config
+  with one-command rollback, and its deploy as a Cloud Run job;
+- judge-visit counting.
+
+The repository now holds about 39,000 lines of Rust and Kotlin. It was built
+with AI coding agents working from the task diary.
+
+## Repository layout
+
+```text
+core/          clarity-core: the deterministic engine and the safety invariant
+ffi/           uniffi bindings and the Android library build
+android/       the Kotlin app
+brain/         the hosted brain service and its deploy (brain/deploy/)
+lab/           the lab library and CLI: distillation, prompt tuning, cost guard
+definitions/   the published definitions, vN.json
+testset/       synthetic labelled messages
+tools/         the gate, the Android library build, the release build
+docs/          contracts and runbooks
+dev-diary/     every task, its brief and its evidence
+```
+
+## Documentation
+
+- [`docs/definitions.md`](docs/definitions.md): the definitions file and its gate
+- [`docs/verdict.md`](docs/verdict.md): the model's answer, the prompt and its token budget
+- [`docs/brain.md`](docs/brain.md): the brain, its configuration, deploy and rollback
+- [`docs/telemetry.md`](docs/telemetry.md): what judge-visit counting records
+- [`android/README.md`](android/README.md): the app, on a device
+- [`docs/submission.md`](docs/submission.md): the submission text
+
+## Licence
+
+Apache-2.0. See [`LICENSE`](LICENSE).

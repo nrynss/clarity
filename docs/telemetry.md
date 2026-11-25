@@ -83,7 +83,7 @@ No API. The user opens YouTube Studio, reads the view count for the public demo 
 reports it in the submission or the handoff log. Nothing is fetched by this task and nothing
 is written into the repository.
 
-## Wiring (implemented) and the remaining handoff
+## Wiring (implemented) and the README's privacy note
 
 The app-open path is wired into the build. The exact lines now in place are:
 
@@ -112,8 +112,8 @@ The app-open path is wired into the build. The exact lines now in place are:
    never abort startup. `day` is a date bucket for the local fake; Analytics derives its own
    date. Both merged manifests (debug and release) carry the two identifier-off flags.
 
-The one remaining handoff is `README.md` (T8.1 owns it; there is no README at the repository
-root, and its privacy note must match this document). Add this text:
+The README's privacy note (T8.1) carries this text word for word, and must keep matching this
+document:
 
 > **Privacy.** To see whether people looked at the entry, we count only aggregate opens of
 > the release build, APK downloads and repository views/clones. We do not collect your
