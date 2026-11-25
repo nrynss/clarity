@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "text": "Your parcel is held. Pay the customs fee at parcel-hold.example/[PATH].",
+  "verdict": "ASK",
+  "stage": "settled",
+  "definitions_version": 1,
+  "lang": "en",
+  "channel": "sms",
+  "consent": {
+    "accepted": true,
+    "screen": 1
+  },
+  "created_at": "2026-11-15T08:15:00Z",
+  "device_id": "not-allowed"
+}

@@ -4,6 +4,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 
+use clarity_brain::compare::{CompareSet, compare, table};
 use clarity_brain::config::{Config, LiveBackends, RollbackConfig, live_backends_from_env};
 use clarity_brain::distiller::LabDistiller;
 use clarity_brain::dry::{NoCredential, ReplayHttp};
@@ -55,6 +56,32 @@ enum Command {
         #[arg(long, requires = "dry_run")]
         out: Option<PathBuf>,
     },
+    /// The distiller comparison (T6.6): the same submissions, prompt files
+    /// and published version, once per --model, through the brain's own
+    /// run. Nothing is published: a passing candidate is held under --out.
+    /// Without --dry-run each model is called live, each run under
+    /// CLARITY_BRAIN_MAX_USD_PER_RUN.
+    Compare {
+        /// A distiller model to compare; repeat it, in calling order.
+        #[arg(long = "model", required = true)]
+        models: Vec<String>,
+        /// A directory of submission documents (<id>.json), read only.
+        #[arg(long)]
+        submissions: PathBuf,
+        /// The published versions (vN.json): the highest is extended.
+        #[arg(long)]
+        published: PathBuf,
+        /// Where the records, the held candidates and compare.md go.
+        #[arg(long)]
+        out: PathBuf,
+        /// Offline: each model answered by its recorded --response.
+        #[arg(long)]
+        dry_run: bool,
+        /// --dry-run: MODEL=PATH, the recorded answer for one model (an SSE
+        /// stream or a generateContent JSON body); one per --model.
+        #[arg(long = "response", requires = "dry_run")]
+        responses: Vec<String>,
+    },
     /// Put the previous Remote Config version back, in one step, and record
     /// who did it and why.
     Rollback {
@@ -91,6 +118,47 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 response,
                 out,
             )
+        }
+        Command::Compare {
+            models,
+            submissions,
+            published,
+            out,
+            dry_run,
+            responses,
+        } => {
+            let cfg = Config::from_env()?;
+            let started_at = rfc3339(now_unix());
+            let set = CompareSet {
+                models: &models,
+                submissions: &submissions,
+                published: &published,
+                out: &out,
+                started_at: &started_at,
+            };
+            let comparison = if dry_run {
+                let mut answers = Vec::new();
+                for m in &models {
+                    let path = responses
+                        .iter()
+                        .find_map(|r| r.strip_prefix(m.as_str())?.strip_prefix('='))
+                        .with_context(|| format!("--dry-run needs --response {m}=PATH"))?;
+                    let body =
+                        std::fs::read(path).with_context(|| format!("cannot read {path}"))?;
+                    answers.push((m.as_str(), 200, body));
+                }
+                let http = ReplayHttp::by_model(answers);
+                compare(&cfg, &set, &http, &NoCredential)?
+            } else {
+                if !responses.is_empty() {
+                    bail!("--response is a --dry-run flag");
+                }
+                let http = ReqwestHttp::new()?;
+                let tokens = identity::adc(&http)?;
+                compare(&cfg, &set, &http, tokens.as_ref())?
+            };
+            print!("{}", table(&comparison));
+            Ok(ExitCode::SUCCESS)
         }
         Command::Rollback { by, why } => rollback_command(&by, &why),
     }

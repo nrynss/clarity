@@ -170,7 +170,7 @@ impl<'a> LabTriage<'a> {
 /// A low hit only raises the floor to ASK and asks the model, so it is not
 /// "caught"; risk signals route to a model and are not a family's doing.
 /// Submissions carry no sender, so none is scanned.
-fn caught_by(current: &Compiled, text: &str) -> bool {
+pub fn caught_by(current: &Compiled, text: &str) -> bool {
     current
         .scan(&normalize(text), None)
         .iter()

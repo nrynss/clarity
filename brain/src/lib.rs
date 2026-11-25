@@ -17,6 +17,7 @@
 //! `docs/brain.md` is the reference.
 
 pub mod candidate;
+pub mod compare;
 pub mod config;
 pub mod distiller;
 pub mod dry;
