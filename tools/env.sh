@@ -2,6 +2,7 @@
 #
 #   source tools/env.sh                  # lab configuration (default)
 #   CLARITY_GCP=personal source tools/env.sh
+#   CLARITY_GCP=personal CLARITY_GCP_CONFIGURATION=<name> source tools/env.sh
 #
 # It selects one gcloud configuration directory and exports what the lab and
 # any live tool need:
@@ -10,7 +11,22 @@
 #                                  actually selected (absent for a custom directory)
 #   CLOUDSDK_CONFIG                the selected configuration directory
 #   GOOGLE_APPLICATION_CREDENTIALS $CLOUDSDK_CONFIG/application_default_credentials.json
-#   CLARITY_GCP_PROJECT            [core] project of that configuration's active config
+#   CLARITY_GCP_PROJECT            [core] project of that configuration's active config,
+#                                  or of the one named by CLARITY_GCP_CONFIGURATION
+#
+# CLARITY_GCP_CONFIGURATION (optional) names a gcloud configuration inside the
+# selected directory. When set, the project is read from that configuration's
+# [core] project instead of the active one's, so the project does not depend on
+# which configuration happens to be active. Unset, nothing changes. A name
+# with no such configuration fails, names it on stderr and exports nothing.
+# One-time setup (no id is kept in this repository; <name> and <id> are yours):
+#
+#   CLOUDSDK_CONFIG=<the directory selected above> \
+#       gcloud config configurations create <name> --no-activate
+#   CLOUDSDK_CONFIG=<the directory selected above> \
+#       gcloud config set project <id> --configuration <name>
+#
+# Then:  CLARITY_GCP=personal CLARITY_GCP_CONFIGURATION=<name> source tools/env.sh
 #
 # Rules it keeps:
 #   - A variable that is already set is left alone.
@@ -79,6 +95,28 @@ if [ ! -d "$_clarity_config" ]; then
     unset _clarity_config _clarity_home
     return 1
 fi
+
+# A named configuration must exist before anything is exported. gcloud names
+# are lower-case letters, digits and hyphens, so a name with a path separator
+# or a dot can never be one.
+if [ -n "${CLARITY_GCP_CONFIGURATION:-}" ]; then
+    _clarity_named_ini=
+    case "$CLARITY_GCP_CONFIGURATION" in
+        *[!a-z0-9-]* | -*) ;;
+        *)
+            _clarity_named_ini=$_clarity_config/configurations/config_$CLARITY_GCP_CONFIGURATION.ini
+            [ -f "$_clarity_named_ini" ] ||
+                _clarity_named_ini=$_clarity_config/configurations/config_$CLARITY_GCP_CONFIGURATION
+            [ -f "$_clarity_named_ini" ] || _clarity_named_ini=
+            ;;
+    esac
+    if [ -z "$_clarity_named_ini" ]; then
+        printf "tools/env.sh: CLARITY_GCP_CONFIGURATION names no gcloud configuration: '%s' under %s; nothing exported\n" \
+            "$CLARITY_GCP_CONFIGURATION" "$_clarity_config" >&2
+        unset _clarity_named_ini _clarity_config _clarity_home
+        return 1
+    fi
+fi
 export CLOUDSDK_CONFIG=$_clarity_config
 
 # CLARITY_GCP describes the configuration in use, never the selector that was
@@ -101,29 +139,36 @@ unset _clarity_label _clarity_home
 # gcloud records the active configuration's name in active_config and its
 # settings in configurations/config_<name>. Newer layouts keep the '.ini'
 # suffix; older ones do not. Read it as text: no gcloud call, no hard-coded id.
+_clarity_read_project() {
+    awk '
+        /^[[:space:]]*\[/ {
+            section = $0
+            gsub(/[][[:space:]]/, "", section)
+            next
+        }
+        section == "core" && /^[[:space:]]*project[[:space:]]*=/ {
+            sub(/^[^=]*=[[:space:]]*/, "")
+            sub(/[[:space:]]+$/, "")
+            sub(/\r$/, "")
+            print
+            exit
+        }
+    ' "$1"
+}
 _clarity_project=
 _clarity_active_file=$_clarity_config/active_config
-if [ -f "$_clarity_active_file" ]; then
+if [ -n "${_clarity_named_ini:-}" ]; then
+    # Named configuration: its file was found above; the active one is not read.
+    _clarity_ini=$_clarity_named_ini
+    _clarity_project=$(_clarity_read_project "$_clarity_ini")
+elif [ -f "$_clarity_active_file" ]; then
     _clarity_active=
     IFS= read -r _clarity_active <"$_clarity_active_file" || true
     if [ -n "$_clarity_active" ]; then
         _clarity_ini=$_clarity_config/configurations/config_$_clarity_active.ini
         [ -f "$_clarity_ini" ] || _clarity_ini=$_clarity_config/configurations/config_$_clarity_active
         if [ -f "$_clarity_ini" ]; then
-            _clarity_project=$(awk '
-                /^[[:space:]]*\[/ {
-                    section = $0
-                    gsub(/[][[:space:]]/, "", section)
-                    next
-                }
-                section == "core" && /^[[:space:]]*project[[:space:]]*=/ {
-                    sub(/^[^=]*=[[:space:]]*/, "")
-                    sub(/[[:space:]]+$/, "")
-                    sub(/\r$/, "")
-                    print
-                    exit
-                }
-            ' "$_clarity_ini")
+            _clarity_project=$(_clarity_read_project "$_clarity_ini")
         else
             printf 'tools/env.sh: configuration file is missing: %s\n' \
                 "$_clarity_ini" >&2
@@ -136,14 +181,20 @@ else
     printf 'tools/env.sh: active configuration is missing: %s\n' \
         "$_clarity_active_file" >&2
 fi
-unset _clarity_active_file _clarity_active _clarity_ini
+unset _clarity_active_file _clarity_active _clarity_ini _clarity_named_ini
+unset -f _clarity_read_project
 
 if [ -z "${CLARITY_GCP_PROJECT:-}" ]; then
     if [ -n "$_clarity_project" ]; then
         export CLARITY_GCP_PROJECT=$_clarity_project
     else
-        printf 'tools/env.sh: CLARITY_GCP_PROJECT is not set: no [core] project in the active configuration under %s; set it yourself or fix that configuration\n' \
-            "$_clarity_config" >&2
+        if [ -n "${CLARITY_GCP_CONFIGURATION:-}" ]; then
+            printf "tools/env.sh: CLARITY_GCP_PROJECT is not set: no [core] project in the configuration '%s' under %s; set it yourself or fix that configuration\n" \
+                "$CLARITY_GCP_CONFIGURATION" "$_clarity_config" >&2
+        else
+            printf 'tools/env.sh: CLARITY_GCP_PROJECT is not set: no [core] project in the active configuration under %s; set it yourself or fix that configuration\n' \
+                "$_clarity_config" >&2
+        fi
         unset _clarity_project _clarity_config
         return 1
     fi

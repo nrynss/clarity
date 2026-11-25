@@ -506,9 +506,17 @@ requires:   [T6.5]
 fixture-ok: yes
 size:       XS · mid
 owns:       tools/env.sh
-status:     claimed:sonnet-ops@opus-a
+status:     in-review
 ```
 From T6.6: `CLARITY_GCP=personal source tools/env.sh` exports the active configuration's project, which is not the brain's, so the deploys had to set `CLARITY_GCP_PROJECT` by hand (the T6.5 wrong-project trap). Add an optional `CLARITY_GCP_CONFIGURATION=<name>`: when set, the project is read from that gcloud configuration's `[core] project` instead of the active one's; unset, nothing changes. A variable already set is still left alone. Document it in the file's header with the one-time setup (`gcloud config configurations create <name> --no-activate`, then `gcloud config set project <id> --configuration <name>`), with no id written anywhere.
 
 **Done when:** sourcing with the variable set to a configuration exports that configuration's project; unset, the output is byte-identical to today's; a missing configuration fails with a message naming it and exports nothing; no project id, account or path is written in the file; the gate passes.
+
+**Notes (sonnet-ops@opus-a).** Branch `opus-a/ops`. `CLARITY_GCP_CONFIGURATION=<name>` is read in `tools/env.sh`; the header documents it with the one-time setup (`gcloud config configurations create <name> --no-activate`, `gcloud config set project <id> --configuration <name>`), with placeholders only.
+- **Tested** in a throwaway tree under the session scratchpad: a fake `HOME` with `.config/gcloud-clarity` and `.config/gcloud`, fake configurations and invented ids (`example-project-111` to `-555`); the real configuration was never read.
+- **Named.** Lab with `brain` exports that configuration's project and not the active one's; `CLARITY_GCP=personal` with `brain` (from zsh) exports the personal directory's `brain` project; a configuration without `[core] project` fails naming the configuration; an already-set `CLARITY_GCP_PROJECT` still wins.
+- **Missing.** `nope` and `../active_config` both exit 1 with "CLARITY_GCP_CONFIGURATION names no gcloud configuration: '<name>' under <dir>; nothing exported", and `CLOUDSDK_CONFIG`, `CLARITY_GCP`, `CLARITY_GCP_PROJECT` and the ADC path stay unset. Names are limited to gcloud's `[a-z0-9-]`, so no path can be built from one.
+- **Unset is byte-identical.** The previous `tools/env.sh` and the new one, sourced under `env -i` in bash and zsh with the selector unset, `CLARITY_GCP=personal`, `CLARITY_GCP=bad` and `CLARITY_GCP_PROJECT` preset, gave the same stdout and stderr, the same exit code and the same exported variables in all eight cases.
+- **No literal id, account or path** is in the file (grep for `example-project`, `@` and `/home` finds nothing). The awk that reads `[core] project` moved into one small function used by both paths, which does not change what it reads.
+- **Gate.** `./tools/check.sh` passes from the worktree.
 
