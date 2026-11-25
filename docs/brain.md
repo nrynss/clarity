@@ -448,9 +448,13 @@ needs its own approval.
   `CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT`. Cloud Build builds and pushes
   the image as it, not as its default account. Grant it only
   `roles/artifactregistry.writer` on the image repository (build and push;
-  repository-scoped) and `roles/logging.logWriter`; `cloudbuild.yaml` sends
-  logs to Cloud Logging because a custom build identity cannot write to a
-  Google-owned log bucket. `tools/check.sh` gates the deploy dry run, so a
+  repository-scoped), `roles/logging.logWriter`, and `roles/storage.objectViewer`
+  on the Cloud Build source bucket `gs://<project>_cloudbuild` only: `gcloud
+  builds submit` uploads the build context there, and the build identity must
+  read it (without it the build is refused with a 403 on `storage.objects.get`,
+  verified at T6.6's redeploy, which then succeeded with the role).
+  `cloudbuild.yaml` sends logs to Cloud Logging because a custom build identity
+  cannot write to a Google-owned log bucket. `tools/check.sh` gates the deploy dry run, so a
   broken plan fails the gate.
 - **Backends.** The job runs on the cloud backends: it reads submissions
   from the two Firestore collections and writes its record to the records
