@@ -15,7 +15,11 @@
 #   1. Finds a JDK 21 ($JAVA_HOME, else ~/.local/opt/jdk-temurin-21) and an
 #      Android SDK with platforms/android-36 ($ANDROID_HOME, $ANDROID_SDK_ROOT,
 #      else ~/Android/Sdk), and the newest build-tools that hold apksigner,
-#      zipalign and aapt2. A missing prerequisite is a failure, never a skip.
+#      zipalign and aapt2. Reading the keyring entry (step 4) needs jq or
+#      python3. A missing prerequisite is a failure, never a skip. The
+#      Firebase client config is optional ($CLARITY_FIREBASE_CONFIG, else
+#      ~/.config/clarity/google-services.json): without it the script warns
+#      and builds an APK that has no cloud path and no Remote Config.
 #   2. Builds ffi/dist/android/jniLibs/arm64-v8a/libclarity_ffi.so with
 #      tools/build-android-lib.sh when it is absent or older than the core/ffi
 #      sources (cargo-ndk 4.1.2, NDK r30 and the aarch64-linux-android target
@@ -29,10 +33,12 @@
 #         "base64":"<base64 of the .p12>",
 #         "password":"<store and key password>"}
 #      The decoded keystore goes to a private mktemp -d directory outside the
-#      tree (umask 077, mode 600) that a trap removes on any exit. The password
-#      reaches apksigner through the environment (--ks-pass env:... and
-#      --key-pass env:...), never a command line. Nothing is copied into the
-#      tree and no value is printed.
+#      tree (under $TMPDIR, else /tmp; umask 077, mode 600) that a trap removes
+#      on every exit it can catch, which a kill -9 is not. The password reaches
+#      apksigner through the environment (--ks-pass env:... and --key-pass
+#      env:...), never a command line. Nothing is copied into the tree and no
+#      value is printed. Never run this script under set -x (bash -x): a trace
+#      would print the entry and the password.
 #   5. zipaligns the unsigned APK, signs it with apksigner (alias clarity) and
 #      verifies it with apksigner verify --verbose --print-certs. The signed
 #      APK is build output (gitignored), never a source file:
