@@ -220,7 +220,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3g Why en-020 is always malformed on Nano 4 Fast | done (review-p5f; investigation notes; T5.3h proposed) |
 | T5.5b Reword the two contact sections; picker only | done (review-p5f; exact user labels, picker-only) |
 | T5.3h Make stable Nano 3 the first try on this phone? | superseded (the user decided to keep Nano 4 Fast; no code change) |
-| T6.6 Definitions vN+1 end to end ★ | claimed:opus-t6.6@opus-a (Carbon against Neon first; steps 1 and 2 offline, no paid call yet) |
+| T6.6 Definitions vN+1 end to end ★ | claimed:opus-t6.6@opus-a (Carbon chosen; removed ids blocked; v2 candidate passes offline; redeploy and loop approved by the user) |
 | T8.1 README and submission text ★ | in-review (landed; README and docs/submission.md; {{DISTILLER}}, {{VIDEO_URL}}, {{APK_URL}}, {{REPO_URL}} to fill as T6.6, T8.3 and T8.4 land; three wording calls for the user) |
 | T8.2 Release APK | in-review (landed; signed with the keyring key; the clean-phone clause met by T8.8's Pixel run; judges' App Check: enforcement relaxed (user), proven by T8.8) |
 | T8.8 Live Pixel test of the release build ★ | in-review (run by `fable-a`; all six steps met on the Pixel, release APK; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b) |
