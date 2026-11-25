@@ -1281,3 +1281,65 @@ fn an_answer_that_changes_nothing_is_not_published() {
         "{failures:?}"
     );
 }
+
+#[test]
+fn neon_goes_through_the_carbon_path_at_low_thinking_and_its_own_price() {
+    // T6.6 step 2: `CLARITY_BRAIN_DISTILLER_MODEL` set to Neon changes the
+    // model and nothing else. One call to Neon's endpoint at `global`, the
+    // same body Carbon gets (thinking level LOW set explicitly, not Neon's
+    // HIGH default), bounded and charged at Neon's list price, and the
+    // published version names Neon as its writer.
+    let s = Scratch::fixtures();
+    let mut cfg = config(5.0);
+    let neon_model = clarity_lab::cost::NEON_MODEL;
+    cfg.distiller_model = neon_model.to_string();
+    let (report, http) = s.run(&cfg, v2_answer());
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+    assert_eq!(http.calls(), 1);
+    let url = &http.urls()[0];
+    assert!(
+        url.contains(&format!(
+            "/locations/global/publishers/google/models/{neon_model}:streamGenerateContent"
+        )),
+        "{url}"
+    );
+    let body: Value = serde_json::from_slice(&s.file("request.json")).unwrap();
+    assert_eq!(
+        body["generationConfig"]["thinkingConfig"],
+        serde_json::json!({"thinkingLevel": "LOW"})
+    );
+    let call = &report.record.calls[0];
+    assert_eq!(call.model, neon_model);
+    let neon = clarity_lab::cost::NEON_PRICES;
+    let expected = clarity_lab::cost::estimate_with(
+        &neon,
+        s.file("request.json").len(),
+        cfg.max_output_tokens,
+    );
+    assert_eq!(call.estimate, expected, "the worst case is at Neon's price");
+    let usage = call.usage.expect("the fixture reports usage");
+    let list = (usage.prompt_tokens as f64 * 3.0
+        + (usage.candidate_tokens + usage.thought_tokens) as f64 * 15.0)
+        / 1e6;
+    assert!((usage.cost_usd_list - list).abs() < 1e-12, "{usage:?}");
+    assert_eq!(
+        usage.cost_usd_net_of_promo, usage.cost_usd_list,
+        "no promotion"
+    );
+    assert_eq!(call.charged_usd, usage.cost_usd_list);
+    let v2 =
+        Definitions::from_json(&std::fs::read_to_string(s.published().join("v2.json")).unwrap())
+            .unwrap();
+    assert_eq!(v2.generated_by, neon_model);
+
+    // The same body, byte for byte, as Carbon's but for nothing: the model
+    // is in the URL, not the body.
+    let carbon = Scratch::fixtures();
+    let (_, carbon_http) = carbon.run(&config(5.0), v2_answer());
+    assert_eq!(carbon.file("request.json"), s.file("request.json"));
+    assert!(carbon_http.urls()[0].contains(&format!("/models/{}:", clarity_lab::request::MODEL)));
+}
