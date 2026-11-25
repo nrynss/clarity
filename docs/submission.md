@@ -113,8 +113,8 @@ scored on this slice. All test messages are invented.
   allowlist and routing, risk signals, the safety invariant, redaction, the
   verdict prompt and the answer check. Pure and deterministic.
 - **The lab** (Rust): distilled definitions v1 (34 families) with
-  `gemini-4-carbon`, and tuned the verdict prompt against a synthetic test
-  set of 392 labelled messages.
+  `gemini-4-carbon`, and tuned the verdict prompt on the English tuning
+  cases of a synthetic test set that now holds 392 labelled messages.
 - **`ffi/`**: uniffi bindings; the core runs on the phone as an `arm64-v8a`
   library.
 - **The Android app** (Kotlin): share-sheet, paste, on-device OCR and
