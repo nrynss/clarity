@@ -1,0 +1,130 @@
+{
+  "calls": [
+    {
+      "charged_usd": 0.703806,
+      "estimate": {
+        "input_tokens": 70762,
+        "output_tokens": 32768,
+        "worst_case_usd": 0.703806
+      },
+      "label": "distil",
+      "model": "gemini-4-neon",
+      "prefix": "",
+      "request_sha256": "6cc0d5294d381816adadae54c17cd6429ddbfb2910a36a62de686f3b643095e8",
+      "sent": true,
+      "usage": null
+    }
+  ],
+  "candidate_version": 2,
+  "config": {
+    "distiller_model": "gemini-4-neon",
+    "location": "global",
+    "max_output_tokens": 32768,
+    "max_submissions_per_run": 50,
+    "max_usd_per_run": 1.0,
+    "remote_config": {
+      "pack_parameter": "brain_rehearsal_pack",
+      "version_parameter": "brain_rehearsal_version"
+    },
+    "triage": "stage-one",
+    "triage_model": "gemini-3.5-flash-lite"
+  },
+  "consumed": [
+    "sub-0001",
+    "sub-0002",
+    "sub-0003",
+    "sub-0004",
+    "sub-0005",
+    "sub-0006"
+  ],
+  "dry_run": false,
+  "gate": null,
+  "inputs": {
+    "accepted": [
+      {
+        "channel": "sms",
+        "created_at": "2026-11-15T08:00:00Z",
+        "definitions_version": 1,
+        "id": "sub-0001",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "settled",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "whatsapp",
+        "created_at": "2026-11-15T08:05:00Z",
+        "definitions_version": 1,
+        "id": "sub-0002",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "needs_model",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "call",
+        "created_at": "2026-11-15T08:10:00Z",
+        "definitions_version": 1,
+        "id": "sub-0003",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "settled",
+        "verdict": "ASK"
+      },
+      {
+        "channel": "sms",
+        "created_at": "2026-11-25T09:00:00Z",
+        "definitions_version": 1,
+        "id": "sub-0006",
+        "lang": "en",
+        "redaction_changed": false,
+        "stage": "needs_model",
+        "verdict": "ASK"
+      }
+    ],
+    "deferred": 0,
+    "pending": 6,
+    "rejected": [
+      {
+        "id": "sub-0004",
+        "reason": "the document does not match the submission contract"
+      },
+      {
+        "id": "sub-0005",
+        "reason": "no accepted consent from a known consent screen"
+      }
+    ]
+  },
+  "merge": null,
+  "outcome": {
+    "kind": "failed",
+    "reason": "gemini-4-neon answered HTTP 403 (PERMISSION_DENIED): Access requires an eligible paid billing account in a supported region, subject to our terms and policies.\n(the whole scrubbed answer is kept as error.json)",
+    "stage": "distil call"
+  },
+  "published_before": 1,
+  "record_format": 1,
+  "run_id": "compare-gemini-4-neon",
+  "spend": {
+    "ceiling_usd": 1.0,
+    "spent_usd": 0.703806
+  },
+  "started_at": "2026-11-25T16:24:05Z",
+  "triage": {
+    "clusters": [
+      {
+        "id": "all",
+        "submission_ids": [
+          "sub-0002",
+          "sub-0003",
+          "sub-0006"
+        ]
+      }
+    ],
+    "dropped": [
+      {
+        "id": "sub-0001",
+        "reason": "already_caught"
+      }
+    ]
+  }
+}

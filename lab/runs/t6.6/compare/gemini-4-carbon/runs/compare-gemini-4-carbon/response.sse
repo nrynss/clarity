@@ -1,0 +1,614 @@
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "{\"families\":[{\"id\":\"kyc-block\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "name\":{\"en\":\"Fake KYC account block threat\"},\"impersonates\":\"bank\",\"severity\":\"medium\",\"asks_for\":[\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "credentials\",\"link_click\"],\"phrases\":[\"incomplete kyc\",\"kyc failure\",\"kyc non-compliance\",\"kyc documents"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " are outdated\",\"pan card photo\",\"aadhaar front and back\",\"frozen in 24 hours\",\"blocked in 2"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "4 hrs\",\"update kyc by link\"],\"regex\":[\"\\\\b(account|wallet|card|upi)[^."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "]{0,35}(blocked|frozen|suspended|deactivated)[^.]{0,35}\\\\bkyc\\\\b\",\"\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "update[^.]{0,25}\\\\b(kyc|pan|aadhaar)[^.]{0,"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "30}(https?://|click|within [0-9]+)\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Banks"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " never ask to update KYC by link or chat, or threaten sudden blocks.\"},\"action\":{\"en\":\"Do not click links or send ID photos."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " Visit your branch if unsure.\"}},{\"id\":\"courier-fee\",\"name\":{\"en\":\"Fake parcel hold and fee\"},\"impersonates\":\"courier\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "severity\":\"medium\",\"asks_for\":[\"money\",\"link_click\"],\"phrases\":[\"redelivery fee\",\"redelivery charge\",\"weight mismatch\",\"weight"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " verification\",\"weight correction fee\",\"address verification fee\",\"incomplete address\",\"stuck at the hub\",\"held at our hub\"],\"regex\":[\"\\\\b(parcel|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "package|courier|shipment)[^.]{0,40}(on hold|stuck|held|undelivered"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ")[^.]{0,40}\\\\b(pay|fee|charge|upi)\\\\b\",\"\\\\bpay"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "[^.]{0,25}(rs\\\\.?|inr|₹) ?[0-9]+[^.]{0,30}\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "(redelivery|handling|correction|release)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":{\"en\":\"Couriers do not ask for small fees via links or UPI to release held parcels.\"},\"action\":{\"en"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"Do not pay or click links. Check your order directly on the shopping app.\"}},{\"id\":\"power-dis"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "connection\",\"name\":{\"en\":\"Fake tonight power cut threat\"},\"impersonates\":\"electricity board\",\"severity\":\"medium\",\"asks"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_for\":[\"money\",\"call_back\"],\"phrases\":[\"disconnection tonight\",\"power cut tonight\",\"electricity officer\",\"cut after 6 pm\",\"cut-"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "off time\",\"not updated in our system\",\"not updated in the system\",\"sit without light\",\"be in darkness\"],\"regex\":[\"\\\\b(electricity|power"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ")[^.]{0,45}(disconnected|cut|stopped)[^.]{0,25}\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "(tonight|within [0-9]+ hours|at [0-9]+ ?pm)\\\\b\",\"\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b(call|contact)[^.]{0,25}\\\\bofficer\\\\b[^.]{0,"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "25}[0-9]{4}\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "Utilities never threaten same-night cuts or ask you to call a personal number.\"},\"action\":{\"en\":\"Ignore the number"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " and link. Check your bill on the official utility portal.\"}},{\"id\":\"digital-arrest\",\"name\":{\"en\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "Fake police digital arrest\"},\"impersonates\":\"police\",\"severity\":\"high\",\"asks_for\":[\"money\",\"personal_info"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\"],\"phrases\":[\"digital arrest\",\"money laundering case\",\"verification account\",\"safe account for verification\",\"prove my innocence\",\"prove your innocence\",\"non-bailable warrant"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"parcel in your name\",\"do not disconnect this call\"],\"regex\":[\"\\\\b(drugs|heroin|mdma|illegal items)[^.]{"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "0,40}\\\\b(parcel|airport|seized|caught)\\\\b\",\"\\\\b(video call|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "stay on the line)[^.]{0,45}\\\\b(warrant|arrest|verification)\\\\b\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\\\\b(aadhaar|pan|sim)[^.]{0,35}\\\\b(money laundering|fraud"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " case|section 420)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "Police and courts never arrest anyone on video call or take money to verify.\"},\"action\":{\"en\":\"Hang up immediately. Tell family and report to the national"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " cyber helpline.\"}},{\"id\":\"task-scam\",\"name\":{\"en\":\"Prepaid review and task scam\"},\"im"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "personates\":\"recruiter\",\"severity\":\"medium\",\"asks_for\":[\"money\",\"personal_info\"],\"phrases\":[\"prepaid"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " task\",\"merchant task\",\"merchant tasks\",\"premium tasks\",\"unlock higher paying tasks\",\"unlock more tasks\",\"like videos and earn\",\"video liking task\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "rate hotels\"],\"regex\":[\"\\\\b(rate|review|like)[^.]{0,25}\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "hotels|movies|videos|products)[^.]{0,30}\\\\bearn\\\\b\",\"\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "deposit|pay)[^.]{0,25}(rs\\\\.?|inr|₹) ?[0-"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "9,]+[^.]{0,30}\\\\b(tasks?|reviews?)\\\\b\"],\"sender_patterns\":[],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "min_hits\":2,\"explanation\":{\"en\":\"Real jobs never pay per click or ask you to deposit money to unlock tasks.\"},\"action\":{\"en\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "Stop replying and never deposit money to recover earlier payments.\"}},{\"id\":\"lottery-fee\",\"name\":{\"en\":\"Fake"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " lottery or prize fee\"},\"impersonates\":\"contest organizer\",\"severity\":\"medium\",\"asks_for\":[\"money\",\"personal_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "info\"],\"phrases\":[\"lucky draw winner\",\"mega lucky draw\",\"bumper prize\",\"claim your prize\",\"forfeit the prize"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"won a luxury car\",\"quiz contest\",\"diwali jackpot\"],\"regex\":[\"\\\\b(won|winner|selected for)[^.]{0"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ",45}\\\\b(lucky draw|prize|jackpot|lottery)\\\\b\",\"\\\\b(prize|winnings|jackpot)"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "[^.]{0,45}\\\\b(processing fee|registration fee|gst|tax|kyc fee)\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Genuine prizes never require paying upfront GST,"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " tax or registration fees.\"},\"action\":{\"en\":\"Do not pay any fee or share ID details. Block the sender.\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}},{\"id\":\"relative-new-number\",\"name\":{\"en\":\"Impersonated relative in trouble\"},\"impersonates"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"relative\",\"severity\":\"medium\",\"asks_for\":[\"money\"],\"phrases\":[\"phone fell in water\",\"lost my phone\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "using friend's phone\",\"using a friend's phone\",\"using a borrowed phone\",\"phone got stolen\",\"broke my phone\",\"don't call old"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " number\",\"only text\"],\"regex\":[\"\\\\b(lost|broke|stolen|damaged)[^.]{0,20}\\\\bphone\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b[^.]{0,50}\\\\b(send|transfer|need)[^.]{0,20"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}(rs\\\\.?|inr|₹) ?[0-9,]+\",\"\\\\b(new number|friend"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "'s phone|borrowed phone)[^.]{0,55}\\\\b(urgent|emergency|hospital|upi)\\\\b\"],\"sender_patterns\":[],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "min_hits\":2,\"explanation\":{\"en\":\"Scammers pretend to be family with a broken or lost phone to rush"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " a transfer.\"},\"action\":{\"en\":\"Call the person on their old saved number or check with another relative first.\"}},"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "{\"id\":\"otp-hijack\",\"name\":{\"en\":\"Trick to make you share OTP\"},\"impersonates\":\"support"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " agent\",\"severity\":\"high\",\"asks_for\":[\"otp\"],\"phrases\":[\"reply with otp\",\"share the otp sent\",\"forward"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " the otp\",\"share otp from sms\",\"share the 6-digit code\",\"otp to reverse transaction\",\"disburse now by sharing the otp\",\"accident"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ally sent a upi request\"],\"regex\":[\"\\\\b(share|forward|read|reply with)[^.]{0,25}\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "otp|6-digit code)[^.]{0,30}\\\\b(unblock|reverse|cancel|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "verify|release|avoid)\\\\b\",\"\\\\baccidentally sent[^.]{0,35}\\\\b(otp"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|code)\\\\b\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"No bank, courier or"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " friend ever needs your OTP to cancel, refund or unblock.\"},\"action\":{\"en\":\"Never read out or forward any OTP"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ". Hang up and block the caller.\"}},{\"id\":\"wrong-transfer\",\"name\":{\"en\":\"Fake mistaken money transfer"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\"},\"impersonates\":\"stranger\",\"severity\":\"medium\",\"asks_for\":[\"money\"],\"phrases\":[\"mistaken transfer\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "wrongly credited\",\"mistakenly sent to your account\",\"accidentally transferred\",\"sent to your account by error\",\"credited"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " to your account by mistake\",\"return funds to upi\"],\"regex\":[\"\\\\b(by mistake|by error|wrong"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ly|accidentally|mistakenly)[^.]{0,40}\\\\b(send back|return|refund)[^.]{0"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ",25}\\\\bupi\\\\b\",\"\\\\b(credited|sent|transferred)[^.]{0,3"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(by mistake|by error|wrongly)[^.]{0,40}\\\\b(return"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|send back|police|fir)\\\\b\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Scammers send fake credit"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " alerts and pressure you to return money you never got.\"},\"action\":{\"en\":\"Check your real bank balance in your app"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ". Never send money to random UPI IDs.\"}},{\"id\":\"reward-points\",\"name\":{\"en\":\"Expir"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ing reward points trap\"},\"impersonates\":\"bank\",\"severity\":\"medium\",\"asks_for\":[\"credentials\",\"otp\",\"link"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_click\"],\"phrases\":[\"reward points\",\"expiring today\",\"expiring tonight\",\"redeem for cash\",\"redeem 4 cash\",\"instant cash credit\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "points are set to expire\"],\"regex\":[\"\\\\b(reward )?points\\\\b[^.]{0,35"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}\\\\b(expir(e|ing)|lapse)\\\\b[^.]{0,40}\\\\b(cash"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|rs\\\\.?|inr|₹)\\\\b\",\"\\\\bredeem[^.]{0,35}\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "(card details|cvv|otp|upi pin)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "explanation\":{\"en\":\"Banks do not turn expiring points into cash via SMS links, CVV or OTP.\"},\"action\":{\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "en\":\"Do not open the link or enter card details. Check points inside your bank app.\"}},{\"id\":\"tax"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "-refund\",\"name\":{\"en\":\"Fake income tax refund link\"},\"impersonates\":\"tax office\",\"severity\":\"medium\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "asks_for\":[\"credentials\",\"otp\",\"link_click\"],\"phrases\":[\"income tax refund\",\"it refund\",\"pending due to"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " kyc mismatch\",\"dear assessee\",\"dear taxpayer\",\"avoid forfeiture\",\"refund cancelled\"],\"regex\":[\"\\\\b(income tax|it|tax) refund\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b[^.]{0,50}\\\\b(verify|update|confirm|click|https?://|otp"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ")\\\\b\",\"\\\\brefund of (rs\\\\.?|inr|₹) ?[0-9,]+[^"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".]{0,40}\\\\b(pending|on hold|invalid|mismatch)\\\\b\"],\"sender_patterns\":[],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "min_hits\":2,\"explanation\":{\"en\":\"Tax refunds go straight to your pre-validated bank account without SMS links"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".\"},\"action\":{\"en\":\"Do not click links or share OTPs. Check status only on the official tax portal.\"}},{\"id\":\"remote-access"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"name\":{\"en\":\"Screen-sharing support trap\"},\"impersonates\":\"customer support\",\"severity\":\"high\",\"asks_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "for\":[\"remote_access\",\"otp\"],\"phrases\":[\"screen sharing app\",\"screen share app\",\"remote support tool\",\"remote desktop app\",\"secure remote session\",\"secure"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " refund app\",\"code shown after installation\",\"read out the 6 digit code\",\"share the code shown\",\"check the reading"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " remotely\"],\"regex\":[\"\\\\b(install|download)[^.]{0,35}\\\\bapp\\\\b[^"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".]{0,40}\\\\b(code shown|code displayed|6-digit code|read the code|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "remotely)\\\\b\",\"\\\\b(remote|screen ?shar)[^.]{0,35}\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "install|download|code|session)\\\\b\",\"\\\\bmeter[^.]{0,25}(faulty|error"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ")[^.]{0,45}\\\\b(install|download)[^.]{0,20}\\\\bapp\\\\b\"],\"sender"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Support staff never ask you to install an app for refunds"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or meter checks.\"},\"action\":{\"en\":\"Do not install the app. Uninstall it immediately if you did, and hang up.\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}},{\"id\":\"qr-to-receive\",\"name\":{\"en\":\"QR or PIN to receive money\"},\"impersonates"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"buyer or refund desk\",\"severity\":\"high\",\"asks_for\":[\"money\",\"credentials\"],\"phrases\":[\"scan qr and enter"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " upi pin\",\"scan & enter upi pin\",\"enter your upi pin to get\",\"enter my upi pin"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " to receive\",\"scan qr to get\",\"upi pin required once\",\"authenticate the credit\"],\"regex\":[\"\\\\b(receive|claim|get|withdraw|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "refund|cashback)[^.]{0,45}\\\\b(scan[^.]{0,15}qr|collect request)"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "[^.]{0,30}\\\\b(upi )?pin\\\\b\",\"\\\\benter (your |my"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " )?(upi )?pin to (receive|get|claim|update)\\\\b\"],\"sender_patterns\":[],\"min_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "hits\":1,\"explanation\":{\"en\":\"Entering your UPI PIN or scanning a payment QR sends money out, never in.\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "},\"action\":{\"en\":\"Never enter your UPI PIN to receive money or a refund. Decline the request.\"}},{\"id\":\"investment-group\",\"name"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":{\"en\":\"VIP stock or crypto tips group\"},\"impersonates\":\"trading advisor\",\"severity\":\"medium\",\"asks_for"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":[\"money\",\"personal_info\"],\"phrases\":[\"vip group\",\"vip stock tips\",\"stock tips group\",\"ipo tips\",\"pre"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "-ipo allocations\",\"crypto investment group\",\"crypto trading bot\",\"guaranteed returns\",\"profit withdrawal\"],\"regex\":[\"\\\\b([0"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "-9]+%|10x) ?(daily |weekly |monthly )?(returns?|profit)\\\\b[^."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "]{0,50}\\\\b(join|deposit|vip|crypto|stock|ipo)\\\\b\",\"\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "withdraw(al of)? (rs\\\\.?|inr|₹) ?[0-9,]+ profit[^."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "]{0,40}\\\\b(fee|kyc)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ",\"explanation\":{\"en\":\"No real advisor guarantees huge returns in chat groups or charges to withdraw.\"},\"action\":{\"en\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "Leave the group and never deposit money or pay withdrawal fees.\"}},{\"id\":\"sim-deactivation\",\"name\":{\"en"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"Fake SIM deactivation threat\"},\"impersonates\":\"telecom operator\",\"severity\":\"medium\",\"asks_for\":[\"otp\",\"personal"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_info\",\"call_back\"],\"phrases\":[\"sim card kyc is expired\",\"sim flagged for kyc\",\"esim upgrade\",\"reported for misuse\",\"used"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " for spam calls\",\"press 1 to connect\",\"prevent deactivation\"],\"regex\":[\"\\\\b(mobile number|sim( card)?|mobile no\\\\."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "?)[^.]{0,35}\\\\bdeactivated\\\\b[^.]{0,35}\\\\b(ky"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "c|hours|hrs|misuse|otp)\\\\b\",\"\\\\b(esim|sim)[^.]{"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "0,35}\\\\b(share|give)[^.]{0,20}\\\\botp\\\\b\"],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Telecom staff never call to threaten quick SIM cuts"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or ask for OTPs or eSIM codes.\"},\"action\":{\"en\":\"Do not press keys, call back or share any OTP. Check in your telecom"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " app.\"}},{\"id\":\"loan-fee\",\"name\":{\"en\":\"Upfront fee for approved loan\"},\"impersonates"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"lender\",\"severity\":\"medium\",\"asks_for\":[\"money\"],\"phrases\":[\"file opening charge\",\"file opening fee\",\"file charge\",\"file fee\",\"pre"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "-approved loan is ready\",\"gst and insurance charge\",\"release the amount\",\"release funds\"],\"regex\":[\"\\\\bloan[^"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".]{0,40}\\\\b(approved|sanctioned|ready|stuck)[^.]{0,4"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\bpay[^.]{0,25}\\\\b(fee|charge|gst|insurance)\\\\b\",\"\\\\bpay (rs\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".?|inr|₹) ?[0-9,]+[^.]{0,30}\\\\b(processing"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|file|insurance|gst|verification)[^.]{0,30}\\\\bloan\\\\b\"],\"sender_patterns\":[],\"min_hits\":"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "2,\"explanation\":{\"en\":\"Real lenders deduct charges from the loan and never ask for UPI fees upfront.\"},\"action\":{\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "en\":\"Do not pay any upfront fee. Apply for loans only at regulated banks.\"}},{\"id\":\"customs-"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "gift\",\"name\":{\"en\":\"Fake airport customs gift fee\"},\"impersonates\":\"customs officer\",\"severity\":\"medium\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "asks_for\":[\"money\",\"personal_info\"],\"phrases\":[\"gift parcel\",\"parcel from abroad\",\"undeclared goods\",\"unde"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "clared money\",\"detained at delhi airport\",\"detained at mumbai airport\",\"held at mumbai customs\",\"held at"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " delhi customs\"],\"regex\":[\"\\\\b(gift|jewellery|gold|perfume|cash)[^.]{0"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ",45}\\\\b(customs|airport)[^.]{0,40}\\\\b(fee|duty"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|fine|penalty|clearance)\\\\b\",\"\\\\bparcel from (dubai|uk|usa|london|canada|abroad)[^.]{"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "0,45}\\\\b(pay|fee|duty|held|detained)\\\\b\"],\"sender_patterns\":[],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "min_hits\":2,\"explanation\":{\"en\":\"Customs never demands fees to personal UPI accounts and gifts never carry cash.\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "},\"action\":{\"en\":\"Do not pay anything. Verify independently if you actually know the sender.\"}},{\"id\":\"chall"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "an\",\"name\":{\"en\":\"Fake traffic e-challan notice\"},\"impersonates\":\"traffic police\",\"severity\":\"medium"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"asks_for\":[\"money\",\"link_click\",\"personal_info\"],\"phrases\":[\"e-challan\",\"pending challan\",\"pending challans"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"outstanding challan\",\"red light violation\",\"overspeeding\",\"licence suspension\",\"driving licence suspended\",\"court summons tomorrow\"],\"regex\":[\"\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "e-?challan|challan)[^.]{0,45}\\\\b(pay|due|pending"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|unpaid)[^.]{0,45}\\\\b(https?://|upi|licence|court)\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b\",\"\\\\b(licence|registration)[^.]{0,25}(suspended|cancelled|revoked|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "blocked)[^.]{0,35}\\\\b(challan|fine)\\\\b\"],\"sender_patterns\":[],\"min"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_hits\":2,\"explanation\":{\"en\":\"Traffic police do not demand instant UPI payment or send private fine links.\"},\"action\":{\"en\":\"Ignore the link"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ". Check your vehicle number on the official transport portal.\"}},{\"id\":\"pension\",\"name\":{\"en\":\"Fake pension stop"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or life-cert\"},\"impersonates\":\"pension office\",\"severity\":\"medium\",\"asks_for\":[\"credentials\",\"otp\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "money\"],\"phrases\":[\"dear pensioner\",\"life certificate is pending\",\"life certificate not received\",\"life certificate has not been submitted\",\"pension will stop\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "pension has been halted\",\"pension stopped\",\"pension kyc\"],\"regex\":[\"\\\\bpension(er)?\\\\b[^.]{0,5"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "0}\\\\b(stop|halted|suspended|cancelled|on hold)[^.]{0,45}\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b(aadhaar|otp|https?://|fee|upi)\\\\b\",\"\\\\blife certificate\\\\b[^"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".]{0,50}\\\\b(https?://|otp|aadhaar|upi|fee)\\\\b\"],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"The pension office never charges fees or asks for OTP"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "s or private links.\"},\"action\":{\"en\":\"Do not share OTPs or pay. Submit life certificates at your bank"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or post office.\"}},{\"id\":\"scholarship\",\"name\":{\"en\":\"Fake student scholarship fee\"},\"impersonates\":\"education board\",\"severity\":\"medium\",\"asks"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_for\":[\"money\",\"personal_info\",\"otp\"],\"phrases\":[\"dear student\",\"merit scholarship\",\"education grant\",\"educational"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " support\",\"student aid cell\",\"scholarship helpline\",\"scholarship grant\"],\"regex\":[\"\\\\b(scholarship|education grant)[^.]{0,45}\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "(approved|cleared|ready|pending|on hold)[^.]{0,45}\\\\b(fee|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "charge|otp|upi|ifsc)\\\\b\",\"\\\\bpay (rs\\\\.?|inr|₹) ?"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "[0-9,]+[^.]{0,30}\\\\b(registration|processing|verification|admin|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "kyc) fee\\\\b[^.]{0,35}\\\\bscholarship\\\\b\"],\"sender_patterns\":[],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "min_hits\":2,\"explanation\":{\"en\":\"Government and school scholarships never ask for fees or OTPs to release funds"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".\"},\"action\":{\"en\":\"Do not pay or share OTPs. Confirm through your school or official portal.\"}},{\"id\":\"job-deposit\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "name\":{\"en\":\"Fake job offer security deposit\"},\"impersonates\":\"employer\",\"severity\":\"medium\",\"asks_for\":[\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "money\",\"personal_info\"],\"phrases\":[\"visa processing\",\"uniform and kit fee\",\"mandatory training fee\",\"appointment letter and uniform"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"refundable after joining\",\"adjusted in your joining bonus\",\"offer goes to next candidate\",\"medical test fee\"],\"regex\":[\"\\\\b(selected|short"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "listed|job offer|hiring)[^.]{0,50}\\\\bpay[^.]{0,2"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(security deposit|visa|uniform|training|medical|kyc fee)\\\\b\",\"\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "job|post|role|candidate)[^.]{0,45}\\\\b(refundable|money back)[^.]{0,25}\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b(joining|salary|months|year)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "en\":\"Genuine employers never charge for interviews, uniforms, training or visas.\"},\"action\":{\"en\":\"Do not pay any"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " deposit or send ID copies. Block the recruiter.\"}},{\"id\":\"romance-gift\",\"name\":{\"en\":\"Online partner"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " airport or gift\"},\"impersonates\":\"online partner\",\"severity\":\"medium\",\"asks_for\":[\"money\"],\"phrases\":[\"gift"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " from lover\",\"online gf\",\"online bf\",\"online boyfriend\",\"excess baggage\",\"visa fine\",\"get deported\",\"stuck at the airport\",\"stuck at airport"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\"],\"regex\":[\"\\\\b(visa|flight|airport|deported)[^.]{0,50}\\\\b(send|pay|help me"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " with) (rs\\\\.?|inr|₹) ?[0-9,]+\",\"\\\\b(online ("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "friend|bf|gf|boyfriend)|dating site)[^.]{0,60}\\\\b(customs"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|airport|hospital|upi)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Sc"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ammers build online romances and invent airport, visa or gift emergencies.\"},\"action\":{\"en\":\"Never send money to someone you"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " have only met online, whatever the emergency.\"}},{\"id\":\"card-limit-upgrade\",\"name\":{\"en\":\"Fake"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " credit card limit upgrade\"},\"impersonates\":\"bank\",\"severity\":\"medium\",\"asks_for\":[\"credentials\",\"otp\",\"link"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_click\"],\"phrases\":[\"credit limit increase\",\"increase your credit limit\",\"upgrade your credit limit\",\"lifetime free card upgrade\",\"deactivate international transactions\",\"card"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " protection plan charge\"],\"regex\":[\"\\\\b(credit limit|limit upgrade|international transactions)[^.]{0,4"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(cvv|otp|apk|card details)\\\\b\",\"\\\\b(increase|enhance|upgrade)[^.]{0,"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "20}credit limit[^.]{0,35}\\\\b(https?://|share|enter)\\\\b"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Banks never ask for CVV, OTP or"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " APK installs to change your card limit.\"},\"action\":{\"en\":\"Do not share card details or OTPs. Manage card"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " settings inside your bank app.\"}},{\"id\":\"apk-install-trap\",\"name\":{\"en\":\"Malicious APK file install\"},\"impersonates\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "bank or utility\",\"severity\":\"high\",\"asks_for\":[\"credentials\",\"remote_access\"],\"phrases\":[\"install the apk\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "download the apk\",\"open the apk file\",\"kyc update apk\",\"echallan.apk\",\"customer support apk\"],\"regex\":[\"\\\\b(install|download"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|open)[^.]{0,30}\\\\.apk\\\\b\",\"\\\\b\\\\.apk\\\\b[^."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "]{0,40}\\\\b(kyc|bill|challan|reward|limit|bank|refund)\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Banks and government offices never send APK files"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " over chat or SMS.\"},\"action\":{\"en\":\"Never open or install APK files sent in messages. Delete the message.\"}},"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "{\"id\":\"fake-helpline-call\",\"name\":{\"en\":\"Fake customer care callback\"},\"impersonates\":\"customer"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " care\",\"severity\":\"low\",\"asks_for\":[\"remote_access\",\"credentials\",\"otp\"],\"phrases\":[\"complaint registered online\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "saw your complaint\",\"refund desk executive\",\"fill the refund form\",\"complaint resolution team\"],\"regex\":[\"\\\\b(complaint|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "refund desk|customer care)[^.]{0,40}\\\\b(online form|fill this form|upi pin|cvv)\\\\"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Fake support numbers and reply bots steal PIN"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "s and card details via forms.\"},\"action\":{\"en\":\"Only use support options inside the official app, never numbers from"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " search.\"}},{\"id\":\"video-call-extortion\",\"name\":{\"en\":\"Video call recording blackmail\"},\"im"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "personates\":\"police or cyber cell\",\"severity\":\"high\",\"asks_for\":[\"money\"],\"phrases\":[\"delete your video\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "upload your video\",\"send this video to your contacts\",\"viral on social media\",\"recorded your video call\",\"delete from server"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\"],\"regex\":[\"\\\\b(nude|obscene|private) video\\\\b[^.]{0,45"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}\\\\b(upload|contacts|social media|pay|delete)\\\\b\",\"\\\\b(delete|remove)[^"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ".]{0,25}video[^.]{0,35}\\\\b(pay|rs\\\\.?|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "inr|₹|upi)\\\\b\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Extortionists use fake or edited recordings"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " and keep demanding more if you pay.\"},\"action\":{\"en\":\"Do not pay anything. Block the accounts, lock profiles"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " and report to cyber police.\"}},{\"id\":\"gas-water-cut\",\"name\":{\"en\":\"Fake gas or water"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " cut today\"},\"impersonates\":\"utility board\",\"severity\":\"medium\",\"asks_for\":[\"money\",\"call_back\",\"link_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "click\"],\"phrases\":[\"gas connection will be disconnected tonight\",\"piped gas supply cut\",\"water supply disconnected tonight\",\"gas officer\",\"previous gas bill not updated\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "supply to your house stops today\"],\"regex\":[\"\\\\b(gas|water) (connection|supply|board|office)[^.]{0,4"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(disconnected|cut|stopped|stops) (tonight|today)\\\\b\",\"\\\\b(gas"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|water) bill[^.]{0,35}not updated[^.]{0,35}\\\\b("}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "call|officer|[0-9]{5})\\\\b\",\"\\\\b(gas|water) (board|office"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ")[^.]{0,55}\\\\b(send a screenshot|screenshot to this number)\\\\b\"],\"sender_patterns"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Gas and water utilities do not threaten same-day cuts or ask for screenshots.\"},\"action\":{\"en"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"Do not call the number or click links. Check your account in the utility app.\"}},{\"id\":\"toll-"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "tag-kyc\",\"name\":{\"en\":\"Fake toll tag blacklist link\"},\"impersonates\":\"highway toll service\",\"severity"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"medium\",\"asks_for\":[\"credentials\",\"link_click\",\"money\"],\"phrases\":[\"toll tag blacklisted\",\"tag will be blacklisted\",\"vehicle"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " tag kyc\",\"highway toll kyc\",\"double toll penalty\"],\"regex\":[\"\\\\b(toll tag|vehicle tag)"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "[^.]{0,35}\\\\b(blacklisted|deactivated|blocked)[^.]{0,3"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(kyc|https?://)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":{\"en\":\"Toll tag issuers do not send private SMS links threatening instant blacklisting.\"},\"action\":{\"en\":\"Do not"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " open the link. Check your tag status inside your issuing bank app.\"}},{\"id\":\"hospital-friend-emergency\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "name\":{\"en\":\"Fake hospital ICU emergency\"},\"impersonates\":\"acquaintance\",\"severity\":\"low\",\"asks_for"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":[\"money\"],\"phrases\":[\"admitted in icu\",\"myupi limit is exhausted\",\"upi limit exceeded\",\"send to doctor's upi\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "will return from hospital\",\"urgent operation money\"],\"regex\":[\"\\\\b(icu|surgery|accident|hospital)[^."}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "]{0,45}\\\\b(upi limit|send (rs\\\\.?|₹) ?[0-9"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ",]+|return by evening)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Sc"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ammers pretend a known person is in ICU with a blocked UPI to rush payment.\"},\"action\":{\"en\":\"Call the person"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or their family directly to confirm before sending any money.\"}},{\"id\":\"call-forwarding-code\",\"name\":{\"en"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"USSD call-forwarding OTP theft\"},\"impersonates\":\"courier or telecom\",\"severity\":\"high\",\"asks_for"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":[\"otp\",\"call_back\"],\"phrases\":[\"dial *401*\",\"dial *21*\",\"dial **"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "21*\",\"dial *67*\",\"code to reschedule delivery\"],\"regex\":[\"\\\\b(dial|call) ?\\\\*{1,2"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}(21|61|62|67|401)\\\\*[0-9 +\\\\-"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "]{6,}\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Dialling star-codes"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " forwards your calls and voice OTPs straight to a scammer.\"},\"action\":{\"en\":\"Never dial star-codes given"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " by strangers. Dial ##002# to clear call forwarding.\"}},{\"id\":\"franchise-dealership-fee"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"name\":{\"en\":\"Fake dealership allotment fee\"},\"impersonates\":\"company allotment cell\",\"severity\":\"low\",\"asks_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "for\":[\"money\",\"personal_info\"],\"phrases\":[\"franchise allotment approved\",\"dealership approval letter\",\"ev charging station dealership\",\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "mobile tower installation rent\",\"agreement and noc fee\"],\"regex\":[\"\\\\b(franchise|dealership|mobile tower)[^.]{0,45"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}\\\\b(approved|allotted)[^.]{0,45}\\\\b(registration fee|noc fee|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "security deposit)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Scammers send fake allotment"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " letters for towers or franchises to collect fees.\"},\"action\":{\"en\":\"Do not pay registration or NOC fees. Verify directly"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " at the company head office.\"}},{\"id\":\"work-at-home-kit\",\"name\":{\"en\":\"Fake packing"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or typing kit fee\"},\"impersonates\":\"home-job agency\",\"severity\":\"medium\",\"asks_for\":[\"money\"],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "phrases\":[\"pencil packing job\",\"soap packing work from home\",\"handwriting job at home\",\"courier kit charges\",\"material security fee\",\"court legal notice for typing"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " error\"],\"regex\":[\"\\\\b(packing|typing|handwriting) (job|work)[^.]{0,45}\\\\b(registration"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|kit|material|courier|penalty) (fee|charge)\\\\b\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"Home"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " packing and typing offers that charge for kits or typing errors are scams.\"},\"action\":{\"en\":\"Do not pay kit fees"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " or fake legal penalties. Block the sender.\"}},{\"id\":\"pan-aadhaar-penalty\",\"name\":{\"en\":\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "Fake PAN deactivation link\"},\"impersonates\":\"tax authority\",\"severity\":\"medium\",\"asks_for\":[\"credentials\",\"link_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "click\",\"otp\"],\"phrases\":[\"pan card will become inoperative tonight\",\"pan deactivated today\",\"link pan aadhaar free via"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " link\",\"pan kyc expired today\"],\"regex\":[\"\\\\bpan( card)?\\\\b[^.]{0,3"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(inoperative|deactivated|invalid|blocked) (tonight|today|in [0-"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "9]+ hours)\\\\b[^.]{0,40}\\\\b(https?://|otp)\\\\b\"],\"sender"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "_patterns\":[],\"min_hits\":1,\"explanation\":{\"en\":\"PAN status is never fixed through private SMS links or urgent"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " same-day calls.\"},\"action\":{\"en\":\"Do not open the link. Check PAN-Aadhaar status only on the official tax portal.\"}},"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "{\"id\":\"rental-visit-token\",\"name\":{\"en\":\"Fake flat visit token fee\"},\"impersonates\":\"land"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "lord\",\"severity\":\"medium\",\"asks_for\":[\"money\"],\"phrases\":[\"gate pass charge\",\"society visiting card fee\",\"vis"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "iting token before seeing flat\",\"refundable gate pass\",\"pay token to book flat visit\"],\"regex\":[\"\\\\b(gate pass"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|visit(ing)? (pass|card|token))[^.]{0,40}\\\\b(pay|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "rs\\\\.?|inr|₹|refundable)\\\\b\"],\"sender_patterns\":[],\"min_hits\":1,\"explanation\":{\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "en\":\"Real landlords and housing societies never charge a fee just to view a flat.\"},\"action\":{\"en\":\"Never pay a token or gate-pass fee"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " before seeing the property in person.\"}},{\"id\":\"govt-subsidy-fee\",\"name\":{\"en\":\"Fake government"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " subsidy fee\"},\"impersonates\":\"welfare office\",\"severity\":\"medium\",\"asks_for\":[\"money\",\"link_click\"],\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "phrases\":[\"solar rooftop subsidy\",\"release the subsidy\",\"subsidy is approved\",\"housing scheme subsidy\",\"subsidy registration fee\",\"subsidy processing"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " charge\"],\"regex\":[\"\\\\bsubsidy\\\\b[^.]{0,40}\\\\b(approved|sanctioned|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ready)[^.]{0,45}\\\\bpay[^.]{0,30}\\\\b(registration|"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "processing|verification) (charge|fee)\\\\b\",\"\\\\bpay[^.]{0,35}\\\\b(charge"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|fee)[^.]{0,45}\\\\brelease the subsidy\\\\b\"],\"sender_patterns\":[],\"min_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "hits\":2,\"explanation\":{\"en\":\"Government subsidies never require paying an upfront registration fee to release.\"},\"action\":{\"en"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":\"Do not pay any fee or open the link. Check status on official government portals.\"}},{\"id\":\"insurance-bonus"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "-lapse\",\"name\":{\"en\":\"Fake insurance bonus or lapse\"},\"impersonates\":\"insurer\",\"severity\":\"low\",\"asks_for\":[\"money"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"personal_info\"],\"phrases\":[\"policy bonus approved\",\"unclaimed insurance bonus\",\"maturity bonus stuck\",\"avoid policy lapse penalty\",\"insurance ombudsman clearance"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " fee\",\"agent code cancellation fee\"],\"regex\":[\"\\\\b(policy|insurance) (bonus|maturity)[^.]{0,45"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "}\\\\b(pay|fee|charge|gst|noc)\\\\b\",\"\\\\bunclaimed[^.]{0,2"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(policy|insurance)[^.]{0,40}\\\\b(processing|clearance|verification) fee\\\\b\"],\"sender_patterns"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Insurers never demand upfront fees to personal accounts to release bonuses.\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "},\"action\":{\"en\":\"Do not pay any fee. Contact your insurer directly using the number on your policy.\"}},{\""}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "id\":\"army-buyer-advance\",\"name\":{\"en\":\"Fake buyer advance scam\"},\"impersonates\":\"online buyer\",\"severity\":\"low\",\"asks_"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "for\":[\"money\",\"credentials\"],\"phrases\":[\"army officer posted\",\"cisef personnel buying\",\"canteen card payment\",\"merchant payment mode"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"send rs 1 to verify\",\"courier pickup boy will pay\"],\"regex\":[\"\\\\b(army|military|posted"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " at border)[^.]{0,50}\\\\b(buying|sofa|furniture|bike|car|qr"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "|upi)\\\\b\",\"\\\\bsend (rs\\\\.?|₹) ?[1-9] to (verify|activate|receive"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ")\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation\":{\"en\":\"Scammers pose as uniformed buyers to trick sellers"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " into sending test UPI payments.\"},\"action\":{\"en\":\"Never scan a QR or send test money to a buyer. Deal in"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " person only.\"}},{\"id\":\"fake-court-summons\",\"name\":{\"en\":\"Fake e-court warrant or notice\"},\"imperson"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "ates\":\"court registry\",\"severity\":\"low\",\"asks_for\":[\"link_click\",\"money\",\"call_back\"],\"phrases\":[\"high"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": " court e-summons\",\"virtual court notice\",\"settle out of court via upi\",\"non-appearance warrant today"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\",\"download summons copy\"],\"regex\":[\"\\\\b(court|magistrate) (summons|notice|warrant)[^.]{0,4"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "5}\\\\b(https?://|settle|pay|upi)\\\\b\"],\"sender_patterns\":[],\"min_hits\":2,\"explanation"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "\":{\"en\":\"Courts do not send links to download warrants or ask for UPI settlement fees.\"},\"action\":{\"en\":\"Ignore the link and message"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": ". Check case status only on the official court portal.\"}}]}"}]}}],"usageMetadata": {"trafficType": "ON_DEMAND"},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+
+data: {"candidates": [{"content": {"role": "model","parts": [{"text": "","thoughtSignature": "AY89a1/0Zre4U7UyvS7bZxrrTZ7LZi8/iFNyno+fetQJ8DEPwCrFKktcWuSL6HH+NWkZhiKN5cu+39C/skqdaI3CONPTf3V2gKfcNKtJ3zVcTV2K8wffdhGaGGccfGCgzDn7mPUciaORmSvZYsI+nh7s3mAqy+O3dN8kuw5ntva0eQc="}]},"finishReason": "STOP"}],"usageMetadata": {"promptTokenCount": 40139,"candidatesTokenCount": 7823,"totalTokenCount": 47962,"trafficType": "ON_DEMAND","promptTokensDetails": [{"modality": "TEXT","tokenCount": 40139}],"candidatesTokensDetails": [{"modality": "TEXT","tokenCount": 7823}]},"modelVersion": "gemini-4-carbon","createTime": "2026-11-25T16:24:11.369357Z","responseId": "qwsHa83FFoLnjNAP7LGliA0"}
+

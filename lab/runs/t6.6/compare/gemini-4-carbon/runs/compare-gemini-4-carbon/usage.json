@@ -1,0 +1,33 @@
+{
+  "actual": {
+    "candidate_tokens": 7823,
+    "cost_usd_list": 0.317016,
+    "cost_usd_net_of_promo": 0.158508,
+    "prompt_tokens": 40139,
+    "thought_tokens": 0,
+    "total_tokens": 47962
+  },
+  "estimate": {
+    "input_tokens": 70762,
+    "output_tokens": 32768,
+    "worst_case_usd": 0.938408
+  },
+  "usageMetadata": {
+    "candidatesTokenCount": 7823,
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 7823
+      }
+    ],
+    "promptTokenCount": 40139,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 40139
+      }
+    ],
+    "totalTokenCount": 47962,
+    "trafficType": "ON_DEMAND"
+  }
+}

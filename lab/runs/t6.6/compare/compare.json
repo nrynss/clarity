@@ -1,0 +1,70 @@
+{
+  "baseline": {
+    "version": 1,
+    "families": 34,
+    "real_false_fake": 0,
+    "en_fake_recall": 0.2037037037037037,
+    "held_out_recall": 0.05,
+    "ask_called_fake": 0,
+    "ask_submissions_now_fake": [
+      1,
+      4
+    ]
+  },
+  "rows": [
+    {
+      "model": "gemini-4-carbon",
+      "verdict": "passed",
+      "failures": [],
+      "required_present": [
+        22,
+        22
+      ],
+      "real_false_fake": 0,
+      "en_fake_recall": 0.2037037037037037,
+      "held_out_recall": 0.05,
+      "ask_called_fake": 0,
+      "ask_submissions_now_fake": [
+        4,
+        4
+      ],
+      "families_answered": 38,
+      "families_merged": 38,
+      "severity_mix": [
+        6,
+        25,
+        7
+      ],
+      "prompt_tokens": 40139,
+      "candidate_tokens": 7823,
+      "thought_tokens": 0,
+      "list_usd": 0.317016,
+      "net_usd": 0.158508,
+      "wall_secs": 132.32674386,
+      "record": "lab/runs/t6.6/compare/gemini-4-carbon/runs/compare-gemini-4-carbon"
+    },
+    {
+      "model": "gemini-4-neon",
+      "verdict": "failed(distil call)",
+      "failures": [
+        "gemini-4-neon answered HTTP 403 (PERMISSION_DENIED): Access requires an eligible paid billing account in a supported region, subject to our terms and policies.\n(the whole scrubbed answer is kept as error.json)"
+      ],
+      "required_present": null,
+      "real_false_fake": null,
+      "en_fake_recall": null,
+      "held_out_recall": null,
+      "ask_called_fake": null,
+      "ask_submissions_now_fake": null,
+      "families_answered": null,
+      "families_merged": null,
+      "severity_mix": null,
+      "prompt_tokens": null,
+      "candidate_tokens": null,
+      "thought_tokens": null,
+      "list_usd": 0.703806,
+      "net_usd": null,
+      "wall_secs": 1.437573602,
+      "record": "lab/runs/t6.6/compare/gemini-4-neon/runs/compare-gemini-4-neon"
+    }
+  ]
+}
