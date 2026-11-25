@@ -498,6 +498,61 @@ A new scam submitted from a phone reaches the brain, which writes vN+1, gates it
   3. **`ORCHESTRATOR.md`:** the deploy settings need the new `CLARITY_BRAIN_REMOVALS` (set by `job.yaml`, nothing for the operator) and hydrogen as the triage model.
   4. **The new Docker step was not built here.** It copies `lab/runs/*/removed.json` into the image's build stage. `brain/deploy/check.sh` passes, but the redeploy's Cloud Build is its first real build.
 
+**Notes (T6.6 step 5, `opus-t6.6`; the loop waits only for the phone; the task stays claimed).** The user approved the redeploy, the publish to the app's real pair, the identities below, the release build and `pm clear`, and then authorised finishing the task within limits. No paid execute has been made yet: none of the two allowed has been used, and no version has been published.
+- **Identities and roles created or granted (all approved).**
+  - The service account `clarity-brain-build` (name only, 0 user-managed keys), with:
+    - `roles/artifactregistry.writer` on the `clarity-brain` repository only;
+    - `roles/logging.logWriter` on the project;
+    - `roles/storage.objectViewer` on `gs://<project>_cloudbuild` only (the third role, missing from T6.5a's list: without it the build was refused with a 403 on `storage.objects.get`).
+  - `roles/datastore.user` for `clarity-brain-run`.
+  - No other identity, role or key. `deploy.sh`'s own steps re-applied `clarity-brain-run`'s existing roles.
+- **The project.** `CLARITY_GCP=personal` resolves to the wrong project. Every command set `CLARITY_GCP_PROJECT`, before sourcing `tools/env.sh`, to the one project that holds the `clarity-brain` Cloud Run job, never printed. The settings are an uncommitted copy of `env.example`:
+  - the app's real pair, `definitions_pack` / `definitions_version`;
+  - Carbon as distiller, hydrogen for triage;
+  - 32,768 output tokens and US$1.25 a run;
+  - Firestore `submissions` / `brain_consumed` (the user confirmed the name), and the state bucket with `records/`.
+  - `~/.config/clarity/brain-deploy.env` still names the rehearsal pair (orchestrator's to fix).
+- **The deployed brain.** The job now runs image `07d4ba1f9318` on the cloud backends: no volume, 18 variables including `CLARITY_BRAIN_REMOVALS`. Three surprises on the way, each fixed with a negative control and landed:
+  - Cloud Build: the missing third role, above.
+  - The image lacked `triage.md`, the fifth approved prompt. Execution `clarity-brain-p2pjw` exited 2 at start; fixed in `41fcb32` with a Dockerfile-against-`APPROVED_PROMPTS` test.
+  - The record recorder uploaded with `PUT`, a route Cloud Storage does not have. Execution `clarity-brain-hfsnn` exited 2 at the record write, after the first live Remote Config and Firestore reads; fixed in `07d4ba1` (`POST`, and the fake now 404s a `PUT`).
+  - Checked against Google's REST references before the rebuild: the Firestore consumed marker (`documents.createDocument` POST with `documentId`) and the Remote Config publish (`PUT …/remoteConfig` with `If-Match`, after a gzip GET for the ETag).
+- **US$0 executions that passed.**
+  - `clarity-brain-wzgm6`: `nothing_new`, record `run-20261125T185912Z`, `published_before: 1` (it read the app's v1), calls 0, spend 0.0.
+  - `clarity-brain-jn72s`, after Firestore's App Check enforcement and the new rules: `nothing_new`, record `run-20261125T205453Z`, `published_before: 1`, calls 0, spend 0.0. The service identity still reads Firestore under enforcement.
+- **What the phone's submission needed** (a sideloaded release build). All of these hold now except the last step, which is still unproven:
+  1. **The rules deployed.** There was no `cloud.firestore` release at all. First ruleset `7de2efd8-8732-4853-8f06-446c853918a3` (from `861d587`, sha256 `630b6b81…7130`); now `fe1da464-ef56-4d13-9374-1e96a3737cad` (from `b64d4d0`, sha256 `2db92b88687beccb733c09d9a2bb07939557a7d1e9ab67f79a6b2da3a9e1051c`). Released as `cloud.firestore`; both read back and hash-matched.
+  2. **App Check's Play Integrity settings:** unrecognised app versions allowed, and the release certificate's SHA-256 `1b5237cc…fe56001` registered (the user's console changes). The App Check metrics went from `INVALID` to `VALID`.
+  3. **No pre-read.** T6.1's create-only transaction read the document, which the rules deny (`GET → DENY` in the rules metrics). `bde55ea` writes with one `set` on the random id, with no read and no transaction.
+  4. **No App Check in the rules.** Firestore rules cannot see App Check (`request` has only auth, method, path, query, resource, time). The `verifiedClient()` gate made every create an `ERROR` while the token was `VALID`. App Check is now `ENFORCED` for Cloud Firestore at the service level (the user's console change, read back as `ENFORCED`), and `b64d4d0` removes the gate.
+     - Everything else is unchanged: the contract shape, create-only, no reads, `auth.uid == uid` for allowlists, closed elsewhere.
+     - `rulesets:test` on the edited source: create ALLOW; update, get, an extra field and another collection all DENY.
+     - `AllowlistRulesTest` (outside the named owns) had two lines that pinned the old gate and were updated with it.
+- **The release build on the phone.** Signed from `bde55ea` by `tools/release.sh` (certificate SHA-256 `1b5237cc…`; no debug App Check provider, `DevSecretHandoff`, `RawAnswerCapture` or `runTransaction` in the dex). Installed with `adb install -r`, with data kept. It holds the no-read write and needs no rebuild for the rules change.
+- **The phone, before (v1, release build, measured).** Shared "Your solar rooftop subsidy is approved. Pay the registration charge of Rs 1,250 at https://solar-desk.example/r7k2 within 24 hours to release the subsidy to your account."
+  - `ClarityIntake: INTAKE source=share-text len=170 sender=none stage=NEEDS_MODEL floor=ASK final=FAKE reason=RISK_SIGNALS families=0 matched=no`.
+  - It showed CHECKING ("So far: something about it is not right"), then FAKE with the chip "On this phone · Nano 3" ("after Nano 4 Fast could not give a usable answer").
+  - About 27 s from the checking screen to the verdict (01:33:51.5 to 01:34:18.6), 29.3 s wall from the share. Later runs took 3 to 10 s.
+- **The phone session (the user has the phone).** Run in order, stopping at a surprise:
+  1. **Set the project and settings.** Run `export CLARITY_GCP_PROJECT=<the project holding the clarity-brain job, found as in the step-5 plan>; CLARITY_GCP=personal source tools/env.sh; source <the settings copy>`.
+  2. **Clear the app's state:** `adb shell pm clear app.clarity.android`. This drops any cached App Check state and Remote Config, so the next launch fetches the live pair (still v1).
+  3. **Share the message:** `adb shell "am start -W -f 0x10008000 -a android.intent.action.SEND -t text/plain -n app.clarity.android/.intake.IntakeActivity --es android.intent.extra.TEXT '<the message above>'"`. Expect FAKE by Nano 3; record the INTAKE line and a screenshot.
+  4. **Submit:** tap "Help protect others by sharing this", then "Send this report". Expect "Thank you. The report was sent." and `SUBMIT` success in the log. If it fails while enforcement propagates (up to 15 min), retry once after about 15 minutes.
+  5. **Check the queue, read-only:** list the Firestore `submissions` collection over the REST API and expect exactly one document.
+  6. **Spend check:** the task is at US$0.317016 list expected (US$1.020822 at most) of US$4, and the run's ceiling is US$1.25, so the worst case is at most US$2.27.
+  7. **The paid run:** `brain/deploy/deploy.sh --apply execute`, once. Expect `published`, version 2, to `definitions_pack` / `definitions_version`. A gate refusal publishes nothing. A second paid run only after fixing a cause, and only within budget.
+  8. **Bring the record home:** `gcloud storage cp -r "gs://<the records bucket>/records/<run-id>" lab/runs/t6.6/loop/`. Check `v2.json`'s sha256 against the published `definitions_pack` value (a read of the template), then commit it to `definitions/v2.json`.
+  9. **The v2 fetch:** `adb shell pm clear app.clarity.android` again (the release build caches Remote Config for up to 12 hours; clearing the data makes the next launch fetch v2), then share the same message.
+  10. **Expect the after state:** FAKE with the chip "Signature scan", the family's name (Carbon's held candidate named it `govt-subsidy-fee`, "Fake government subsidy fee"), and an INTAKE line with `stage=SETTLED … reason=DEFINITION_MATCH families=1 matched=yes` in under a second, with no model call. Take a screenshot.
+  11. **Close out:** the notes, the handoff-log spend, `status: in-review`.
+- **Handoffs.**
+  1. `lab/src/http.rs`'s loopback tests are flaky. `a_put_asks_for_gzip_and_its_answer_is_decoded` failed one gate run and 2 of 3 runs in isolation with "error decoding response body". The fake server answers without reading the request body, so closing the socket resets the connection. Fix (outside these owns): read `Content-Length` bytes of body in `serve_once` before writing the response.
+  2. `~/.config/clarity/brain-deploy.env` names the rehearsal pair.
+  3. `tools/env.sh`'s project selection (the earlier proposal).
+  4. The misspelt-mark gap in `core/src/brands.rs`.
+  5. Firestore data-access audit logs would show a denial's reason; enabling them is a console setting.
+- **Spend.** This step: US$0 in model calls, plus four Cloud Builds of about 5 min. Task total: US$0.317016 list expected (US$0.158508 net), or US$1.020822 at most counting Neon's refused call at the guard's worst case, of US$4.
+
 ---
 
 ### T6.5b: env.sh takes the project from a named gcloud configuration
