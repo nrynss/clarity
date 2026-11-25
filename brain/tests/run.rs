@@ -801,10 +801,11 @@ fn t65_answer(run: &str) -> Vec<u8> {
 
 #[test]
 fn t65_first_answer_still_fails_on_its_hygiene_over_v1() {
-    // `clarity-brain-rr8j2`: a whole from-scratch set of 38 families. Merged
-    // over v1 it replaces 23 and adds 15; its two invented families that broke
-    // hygiene (`tax-refund`'s common-word patterns replace v1's, and
-    // `army-buyer-advance` names a third-party mark) still fail the gate.
+    // `clarity-brain-rr8j2`: a whole from-scratch set of 38 families. Its
+    // invented `tax-refund` (common-word patterns, replacing v1's) still
+    // fails the gate. Its `army-buyer-advance`, which failed T6.5's gate on a
+    // third-party mark, is a removed id since T6.6's block: it is dropped
+    // before the merge and never reaches the gate at all.
     let s = Scratch::fixtures();
     let (report, _) = s.run(&config(5.0), t65_answer("run-20261117T070955Z"));
     let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
@@ -815,10 +816,17 @@ fn t65_first_answer_still_fails_on_its_hygiene_over_v1() {
         "{failures:?}"
     );
     assert!(
-        failures
-            .iter()
-            .any(|f| f.contains("[army-buyer-advance]") && f.contains("third-party mark")),
+        !failures.iter().any(|f| f.contains("army-buyer-advance")),
         "{failures:?}"
+    );
+    let blocked = &s.run_json()["blocked"];
+    assert!(
+        blocked
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["id"] == "army-buyer-advance" && b["from"] == "answer"),
+        "{blocked}"
     );
     assert!(!s.published().join("v2.json").exists());
 }
@@ -1352,11 +1360,10 @@ fn neon_goes_through_the_carbon_path_at_low_thinking_and_its_own_price() {
 
 /// Carbon's answer from T6.6 step 3, kept under `lab/runs/t6.6/compare/`.
 fn carbon_step3_answer() -> Vec<u8> {
-    std::fs::read(
-        repo().join(
-            "lab/runs/t6.6/compare/gemini-4-carbon/runs/compare-gemini-4-carbon/response.sse",
-        ),
-    )
+    let model = clarity_lab::request::MODEL;
+    std::fs::read(repo().join(format!(
+        "lab/runs/t6.6/compare/{model}/runs/compare-{model}/response.sse"
+    )))
     .expect("the step-3 record is committed")
 }
 
@@ -1387,9 +1394,10 @@ fn carbons_step3_answer_loses_exactly_the_two_removed_families() {
     assert_eq!(
         run["blocked"],
         serde_json::json!([
-            {"id": "army-buyer-advance", "removed": "army-buyer-advance", "record": "v1/removed.json", "from": "answer"},
-            {"id": "insurance-bonus-lapse", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "answer"}
-        ])
+            {"id": "insurance-bonus-lapse", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "answer"},
+            {"id": "army-buyer-advance", "removed": "army-buyer-advance", "record": "v1/removed.json", "from": "answer"}
+        ]),
+        "in the answer's order"
     );
     assert_eq!(run["merge"]["answered"], 36, "38 answered, 2 blocked first");
 }
