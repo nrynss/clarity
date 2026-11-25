@@ -46,7 +46,7 @@ the cloud model is asked only when the phone's own model cannot answer.
 | First model try | Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 13 s |
 | Retry after a rejected or failed Nano 4 answer | Gemini Nano 3 (`STABLE`, `PREFER_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 28 s for the whole message |
 | Cloud fallback | `gemini-4-hydrogen`, thinking `LOW` | cloud, through Firebase AI Logic (Vertex AI backend, `global`) | US$0.004362 for the one measured call, at list price | about 22 s for the whole message |
-| Learning new scam families | triage: `gemini-4-hydrogen`; distil: `{{DISTILLER}}` | cloud, the brain (Cloud Run job) | one guarded call each per run, under `CLARITY_BRAIN_MAX_USD_PER_RUN` | per batch, never on the phone path |
+| Learning new scam families | triage: `gemini-4-hydrogen`; distil: `gemini-4-carbon` | cloud, the brain (Cloud Run job) | one guarded call each per run, under `CLARITY_BRAIN_MAX_USD_PER_RUN` | per batch, never on the phone path |
 
 The times are from the signed release build on a Pixel 9 Pro, where Nano 4
 Fast runs on the CPU. The 28 s and 22 s include a first Nano 4 try that

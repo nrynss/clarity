@@ -5,7 +5,6 @@ The Devpost fields for #BuildHybridAI 2026, ready to paste. It says what the
 
 Placeholders still to fill before submitting:
 
-- `{{DISTILLER}}`: the brain's distiller model, once chosen.
 - `{{VIDEO_URL}}`: the public demo video.
 - `{{APK_URL}}`: the release APK download.
 - `{{REPO_URL}}`: the public repository.
@@ -75,7 +74,7 @@ that can answer it.
    applies the safety invariant. Kotlin never reads a verdict itself.
 5. **The brain, in the cloud, never per message.** Consented, redacted
    reports go to Firestore. A hosted Cloud Run job triages them with
-   `gemini-4-hydrogen`, has `{{DISTILLER}}` write new scam families as
+   `gemini-4-hydrogen`, has `gemini-4-carbon` write new scam families as
    definitions, runs them through the same core gate (no REAL message may
    become FAKE, recall may not drop), and auto-publishes a passing version
    through Remote Config, with one-command rollback.
