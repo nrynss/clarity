@@ -37,8 +37,10 @@
 #      on every exit it can catch, which a kill -9 is not. The password reaches
 #      apksigner through the environment (--ks-pass env:... and --key-pass
 #      env:...), never a command line. Nothing is copied into the tree and no
-#      value is printed. Never run this script under set -x (bash -x): a trace
-#      would print the entry and the password.
+#      value is printed. The script refuses to run under a shell trace (set -x,
+#      bash -x), which would print the entry and the password, and refuses a
+#      TMPDIR inside the repository. The password variables exist only around
+#      the apksigner call; zipalign and Gradle never see them.
 #   5. zipaligns the unsigned APK, signs it with apksigner (alias clarity) and
 #      verifies it with apksigner verify --verbose --print-certs. The signed
 #      APK is build output (gitignored), never a source file:
@@ -80,6 +82,13 @@ usage() {
     awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
 }
 
+# A trace would print the keyring entry and the password, so refuse one before
+# anything else runs: bash -x, set -x, set -o xtrace and SHELLOPTS=xtrace all
+# set the x flag.
+case $- in
+    *x*) fail "refusing to run under a shell trace (set -x, bash -x): it would print the signing key and its password" ;;
+esac
+
 case "${1:-}" in
     -h | --help) usage; exit 0 ;;
     "") ;;
@@ -94,7 +103,15 @@ SIGNED_APK=$RELEASE_DIR/clarity-release.apk
 # --- a private scratch directory, removed on every exit ---------------------
 
 umask 077
-work_dir=$(mktemp -d "${TMPDIR:-/tmp}/clarity-release.XXXXXX") ||
+# The decoded keystore must never land in the tree: refuse a TMPDIR that is the
+# repository or inside it (symlinks resolved).
+tmp_base=${TMPDIR:-/tmp}
+tmp_real=$(CDPATH= cd -- "$tmp_base" 2>/dev/null && pwd -P) ||
+    fail "TMPDIR is not a directory: the decoded keystore needs a private temporary directory outside the tree"
+case "$tmp_real/" in
+    "$repo_root"/*) fail "TMPDIR is inside the repository: the decoded keystore would land in the tree; point TMPDIR outside it" ;;
+esac
+work_dir=$(mktemp -d "$tmp_real/clarity-release.XXXXXX") ||
     fail "could not create a temporary directory outside the tree"
 cleanup() {
     rm -rf -- "$work_dir"
@@ -189,7 +206,10 @@ gradle_log=$work_dir/gradle.log
 rc=0
 (cd android && ./gradlew --console=plain --offline :app:assembleRelease) >"$gradle_log" 2>&1 || rc=$?
 if [ "$rc" -ne 0 ] && grep -q -E 'offline mode|No cached version|No cached resource' "$gradle_log"; then
-    if command -v curl >/dev/null 2>&1 && curl -sfI --max-time 8 https://dl.google.com >/dev/null 2>&1; then
+    if ! command -v curl >/dev/null 2>&1; then
+        tail -n 40 "$gradle_log" >&2 || true
+        fail "the Gradle cache is not warm and curl is missing, so the network could not be checked (install curl, or run android/gradlew :app:assembleRelease online once)"
+    elif curl -sfI --max-time 8 https://dl.google.com >/dev/null 2>&1; then
         note "the Gradle cache is cold; retrying online once"
         rc=0
         (cd android && ./gradlew --console=plain :app:assembleRelease) >"$gradle_log" 2>&1 || rc=$?
@@ -225,18 +245,19 @@ step "reading the signing key from the keyring"
 
 command -v secret-tool >/dev/null 2>&1 ||
     fail "secret-tool not found; the signing key lives in the keyring (service android-keystore account clarity)"
+# The parser must exist before the entry is read, so a missing tool never
+# leaves the secret in a variable for nothing.
+command -v jq >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 ||
+    fail "neither jq nor python3 is available to read the keyring entry"
 keystore_json=$(secret-tool lookup service android-keystore account clarity 2>/dev/null) || keystore_json=
 [ -n "$keystore_json" ] ||
     fail "no signing key in the keyring: store the JSON entry as 'service android-keystore account clarity' (its shape is in --help)"
-
-command -v jq >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 ||
-    fail "neither jq nor python3 is available to read the keyring entry"
 json_field() {
     if command -v jq >/dev/null 2>&1; then
-        printf '%s' "$keystore_json" | jq -r --arg field "$1" '.[$field] // empty' || true
+        printf '%s' "$keystore_json" | jq -r --arg field "$1" '.[$field] // empty' 2>/dev/null || true
     else
         printf '%s' "$keystore_json" |
-            python3 -c 'import json, sys; value = json.load(sys.stdin).get(sys.argv[1]); print("" if value is None else value)' "$1" || true
+            python3 -c 'import json, sys; value = json.load(sys.stdin).get(sys.argv[1]); print("" if value is None else value)' "$1" 2>/dev/null || true
     fi
 }
 
@@ -260,11 +281,9 @@ unset keystore_b64
 chmod 600 "$keystore"
 [ -s "$keystore" ] || fail "the decoded keystore is empty"
 
-# apksigner reads the passwords from the environment. They are never put on a
-# command line and are unset as soon as the signature exists.
-export CLARITY_KEYSTORE_PASS=$keystore_password
-export CLARITY_KEY_PASS=$keystore_password
-unset keystore_password
+# apksigner reads the passwords from the environment (exported only around the
+# signing call below, so zipalign and Gradle never inherit them). They are never
+# put on a command line.
 note "keystore decoded to a private temporary file (mode 600); it is removed on exit"
 
 # --- align, sign, verify ----------------------------------------------------
@@ -287,6 +306,8 @@ if ! "$build_tools/zipalign" -c -P 16 4 "$aligned" >/dev/null 2>&1; then
         fail "the aligned APK still fails the 16 KB page-alignment check"
 fi
 
+export CLARITY_KEYSTORE_PASS=$keystore_password
+export CLARITY_KEY_PASS=$keystore_password
 "$build_tools/apksigner" sign \
     --ks "$keystore" \
     --ks-type PKCS12 \
@@ -296,7 +317,7 @@ fi
     --out "$SIGNED_APK" \
     "$aligned" ||
     fail "apksigner sign failed"
-unset CLARITY_KEYSTORE_PASS CLARITY_KEY_PASS
+unset CLARITY_KEYSTORE_PASS CLARITY_KEY_PASS keystore_password
 
 rc=0
 verify=$("$build_tools/apksigner" verify --verbose --print-certs "$SIGNED_APK" 2>&1) || rc=$?

@@ -11,7 +11,7 @@
 
         <!-- Debug builds only (T5.3d): the model stage's 300 s timeout and the on-device model
              option (PREVIEW_FAST, Nano 4 Fast), set at process start, before the model is built. Not
-             exported; it serves no data. Release keeps 30 s and the SDK's default model. -->
+             exported; it serves no data. Release uses 90 s and Nano 4 Fast first (ModelStage.kt). -->
         <provider
             android:name=".model.DebugModelSettingsInstaller"
             android:authorities="app.clarity.android.debugmodelsettings"

@@ -304,7 +304,7 @@ requires:   [T8.2]
 fixture-ok: yes
 size:       S · mid
 owns:       tools/release.sh, android/app/src/debug/AndroidManifest.xml (the one stale comment only), README.md ("3. The release APK" only, if its wording must follow)
-status:     claimed:sonnet-ops@opus-a
+status:     in-review
 ```
 From review-p8b: five low items in `tools/release.sh` and one stale comment.
 
@@ -317,6 +317,17 @@ From review-p8b: five low items in `tools/release.sh` and one stale comment.
 - Optional, if cheap: the script finds the Firebase client config the way the Gradle build does, so the Gradle property works for it too. Otherwise the README's sentence about it stays.
 
 **Done when:** each refusal is shown by a negative control that fails for the right reason; a full run still prints the notes' certificate; the leak check by file name finds nothing in any file; the gate passes.
+
+**Notes (sonnet-ops@opus-a).** Branch `opus-a/ops`.
+- **Trace.** The script tests `$-` for `x` right after `fail` is defined, before any argument is read: `bash -x tools/release.sh` and `SHELLOPTS=xtrace bash tools/release.sh` both exit 1 with "refusing to run under a shell trace". The only line the trace shows is the `exit`.
+- **TMPDIR.** The directory is resolved with `pwd -P` and refused when it is the repository or inside it, symlinks included. Negative controls, each exit 1 with the TMPDIR message: a directory inside the worktree, the worktree root, a symlink to the worktree followed into a subdirectory. A TMPDIR that is not a directory also fails, with its own message. An outside TMPDIR gets past the guard (the run then stopped at "no JDK 21 found" with an empty environment, and the outside directory was left empty).
+- **Passwords.** `CLARITY_KEYSTORE_PASS` and `CLARITY_KEY_PASS` are exported on the line before `apksigner sign` and unset on the line after it (the exit trap still unsets them); `keystore_password` is unset with them. `zipalign` (both calls) now runs before the export.
+- **Parsers.** `jq` and `python3` get `2>/dev/null`; the check that one of them exists now comes before `secret-tool lookup`.
+- **curl.** A missing `curl` reports "curl is missing, so the network could not be checked"; the no-network message stays for a failed probe.
+- **Comment.** `android/app/src/debug/AndroidManifest.xml` now says release uses 90 s and Nano 4 Fast first (`ModelStage.kt`, `DEFAULT_TIMEOUT_MILLIS = 90_000L`).
+- **Optional Gradle-property lookup: not done.** The script cannot read a `-P` property or `~/.gradle/gradle.properties` without a Gradle call; the README's sentence stays and the README is unchanged.
+- **Not run, by instruction.** A full signing run needs the keyring entry. The password scoping, the parser reorder, the parser stderr and the curl message are shown by reading the diff and by `bash -n`, not by a run; the orchestrator's next full run (T8.9) is their end-to-end check, and should still print the notes' certificate and leave no `/tmp/clarity-release.*`. No keystore, password or keyring value was read or printed.
+- **Gate.** `./tools/check.sh` passes from the worktree.
 
 ---
 
