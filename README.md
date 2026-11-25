@@ -137,6 +137,7 @@ or calls a model.
 | Android NDK | r30 (`30.0.16248370`) | the core library for the phone |
 | cargo-ndk | 4.1.2 (`cargo install cargo-ndk --version 4.1.2`) | the core library for the phone |
 | Rust target | `rustup target add aarch64-linux-android` | the core library for the phone |
+| adb | the SDK's `platform-tools`, on `PATH` | installing the app on a device |
 
 Gradle is the pinned wrapper in `android/`; it downloads its dependencies on
 the first build. So does cargo for the Rust crates: the first build on a new
@@ -191,8 +192,14 @@ tools/release.sh
 It builds, zipaligns, signs and verifies
 `android/app/build/outputs/apk/release/clarity-release.apk`. **It needs a
 signing key** in your keyring (`secret-tool`, `service android-keystore
-account clarity`); `tools/release.sh --help` gives its format. Without a key,
-`./gradlew :app:assembleRelease` in `android/` builds an unsigned APK.
+account clarity`); `tools/release.sh --help` gives its format. Reading the
+key needs `jq` or `python3`. Without a key, `./gradlew :app:assembleRelease`
+in `android/` builds an unsigned APK.
+
+The script takes the Firebase client config from `CLARITY_FIREBASE_CONFIG`
+or `~/.config/clarity/google-services.json`, not from the Gradle property.
+Without one it warns and builds an APK with no cloud path and no Remote
+Config.
 
 ### 4. The brain
 
