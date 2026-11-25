@@ -485,3 +485,18 @@ Known gaps in the draft:
 - [x] The corpus and the test set share no case (T1.7's check passes against T1.5's full set).
 - [x] The contracts freeze: `Definitions`, `Family`, `Verdict`, `Signals`, `Assessment`, `Hit`, the routing table and the test-set case format. A later change is the orchestrator's call and updates fixtures in the same commit.
 - [x] The invariant tests are exhaustive and pass; no task weakened one.
+
+---
+
+### T1.1c: The brand tripwire catches misspelt marks
+```yaml
+requires:   [T1.1a]
+fixture-ok: yes
+size:       S · frontier
+owns:       core/src/brands.rs, core/tests/ (its tests)
+status:     not-started
+```
+From T6.6: Carbon wrote "cisef personnel buying", a one-letter misspelling of a listed public-body mark, and the tripwire passed it; the brain's removed-ids block kept this case out, but a new id would not be caught. Decide and implement a rule that catches near-misses of listed marks (for example edit distance 1 for marks of four or more letters, on word tokens) without flagging ordinary words: T6.6's grep shows distance-1 hits such as canada/canara, delivery/delhivery and apply/apple, so a plain distance rule needs an exception list or a length and context rule. Definitions v1 and the v2 candidate must still pass; the case above must fail.
+
+**Done when:** "cisef" and the other recorded near-misses are caught; v1 and v2 pass unchanged; the rule and its exceptions are documented in the file; the gate passes. Frozen-contract note: this tightens the tripwire only; no schema, verdict or signal change.
+

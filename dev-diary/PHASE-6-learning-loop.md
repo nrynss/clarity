@@ -497,3 +497,18 @@ A new scam submitted from a phone reaches the brain, which writes vN+1, gates it
   2. **The misspelt-mark gap in `core/src/brands.rs`** is a core task, as recorded in the decision. The block above keeps the known instance out; it does not catch a new misspelling in a new id.
   3. **`ORCHESTRATOR.md`:** the deploy settings need the new `CLARITY_BRAIN_REMOVALS` (set by `job.yaml`, nothing for the operator) and hydrogen as the triage model.
   4. **The new Docker step was not built here.** It copies `lab/runs/*/removed.json` into the image's build stage. `brain/deploy/check.sh` passes, but the redeploy's Cloud Build is its first real build.
+
+---
+
+### T6.5b: env.sh takes the project from a named gcloud configuration
+```yaml
+requires:   [T6.5]
+fixture-ok: yes
+size:       XS · mid
+owns:       tools/env.sh
+status:     claimed:sonnet-ops@opus-a
+```
+From T6.6: `CLARITY_GCP=personal source tools/env.sh` exports the active configuration's project, which is not the brain's, so the deploys had to set `CLARITY_GCP_PROJECT` by hand (the T6.5 wrong-project trap). Add an optional `CLARITY_GCP_CONFIGURATION=<name>`: when set, the project is read from that gcloud configuration's `[core] project` instead of the active one's; unset, nothing changes. A variable already set is still left alone. Document it in the file's header with the one-time setup (`gcloud config configurations create <name> --no-activate`, then `gcloud config set project <id> --configuration <name>`), with no id written anywhere.
+
+**Done when:** sourcing with the variable set to a configuration exports that configuration's project; unset, the output is byte-identical to today's; a missing configuration fails with a message naming it and exports nothing; no project id, account or path is written in the file; the gate passes.
+

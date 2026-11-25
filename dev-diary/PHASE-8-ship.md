@@ -304,7 +304,7 @@ requires:   [T8.2]
 fixture-ok: yes
 size:       S · mid
 owns:       tools/release.sh, android/app/src/debug/AndroidManifest.xml (the one stale comment only), README.md ("3. The release APK" only, if its wording must follow)
-status:     not-started
+status:     claimed:sonnet-ops@opus-a
 ```
 From review-p8b: five low items in `tools/release.sh` and one stale comment.
 

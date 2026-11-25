@@ -222,9 +222,11 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3h Make stable Nano 3 the first try on this phone? | superseded (the user decided to keep Nano 4 Fast; no code change) |
 | T6.6 Definitions vN+1 end to end ★ | claimed:opus-t6.6@opus-a (Carbon chosen; removed ids blocked; v2 candidate passes offline; redeploy and loop approved by the user) |
 | T8.1 README and submission text ★ | in-review (review-p8b: clause 1 met; clause 2 waits on T8.3, T8.4 and T8.5; the 392 tuning claim fixed; four wording calls open for the user; a short doc-only pass closes it once the text is final) |
+| T8.2a Harden the release script | claimed:sonnet-ops@opus-a |
+| T6.5b env.sh takes the project from a named gcloud configuration | claimed:sonnet-ops@opus-a |
+| T1.1c The brand tripwire catches misspelt marks | not-started (from T6.6; frontier) |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
 | T8.8 Live Pixel test of the release build ★ | done (review-p8b; all six steps hold against the saved evidence; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b, all done or superseded) |
-| T8.2a Harden the release script | not-started |
 | T8.9 The APK to be published, on the Pixel ★ | not-started |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
