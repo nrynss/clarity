@@ -356,3 +356,18 @@ Finding from review-p2f (LOW, pre-existing, fail-safe — it errors, never silen
 - [x] Definitions v1 is committed and passes the gate (T2.3). Review p2c: `clarity-lab gate definitions/v1.json` exits 0, zero REAL false FAKEs, the report byte-identical to `repair.gate.json` at that snapshot (later landings — T1.2c's swap, T1.3c/T1.3d's routing, T2.3b's removals — changed the report; review-p2e re-verified the substance); `lab/tests/lab.rs` now runs the gate on the shipped file.
 - [ ] The lab can write vN+1 from the same commands on a later account (P6). Offline only so far: `prompt --version 2 --previous definitions/v1.json` renders; no later account has been used.
 - [x] Every Carbon call made in this phase was approved and its spend recorded. Review p2c: six calls (T2.3's four, T2.3a's p1 and p9), each approval on the handoff log, by hash, in a commit before the one that records its send; each cost recomputed from its `usageMetadata` at `cost.rs`'s rates (totals in `research/carbon.md`).
+
+---
+
+### T2.1i: The gzip PUT test stops resetting its own connection
+```yaml
+requires:   [T6.4a]
+fixture-ok: yes
+size:       XS · mid
+owns:       lab/src/http.rs (the test module only)
+status:     claimed:sonnet-flake@opus-a
+```
+From T6.6 (and T6.4a/T5.3f before it): `a_put_asks_for_gzip_and_its_answer_is_decoded` fails intermittently with "error decoding response body" (2 of 3 isolated runs in one session; also under concurrent gates). The test server in `serve_once` answers without reading the request body, so closing the socket can reset the connection before the client reads the reply. Read the request's `Content-Length` bytes of body before responding (and keep returning the request text to the test). No production code changes; no assertion weakened.
+
+**Done when:** the test passes 50 times in a row in isolation (`cargo test -p clarity-lab --lib a_put_asks_for_gzip -- --test-threads=1`, looped), and once more under the full gate; the fix is in the test helper only; the gate passes.
+
