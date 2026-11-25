@@ -2523,14 +2523,24 @@ fn the_price_table_holds_carbons_prices_and_nothing_invented() {
     assert_eq!(p, cost::CARBON_PRICES);
     assert_eq!(p.input_usd_per_mtok, cost::LIST_INPUT_USD_PER_MTOK);
     assert_eq!(p.output_usd_per_mtok, cost::LIST_OUTPUT_USD_PER_MTOK);
-    // Two recorded entries: Carbon's and hydrogen's (the user's own price,
-    // for the brain's triage model), and nothing invented.
-    assert_eq!(cost::PRICE_TABLE.len(), 2);
+    assert_eq!(p.input_usd_per_mtok, 4.00);
+    assert_eq!(p.output_usd_per_mtok, 20.00);
+    assert_eq!(p.promo_net_fraction, 0.5);
+    // Three recorded entries: Carbon's, hydrogen's (the user's own price,
+    // for the brain's triage model) and Neon's (the user's own price, the
+    // distiller candidate of T6.6), and nothing invented.
+    assert_eq!(cost::PRICE_TABLE.len(), 3);
     let h = cost::prices_for(tune::MODEL).unwrap();
     assert_eq!(h, cost::HYDROGEN_PRICES);
     assert_eq!(h.input_usd_per_mtok, 1.50);
     assert_eq!(h.output_usd_per_mtok, 7.50);
     assert_eq!(h.promo_net_fraction, 1.0);
+    assert_eq!(cost::NEON_MODEL, "gemini-4-neon");
+    let n = cost::prices_for("gemini-4-neon").unwrap();
+    assert_eq!(n, cost::NEON_PRICES);
+    assert_eq!(n.input_usd_per_mtok, 3.00);
+    assert_eq!(n.output_usd_per_mtok, 15.00);
+    assert_eq!(n.promo_net_fraction, 1.0);
     // The default entry points are the Carbon ones.
     assert_eq!(
         cost::estimate(1000, 100),
