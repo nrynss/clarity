@@ -463,7 +463,7 @@ pub fn table(c: &Comparison) -> String {
             format!(
                 "{}: {}",
                 r.verdict,
-                r.failures.join("; ").replace('|', "\\|")
+                r.failures.join("; ").replace('|', "\\|").replace('\n', " ")
             )
         }
     });
