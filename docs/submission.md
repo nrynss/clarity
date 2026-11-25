@@ -39,7 +39,8 @@ Android
 Share a suspicious message with Clarity, or paste it, or type what a caller
 asked for. It answers **REAL**, **FAKE** or **ASK SOMEONE**:
 
-- **FAKE** names the scam family and explains it. You can report it.
+- **FAKE** names the scam family and explains it when the signature scan
+  matched one, or says the model found the signs of a scam. You can report it.
 - **ASK SOMEONE** means unsure, and is treated as suspicious. One tap
   forwards the message to the person you chose to ask.
 - **REAL** only for a sender on your allowlist, or an unknown message the
