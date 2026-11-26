@@ -216,7 +216,7 @@ mod tests {
 
     /// Serves one request the way the live Remote Config API does: a gzip
     /// body and an ETag to a request that asks for gzip, the plain body and
-    /// no ETag to any other. Returns the request head it saw.
+    /// no ETag to any other. Returns the request it saw, head then body.
     fn serve_once() -> (String, JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/template", listener.local_addr().unwrap());
