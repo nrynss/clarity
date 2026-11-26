@@ -409,7 +409,7 @@ requires:   [T8.1, T8.10]
 fixture-ok: yes
 size:       M · frontier
 owns:       README.md, docs/*.md, docs/img/*.svg and their PNGs (visible text only), android/README.md, android/app/src/main/res/values/*_strings.xml and strings.xml (string values only), the unit tests that pin exact strings, dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     claimed:opus-t8.11@opus-a
+status:     in-review
 ```
 **User request:** a pass to make sure the text has no AI-isms. Everything a judge, a user or a reader of the repository sees: the README, the submission text, the docs, the graphics' words and the app's strings.
 
@@ -421,3 +421,46 @@ status:     claimed:opus-t8.11@opus-a
 
 **Done when:** a before-and-after list in the notes of each change grouped by file (or a summary per file when many are mechanical), a grep over the scope for the listed words and patterns showing none left (or each remaining one justified); the SVGs re-render to PNG and are looked at; the app builds and its string tests pass; the gate passes.
 
+**Notes (opus-t8.11).**
+
+The scope was already mostly plain: the first grep found 25 lines, nearly all em-dashes. Every file in scope was read in full and rewritten only where a sentence was a slogan, a dash, a filler word, a bold label a sentence does better, or a triplet. No fact, number, command, path, identifier or citation changed.
+
+- **`README.md`.** Dropped the slogan line; two bold labels became sentences; "residue" became "the rest" in the privacy list (the diagram keeps it, as a term).
+  - "The device/cloud split is the product. Every message takes the cheapest path…" → "Every message takes the cheapest path…"
+  - "**The learning loop, shown live.** A phone reported…" → "We ran the learning loop live. A phone reported…"
+  - "**In the code:**" → "Where it is in the code:"; "**The rule of thumb:** Rust decides…" → "Rust decides…"
+- **`docs/submission.md`.** The same slogan line dropped; one triplet, one flourish and one vague claim rewritten. The elevator pitch stays under Devpost's 200 characters (199).
+  - Pitch: "…reads what it cannot settle; the cloud is the fallback and the teacher." → "…reads what it cannot settle. The cloud is the fallback, and it learns new scams."
+  - "Free, private, works offline." → "Free, and it works offline."
+  - "…and spends cloud intelligence where it pays: once per new scam family, for every phone at the same time." → "…The largest model, in the cloud, is called once per new scam family, and what it writes reaches every phone at the same time."
+  - "a slip costs time, not money." → "A bad answer costs time but no money."
+- **`docs/brain.md`.** Seven em-dashes became a colon, commas, a full stop or a semicolon; "genuinely new clusters" → "the clusters that are new"; "simply not read" → "not read"; the three empty "To come" cells "—" → "nothing".
+  - "the two-stage triage (T6.3) — drop what the current definitions catch, one guarded … call for the rest, pass only genuinely new clusters on" → "the two-stage triage (T6.3), which drops what the current definitions catch, makes one guarded … call for the rest and passes on only the clusters that are new"
+- **`docs/definitions.md`.** "simply left out" → "left out"; "Validation is necessary, not sufficient." → "Passing validation is not enough to ship."; "it catches the obviously generic" → "it catches patterns made only of common words".
+- **`docs/verdict.md`.** The stacked-colon sentence "Note what "no answer" means on each row: the floor, except … where it is ASK: a rejected answer can never be…" → "On each row "no answer" means the floor, except … where it means ASK, so a rejected answer can never be…"; the empty Constant cell "—" → "the sum; no constant" (there is no constant for 5,792 in `core/src/prompt.rs`).
+- **`docs/telemetry.md`.** "whether judges actually looked" → "whether judges looked"; the dash before the bold no-live-write sentence became a full stop; the four "`path` — …" list leads became "In `path`, …"; "## Honest limits" → "## Limits". The quoted privacy note is unchanged, as the README quotes it word for word.
+- **`android/README.md`.** "So a Nano 4 slip costs time, not money." → "So a bad Nano 4 answer costs time but no money."
+- **App strings** (values only; names, placeholders and escapes unchanged). `allowlist_trusted_explanation`: "here — for example, a school contact" → "here: for example, a school contact". `auth_sync_status_signed_out` / `_signed_in` / `_unconfigured`: "Signed out — your allowlist stays on this phone." → "Signed out. Your allowlist stays on this phone." (and the same for the other two; "not configured" → "not set up", matching `auth_sign_in_unavailable`). No unit test pins these exact strings; `AllowlistScreenTest` pins `allowlist_trusted_explanation` by phrases, which all remain. The other string files needed no change.
+- **SVGs.** `verdicts.svg` headline "Three answers, and one rule that keeps them safe" → "Three verdicts and one safety rule". `loop.svg` footer label "Shown live:" → "In the live run,". Both re-rendered with `rsvg-convert -z 2` and looked at: no overflow. `hybrid.svg` and `before-after.svg` needed no change; re-rendered to a scratch directory, their PNGs are byte-identical to the committed ones. `xmllint --noout` clean on both edited files.
+
+**Left, and why.**
+- "Trust Contacts" (`allowlist_contacts_label`) is the user's exact words (T5.5b) and pinned by `AllowlistScreenTest`.
+- "`brands.rs` is a tripwire, not a licence" (definitions.md) is AGENTS.md's own rule wording, and precise.
+- The README's quoted privacy note keeps "views/clones": it must match `docs/telemetry.md` word for word.
+- `verdict_glyph_real` "✓" and `verdict_glyph_fake` "✕" are verdict glyphs (unused since T8.10), not decoration; removing them is outside these owns.
+
+**Final grep** (the brief's words and patterns: em and en dashes, the buzzword list, the openers and closers, "not just", "not only", "it's not X, it's Y", and emoji ranges; over README.md, docs/*.md, docs/img/*.svg, android/README.md and the six string files):
+
+```
+docs/submission.md:29:## Elevator pitch
+docs/verdict.md:21:| `reason` | string | one line: 1 to 160 characters, not only whitespace, no line break or other control character |
+android/app/src/main/res/values/auth_strings.xml:5:         web client id and its SHA-1 registered in the Firebase console — a user action.
+android/app/src/main/res/values/verdict_strings.xml:7:    <string name="verdict_glyph_real" translatable="false">✓</string>
+android/app/src/main/res/values/verdict_strings.xml:8:    <string name="verdict_glyph_fake" translatable="false">✕</string>
+```
+
+Each is justified: "Elevator pitch" is Devpost's field name; "not only whitespace" is a validation rule; the auth dash is in an XML comment (code comments are out of scope); the two glyphs are above. A second grep for filler and hedges (simply, actually, really, genuinely, obviously, moreover, in short and the like) finds none left.
+
+**Finding for the distillation prompt (`definitions/*.json`, not edited).** The family text is short and mostly plain. What reads as model-written: absolute "never" claims the evidence cannot back ("Banks never ask…", "Genuine prizes never require…", "Tax refunds go straight to your pre-validated bank account"); "immediately" twice as an intensifier (`digital-arrest`, `remote-access`); "huge returns" (`investment-group`); and one hedge plus filler, `customs-gift`'s action "Verify independently if you actually know the sender." Same text in v1 and v2. A prompt line asking for "do not" over "never" unless certain, and no intensifiers, would cover it.
+
+**Gate.** `CLARITY_ANDROID=required ./tools/check.sh` passes from the worktree, with the Android debug build and its unit tests (`AllowlistScreenTest` included) running.
