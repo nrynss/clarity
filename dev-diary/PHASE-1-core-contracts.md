@@ -493,7 +493,7 @@ Known gaps in the draft:
 requires:   [T1.1a]
 fixture-ok: yes
 size:       S · frontier
-owns:       core/src/brands.rs, core/tests/ (its tests)
+owns:       core/src/brands.rs, core/tests/ (its tests), brain/tests/run.rs (`with_no_removal_records_nothing_is_blocked` only, extended at validation)
 status:     claimed:opus-t1.1c@opus-a
 ```
 From T6.6: Carbon wrote "cisef personnel buying", a one-letter misspelling of a listed public-body mark, and the tripwire passed it; the brain's removed-ids block kept this case out, but a new id would not be caught. Decide and implement a rule that catches near-misses of listed marks (for example edit distance 1 for marks of four or more letters, on word tokens) without flagging ordinary words: T6.6's grep shows distance-1 hits such as canada/canara, delivery/delhivery and apply/apple, so a plain distance rule needs an exception list or a length and context rule. Definitions v1 and the v2 candidate must still pass; the case above must fail.
