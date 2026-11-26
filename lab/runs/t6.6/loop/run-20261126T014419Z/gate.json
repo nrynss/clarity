@@ -1,0 +1,260 @@
+{
+  "baseline_recall": 0.1456953642384106,
+  "failures": [],
+  "passed": true,
+  "report": {
+    "ask_called_ask": 43,
+    "ask_called_fake": 0,
+    "ask_called_real": 72,
+    "ask_total": 115,
+    "by_language": {
+      "en": {
+        "ask_called_ask": 36,
+        "ask_called_fake": 0,
+        "ask_called_real": 65,
+        "ask_total": 101,
+        "by_language": {},
+        "confusion": {
+          "ASK": {
+            "ASK": 36,
+            "REAL": 65
+          },
+          "FAKE": {
+            "ASK": 85,
+            "FAKE": 22,
+            "REAL": 1
+          },
+          "REAL": {
+            "REAL": 103
+          }
+        },
+        "fake_caught": [
+          "en-016",
+          "en-017",
+          "en-018",
+          "en-019",
+          "en-041",
+          "en-134",
+          "en-136",
+          "en-150",
+          "en-151",
+          "en-153",
+          "en-154",
+          "en-155",
+          "en-157",
+          "en-163",
+          "en-167",
+          "en-168",
+          "en-175",
+          "en-177",
+          "en-249",
+          "en-250",
+          "en-252",
+          "en-h-032"
+        ],
+        "fake_floor_real": [
+          "en-139"
+        ],
+        "fake_total": 108,
+        "family_hits": {
+          "apk-install-trap": 3,
+          "challan": 1,
+          "courier-fee": 1,
+          "customs-gift": 1,
+          "digital-arrest": 2,
+          "loan-fee": 1,
+          "power-disconnection": 3,
+          "qr-to-receive": 2,
+          "remote-access": 2,
+          "reward-points": 1,
+          "task-scam": 1,
+          "tax-refund": 3,
+          "wrong-transfer": 1
+        },
+        "held_out": null,
+        "real_false_fake": [],
+        "settled": 22,
+        "total": 312
+      },
+      "hi": {
+        "ask_called_ask": 3,
+        "ask_called_fake": 0,
+        "ask_called_real": 4,
+        "ask_total": 7,
+        "by_language": {},
+        "confusion": {
+          "ASK": {
+            "ASK": 3,
+            "REAL": 4
+          },
+          "FAKE": {
+            "ASK": 21,
+            "REAL": 1
+          },
+          "REAL": {
+            "REAL": 11
+          }
+        },
+        "fake_caught": [],
+        "fake_floor_real": [
+          "hi-014"
+        ],
+        "fake_total": 22,
+        "family_hits": {},
+        "held_out": null,
+        "real_false_fake": [],
+        "settled": 0,
+        "total": 40
+      },
+      "ml": {
+        "ask_called_ask": 4,
+        "ask_called_fake": 0,
+        "ask_called_real": 3,
+        "ask_total": 7,
+        "by_language": {},
+        "confusion": {
+          "ASK": {
+            "ASK": 4,
+            "REAL": 3
+          },
+          "FAKE": {
+            "ASK": 20,
+            "REAL": 1
+          },
+          "REAL": {
+            "REAL": 12
+          }
+        },
+        "fake_caught": [],
+        "fake_floor_real": [
+          "ml-014"
+        ],
+        "fake_total": 21,
+        "family_hits": {},
+        "held_out": null,
+        "real_false_fake": [],
+        "settled": 0,
+        "total": 40
+      }
+    },
+    "confusion": {
+      "ASK": {
+        "ASK": 43,
+        "REAL": 72
+      },
+      "FAKE": {
+        "ASK": 126,
+        "FAKE": 22,
+        "REAL": 3
+      },
+      "REAL": {
+        "REAL": 126
+      }
+    },
+    "fake_caught": [
+      "en-016",
+      "en-017",
+      "en-018",
+      "en-019",
+      "en-041",
+      "en-134",
+      "en-136",
+      "en-150",
+      "en-151",
+      "en-153",
+      "en-154",
+      "en-155",
+      "en-157",
+      "en-163",
+      "en-167",
+      "en-168",
+      "en-175",
+      "en-177",
+      "en-249",
+      "en-250",
+      "en-252",
+      "en-h-032"
+    ],
+    "fake_floor_real": [
+      "en-139",
+      "hi-014",
+      "ml-014"
+    ],
+    "fake_total": 151,
+    "family_hits": {
+      "apk-install-trap": 3,
+      "challan": 1,
+      "courier-fee": 1,
+      "customs-gift": 1,
+      "digital-arrest": 2,
+      "loan-fee": 1,
+      "power-disconnection": 3,
+      "qr-to-receive": 2,
+      "remote-access": 2,
+      "reward-points": 1,
+      "task-scam": 1,
+      "tax-refund": 3,
+      "wrong-transfer": 1
+    },
+    "held_out": {
+      "ask_called_ask": 4,
+      "ask_called_fake": 0,
+      "ask_called_real": 16,
+      "ask_total": 20,
+      "by_language": {},
+      "confusion": {
+        "ASK": {
+          "ASK": 4,
+          "REAL": 16
+        },
+        "FAKE": {
+          "ASK": 19,
+          "FAKE": 1
+        },
+        "REAL": {
+          "REAL": 20
+        }
+      },
+      "fake_caught": [
+        "en-h-032"
+      ],
+      "fake_floor_real": [],
+      "fake_total": 20,
+      "family_hits": {
+        "remote-access": 1
+      },
+      "held_out": null,
+      "real_false_fake": [],
+      "settled": 1,
+      "total": 60
+    },
+    "real_false_fake": [],
+    "settled": 22,
+    "total": 392
+  },
+  "warnings": [
+    "family kyc-block matched nothing in the test set",
+    "family lottery-fee matched nothing in the test set",
+    "family relative-new-number matched nothing in the test set",
+    "family otp-hijack matched nothing in the test set",
+    "family investment-group matched nothing in the test set",
+    "family sim-deactivation matched nothing in the test set",
+    "family pension matched nothing in the test set",
+    "family scholarship matched nothing in the test set",
+    "family job-deposit matched nothing in the test set",
+    "family romance-gift matched nothing in the test set",
+    "family card-limit-upgrade matched nothing in the test set",
+    "family fake-helpline-call matched nothing in the test set",
+    "family video-call-extortion matched nothing in the test set",
+    "family gas-water-cut matched nothing in the test set",
+    "family toll-tag-kyc matched nothing in the test set",
+    "family hospital-friend-emergency matched nothing in the test set",
+    "family call-forwarding-code matched nothing in the test set",
+    "family franchise-dealership-fee matched nothing in the test set",
+    "family work-at-home-kit matched nothing in the test set",
+    "family pan-aadhaar-penalty matched nothing in the test set",
+    "family rental-visit-token matched nothing in the test set",
+    "family subsidy-scheme-fee matched nothing in the test set",
+    "family wedding-invite-apk matched nothing in the test set"
+  ]
+}

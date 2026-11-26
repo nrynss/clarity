@@ -1,0 +1,19 @@
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "# Triage\n\nThe messages below were reported by people who did not recognise them. Each\none is redacted and carries a short id. Group the messages that tell one scam\ninto a single cluster, however differently they are worded; two messages\ntelling the same scam belong together, and one message belongs to one cluster\nonly. A message with no scam in it belongs to no cluster: name it in\n`dropped` instead.\n\nAnswer with JSON only — no prose, no code fence — in exactly this shape:\n\n{\"clusters\": [{\"id\": \"c1\", \"submission_ids\": [\"<an id from the input>\"]}],\n \"dropped\": [\"<an id from the input>\"]}\n\nRules:\n\n- Every id in the answer is one of the input ids; never invent one.\n- Every cluster id is `c` followed by a number, `c1` first, no gaps.\n- A cluster holds at least one message.\n- `dropped` holds the ids of messages with no scam in them, and nothing else.\n- A message appears exactly once: in one cluster, or in `dropped`.\n- The answer carries no message text and no other keys.\n\n- c6oi1FV2n-drEwlXrY6ZKF · \"Your solar rooftop subsidy is approved. Pay the registration charge of Rs 1,250 at https://solar-desk.example/[PATH] within 24 hours to release the subsidy to your account.\"\n"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 32768,
+    "responseMimeType": "application/json",
+    "thinkingConfig": {
+      "thinkingLevel": "LOW"
+    }
+  }
+}
