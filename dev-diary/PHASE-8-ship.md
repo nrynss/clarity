@@ -400,3 +400,24 @@ Strings stay in resources; every image has a content description (or is marked d
   - The themed (monochrome) icon was rendered and looked at from its source, not on a launcher with themed icons on: turning that on is a launcher setting.
   - The app has a single light palette. Under system dark mode it stays light, as before (the screenshots show that), and the new images read correctly there. Dark colours for the app would go in a `values-night/` palette, outside these owns. The drawables use `@color` references, so they would follow it.
 - **Gate.** `./tools/check.sh` passes from the worktree, with the Android section running.
+
+---
+
+### T8.11: Plain-language pass: no AI-isms in anything a person reads
+```yaml
+requires:   [T8.1, T8.10]
+fixture-ok: yes
+size:       M · frontier
+owns:       README.md, docs/*.md, docs/img/*.svg and their PNGs (visible text only), android/README.md, android/app/src/main/res/values/*_strings.xml and strings.xml (string values only), the unit tests that pin exact strings, dev-diary/PHASE-8-ship.md (this task's notes only)
+status:     claimed:opus-t8.11@opus-a
+```
+**User request:** a pass to make sure the text has no AI-isms. Everything a judge, a user or a reader of the repository sees: the README, the submission text, the docs, the graphics' words and the app's strings.
+
+**What counts as an AI-ism, to remove or rewrite:** em-dash chains and dashes used for drama; "not just X, but Y" and "it's not X, it's Y"; reflexive triplets ("fast, private and free") where one or two words do; filler intensifiers and buzzwords (seamless, robust, powerful, cutting-edge, leverage, harness, unlock, empower, delve, elevate, streamline, game-changing, revolutionary, comprehensive, holistic, crucial, vital, key as an adjective, landscape, realm, journey, ever-evolving, in today's world, at its core, under the hood as decoration); throat-clearing openers and summary closers ("In summary", "Ultimately", "It's worth noting", "Importantly"); stacked colons and bold labels where a sentence reads better; rhetorical questions as headers; hedges that add nothing; emoji and decorative symbols; marketing claims the evidence doesn't show.
+
+**What to keep:** every fact, number, command, path, identifier and citation exactly; the safety invariant's meaning; the honesty about what is not done. Technical terms are not AI-isms. Plain, specific, short sentences in British or Indian English as the files already use (pick the one the file uses and keep it). The app's strings stay short and kind; resource names and ids never change, only values; placeholders (`%1$s`, `%d`) stay exactly.
+
+**Out of scope:** the definitions packs' family text (`definitions/*.json`), which the brain writes and the gate checks; list any AI-isms seen there in the notes as a finding for the distillation prompt, without editing them. Code comments and the dev-diary are not in scope.
+
+**Done when:** a before-and-after list in the notes of each change grouped by file (or a summary per file when many are mechanical), a grep over the scope for the listed words and patterns showing none left (or each remaining one justified); the SVGs re-render to PNG and are looked at; the app builds and its string tests pass; the gate passes.
+
