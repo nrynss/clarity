@@ -231,20 +231,27 @@ reads the SMS store and asks for no SMS permission.
   with `IntakePipeline.typed` to `TextEngine.check`, the sender as the From: the path a shared
   message takes, so the allowlist, the safety invariant and the verdict contract are unchanged.
   One check per message: a SHA-256 of the app, sender and text, in memory only.
-- **Instant first.** The scan runs at once; a settled FAKE posts a high-priority warning naming
-  the family. A message the scan found nothing in (floor REAL, including a trusted sender's
-  plain message) gets no notification and no model call. Any other message the engine routes to
-  the model is asked of it while a short foreground service (`shortService`, "Checking a new
-  message", silent) holds the app up; the answer gives FAKE (high priority), ASK (normal) or
-  nothing (REAL). When the model cannot answer, the user gets a quiet "Tap to check this
-  message", which checks it again in the foreground. See the T5.7 notes for what the Pixel
-  allows in the background.
-- **Cost.** An automatic check may reach the paid cloud model (about US$0.004 a call at list).
-  `CloudCap.MAX_AUTOMATIC_CLOUD_CHECKS_PER_DAY` is 10 a day, counted on the safe side (any asked
-  model that did not answer on the phone counts); past it, "Tap to check" instead.
+- **Scan only, automatically; the model on the user's tap.** The listener runs the scan and
+  never asks the model on its own. A settled FAKE posts a high-priority warning naming the
+  family (no bubble). A settled ASK posts a normal notification. A message with warning signs
+  that needs the model (floor ASK) is offered as an Android bubble, "Check this message for
+  scams?" (a conversation notification on a long-lived dynamic shortcut with `BubbleMetadata`,
+  Android 11+, no permission). Expanding it opens `HelperBubbleActivity` inside the bubble, a
+  foreground activity, which runs the same `VerdictSession` check and shows the verdict there,
+  with "Open in Clarity" for the full screen. Dismissing the bubble runs nothing. A message with
+  no warning signs (floor REAL, including a trusted sender's plain message) gets nothing.
+- **Where bubbles are off.** Bubbles count as on only with "All conversations can bubble" for
+  Clarity (a new app starts at "Nothing can bubble" on the API 36 emulator); otherwise the same
+  message gets the quiet "Tap to check this message", whose tap runs the check in the
+  foreground. The home screen then says so, with "Let Clarity ask in a bubble", which opens
+  Clarity's bubble setting.
+- **Cost.** Only a check the user starts can reach the paid cloud model (about US$0.004 a call
+  at list). `CloudCap.MAX_BUBBLE_CLOUD_CHECKS_PER_DAY` is 10 a day, counted on the safe side
+  (any asked model that did not answer on the phone counts); past it, an expanded bubble waits
+  for "Check anyway" before it checks.
 - **Privacy.** No warning shows the message; the lock screen shows only "Unlock to see which
-  message". The message and its verdict are held in memory for the tap (the last 20) and never
-  written. The settings file holds the switch, the apps turned off, the messaging apps seen
+  message". The message and its verdict are held in memory for the tap or the bubble (the last
+  20) and never written; a bubble's shortcut has a generic label and carries only an id. The settings file holds the switch, the apps turned off, the messaging apps seen
   (package names) and the cap's day and count. The `ClarityHelper` log line has stages,
   verdicts, the warning and timings; never text, a sender or an app.
 
