@@ -82,7 +82,7 @@ alone are not enough.
 
 A required language that is absent, or any present language that is blank, is
 `text_missing`. Over the field's limit is `text_too_long`; the wrong script is
-`script`. An absent `hi` or `ml` is simply left out of the JSON; on the phone
+`script`. An absent `hi` or `ml` is left out of the JSON; on the phone
 and in the model prompt it falls back to English.
 
 **How P9 makes Hindi and Malayalam required.** Which languages are required is
@@ -149,10 +149,10 @@ specific pattern must match too:
 - `"update your kyc"` and `"processing fee"` are specific (`kyc`, `fee` are not
   common words) and accepted anywhere.
 
-The rule is deliberately narrow: it catches the obviously generic, while a
-specific-looking pattern that still fires on genuine text (`"debited"`) is
-caught by the lab gate's REAL set, which must see zero REAL messages called
-FAKE. `COMMON_WORDS` is English; P9 adds Hindi and Malayalam entries.
+The rule is deliberately narrow: it catches patterns made only of common
+words, while a specific-looking pattern that still fires on genuine text
+(`"debited"`) is caught by the lab gate's REAL set, which must see zero REAL
+messages called FAKE. `COMMON_WORDS` is English; P9 adds Hindi and Malayalam entries.
 
 ## Hygiene
 
@@ -300,6 +300,6 @@ that `validate`, `compile` and `load` all reject it.
 
 ## Beyond validation
 
-Validation is necessary, not sufficient. Before a version ships, the lab gate
+Passing validation is not enough to ship. Before a version ships, the lab gate
 (`core/src/gate.rs`, T1.6) also requires zero REAL test-set messages called
 FAKE and FAKE recall no worse than the previous version.

@@ -1,6 +1,6 @@
 # Judge-visit telemetry (T8.7)
 
-A way to see whether judges actually looked, kept deliberately separate from the engine and
+A way to see whether judges looked, kept deliberately separate from the engine and
 the brain. **Counts only.** Nothing here identifies a person or a device, and nothing here
 reads, stores or transmits a message, a sender, a contact, a verdict or a report.
 
@@ -40,8 +40,8 @@ whole decision. It writes one parameterless `OpenEvent` to an `OpenCounter` when
 is true, and returns false without touching the counter when it is false. The caller passes
 `!BuildConfig.DEBUG`, so a debug build, a test run and an emulator run cannot increment the
 judges' number. This is pinned by JVM tests in
-`android/app/src/test/java/app/clarity/android/telemetry/` using a fake counter — **no live
-Firebase write was made to produce this task's evidence**. The production sink is compiled
+`android/app/src/test/java/app/clarity/android/telemetry/` using a fake counter. **No live
+Firebase write was made to produce this task's evidence.** The production sink is compiled
 into the release path: a small `OpenCounter` calls
 `FirebaseAnalytics.logEvent(name, Bundle.EMPTY)` from the one process-wide hook, with the
 dependency and the identifier-off manifest flags in place (below). A debug build takes
@@ -87,15 +87,15 @@ is written into the repository.
 
 The app-open path is wired into the build. The exact lines now in place are:
 
-1. `android/gradle/libs.versions.toml` — BoM-managed Firebase Analytics artifact (no version):
+1. In `android/gradle/libs.versions.toml`, the BoM-managed Firebase Analytics artifact (no version):
    ```toml
    firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
    ```
-2. `android/app/build.gradle.kts` — in `dependencies { }`, next to the other Firebase lines:
+2. In `android/app/build.gradle.kts`, in `dependencies { }`, next to the other Firebase lines:
    ```kotlin
    implementation(libs.firebase.analytics)
    ```
-3. `android/app/src/main/AndroidManifest.xml` — inside `<application>`, to turn analytics
+3. In `android/app/src/main/AndroidManifest.xml`, inside `<application>`, to turn analytics
    identifiers and ad collection off by default:
    ```xml
    <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
@@ -103,7 +103,7 @@ The app-open path is wired into the build. The exact lines now in place are:
    ```
    `firebase-analytics` is the only new dependency; no Firestore rules change and no new
    collection are needed for this path.
-4. `android/app/src/main/java/app/clarity/android/ClarityApp.kt` — the only process-wide hook
+4. In `android/app/src/main/java/app/clarity/android/ClarityApp.kt`, the only process-wide hook
    is `Application.onCreate`. Once `FirebaseBootstrap.init(this)` yields a non-null app, and
    only when `!BuildConfig.DEBUG`, it calls `JudgeVisitTelemetry.recordOpen` with a small
    `OpenCounter` whose `record` calls
@@ -121,7 +121,7 @@ document:
 > information about who you are; we never read your SMS. Video views are read by hand in
 > YouTube Studio.
 
-## Honest limits
+## Limits
 
 - No live Firebase write, GitHub call, YouTube request, phone, token or console change was
   made for this task's evidence. The release-only gate is proved with JVM fakes and the GitHub

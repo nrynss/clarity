@@ -153,9 +153,9 @@ defs, lang)` returns `assessment.finalize(None)` for a rejection or a missing
 answer, and `assessment.finalize(Some(verdict))` for an accepted one. There is
 no other path, so the safety invariant (`invariant::enforce`) always decides
 last: with a risk signal the result is never REAL, and it is never less
-suspicious than the floor or than the model. Note what "no answer" means on
-each row: the floor, except on the benign row (unknown sender, nothing found),
-where it is ASK: a rejected answer can never be the model clearing a message.
+suspicious than the floor or than the model. On each row "no answer" means
+the floor, except on the benign row (unknown sender, nothing found), where it
+means ASK, so a rejected answer can never be the model clearing a message.
 
 ## The prompt
 
@@ -220,7 +220,7 @@ the same two allowances.
 | output reserve on the cloud path; also the cloud `maxOutputTokens` | 2,048 | `budget::CLOUD_OUTPUT_RESERVE` |
 | SDK schema instructions (unmeasured) | 150 | `budget::SCHEMA_TOKENS` |
 | headroom | 194 | `budget::HEADROOM_TOKENS` |
-| **cloud request cap** | **5,792** | — |
+| **cloud request cap** | **5,792** | the sum; no constant |
 
 The cloud reserve is the same 256-token answer reserve plus room for the
 model's thinking at its lowest level, measured on `gemini-4-hydrogen` at

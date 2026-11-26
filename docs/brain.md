@@ -30,7 +30,7 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
 ```
 
 - **The gate is the lab's** (`clarity_lab::distill::gate_defs`, since T2.1f):
-  the core's gate (`clarity_core::gate::gate` — the schema, regexes, hygiene
+  the core's gate (`clarity_core::gate::gate`: the schema, regexes, hygiene
   (no brands, PII or real URLs) and the prompt budget
   (`Definitions::validate`), zero REAL-set false FAKEs, and FAKE recall no
   worse than the published version) plus the lab's two id checks (T2.1e):
@@ -194,14 +194,14 @@ echoed.
 A live `run` selects its input and record backends from two configurations,
 and never guesses (`brain/src/config.rs`):
 
-- **The cloud backends** — the deployed configuration — when the three
+- **The cloud backends**, the deployed configuration, when the three
   cloud variables below are complete (`CLARITY_BRAIN_RECORD_PREFIX` is
   optional): the run reads submissions from Firestore and writes its
   record to Cloud Storage, through the runtime's service identity.
 - **The directory backends** when the cloud variables are not complete
   and the two directory variables are: a local run or a rehearsal.
 - **Cloud takes precedence** when both are complete. When neither is, the
-  start fails naming what is missing from both — a half-configured queue
+  start fails naming what is missing from both. A half-configured queue
   is never silently run as something else.
 
 The publisher is Remote Config on every live run; there is no publish
@@ -462,10 +462,10 @@ needs its own approval.
   bucket through the Storage API, both as its service identity. No volume is
   mounted and the job sets no directory variables, so the selection in the
   image always picks cloud here. The records bucket may be the bucket an
-  earlier deploy mounted as its state bucket — the records are the same
+  earlier deploy mounted as its state bucket. The records are the same
   files, only reached through the API now; with
   `CLARITY_BRAIN_RECORD_PREFIX=records/` new records sit beside the ones the
-  mount wrote, and that bucket's old `submissions/` objects are simply not
+  mount wrote, and that bucket's old `submissions/` objects are not
   read. A submission reaches the brain when a phone writes it (T6.1); a
   rehearsal queues documents into the configured Firestore collection by
   hand.
@@ -692,7 +692,7 @@ The triage call's record sits beside them under a `triage.` prefix:
   language, channel, `created_at` and `redaction_changed`; never its text)
   and `rejected` (id and a fixed reason);
 - `triage`: the clusters (ids of their submissions) and anything dropped, each
-  with a fixed reason — `already_caught` (the current definitions catch it,
+  with a fixed reason: `already_caught` (the current definitions catch it,
   dropped before any call) or `no_scam` (the triage model's judgment);
 - `calls`: per model call its label, whether it was `sent`, the request hash,
   the worst-case `estimate`, the reported `usage` and what was `charged_usd`;
@@ -707,7 +707,7 @@ The triage call's record sits beside them under a `triage.` prefix:
   `gate_failed` (with `version` and `failures`), `nothing_new`,
   `over_budget` or `failed` (with `stage` and `reason`; the stages are `gate
   inputs`, `published version`, `submissions`, `triage`, `distil call`,
-  `distil answer`, `distil render`, `publish` and `run record` — `distil
+  `distil answer`, `distil render`, `publish` and `run record`; `distil
   render` is deterministic, so the batch is settled and consumed rather
   than repeating every run). `target` is a name (`remote-config`,
   `directory`), never a filesystem path: a record is committed to the
@@ -742,11 +742,11 @@ the rollback was applied but not recorded.
 
 | Trait | File | Here | To come |
 |---|---|---|---|
-| `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore`, and `FirestoreSubmissionStore`: the live run's cloud choice (T6.2a), which reads the configured collection (typed values converted to the plain JSON above) and keeps consumed ids in the configured marker collection, so a document stays exactly what the phone wrote | — |
-| `Triage` (`triage`) | `triage.rs` | `LabTriage`: the two-stage triage (T6.3) — drop what the current definitions catch, one guarded `CLARITY_BRAIN_TRIAGE_MODEL` call for the rest, pass only genuinely new clusters on; `PassThroughTriage` stays as the tests' stub | the call is checked with the `SpendGuard` and returned as a `CallRecord` with the `triage.` file prefix; the answer contract is strict and a violation is a triage error |
+| `SubmissionStore` (`pending`, `mark_consumed`) | `submission.rs` | `DirSubmissionStore`, `ReadOnlyStore`, and `FirestoreSubmissionStore`: the live run's cloud choice (T6.2a), which reads the configured collection (typed values converted to the plain JSON above) and keeps consumed ids in the configured marker collection, so a document stays exactly what the phone wrote | nothing |
+| `Triage` (`triage`) | `triage.rs` | `LabTriage`: the two-stage triage (T6.3), which drops what the current definitions catch, makes one guarded `CLARITY_BRAIN_TRIAGE_MODEL` call for the rest and passes on only the clusters that are new; `PassThroughTriage` stays as the tests' stub | the call is checked with the `SpendGuard` and returned as a `CallRecord` with the `triage.` file prefix; the answer contract is strict and a violation is a triage error |
 | `Distiller` (`distil`) | `distiller.rs` | `LabDistiller`, on the lab's request path | (the lab handoffs below) |
-| `Publisher` (`current`, `publish`) | `publish.rs` | `RemoteConfigPublisher` (the live path: the two configured parameters, the `_previous` pair, `rollback`), `DirPublisher` (`--dry-run`: `vN.json` files) | — |
-| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` (run and rollback records), and `CloudStorageRecorder`: the live run's cloud choice (T6.2a), same files under the run id in the records bucket | — |
+| `Publisher` (`current`, `publish`) | `publish.rs` | `RemoteConfigPublisher` (the live path: the two configured parameters, the `_previous` pair, `rollback`), `DirPublisher` (`--dry-run`: `vN.json` files) | nothing |
+| `RunRecorder` (`record`) | `record.rs` | `DirRecorder` (run and rollback records), and `CloudStorageRecorder`: the live run's cloud choice (T6.2a), same files under the run id in the records bucket | nothing |
 
 - **T6.1** writes documents in the shape above, from a consent screen that
   shows exactly `text`, with Firestore rules that allow create only, from App

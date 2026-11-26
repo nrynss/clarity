@@ -128,7 +128,7 @@ Nano 3 or 2. The app uses both (T5.3e). At start-up (`prepare`) it checks Nano 4
 stable model and, per phone, asks Nano 4 Fast first when it is `AVAILABLE`, else the stable
 model. Nano 4's first try is `ONLY_ON_DEVICE`: if core rejects its answer, or it fails or times
 out on the device, the message is asked once more of the stable model, and only if that fails
-on the device does the SDK fall back to the cloud. So a Nano 4 slip costs time, not money. The
+on the device does the SDK fall back to the cloud. So a bad Nano 4 answer costs time but no money. The
 whole message shares one timeout, with a share kept back for the retry
 (`ModelStage.RETRY_RESERVE_MILLIS`). The two builds differ only in the timeout:
 
