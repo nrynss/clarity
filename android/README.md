@@ -190,6 +190,33 @@ adb shell "am start -a android.intent.action.SEND -t text/plain \
 adb logcat -d -s ClarityModel:V
 ```
 
+### A check the app leaves mid-call (T5.10)
+
+Android blocks a backgrounded app's network, AICore refuses its inference and the cached-app
+freezer can stop the process mid-call, so a check only calls the model while the screen
+showing it (the verdict screen or the helper's bubble) is in the foreground:
+
+- When that screen leaves the foreground (HOME, another app, a collapsed bubble; a rotation does
+  not count), a check that is checking has its model call cancelled. A check still reading
+  finishes only if it needs no model: the signature scan's answer stands as it is, and the model
+  stage starts no call while the app is away.
+- When the screen is back, the check runs again from the start under the same run number, so it
+  shows "Checking…" again and then its verdict, never a stale timeout.
+- A timeout or failure that happened while the app was away is not a model failure: no `MODEL`
+  line, no failure recorded, no back-off.
+- For the helper's daily cap, a cancelled call that may have reached the cloud counts once; the
+  re-run counts its own call.
+
+The `ClarityVerdict` log shows it:
+
+```
+VERDICT run=3 paused reason=background model_call=cancelled
+VERDICT run=3 rerun reason=returned
+```
+
+Other `paused`/`rerun` reasons are `before-first` and `before-retry` (the stage refused to call
+while away), `timeout-while-away` and `failure-while-away`.
+
 ### The raw-answer capture (debug builds only)
 
 A debug build can write the next model reply, exactly as core receives it, to the app's private
@@ -248,7 +275,8 @@ reads the SMS store and asks for no SMS permission.
   Clarity's bubble setting.
 - **Cost.** Only a check the user starts can reach the paid cloud model (about US$0.004 a call
   at list). `CloudCap.MAX_BUBBLE_CLOUD_CHECKS_PER_DAY` is 10 a day, counted on the safe side
-  (any asked model that did not answer on the phone counts); past it, an expanded bubble waits
+  (any asked model that did not answer on the phone counts, and a call cancelled because the
+  bubble was collapsed counts once); past it, an expanded bubble waits
   for "Check anyway" before it checks.
 - **Privacy.** No warning shows the message; the lock screen shows only "Unlock to see which
   message". The message and its verdict are held in memory for the tap or the bubble (the last
