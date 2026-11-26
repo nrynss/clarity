@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- T5.9: the daily reminder's notification. Asked in context, on Android 13 and up, when
+         the user turns the reminder on (shared with any other notification flow). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".ClarityApp"
@@ -91,5 +94,12 @@
             android:name=".auth.SignInActivity"
             android:exported="false"
             android:label="@string/auth_sign_in" />
+
+        <!-- T5.9: counts an open (any Clarity screen coming to the front) for the daily
+             reminder. Not exported; it serves no data, its onCreate only registers a callback. -->
+        <provider
+            android:name=".reminder.ReminderOpenInstaller"
+            android:authorities="app.clarity.android.reminderopen"
+            android:exported="false" />
     </application>
 </manifest>

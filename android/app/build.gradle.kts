@@ -162,6 +162,7 @@ dependencies {
 
     implementation(libs.androidx.activity)
     implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
 

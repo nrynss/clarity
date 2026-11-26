@@ -11,6 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import app.clarity.android.allowlist.AllowlistActivity
 import app.clarity.android.allowlist.PersonalAllowlist
 import app.clarity.android.intake.IntakeActivity
+import app.clarity.android.reminder.ModelStatus
+import app.clarity.android.reminder.ReminderHome
 import app.clarity.android.report.Reports
 import app.clarity.android.verdict.Ui
 import com.google.firebase.FirebaseApp
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var trusted: TextView
     private lateinit var reports: TextView
     private var checks: TextView? = null
+    private lateinit var modelStatus: ModelStatus.Line
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        modelStatus.start()
         val contact = PersonalAllowlist.repositoryOrNull()?.trusted()
         trusted.text =
             if (contact == null) getString(R.string.home_trusted_none) else getString(R.string.home_trusted, contact.name.ifBlank { contact.number })
@@ -65,6 +69,11 @@ class MainActivity : ComponentActivity() {
             reports.text = getString(R.string.home_reports, count)
             reports.visibility = if (count > 0) View.VISIBLE else View.GONE
         }
+    }
+
+    override fun onPause() {
+        modelStatus.stop()
+        super.onPause()
     }
 
     private fun show(line: String) {
@@ -131,6 +140,10 @@ class MainActivity : ComponentActivity() {
                 layoutParams = Ui.matchWidth(Ui.dp(ctx, 6))
             }
         column.addView(reports)
+        // T5.9: the on-device model's state, and the daily reminder's switch.
+        modelStatus = ModelStatus.Line(this, lifecycleScope)
+        column.addView(modelStatus.view.apply { layoutParams = Ui.matchWidth(Ui.dp(ctx, 6)) })
+        column.addView(ReminderHome.view(this))
         if (BuildConfig.DEBUG) {
             column.addView(
                 Ui.text(ctx, 12f, R.color.clarity_ink_soft, bold = true).apply {

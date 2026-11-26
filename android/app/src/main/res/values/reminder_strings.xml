@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_switch">Daily reminder</string>
+    <string name="reminder_hint">A reminder each morning to open Clarity, and one later if you haven\'t yet.</string>
+    <string name="reminder_denied">Notifications are off for Clarity. Turn them on in your phone\'s settings to get the reminder.</string>
+    <string name="reminder_channel">Daily reminder</string>
+    <string name="reminder_channel_description">A reminder to open Clarity</string>
+    <string name="reminder_title">Clarity</string>
+    <string name="reminder_text">Open Clarity to get today\'s scam signatures</string>
+    <string name="model_status_checking">Model on this phone: checking…</string>
+    <string name="model_status_ready">Model on this phone: ready</string>
+    <string name="model_status_downloading">Model on this phone: downloading</string>
+    <string name="model_status_unavailable">Model on this phone: not available</string>
+</resources>

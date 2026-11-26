@@ -13,6 +13,8 @@ coroutines = "1.11.0"
 androidx-activity = "1.13.0"
 androidx-lifecycle = "2.11.0"
 junit = "4.13.2"
+# WorkManager (T5.9): the daily reminder's schedule; it survives reboots and app updates.
+work = "2.10.0"
 mlkit-text-recognition = "16.0.1"
 # Google Sign-In (T5.5a) is outside the Firebase BoM, so its version is pinned here.
 play-services-auth = "21.6.0"
@@ -37,6 +39,7 @@ coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
 androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "androidx-lifecycle" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text-recognition" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
