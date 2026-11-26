@@ -55,6 +55,17 @@
 //!    `C1SEF` reads `cisef`, an ordinary insertion. A digit the fold leaves
 //!    alone is an ordinary character, and inserted into a mark it counts as
 //!    an inserted letter (`cisf9`, `cis9f`).
+//! 6. **Two readings.** Each pass reads the raw text first and then, when
+//!    the text holds a backslash escape of a letter, the text with every such
+//!    escape read as a space. In a phrase or a path a backslash is an
+//!    ordinary character, so `C:\sbi\kyc.exe` names `sbi` and
+//!    `C:\paytym\kyc.exe` names `paytym (near paytm)`. In a regex it is an
+//!    escape, so `\bsebi` names `sebi` and `\bcisef` names
+//!    `cisef (near cisf)`. The near-miss pass reads both readings for the
+//!    same reason as the exact pass: a misspelt mark after a backslash in
+//!    plain text is visible on the raw text alone. The exact pass covers both
+//!    readings before the near-miss pass starts on either, so an exact mark
+//!    is reported ahead of a near-miss word wherever each of them sits.
 //!
 //! Left exact on purpose: every mark of three letters (`rbi`, `cbi`, `nia`,
 //! `ncb`, `lic`), where one edit is nearly always another word; `trai`
@@ -447,12 +458,11 @@ fn one_edit(mark: &[u8], word: &[u8]) -> bool {
 /// a mark inside the token "bsebi". An escaped backslash (`\\`) is kept as
 /// it is and never starts an escape.
 ///
-/// The reading is applied to every text [`find`] is given, a phrase or a test
-/// message included, where a backslash is an ordinary character. Such text is
-/// unchanged unless it holds a backslash right before an ASCII letter; then
-/// the letter goes with the backslash, so a path such as `C:\sbi\kyc.exe`
-/// names no mark (the `s` is read as the escape `\s`). Only a regex needs
-/// the reading; [`find`] cannot tell a regex from other text.
+/// Only a regex needs the reading, and [`find`] cannot tell a regex from other
+/// text: in a phrase or a path a backslash is an ordinary character, and
+/// there the reading alone loses the mark (`C:\sbi\kyc.exe` would read
+/// `C: bi kyc.exe`). So [`find`] and [`find_near`] read the escape-stripped
+/// text beside the raw text, never instead of it.
 fn strip_escapes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -472,12 +482,21 @@ fn strip_escapes(text: &str) -> String {
     out
 }
 
+/// The first exact whole-word mark of [`BLOCKED`] found in `text`, if any,
+/// returned as matched. This is [`find`]'s exact pass on one reading of the
+/// text.
+fn exact_in(text: &str) -> Option<String> {
+    matcher()
+        .find(&normalize(text))
+        .map(|m| m.as_str().to_string())
+}
+
 /// The first word of `text` one edit from a [`BLOCKED_FUZZY`] mark, as
-/// `"<word> (near <mark>)"`, if any. Exact marks are [`find`]'s first pass;
-/// this is its second.
-pub fn find_near(text: &str) -> Option<String> {
-    let n = normalize(&strip_escapes(text));
-    n.split(|c: char| !c.is_alphanumeric())
+/// `"<word> (near <mark>)"`, if any. This is the near-miss pass on one
+/// reading of the text.
+fn nearest_in(text: &str) -> Option<String> {
+    normalize(text)
+        .split(|c: char| !c.is_alphanumeric())
         .filter(|w| w.is_ascii() && !w.is_empty() && !NEAR_MISS_ORDINARY.contains(w))
         .find_map(|w| {
             BLOCKED_FUZZY
@@ -485,6 +504,30 @@ pub fn find_near(text: &str) -> Option<String> {
                 .find(|m| one_edit(m.as_bytes(), w.as_bytes()))
                 .map(|m| format!("{w} (near {m})"))
         })
+}
+
+/// `pass` on the raw `text` and then, when an escape makes it a different
+/// text, on its escape-stripped reading ([`strip_escapes`]). The raw text
+/// comes first: it is what a phrase or a path says, and an input the exact
+/// pass has always flagged is reported as it was. Without an escape the two
+/// readings are the same text, which is read once.
+fn each_reading(text: &str, pass: fn(&str) -> Option<String>) -> Option<String> {
+    if let Some(hit) = pass(text) {
+        return Some(hit);
+    }
+    let stripped = strip_escapes(text);
+    if stripped == text {
+        return None;
+    }
+    pass(&stripped)
+}
+
+/// The first word of `text` one edit from a [`BLOCKED_FUZZY`] mark, as
+/// `"<word> (near <mark>)"`, if any. Exact marks are [`find`]'s first pass;
+/// this is its second. It reads the raw text and then the escape-stripped
+/// text (the module doc's "Two readings").
+pub fn find_near(text: &str) -> Option<String> {
+    each_reading(text, nearest_in)
 }
 
 /// The first embedded mark found as a substring of `text`, if any. Exact
@@ -528,16 +571,12 @@ fn matcher() -> &'static Regex {
 
 /// The first blocked mark found in `text`, if any: an exact whole-word mark
 /// from [`BLOCKED`] (returned as matched), else a near-miss of a
-/// [`BLOCKED_FUZZY`] mark ([`find_near`]). Regex escapes of letters are read
-/// as spaces first (by `strip_escapes`), so `\bsebi` names `sebi`. The same
-/// reading is given to plain text, where a backslash is an ordinary
-/// character: see `strip_escapes`.
+/// [`BLOCKED_FUZZY`] mark ([`find_near`]). Each pass reads the raw text and
+/// then its escape-stripped reading (the module doc's "Two readings"), so a
+/// regex's `\bsebi` names `sebi` and a path's `C:\sbi\kyc.exe` names `sbi`.
+/// An exact mark on either reading is reported ahead of a near-miss word.
 pub fn find(text: &str) -> Option<String> {
-    let text = strip_escapes(text);
-    matcher()
-        .find(&normalize(&text))
-        .map(|m| m.as_str().to_string())
-        .or_else(|| find_near(&text))
+    each_reading(text, exact_in).or_else(|| find_near(text))
 }
 
 #[cfg(test)]
@@ -863,6 +902,51 @@ mod tests {
         assert_eq!(find(r"\b(apply|delivery)\s+now\b"), None);
         assert_eq!(find(r"\\bapply"), None);
         assert_eq!(strip_escapes(r"a\bb\\c"), r"a b\\c");
+    }
+
+    #[test]
+    fn a_backslash_before_a_mark_does_not_hide_it() {
+        // In a phrase or a path a backslash is an ordinary character, so the
+        // exact pass reads the raw text. On the escape-stripped text alone the
+        // backslash took the mark's first letter with it: the path named no
+        // mark, and `C:\paytm\kyc.exe` was reported as "aytm (near paytm)".
+        // These are flagged as before T1.1c.
+        for (text, mark) in [
+            (r"C:\sbi\kyc.exe", "sbi"),
+            (r"C:\paytm\kyc.exe", "paytm"),
+            (r"pay \kotak bank today", "kotak"),
+        ] {
+            assert_eq!(find(text).as_deref(), Some(mark), "{text}");
+        }
+        // In a regex the same backslash is an escape, and the mark is still
+        // named, through the escape-stripped text.
+        for (text, mark) in [(r"\bsebi", "sebi"), (r"\brbi\b", "rbi")] {
+            assert_eq!(find(text).as_deref(), Some(mark), "{text}");
+        }
+    }
+
+    #[test]
+    fn both_passes_read_the_raw_text_and_the_escape_stripped_text() {
+        // The near-miss pass reads both readings too. Only the raw text keeps
+        // a misspelt mark after a backslash in plain text (the stripped text
+        // reads "aytym", two edits away), and only the stripped text keeps one
+        // after a regex escape (the raw text reads "bcisef").
+        assert_eq!(
+            find_near(r"C:\paytym\kyc.exe").as_deref(),
+            Some("paytym (near paytm)")
+        );
+        assert_eq!(find_near(r"\bcisef").as_deref(), Some("cisef (near cisf)"));
+        // An exact mark is reported ahead of a near-miss word, whichever
+        // reading each of them is visible on: the exact pass covers both
+        // readings before the near-miss pass starts.
+        for (text, mark) in [
+            (r"C:\sbi\kyc.exe cisef", "sbi"),
+            (r"\bcisef C:\sbi\kyc.exe", "sbi"),
+            (r"C:\paytym\kyc.exe \brbi\b", "rbi"),
+            (r"\brbi\b C:\paytym\kyc.exe", "rbi"),
+        ] {
+            assert_eq!(find(text).as_deref(), Some(mark), "{text}");
+        }
     }
 
     #[test]
