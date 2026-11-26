@@ -11,9 +11,9 @@
     <string name="auth_sync_now">Sync now</string>
     <string name="auth_sync_label">Back up your allowlist</string>
     <string name="auth_sync_explanation">Your allowlist stays on this phone and works offline. Sign in with your Google account to copy it to your account; nothing is sent while you are signed out. Signing in is the only consent for the sender headers and contact numbers that leave this phone.</string>
-    <string name="auth_sync_status_signed_out">Signed out — your allowlist stays on this phone.</string>
-    <string name="auth_sync_status_signed_in">Signed in — your allowlist is synced to your account.</string>
-    <string name="auth_sync_status_unconfigured">Google Sign-In is not configured in this build — your allowlist stays on this phone.</string>
+    <string name="auth_sync_status_signed_out">Signed out. Your allowlist stays on this phone.</string>
+    <string name="auth_sync_status_signed_in">Signed in. Your allowlist is synced to your account.</string>
+    <string name="auth_sync_status_unconfigured">Google Sign-In is not set up in this build. Your allowlist stays on this phone.</string>
     <string name="auth_sync_status_synced">Allowlist synced.</string>
     <string name="auth_sync_status_failed">Sync failed; your allowlist is still saved on this phone.</string>
     <string name="auth_sign_in_unavailable">Google Sign-In is not set up in this build; nothing was sent.</string>
