@@ -49,7 +49,9 @@
 //!    or two adjacent letters swapped ("paytym", "flipcart", "icicl").
 //! 4. **Exceptions.** [`NEAR_MISS_ORDINARY`] lists the ordinary words that
 //!    still sit one edit from a fuzzy mark; they are never near-miss hits.
-//!    The list holds one word: `tomato` (one edit from `zomato`).
+//!    The list holds five words: `tomato` (one edit from `zomato`), `papal`,
+//!    `payal` and `jaypal` (`paypal`) and `kota` (`kotak`), each with its
+//!    reason on the list.
 //! 5. **Digits fold first.** Both passes read the normalized text, so a
 //!    digit between two letters is already a letter when the rule runs:
 //!    `C1SEF` reads `cisef`, an ordinary insertion. A digit the fold leaves
@@ -363,10 +365,9 @@ pub const BLOCKED_HEADER: &[&str] = &[
 /// letters or more.
 ///
 /// Not every ordinary word one edit from these marks is in
-/// [`NEAR_MISS_ORDINARY`]. Still flagged: `papal` (`paypal`), `phoneme`
-/// (`phonepe`), `besom` (`bescom`) and `twiggy` (`swiggy`), which are English
-/// dictionary words; `payal` and `jaypal` (`paypal`), `udai` (`uidai`) and
-/// `sebin` (`sebi`), which are given names; `kota` (`kotak`), a place.
+/// [`NEAR_MISS_ORDINARY`]. Still flagged: `phoneme` (`phonepe`), `besom`
+/// (`bescom`) and `twiggy` (`swiggy`), which are English dictionary words;
+/// `udai` (`uidai`) and `sebin` (`sebi`), which are given names.
 /// A false hit rejects a definition or a test case, which can be reworded.
 /// To stop one, add the word to [`NEAR_MISS_ORDINARY`] with its reason or
 /// take the mark off this list, changing the copy of the list that the test
@@ -419,8 +420,11 @@ pub const BLOCKED_FUZZY: &[&str] = &[
 /// Ordinary words one edit from a [`BLOCKED_FUZZY`] mark. They are never a
 /// near-miss hit (an exact mark is still caught).
 pub const NEAR_MISS_ORDINARY: &[&str] = &[
-    // One substitution from `zomato`; a food-scam text names it honestly.
-    "tomato",
+    "tomato", // One substitution from `zomato`; a food-scam text names it honestly.
+    "papal",  // One deletion from `paypal`; an English word.
+    "payal",  // One deletion from `paypal`; a given name.
+    "jaypal", // One substitution from `paypal`; a given name.
+    "kota",   // One deletion from `kotak`; a place.
 ];
 
 /// `word` is one edit from `mark` under the near-miss rule: for a mark of
@@ -746,6 +750,17 @@ mod tests {
                 .filter(|x| one_edit(x.as_bytes(), w.as_bytes()))
                 .collect()
         };
+        // An exception word is one edit from a fuzzy mark on purpose, so this
+        // walk meets some of them (`papal` and `payal` are deletions of
+        // `paypal`, `kota` of `kotak`). Only a word on the exception list is
+        // skipped below, and every exception must still sit one edit from a
+        // fuzzy mark: one that is near no mark excepts nothing and fails here.
+        for w in NEAR_MISS_ORDINARY {
+            assert!(
+                !near(w).is_empty(),
+                "{w} is an exception but is near no fuzzy mark"
+            );
+        }
         for m in listed {
             let long = m.len() >= 5;
             let edits = [
@@ -798,9 +813,11 @@ mod tests {
                 if candidates.is_empty() {
                     continue; // a short mark takes insertions only
                 }
+                // A word the exception list holds is never a near-miss hit,
+                // so it is the one kind of word this walk skips.
                 let own: Vec<String> = candidates
                     .into_iter()
-                    .filter(|w| near(w) == vec![m])
+                    .filter(|w| near(w) == vec![m] && !NEAR_MISS_ORDINARY.contains(&w.as_str()))
                     .collect();
                 assert!(
                     !own.is_empty(),
@@ -834,6 +851,12 @@ mod tests {
             "a semi-urban branch",
             "buses are late",
             "tomato prices fell",
+            // The review-p1d exceptions: ordinary words one edit from a fuzzy
+            // mark (papal, payal and jaypal from `paypal`, kota from `kotak`).
+            "the papal visit",
+            "payal filed the complaint",
+            "jaypal filed the complaint",
+            "a train to kota",
             "finance company",
             "send an email",
             "repay the loan",
