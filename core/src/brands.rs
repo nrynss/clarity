@@ -615,12 +615,62 @@ mod tests {
 
     #[test]
     fn every_fuzzy_mark_is_caught_one_edit_off() {
-        // The examples above spell some of the marks wrong. A mark that leaves
-        // BLOCKED_FUZZY must take its near-miss cover with it on purpose, not
-        // through an edit nobody noticed, so every mark is caught here by every
-        // edit its length allows. A misspelling one edit from two marks ("idai"
-        // from `irdai` and `uidai`) proves nothing about either, so each one
-        // used is one edit from its own mark alone, and the hit names that mark.
+        // BLOCKED_FUZZY written out, in its order, so a mark leaves it only by
+        // an edit that shows up here too. Walking the list itself pinned
+        // nothing: a mark deleted from it was no longer checked and no test
+        // failed (kotak, paypal, tneb, teamviewer and razorpay were tried).
+        // Then every mark is proved caught by every edit its length allows,
+        // not only by the seventeen the examples above spell wrong. A
+        // misspelling one edit from two marks ("idai" from `irdai` and `uidai`)
+        // proves nothing about either, so each one used is one edit from its
+        // own mark alone, and the hit names that mark.
+        let listed = [
+            // Public bodies, schemes and services.
+            "cisf",
+            "crpf",
+            "sebi",
+            "irda",
+            "irdai",
+            "epfo",
+            "npci",
+            "uidai",
+            "irctc",
+            "ippb",
+            "bsnl",
+            "mtnl",
+            "kseb",
+            "tneb",
+            "bescom",
+            "msedcl",
+            "mahadiscom",
+            "tangedco",
+            "parivahan",
+            "mparivahan",
+            "digilocker",
+            // Commercial marks.
+            "hdfc",
+            "icici",
+            "kotak",
+            "paytm",
+            "phonepe",
+            "mobikwik",
+            "razorpay",
+            "flipkart",
+            "swiggy",
+            "zomato",
+            "whatsapp",
+            "indusind",
+            "airtel",
+            "paypal",
+            "truecaller",
+            "anydesk",
+            "teamviewer",
+        ];
+        assert_eq!(
+            BLOCKED_FUZZY,
+            &listed[..],
+            "BLOCKED_FUZZY changed: change this copy with it, on purpose"
+        );
         let near = |w: &str| -> Vec<&str> {
             BLOCKED_FUZZY
                 .iter()
@@ -628,7 +678,7 @@ mod tests {
                 .filter(|x| one_edit(x.as_bytes(), w.as_bytes()))
                 .collect()
         };
-        for m in BLOCKED_FUZZY {
+        for m in listed {
             let long = m.len() >= 5;
             let edits = [
                 (
@@ -682,7 +732,7 @@ mod tests {
                 }
                 let own: Vec<String> = candidates
                     .into_iter()
-                    .filter(|w| near(w) == vec![*m])
+                    .filter(|w| near(w) == vec![m])
                     .collect();
                 assert!(
                     !own.is_empty(),
