@@ -36,6 +36,16 @@ fn repo() -> PathBuf {
         .to_path_buf()
 }
 
+/// The published version these tests extend: v1 alone, copied into `dir`.
+/// `definitions/` itself now also holds v2 (T6.6's loop), and a seed of the
+/// whole directory would make every run extend v2 instead.
+fn seed_v1(dir: &std::path::Path) -> std::path::PathBuf {
+    let seed = dir.join("seed-v1");
+    std::fs::create_dir_all(&seed).unwrap();
+    std::fs::copy(repo().join("definitions/v1.json"), seed.join("v1.json")).unwrap();
+    seed
+}
+
 fn brain_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
@@ -115,7 +125,7 @@ impl Scenario {
         let recorder = CloudStorageRecorder::new(BUCKET, "", &self.cloud, &self.tokens);
         let distiller = LabDistiller::new(cfg, http, &NoCredential).expect("the distiller builds");
         let publisher = DirPublisher {
-            seed: Some(repo().join("definitions")),
+            seed: Some(seed_v1(self.tmp.path())),
             dir: self.published(),
         };
         run_once(
@@ -161,7 +171,7 @@ impl Directory {
         };
         let distiller = LabDistiller::new(cfg, http, &NoCredential).expect("the distiller builds");
         let publisher = DirPublisher {
-            seed: Some(repo().join("definitions")),
+            seed: Some(seed_v1(self.tmp.path())),
             dir: self.tmp.path().join("published"),
         };
         run_once(
@@ -632,7 +642,7 @@ fn a_failed_record_write_after_a_publish_consumes_the_batch() {
         FirestoreSubmissionStore::new(PROJECT, SUBS, CONSUMED, &scenario.cloud, &scenario.tokens);
     let distiller = LabDistiller::new(&cfg, &http, &NoCredential).unwrap();
     let publisher = DirPublisher {
-        seed: Some(repo().join("definitions")),
+        seed: Some(seed_v1(scenario.tmp.path())),
         dir: scenario.published(),
     };
     let failing = FailingRecorder;

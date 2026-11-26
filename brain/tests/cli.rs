@@ -13,6 +13,16 @@ fn repo() -> PathBuf {
         .to_path_buf()
 }
 
+/// The published version these tests extend: v1 alone, copied into `dir`.
+/// `definitions/` itself now also holds v2 (T6.6's loop), and a seed of the
+/// whole directory would make every run extend v2 instead.
+fn seed_v1(dir: &std::path::Path) -> std::path::PathBuf {
+    let seed = dir.join("seed-v1");
+    std::fs::create_dir_all(&seed).unwrap();
+    std::fs::copy(repo().join("definitions/v1.json"), seed.join("v1.json")).unwrap();
+    seed
+}
+
 fn brain_command(repo: &Path) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_clarity-brain"));
     let p = |rel: &str| repo.join(rel);
@@ -70,7 +80,7 @@ fn dry_run(distil: &Path) -> (std::process::Output, PathBuf, tempfile::TempDir) 
         .args(["run", "--dry-run", "--submissions"])
         .arg(repo.join("brain/tests/fixtures/submissions"))
         .arg("--published")
-        .arg(repo.join("definitions"))
+        .arg(seed_v1(tmp.path()))
         .arg("--triage-response")
         .arg(&triage)
         .arg("--response")
@@ -138,10 +148,12 @@ fn dry_run_publishes_a_passing_version_under_out() {
     let record = PathBuf::from(summary["record"].as_str().unwrap());
     let published = std::fs::read(out.join("published/v2.json")).unwrap();
     assert_eq!(std::fs::read(record.join("v2.json")).unwrap(), published);
-    assert!(
-        !repo().join("definitions/v2.json").exists(),
-        "definitions/ is read only"
-    );
+    // --published is read only: the seed still holds v1 alone.
+    let seed: Vec<_> = std::fs::read_dir(_tmp.path().join("seed-v1"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(seed, ["v1.json"], "--published is read only");
 }
 
 #[test]
@@ -158,7 +170,7 @@ fn a_dry_run_refuses_a_triage_model_with_no_price() {
         .args(["run", "--dry-run", "--submissions"])
         .arg(repo.join("brain/tests/fixtures/submissions"))
         .arg("--published")
-        .arg(repo.join("definitions"))
+        .arg(seed_v1(tmp.path()))
         .arg("--triage-response")
         .arg(&triage)
         .arg("--response")

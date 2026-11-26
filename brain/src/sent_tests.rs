@@ -21,6 +21,16 @@ use crate::spend::SpendGuard;
 use crate::submission::DirSubmissionStore;
 use crate::triage::PassThroughTriage;
 
+/// The published version these tests extend: v1 alone, copied into `dir`.
+/// `definitions/` itself now also holds v2 (T6.6's loop), and a seed of the
+/// whole directory would make every run extend v2 instead.
+fn seed_v1(dir: &std::path::Path) -> std::path::PathBuf {
+    let seed = dir.join("seed-v1");
+    std::fs::create_dir_all(&seed).unwrap();
+    std::fs::copy(repo().join("definitions/v1.json"), seed.join("v1.json")).unwrap();
+    seed
+}
+
 fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -105,7 +115,7 @@ fn a_token_failure_leaves_the_accepted_submissions_pending() {
     let distiller = LabDistiller::new(&cfg, &http, &FailingToken).unwrap();
     let store = DirSubmissionStore::new(subs.clone());
     let publisher = DirPublisher {
-        seed: Some(repo().join("definitions")),
+        seed: Some(seed_v1(tmp.path())),
         dir: tmp.path().join("published"),
     };
     let recorder = DirRecorder {

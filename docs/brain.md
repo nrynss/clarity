@@ -318,9 +318,10 @@ export CLARITY_BRAIN_TESTSET=testset/messages.jsonl
 export CLARITY_BRAIN_ALLOWLIST=testset/allowlist.json
 export CLARITY_BRAIN_REMOVALS=lab/runs
 
+mkdir -p /tmp/brain-seed && cp definitions/v1.json /tmp/brain-seed/   # the fixtures extend v1
 cargo run -p clarity-brain -- run --dry-run \
   --submissions brain/tests/fixtures/submissions \
-  --published definitions \
+  --published /tmp/brain-seed \
   --triage-response brain/tests/fixtures/answer-triage.sse \
   --response brain/tests/fixtures/answer-v2.sse \
   --out /tmp/brain-dry-run

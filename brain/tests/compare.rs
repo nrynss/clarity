@@ -25,6 +25,16 @@ fn repo() -> PathBuf {
         .to_path_buf()
 }
 
+/// The published version these tests extend: v1 alone, copied into `dir`.
+/// `definitions/` itself now also holds v2 (T6.6's loop), and a seed of the
+/// whole directory would make every run extend v2 instead.
+pub fn seed_v1(dir: &std::path::Path) -> std::path::PathBuf {
+    let seed = dir.join("seed-v1");
+    std::fs::create_dir_all(&seed).unwrap();
+    std::fs::copy(repo().join("definitions/v1.json"), seed.join("v1.json")).unwrap();
+    seed
+}
+
 fn set_dir() -> PathBuf {
     repo().join("lab/runs/t6.6/submissions")
 }
@@ -135,7 +145,7 @@ fn the_comparison_runs_each_model_on_the_same_set_and_publishes_nothing() {
         (CARBON, 200, whole_set()),
         (NEON, 200, answer_with(&json!([water(), solar()]))),
     ]);
-    let published = repo().join("definitions");
+    let published = seed_v1(tmp.path());
     let c = compare(
         &config(),
         &CompareSet {
@@ -254,7 +264,7 @@ fn a_bad_answer_is_a_failed_column_not_a_published_one() {
     let bad =
         std::fs::read(repo().join("lab/runs/t6.5/run-20261117T072458Z/response.sse")).unwrap();
     let http = ReplayHttp::by_model(vec![(NEON, 200, bad)]);
-    let published = repo().join("definitions");
+    let published = seed_v1(tmp.path());
     let c = compare(
         &config(),
         &CompareSet {
@@ -294,7 +304,7 @@ fn a_failed_call_stops_the_comparison_before_the_next_model() {
         (CARBON, 500, b"{}".to_vec()),
         (NEON, 200, whole_set()),
     ]);
-    let published = repo().join("definitions");
+    let published = seed_v1(tmp.path());
     let c = compare(
         &config(),
         &CompareSet {

@@ -26,6 +26,16 @@ pub fn repo() -> PathBuf {
         .to_path_buf()
 }
 
+/// The published version these tests extend: v1 alone, copied into `dir`.
+/// `definitions/` itself now also holds v2 (T6.6's loop), and a seed of the
+/// whole directory would make every run extend v2 instead.
+pub fn seed_v1(dir: &std::path::Path) -> std::path::PathBuf {
+    let seed = dir.join("seed-v1");
+    std::fs::create_dir_all(&seed).unwrap();
+    std::fs::copy(repo().join("definitions/v1.json"), seed.join("v1.json")).unwrap();
+    seed
+}
+
 pub fn brain_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
@@ -139,7 +149,7 @@ impl Scratch {
         run_id: &str,
     ) -> RunReport {
         let publisher = DirPublisher {
-            seed: Some(repo().join("definitions")),
+            seed: Some(seed_v1(self.tmp.path())),
             dir: self.published(),
         };
         self.run_publisher(cfg, http, &publisher, triage, run_id)
@@ -1176,7 +1186,7 @@ fn a_failed_record_write_after_a_publish_still_consumes_the_batch() {
     let distiller = LabDistiller::new(&cfg, &http, &NoCredential).expect("the distiller builds");
     let store = DirSubmissionStore::new(s.submissions());
     let publisher = DirPublisher {
-        seed: Some(repo().join("definitions")),
+        seed: Some(seed_v1(s.tmp.path())),
         dir: s.published(),
     };
     let result = run_once(
