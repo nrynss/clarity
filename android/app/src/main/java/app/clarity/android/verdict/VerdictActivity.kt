@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -16,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
@@ -121,15 +123,6 @@ class VerdictActivity : ComponentActivity() {
             },
         )
 
-    private fun glyph(tone: Tone): Int =
-        when (tone) {
-            Tone.REAL -> R.string.verdict_glyph_real
-            Tone.ASK -> R.string.verdict_glyph_ask
-            Tone.FAKE -> R.string.verdict_glyph_fake
-            Tone.PENDING -> R.string.verdict_glyph_pending
-            Tone.PROBLEM -> R.string.verdict_glyph_problem
-        }
-
     /** A line's text: its resource with every argument resolved. */
     private fun say(line: Line): String =
         getString(
@@ -158,17 +151,31 @@ class VerdictActivity : ComponentActivity() {
                 isAllCaps = true
             },
         )
-        val badge =
-            TextView(ctx).apply {
-                setText(glyph(screen.tone))
-                setTextColor(tone)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
-                gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                background = Ui.rounded(Ui.color(ctx, R.color.clarity_on_tone), Ui.dp(ctx, 36).toFloat())
-                layoutParams = LinearLayout.LayoutParams(Ui.dp(ctx, 72), Ui.dp(ctx, 72)).apply { topMargin = Ui.dp(ctx, 20) }
-            }
-        hero.addView(badge)
+        // T8.10: the verdict's mark on a white disc, or, while the model is still checking, the
+        // calm checking visual: nothing provisional wears a verdict's mark (Marks.verdict). Both
+        // are decorative; the headline says the same in words.
+        val mark = Marks.verdict(screen.tone)
+        if (mark != null) {
+            hero.addView(
+                ImageView(ctx).apply {
+                    setImageResource(mark)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    background = Ui.rounded(Ui.color(ctx, R.color.clarity_on_tone), Ui.dp(ctx, 36).toFloat())
+                    val pad = Ui.dp(ctx, 14)
+                    setPadding(pad, pad, pad, pad)
+                    layoutParams = LinearLayout.LayoutParams(Ui.dp(ctx, 72), Ui.dp(ctx, 72)).apply { topMargin = Ui.dp(ctx, 20) }
+                },
+            )
+        } else {
+            hero.addView(
+                ImageView(ctx).apply {
+                    setImageResource(R.drawable.checking_animated)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    layoutParams = LinearLayout.LayoutParams(Ui.dp(ctx, 160), Ui.dp(ctx, 88)).apply { topMargin = Ui.dp(ctx, 20) }
+                    (drawable as? Animatable)?.start()
+                },
+            )
+        }
         hero.addView(
             TextView(ctx).apply {
                 id = R.id.verdict_headline
@@ -258,6 +265,10 @@ class VerdictActivity : ComponentActivity() {
                     Ui.text(ctx, 15f, R.color.clarity_ink, bold = true).apply {
                         id = R.id.verdict_chip
                         text = say(chip)
+                        // T8.10: where the verdict came from, as a mark beside the words (decorative).
+                        Marks.source(chip)?.let { setCompoundDrawablesRelativeWithIntrinsicBounds(it, 0, 0, 0) }
+                        compoundDrawablePadding = Ui.dp(ctx, 8)
+                        gravity = Gravity.CENTER_VERTICAL
                         background = Ui.rounded(Ui.color(ctx, R.color.clarity_chip), Ui.dp(ctx, 20).toFloat())
                         setPadding(Ui.dp(ctx, 14), Ui.dp(ctx, 6), Ui.dp(ctx, 14), Ui.dp(ctx, 6))
                         layoutParams =

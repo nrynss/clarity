@@ -3,6 +3,7 @@ package app.clarity.android
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -85,12 +86,22 @@ class MainActivity : ComponentActivity() {
                 layoutParams = Ui.matchWidth(Ui.dp(ctx, 12))
             },
         )
+        // T8.10: share a message, get a verdict. Decorative: the tagline above says the same.
+        column.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.home_illustration)
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 24))
+            },
+        )
         column.addView(
             Ui.primary(ctx, Ui.color(ctx, R.color.clarity_brand), getString(R.string.home_check)) {
                 startActivity(Intent(ctx, IntakeActivity::class.java).putExtra(IntakeActivity.EXTRA_CLEAR, true))
             }.apply {
                 id = R.id.home_check
-                layoutParams = Ui.matchWidth(Ui.dp(ctx, 32))
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 24))
             },
         )
         column.addView(

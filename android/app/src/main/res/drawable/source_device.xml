@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from docs/img/app/source_device.svg by docs/img/app/svg2vd.py; edit the SVG, not this file. Source mark: on this phone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group>
+        <path
+            android:pathData="M8.75 2.75h6.5a2.5 2.5 0 0 1 2.5 2.5v13.5a2.5 2.5 0 0 1-2.5 2.5h-6.5a2.5 2.5 0 0 1-2.5-2.5V5.25a2.5 2.5 0 0 1 2.5-2.5Z"
+            android:strokeColor="@color/clarity_ink"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M10.5 5.9h3"
+            android:strokeColor="@color/clarity_ink"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M12 10.1l0.85 1.95 1.95 0.85-1.95 0.85-0.85 1.95-0.85-1.95-1.95-0.85 1.95-0.85Z"
+            android:fillColor="@color/clarity_ink"
+            android:strokeColor="@color/clarity_ink"
+            android:strokeWidth="1"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

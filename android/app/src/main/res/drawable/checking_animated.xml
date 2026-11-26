@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The checking state's calm visual: the lens in @drawable/checking (docs/img/app/checking.svg)
+     drifts across the message and back. Animators stop when the system's animation scale is
+     off, which leaves the lens still. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/checking">
+    <target android:name="lens">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1800"
+                android:interpolator="@android:interpolator/accelerate_decelerate"
+                android:propertyName="translateX"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:valueFrom="0"
+                android:valueTo="44"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from docs/img/app/mark_fake.svg by docs/img/app/svg2vd.py; edit the SVG, not this file. Verdict mark: FAKE. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z"
+        android:strokeColor="@color/clarity_fake"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.6 9.4l4.8 4.8M14.4 9.4l-4.8 4.8"
+        android:strokeColor="@color/clarity_fake"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
