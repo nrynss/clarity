@@ -204,7 +204,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.8 Check with Clarity from text selection and a Quick Settings tile | in-review (landed; both shown on an emulator; one unplanned cloud call, US$0.006) |
 | T5.9 A daily reminder to open Clarity, and the model status | in-review (landed; 09:00 and 17:00, skipped on an opened day, off by default; status line) |
 | T5.9a Release build crashed on launch: R8 stripped WorkDatabase_Impl's constructor | in-review (landed; one keep rule; release shown on an emulator and on the Pixel) |
-| T5.10 A check the app leaves mid-request does not hang (T8.9 finding) | claimed:opus-t5.10@opus-a |
+| T5.10 A check the app leaves mid-request does not hang (T8.9 finding) | in-review (landed; cancel on background, re-run on return, background timeouts not model failures, cloud cap counts once; release shown on an emulator with the network blocked; frozen case by unit tests only) |
 | T5.5 Personal allowlist and trusted contact | done |
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
@@ -234,7 +234,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T8.11 Plain-language pass: no AI-isms ★ | in-review (landed; dashes, slogans and fillers rewritten across the README, docs, app strings and two graphics; definitions text is a finding) |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
 | T8.8 Live Pixel test of the release build ★ | done (review-p8b; all six steps hold against the saved evidence; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b, all done or superseded) |
-| T8.9 The APK to be published, on the Pixel ★ | in-review (landed; APK built at `c076b8f`, sha256 `682a9dea…b4ef`, installed digest equal; all six steps on the Pixel; 1 cloud call confirmed, up to 3 at worst, about US$0.014 at list; finding owned by T5.10, after which T8.9 runs again) |
+| T8.9 The APK to be published, on the Pixel ★ | in-review, to run again (T5.10 changed `android/` after it; landed; APK built at `c076b8f`, sha256 `682a9dea…b4ef`, installed digest equal; all six steps on the Pixel; 1 cloud call confirmed, up to 3 at worst, about US$0.014 at list; finding owned by T5.10, after which T8.9 runs again) |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
