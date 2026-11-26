@@ -220,7 +220,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3g Why en-020 is always malformed on Nano 4 Fast | done (review-p5f; investigation notes; T5.3h proposed) |
 | T5.5b Reword the two contact sections; picker only | done (review-p5f; exact user labels, picker-only) |
 | T5.3h Make stable Nano 3 the first try on this phone? | superseded (the user decided to keep Nano 4 Fast; no code change) |
-| T6.6 Definitions vN+1 end to end ★ | claimed:opus-t6.6@opus-a (Carbon chosen; removed ids blocked; v2 candidate passes offline; redeploy and loop approved by the user) |
+| T6.6 Definitions vN+1 end to end ★ | in-review (landed; v2 published by Carbon, gate passed; the Pixel went from a 35 s Nano 3 FAKE to a 50 ms signature-scan FAKE; US$0.633 list) |
 | T8.1 README and submission text ★ | in-review (review-p8b: clause 1 met; clause 2 waits on T8.3, T8.4 and T8.5; the 392 tuning claim fixed; four wording calls open for the user; a short doc-only pass closes it once the text is final) |
 | T8.2a Harden the release script | in-review (landed; refusals tested; the signing path is proved by T8.9's full run) |
 | T6.5b env.sh takes the project from a named gcloud configuration | in-review (landed; unset output byte-identical; tested on fake configurations) |
@@ -242,6 +242,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 ## Handoff Log
 
 Newest first.
+
+### T6.6 landed in-review: the learning loop ran end to end on the Pixel (orchestrator `opus-a`)
+
+The user picked Carbon over Neon (Neon was refused with HTTP 403 for billing eligibility) and had the brain block their removed ids. Step 1 found why T6.5's two answers failed: both wrote v1 from nothing; the brain now merges an answer over the published version, refuses a run with nothing published, and adds a relevance check. Step 5 needed, in order: a Cloud Build identity (`clarity-brain-build`, three scoped roles), `datastore.user` for the runtime account, `triage.md` in the image, record uploads by POST, Firestore rules deployed for the first time, the user's App Check changes (unrecognised versions allowed, release SHA-256 registered, enforcement on for Firestore), the app writing a submission without a pre-read (`bde55ea`), and the rules no longer reading `request.appcheck`, which Firestore rules cannot see (`b64d4d0`). The loop then ran once: the Pixel's release build sent the consented report, one brain run (`clarity-brain-2h4br`) triaged it with hydrogen, had Carbon write the families, blocked two removed ids, merged, gated and published **v2** (36 families; 22/22 required ids; 0 REAL false FAKEs; recall equal to v1) to the app's real pair, with v1 kept for one-step rollback. On the phone the solar-subsidy scam went from **FAKE by Nano 3 in 35.5 s** to **FAKE by the signature scan in 50 ms**, no model asked. `definitions/v2.json` is byte-identical to the published pack (sha256 `b2fd2304…f6b4`). **Spend: US$0.6329565 list (US$0.3174765 net)** of the US$4 budget, two Carbon calls; Neon's refused call cost nothing billed. Open: T1.1c (misspelt marks), Firestore data-access audit logs (console), the user's `clarity-app` gcloud configuration for T6.5b, five stale T6.5 fixture files in the state bucket.
 
 ### T8.2 and T8.8 closed by review-p8b; T8.1 stays in review (orchestrator `zcode`)
 
