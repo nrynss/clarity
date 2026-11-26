@@ -26,7 +26,7 @@ class CloudCapTest {
 
     @Test
     fun theCapIsTenADay() {
-        assertEquals(10, CloudCap.MAX_AUTOMATIC_CLOUD_CHECKS_PER_DAY)
+        assertEquals(10, CloudCap.MAX_BUBBLE_CLOUD_CHECKS_PER_DAY)
     }
 
     @Test

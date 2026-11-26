@@ -22,9 +22,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * The helper (T5.7): a notification listener that checks each new message notification from a
+ * The helper (T5.7): a notification listener that scans each new message notification from a
  * messaging app the user left on, with the same engine path as a shared message, and warns when
- * one looks like a scam. Bound by the system only after the user grants notification access;
+ * one looks like a scam or offers a bubble to check one with warning signs. Bound by the system only after the user grants notification access;
  * with the helper off it reads nothing and asks the system to unbind it.
  */
 class HelperListener : NotificationListenerService() {
@@ -131,9 +131,8 @@ class HelperListener : NotificationListenerService() {
 }
 
 /**
- * The helper's checks, one at a time so a burst of messages cannot fan out into parallel model
- * calls. Lives as long as the process; holds no message beyond the check in progress and the
- * in-memory [HelperInbox].
+ * The helper's automatic scans, one at a time. Lives as long as the process; holds no message
+ * beyond the scan in progress and the in-memory [HelperInbox]. It never asks the model.
  */
 object HelperWork {
     val dedupe = Dedupe()
@@ -155,29 +154,20 @@ object HelperWork {
         val settings = HelperSettings.of(context)
         if (!settings.enabled) return
         val t0 = SystemClock.elapsedRealtime()
-        var keptAlive = "none"
-        val checker = HelperChecker(CoreTextEngine, settings.cap())
         try {
-            val decision =
-                checker.check(message) {
-                    keptAlive = HelperKeepAlive.start(context)
-                }
-            // Turned off while the model ran: nothing is posted.
+            val bubbles = HelperNotifier.bubblesOn(context)
+            val decision = HelperChecker(CoreTextEngine).scan(message, bubbles)
+            // Turned off meanwhile: nothing is posted.
             val posted = settings.enabled && HelperNotifier.post(context, message, decision)
             Log.i(
                 HelperListener.TAG,
-                "HELPER stage=${decision.stage ?: "-"} floor=${decision.floor ?: "-"} final=${decision.verdict ?: "-"} " +
-                    "warning=${decision.warning} posted=$posted by=${HelperChecker.answeredBy(decision)} " +
-                    "keepalive=$keptAlive importance=${HelperListener.importance()} " +
-                    "cloud_calls=${decision.cloudCalls} cloud_today=${settings.cap().used()}/${CloudCap.MAX_AUTOMATIC_CLOUD_CHECKS_PER_DAY} " +
-                    "ms=${SystemClock.elapsedRealtime() - t0}",
+                "HELPER stage=${decision.stage ?: "-"} floor=${decision.floor ?: "-"} warning=${decision.warning} " +
+                    "posted=$posted bubbles=$bubbles bubble_pref=${HelperNotifier.bubblePreferenceName(context)} importance=${HelperListener.importance()} ms=${SystemClock.elapsedRealtime() - t0}",
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(HelperListener.TAG, "HELPER check failed: ${e.javaClass.simpleName}")
-        } finally {
-            HelperKeepAlive.stop(context)
         }
     }
 }

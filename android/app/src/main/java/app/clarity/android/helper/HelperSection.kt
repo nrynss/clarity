@@ -40,6 +40,8 @@ class HelperSection(private val activity: ComponentActivity) {
     private lateinit var status: TextView
     private lateinit var access: View
     private lateinit var allowPost: View
+    private lateinit var bubblesNote: TextView
+    private lateinit var allowBubbles: View
     private lateinit var appsLabel: TextView
     private lateinit var apps: LinearLayout
 
@@ -85,6 +87,18 @@ class HelperSection(private val activity: ComponentActivity) {
                 layoutParams = Ui.matchWidth(Ui.dp(ctx, 10))
             }
         column.addView(allowPost)
+        bubblesNote =
+            Ui.text(ctx, 15f, R.color.clarity_ink_soft).apply {
+                setText(R.string.helper_bubbles_off)
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 10))
+            }
+        column.addView(bubblesNote)
+        allowBubbles =
+            Ui.secondary(ctx, Ui.color(ctx, R.color.clarity_brand), ctx.getString(R.string.helper_allow_bubbles)) { openBubbleSetting() }.apply {
+                id = R.id.helper_allow_bubbles
+                layoutParams = Ui.matchWidth(Ui.dp(ctx, 10))
+            }
+        column.addView(allowBubbles)
         appsLabel =
             Ui.text(ctx, 15f, R.color.clarity_ink, bold = true).apply {
                 setText(R.string.helper_apps)
@@ -117,6 +131,10 @@ class HelperSection(private val activity: ComponentActivity) {
         )
         access.visibility = if (on && !granted) View.VISIBLE else View.GONE
         allowPost.visibility = if (on && granted && !canPost) View.VISIBLE else View.GONE
+        // Bubbles need Android 11+; where Clarity's are off, say so and link to the setting.
+        val noBubbles = on && granted && canPost && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !HelperNotifier.bubblesOn(ctx)
+        bubblesNote.visibility = if (noBubbles) View.VISIBLE else View.GONE
+        allowBubbles.visibility = bubblesNote.visibility
         apps.removeAllViews()
         val listed = if (on) (HelperSettings.smsApps(ctx) + settings.seenApps()).filter { it != ctx.packageName } else emptyList()
         appsLabel.visibility = if (listed.isEmpty()) View.GONE else View.VISIBLE
@@ -153,6 +171,7 @@ class HelperSection(private val activity: ComponentActivity) {
             // in memory are dropped.
             HelperListener.stopAll()
             HelperInbox.clear()
+            HelperNotifier.removeAllShortcuts(activity)
         }
         refresh()
     }
@@ -165,6 +184,14 @@ class HelperSection(private val activity: ComponentActivity) {
         } else if (!HelperNotifier.canPost(activity)) {
             open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
         }
+    }
+
+    /** Clarity's bubble setting (Android 11+), where the user chooses "All conversations can bubble". */
+    private fun openBubbleSetting() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        Log.i(HelperListener.TAG, "HELPER bubbles setting opened preference=${HelperNotifier.bubblePreferenceName(activity)}")
+        val bubbles = Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        if (!open(bubbles)) open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
     }
 
     private fun hasAccess(): Boolean = activity.packageName in NotificationManagerCompat.getEnabledListenerPackages(activity)

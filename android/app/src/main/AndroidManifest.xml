@@ -10,10 +10,9 @@
     <!-- T5.9: the daily reminder's notification. Asked in context, on Android 13 and up, when
          the user turns the reminder on (shared with any other notification flow). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- T5.7 helper: show scam warnings (POST_NOTIFICATIONS above, shared with T5.9; asked when
-         the helper is turned on), and a short foreground service held only while a message is checked.
-         Notification access itself is not a permission: the user grants it in system settings. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- T5.7 helper: warnings and bubbles use POST_NOTIFICATIONS above (shared with T5.9; asked
+         when the helper is turned on). Notification access and bubbles are not permissions: the
+         user allows them in system settings. -->
 
     <!-- T5.7 helper: the phone's SMS apps are listed by name on the home screen, so their
          labels must be visible to Clarity (no broad package query). -->
@@ -120,8 +119,8 @@
             android:exported="false" />
 
         <!-- T5.7 helper: the notification listener (bound by the system only after the user
-             grants notification access, and only reading while the helper is on), the short
-             foreground service held while a check runs, and the landing for a tap on a warning. -->
+             grants notification access, and only reading while the helper is on), the check
+             inside a bubble, and the landing for a tap on a warning. -->
         <service
             android:name=".helper.HelperListener"
             android:exported="true"
@@ -131,10 +130,14 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        <service
-            android:name=".helper.HelperKeepAliveService"
+        <!-- The check inside a bubble: embeddable, resizeable, one document per message. -->
+        <activity
+            android:name=".helper.HelperBubbleActivity"
+            android:allowEmbedded="true"
+            android:documentLaunchMode="always"
             android:exported="false"
-            android:foregroundServiceType="shortService" />
+            android:label="@string/helper_bubble_label"
+            android:resizeableActivity="true" />
         <activity
             android:name=".helper.HelperOpenActivity"
             android:exported="false"

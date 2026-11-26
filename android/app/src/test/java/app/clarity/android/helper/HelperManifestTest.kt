@@ -10,8 +10,8 @@ import org.w3c.dom.Element
 
 /**
  * The helper's manifest entries, in the merged debug and release manifests: the listener can be
- * bound only by the system, the tap landing and the keep-alive service are private, and the
- * helper asks for no SMS permission (T5.2's ManifestTest forbids the rest).
+ * bound only by the system, the tap landing and the bubble's check are private, the bubble's
+ * activity can be embedded, and the helper asks for no SMS permission and runs no foreground service (T5.2's ManifestTest forbids the rest).
  */
 class HelperManifestTest {
     private val dir = File(requireNotNull(System.getProperty("clarity.manifestDir")) { "manifest dir not set" })
@@ -43,15 +43,18 @@ class HelperManifestTest {
     }
 
     @Test
-    fun theTapLandingAndTheKeepAliveServiceArePrivate() {
+    fun theTapLandingAndTheBubbleCheckArePrivateAndTheBubbleCanEmbed() {
         for (v in variants) {
             val root = merged(v)
             val open = root.named("activity", "app.clarity.android.helper.HelperOpenActivity")
             assertEquals(v, "false", open.getAttribute("android:exported"))
             assertEquals(v, 0, open.all("intent-filter").size)
-            val keepAlive = root.named("service", "app.clarity.android.helper.HelperKeepAliveService")
-            assertEquals(v, "false", keepAlive.getAttribute("android:exported"))
-            assertEquals(v, "shortService", keepAlive.getAttribute("android:foregroundServiceType"))
+            val bubble = root.named("activity", "app.clarity.android.helper.HelperBubbleActivity")
+            assertEquals(v, "false", bubble.getAttribute("android:exported"))
+            assertEquals(v, 0, bubble.all("intent-filter").size)
+            assertEquals(v, "true", bubble.getAttribute("android:allowEmbedded"))
+            assertEquals(v, "true", bubble.getAttribute("android:resizeableActivity"))
+            assertEquals(v, "always", bubble.getAttribute("android:documentLaunchMode"))
         }
     }
 
@@ -60,7 +63,9 @@ class HelperManifestTest {
         for (v in variants) {
             val asked = merged(v).all("uses-permission").map { it.getAttribute("android:name") }
             assertTrue(v, "android.permission.POST_NOTIFICATIONS" in asked)
-            assertTrue(v, "android.permission.FOREGROUND_SERVICE" in asked)
+            // No foreground service of the helper's: it never runs the model on its own.
+            val helperServices = merged(v).all("service").filter { it.getAttribute("android:name").contains(".helper.") }
+            assertTrue(v, helperServices.none { it.hasAttribute("android:foregroundServiceType") })
             assertFalse(v, asked.any { it.contains("SMS") || it == "android.permission.QUERY_ALL_PACKAGES" })
         }
     }

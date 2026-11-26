@@ -4,7 +4,7 @@
 
     <!-- The home screen's helper section. -->
     <string name="helper_title">Warn me about scam messages</string>
-    <string name="helper_explain">When this is on, Clarity reads each new message notification from your SMS and chat apps and warns you if the message looks like a scam. To do that, Android must let Clarity see your notifications. Nothing is saved, and nothing is sent anywhere, except that a message the phone cannot check on its own may go to the cloud model with numbers and codes removed (at most 10 a day). Turn it off here at any time.</string>
+    <string name="helper_explain">When this is on, Clarity reads each new message notification from your SMS and chat apps. If a message is a known scam, it warns you at once. If a message has warning signs, a bubble asks whether to check it, and the check runs only if you open the bubble; it may use the cloud model, with numbers and codes removed. Nothing is saved. To do this, Android must let Clarity see your notifications. Turn it off here at any time.</string>
     <string name="helper_switch">Warn me</string>
     <string name="helper_status_off">Off. Clarity reads no notifications.</string>
     <string name="helper_status_no_access">Almost on: Android has not let Clarity see notifications yet. Tap below, then turn on Clarity.</string>
@@ -13,12 +13,14 @@
     <string name="helper_open_access">Let Clarity see notifications</string>
     <string name="helper_allow_post">Let Clarity show warnings</string>
     <string name="helper_apps">Check messages from</string>
+    <string name="helper_allow_bubbles">Let Clarity ask in a bubble</string>
+    <string name="helper_bubbles_off">Bubbles are off for Clarity, so it shows a quiet \"Tap to check\" notice instead. To get bubbles, tap below and choose \"All conversations can bubble\".</string>
 
     <!-- Notification channels, as Android lists them in the app\'s settings. -->
     <string name="helper_channel_fake">Scam warnings</string>
     <string name="helper_channel_ask">Messages to ask about</string>
     <string name="helper_channel_check">Messages to check</string>
-    <string name="helper_channel_working">Checking a message</string>
+    <string name="helper_channel_bubble">Messages to check, in a bubble</string>
 
     <!-- The warnings. None of them shows the message itself. -->
     <string name="helper_fake_title">This message looks like a scam</string>
@@ -27,11 +29,20 @@
     <string name="helper_ask_title">Not sure about this message</string>
     <string name="helper_ask_body">Ask someone you trust before you reply. Tap to see why.</string>
     <string name="helper_check_title">Tap to check this message</string>
-    <string name="helper_check_body">Clarity could not finish checking it in the background.</string>
+    <string name="helper_check_body">It has warning signs. Tap and Clarity checks it.</string>
     <string name="helper_public_body">Unlock to see which message.</string>
     <string name="helper_from_in">From %1$s in %2$s</string>
     <string name="helper_from">From %1$s</string>
     <string name="helper_in">In %1$s</string>
-    <string name="helper_working">Checking a new message</string>
     <string name="helper_gone">That message is no longer in Clarity. Share it to Clarity to check it again.</string>
+
+    <!-- The bubble: Clarity, as a conversation, asks; expanding it runs the check inside. -->
+    <string name="helper_bubble_person">Clarity</string>
+    <string name="helper_bubble_label">Check a message</string>
+    <string name="helper_bubble_ask">Check this message for scams?</string>
+    <string name="helper_bubble_open">Open in Clarity</string>
+    <string name="helper_bubble_limit">Clarity has checked %1$d messages from bubbles today, and each may use the cloud model. Check this one anyway?</string>
+    <string name="helper_bubble_check_anyway">Check anyway</string>
+    <string name="helper_bubble_replaced">Another check started since this one. Check this message again?</string>
+    <string name="helper_bubble_check_again">Check this message</string>
 </resources>

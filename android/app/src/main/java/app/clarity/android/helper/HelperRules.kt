@@ -2,7 +2,6 @@ package app.clarity.android.helper
 
 import app.clarity.android.model.AnswerPath
 import app.clarity.android.model.AnsweringModel
-import app.clarity.android.model.ModelOutcome
 import app.clarity.android.model.ModelRecord
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
@@ -10,8 +9,8 @@ import java.security.MessageDigest
 
 /**
  * The helper's pure rules (T5.7): which notifications it reads, what it takes from one, when a
- * message counts as already seen, which warning a verdict gets and how many automatic checks
- * may use the paid cloud model in a day. Nothing here touches Android, so all of it is tested
+ * message counts as already seen, what the scan's result gets (a warning, a bubble or nothing)
+ * and how many bubble checks may use the paid cloud model in a day without a second tap. Nothing here touches Android, so all of it is tested
  * on the JVM; [HelperListener] turns a real notification into [NotificationFacts] and back.
  */
 
@@ -115,44 +114,37 @@ enum class Warning {
     /** A high-priority warning naming the scam family; tapping opens the verdict screen. */
     FAKE,
 
-    /** A normal notification: Clarity is not sure, ask someone. */
+    /** A normal notification: the scan settled on ASK; tapping opens the verdict screen. */
     ASK,
 
-    /** A quiet "Tap to check this message": the model could not run here; the tap checks it in the foreground. */
+    /** A bubble, "Check this message for scams?": expanding it runs the model check in the bubble. */
+    BUBBLE,
+
+    /** The quiet "Tap to check this message", where bubbles are off for Clarity: the tap runs the check in the foreground. */
     TAP_TO_CHECK,
 
-    /** Nothing: REAL, or nothing found. */
+    /** Nothing: the scan found no warning signs, or settled on REAL. */
     NONE,
 }
 
 object WarningRule {
     /**
-     * The warning for one checked message. A verdict core reached (the scan settled it, or the
-     * model answered and core finalized the answer) is shown as it is: FAKE warns loudly, ASK
-     * normally, REAL not at all. When the model was needed but did not answer (it could not run,
-     * was refused or timed out), the floor is all there is: a FAKE floor still warns; a REAL
-     * floor (the scan found nothing, or a sender you trust) stays silent, "REAL or nothing
-     * found"; an ASK floor asks the user to tap and check it in the foreground. No verdict is
-     * changed here: this only chooses what to post.
+     * What to post after the automatic scan, which is all the helper runs on its own (the model
+     * runs only when the user asks, in the bubble or from "Tap to check"). A settled message's
+     * verdict is its floor: FAKE warns at once, ASK gets a normal notification, REAL nothing. A
+     * message the engine routes to the model: a FAKE floor can only finalize to FAKE (the model
+     * only raises a verdict), so it warns at once with no bubble; an ASK floor means the scan saw
+     * warning signs, so the user is offered the check, in a bubble when [bubblesOn], else as the
+     * quiet "Tap to check"; a REAL floor (no warning signs, or a trusted sender's message asking
+     * for nothing) gets nothing. No verdict is decided here, only what to post.
      */
-    fun of(stage: Stage, floor: Verdict, verdict: Verdict, outcome: ModelOutcome): Warning {
-        val answered = stage == Stage.SETTLED || outcome == ModelOutcome.ACCEPTED || outcome == ModelOutcome.REJECTED
-        return if (answered) forVerdict(verdict) else if (verdict == Verdict.FAKE) Warning.FAKE else skipped(floor)
-    }
-
-    /** The model was not asked, or did not answer: only the floor is known. */
-    fun skipped(floor: Verdict): Warning =
-        when (floor) {
-            Verdict.FAKE -> Warning.FAKE
-            Verdict.REAL -> Warning.NONE
-            Verdict.ASK -> Warning.TAP_TO_CHECK
-        }
-
-    private fun forVerdict(v: Verdict): Warning =
-        when (v) {
-            Verdict.FAKE -> Warning.FAKE
-            Verdict.ASK -> Warning.ASK
-            Verdict.REAL -> Warning.NONE
+    fun of(stage: Stage, floor: Verdict, bubblesOn: Boolean): Warning =
+        when {
+            floor == Verdict.FAKE -> Warning.FAKE
+            floor == Verdict.REAL -> Warning.NONE
+            stage == Stage.SETTLED -> Warning.ASK
+            bubblesOn -> Warning.BUBBLE
+            else -> Warning.TAP_TO_CHECK
         }
 }
 
@@ -164,13 +156,14 @@ interface CapStore {
 }
 
 /**
- * The daily cap on automatic checks that may reach the paid cloud model (about US$0.004 each at
- * list). Before an automatic model check, [allowed] says whether one more may run today; after
- * it, [record] counts the calls that could have reached the cloud ([cloudCalls]). Past the cap,
- * a message the model is needed for gets "Tap to check" instead, and the user's own tap is a
- * foreground check, not an automatic one. The day rolls over at local midnight.
+ * The daily guard on model checks started from the helper (the bubble), which may reach the paid
+ * cloud model (about US$0.004 each at list). The helper makes no model call on its own; this
+ * caps what casual bubble taps can spend. Before a bubble check, [allowed] says whether one more
+ * may run today without asking; after it, [record] counts the calls that could have reached the
+ * cloud ([cloudCalls]). Past the cap the bubble asks the user to confirm ("Check anyway"). The
+ * day rolls over at local midnight.
  */
-class CloudCap(private val store: CapStore, private val today: () -> String, private val limit: Int = MAX_AUTOMATIC_CLOUD_CHECKS_PER_DAY) {
+class CloudCap(private val store: CapStore, private val today: () -> String, private val limit: Int = MAX_BUBBLE_CLOUD_CHECKS_PER_DAY) {
     @Synchronized
     fun allowed(): Boolean = used() < limit
 
@@ -188,11 +181,11 @@ class CloudCap(private val store: CapStore, private val today: () -> String, pri
 
     companion object {
         /**
-         * At most 10 automatic checks a day may use the cloud: about US$0.04 a day at list price
-         * (T8.8 measured US$0.004362 for one call). A constant, documented in the T5.7 notes and
-         * `android/README.md`.
+         * At most 10 cloud-capable checks a day start from a bubble without a second tap: about
+         * US$0.04 a day at list price (T8.8 measured US$0.004362 for one call). A constant,
+         * documented in the T5.7 notes and `android/README.md`.
          */
-        const val MAX_AUTOMATIC_CLOUD_CHECKS_PER_DAY = 10
+        const val MAX_BUBBLE_CLOUD_CHECKS_PER_DAY = 10
 
         /**
          * How many calls of one check could have reached the cloud, counted on the safe side: an

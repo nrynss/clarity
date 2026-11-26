@@ -5,4 +5,8 @@
     <item name="helper_status" type="id" />
     <item name="helper_access" type="id" />
     <item name="helper_allow_post" type="id" />
+    <item name="helper_allow_bubbles" type="id" />
+    <item name="helper_bubble_headline" type="id" />
+    <item name="helper_bubble_open" type="id" />
+    <item name="helper_bubble_check" type="id" />
 </resources>
