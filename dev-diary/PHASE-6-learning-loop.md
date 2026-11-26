@@ -631,3 +631,19 @@ From T6.6: `CLARITY_GCP=personal source tools/env.sh` exports the active configu
   3. Firestore data-access audit logs, if denials should be visible.
   4. The user's `clarity-app` gcloud configuration for `CLARITY_GCP_CONFIGURATION`.
   5. The five consumed T6.5 fixture files still in the state bucket's `submissions/` prefix, which the cloud backends no longer read.
+
+---
+
+### T6.6a: The brain tests show again that an empty removals directory lets a run publish
+```yaml
+requires:   [T6.6]
+fixture-ok: yes
+size:       XS · mid
+owns:       brain/tests/ (one new test only)
+status:     not-started
+```
+From review-p1d (finding 8). T1.1c rewrote `brain/tests/run.rs::with_no_removal_records_nothing_is_blocked`. Its first point stands, that `blocked` is empty, and its new assertions follow from the brand tripwire. Before, the same test also proved end to end that with no removal record a family the user removed elsewhere publishes. It was the only test with an empty removals directory, so that path now rests on a unit test of `removed.rs`.
+
+Add one test: an answer that passes the gate and an empty removals directory publishes its version.
+
+**Done when:** the new test fails when the publish is blocked and passes on `main`'s code; no existing test is weakened; the gate passes.

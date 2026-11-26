@@ -494,7 +494,7 @@ requires:   [T1.1a]
 fixture-ok: yes
 size:       S · frontier
 owns:       core/src/brands.rs, core/tests/ (its tests), brain/tests/run.rs (`with_no_removal_records_nothing_is_blocked` only, extended at validation)
-status:     in-review
+status:     claimed:zcode-t1.1c@zcode
 ```
 From T6.6: Carbon wrote "cisef personnel buying", a one-letter misspelling of a listed public-body mark, and the tripwire passed it; the brain's removed-ids block kept this case out, but a new id would not be caught. Decide and implement a rule that catches near-misses of listed marks (for example edit distance 1 for marks of four or more letters, on word tokens) without flagging ordinary words: T6.6's grep shows distance-1 hits such as canada/canara, delivery/delhivery and apply/apple, so a plain distance rule needs an exception list or a length and context rule. Definitions v1 and the v2 candidate must still pass; the case above must fail.
 
@@ -539,3 +539,21 @@ From T6.6: Carbon wrote "cisef personnel buying", a one-letter misspelling of a 
 - **Surprising.** A backslash directly before a mark in a regex (`\tata`) was a false hit before and is not now; that is the same reading that loses the plain-text hit. In this shell a bare `cargo fmt` fails with "unknown proxy name" and works through `bash -c`. One git command in the worktree failed once with "not a git repository" while another session was active, and worked on retry with nothing changed.
 - **Gate.** `./tools/check.sh` on the review branch at `8554a70`, the last code commit: exit 0, 35 test-result lines, 483 passed, 0 failed, 0 ignored; the deploy dry run and the Android section ran (the core library rebuilt for arm64, Gradle's debug build and unit tests passed); the secret scan found nothing. The baseline on the untouched tree at `main 7a240eb` passed the same way with 482; the one extra test is mine.
 - **T1.1c cannot close:** finding 1 is a lost exact hit, which the task's note says cannot happen, and its fix is a few lines in the task's own file; finding 2 waits on the user's choice of list. Every Done-when clause holds on the review branch.
+
+**After review-p1d (user decisions and handover, orchestrator `zcode`).** The user decided both blocking findings in chat and handed the fixes to this session; T1.1c was landed by `opus-a`. *Finding 2:* paypal and kotak stay in `BLOCKED_FUZZY`, and `papal`, `payal`, `jaypal` and `kota` join `NEAR_MISS_ORDINARY`, each with its reason; every other near word the review listed stays flagged and accepted. *Finding 1:* the review's smallest fix, inside this task's owns: in `find`, the exact pass reads the raw text as well as the escape-stripped text, with a test for the plain-text case. The rule itself does not change otherwise. When the two have landed, a small named pass (review-p1e) closes the task.
+
+---
+
+### T1.1d: The corpus generator's brand filter matches the tripwire again
+```yaml
+requires:   [T1.1c]
+fixture-ok: yes
+size:       XS · mid
+owns:       tools/generate/generate.py, tools/generate/README.md, tools/generate/ (its tests)
+status:     not-started
+```
+From review-p1d (finding 6). `tools/generate/generate.py` reads `BLOCKED`, `BLOCKED_EMBEDDED` and `BLOCKED_HEADER` and matches whole words. It has no near-miss pass, no escape reading and no digit fold, while `tools/generate/README.md` says its filter and the corpus test cannot disagree. Since T1.1c they can: a line the generator accepts can fail `core/tests/corpus.rs`. That fails safe, because the gate fails, but the README is untrue.
+
+Make them agree. Preferred: the generator applies the same near-miss rule with the same lists, read from `core/src/brands.rs` and not copied. If that would need a second copy of the rule, the README says plainly where the generator is narrower and names the corpus test as the authority.
+
+**Done when:** both are run on one list of inputs (marks, misspellings, exception words, ordinary words, a path with a backslash) and agree, or the README states the difference and the authority; `core/tests/corpus.rs` passes unchanged; the gate passes.
