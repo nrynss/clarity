@@ -846,5 +846,14 @@ mod tests {
         // Exact-only marks are not loosened.
         assert_eq!(find("canaara bank"), None);
         assert_eq!(find("tri the rbii"), None);
+        // The exact pass covers the whole text before the near-miss pass
+        // starts, so an exact mark is reported wherever it sits, even after a
+        // near-miss word; with no exact mark, the first near-miss word is.
+        assert_eq!(find("cisef and paytm").as_deref(), Some("paytm"));
+        assert_eq!(find("cisef sbi").as_deref(), Some("sbi"));
+        assert_eq!(
+            find("crepf then cisef").as_deref(),
+            Some("crepf (near crpf)")
+        );
     }
 }
