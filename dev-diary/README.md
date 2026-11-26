@@ -224,7 +224,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T8.1 README and submission text ★ | in-review (review-p8b: clause 1 met; clause 2 waits on T8.3, T8.4 and T8.5; the 392 tuning claim fixed; four wording calls open for the user; a short doc-only pass closes it once the text is final) |
 | T8.2a Harden the release script | in-review (landed; refusals tested; the signing path is proved by T8.9's full run) |
 | T6.5b env.sh takes the project from a named gcloud configuration | in-review (landed; unset output byte-identical; tested on fake configurations) |
-| T1.1c The brand tripwire catches misspelt marks | claimed:opus-t1.1c@opus-a |
+| T1.1c The brand tripwire catches misspelt marks | in-review (landed; opt-in near-miss rule over 38 marks, one exception; regex escapes no longer hide a mark) |
 | T8.10 Graphics for the README, the submission and the app ★ | in-review (landed; four docs SVGs with PNGs, launcher icon, verdict and source marks, home and checking visuals) |
 | T8.11 Plain-language pass: no AI-isms ★ | claimed:opus-t8.11@opus-a |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
