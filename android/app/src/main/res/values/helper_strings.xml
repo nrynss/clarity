@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- T5.7: the helper. English only; P9 adds translations. -->
+
+    <!-- The home screen's helper section. -->
+    <string name="helper_title">Warn me about scam messages</string>
+    <string name="helper_explain">When this is on, Clarity reads each new message notification from your SMS and chat apps and warns you if the message looks like a scam. To do that, Android must let Clarity see your notifications. Nothing is saved, and nothing is sent anywhere, except that a message the phone cannot check on its own may go to the cloud model with numbers and codes removed (at most 10 a day). Turn it off here at any time.</string>
+    <string name="helper_switch">Warn me</string>
+    <string name="helper_status_off">Off. Clarity reads no notifications.</string>
+    <string name="helper_status_no_access">Almost on: Android has not let Clarity see notifications yet. Tap below, then turn on Clarity.</string>
+    <string name="helper_status_no_post">Almost on: Clarity is not allowed to show you warnings yet.</string>
+    <string name="helper_status_on">On. Clarity checks new messages and warns you about scams.</string>
+    <string name="helper_open_access">Let Clarity see notifications</string>
+    <string name="helper_allow_post">Let Clarity show warnings</string>
+    <string name="helper_apps">Check messages from</string>
+
+    <!-- Notification channels, as Android lists them in the app\'s settings. -->
+    <string name="helper_channel_fake">Scam warnings</string>
+    <string name="helper_channel_ask">Messages to ask about</string>
+    <string name="helper_channel_check">Messages to check</string>
+    <string name="helper_channel_working">Checking a message</string>
+
+    <!-- The warnings. None of them shows the message itself. -->
+    <string name="helper_fake_title">This message looks like a scam</string>
+    <string name="helper_fake_body">Don\'t reply, pay or share a code. Tap to see why.</string>
+    <string name="helper_fake_body_family">%1$s. Don\'t reply, pay or share a code. Tap to see why.</string>
+    <string name="helper_ask_title">Not sure about this message</string>
+    <string name="helper_ask_body">Ask someone you trust before you reply. Tap to see why.</string>
+    <string name="helper_check_title">Tap to check this message</string>
+    <string name="helper_check_body">Clarity could not finish checking it in the background.</string>
+    <string name="helper_public_body">Unlock to see which message.</string>
+    <string name="helper_from_in">From %1$s in %2$s</string>
+    <string name="helper_from">From %1$s</string>
+    <string name="helper_in">In %1$s</string>
+    <string name="helper_working">Checking a new message</string>
+    <string name="helper_gone">That message is no longer in Clarity. Share it to Clarity to check it again.</string>
+</resources>

@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import app.clarity.android.allowlist.AllowlistActivity
 import app.clarity.android.allowlist.PersonalAllowlist
+import app.clarity.android.helper.HelperSection
 import app.clarity.android.intake.IntakeActivity
 import app.clarity.android.reminder.ModelStatus
 import app.clarity.android.reminder.ReminderHome
@@ -32,6 +33,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private lateinit var trusted: TextView
     private lateinit var reports: TextView
+    private lateinit var helper: HelperSection
     private var checks: TextView? = null
     private lateinit var modelStatus: ModelStatus.Line
 
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         modelStatus.start()
+        helper.refresh()
         val contact = PersonalAllowlist.repositoryOrNull()?.trusted()
         trusted.text =
             if (contact == null) getString(R.string.home_trusted_none) else getString(R.string.home_trusted, contact.name.ifBlank { contact.number })
@@ -144,6 +147,9 @@ class MainActivity : ComponentActivity() {
         modelStatus = ModelStatus.Line(this, lifecycleScope)
         column.addView(modelStatus.view.apply { layoutParams = Ui.matchWidth(Ui.dp(ctx, 6)) })
         column.addView(ReminderHome.view(this))
+        // T5.7: the helper section (notification warnings).
+        helper = HelperSection(this)
+        column.addView(helper.view.apply { id = R.id.helper_section; layoutParams = Ui.matchWidth(Ui.dp(ctx, 32)) })
         if (BuildConfig.DEBUG) {
             column.addView(
                 Ui.text(ctx, 12f, R.color.clarity_ink_soft, bold = true).apply {

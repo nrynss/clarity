@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="helper_section" type="id" />
+    <item name="helper_switch" type="id" />
+    <item name="helper_status" type="id" />
+    <item name="helper_access" type="id" />
+    <item name="helper_allow_post" type="id" />
+</resources>
