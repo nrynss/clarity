@@ -241,7 +241,8 @@ reads the SMS store and asks for no SMS permission.
   with "Open in Clarity" for the full screen. Dismissing the bubble runs nothing. A message with
   no warning signs (floor REAL, including a trusted sender's plain message) gets nothing.
 - **Where bubbles are off.** Bubbles count as on only with "All conversations can bubble" for
-  Clarity (a new app starts at "Nothing can bubble" on the API 36 emulator); otherwise the same
+  Clarity and phone-wide bubbles on (a new app starts at "Nothing can bubble" on the API 36
+  emulator; on the Pixel 9 Pro, phone-wide bubbles were off too); otherwise the same
   message gets the quiet "Tap to check this message", whose tap runs the check in the
   foreground. The home screen then says so, with "Let Clarity ask in a bubble", which opens
   Clarity's bubble setting.
