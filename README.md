@@ -57,11 +57,15 @@ phone gets it only when its owner enrols in the AICore Developer Preview.
 Without it the app asks the phone's stable Nano model first; without any
 on-device model it goes to the cloud.
 
-**Where the learning loop stands.** Definitions v1 (34 families) was
-distilled in the cloud and ships in the app and through Remote Config. The
-brain is deployed, and its live path has run end to end twice; its gate
-refused both answers, so nothing new has been published yet and phones still
-run v1.
+**The learning loop, shown live.** A phone reported a scam its definitions
+did not know; the brain triaged it, had `gemini-4-carbon` write the families,
+gated them and published **definitions v2** (36 families) through Remote
+Config, with v1 kept for one-step rollback. On the test phone the same
+message went from **FAKE by the on-device model in 35.5 s** (v1) to **FAKE by
+the signature scan in 50 ms, no model asked** (v2). v2 passed the gate with
+every required family present, no REAL message called FAKE and recall no
+lower than v1. The brain's two earlier live runs, before its merge fix, were
+refused by the gate and published nothing. Evidence: `lab/runs/t6.6/loop/`.
 
 **In the code:**
 
@@ -260,6 +264,8 @@ Cargo manifests and in `android/gradle/libs.versions.toml`.
 - the synthetic test set, now 392 labelled messages, with a held-out slice;
 - the lab: definitions v1 (34 families) distilled in the cloud with
   `gemini-4-carbon`, and the verdict prompt tuned on cloud models;
+- definitions v2 (36 families), written by the brain from a phone's report
+  and published to phones (the learning loop);
 - the uniffi bindings and the Android library;
 - the Android app: intake (share sheet, OCR, paste, post-call note), the
   hybrid verdict call through Firebase AI Logic, the verdict screen, the

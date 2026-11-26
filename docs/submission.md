@@ -122,6 +122,9 @@ scored on this slice. All test messages are invented.
   Config delivery.
 - **The brain** (Rust, Cloud Run job): triage, distillation, the gate,
   publish and rollback, with a spend guard on every model call.
+- **The learning loop, live**: a phone's consented report became
+  definitions v2 (36 families) on every phone. The same scam went from FAKE by
+  the on-device model in 35.5 s to FAKE by the signature scan in 50 ms.
 
 ### Challenges
 
@@ -131,12 +134,12 @@ scored on this slice. All test messages are invented.
 - A small model must never make a scam look safe. The safety invariant and
   the answer check live in Rust, outside the model, and are tested.
 - The distiller's answers must pass the same gate as everything else. In the
-  first two live brain runs the gate refused both answers.
+  first two live brain runs the gate refused both answers; the brain now
+  merges an answer over the published version and blocks families the team
+  removed, and the next run passed and published v2.
 
 ### What's next
 
-- The learning loop shown live end to end: a reported scam, a new
-  definitions version, and the phone that said ASK now saying FAKE.
 - Hindi and Malayalam: the test set already holds messages in both; the
   lexicon, definitions, prompt and app strings are next.
 
