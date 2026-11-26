@@ -365,7 +365,7 @@ requires:   [T6.4a]
 fixture-ok: yes
 size:       XS · mid
 owns:       lab/src/http.rs (the test module only)
-status:     in-review
+status:     done
 ```
 From T6.6 (and T6.4a/T5.3f before it): `a_put_asks_for_gzip_and_its_answer_is_decoded` fails intermittently with "error decoding response body" (2 of 3 isolated runs in one session; also under concurrent gates). The test server in `serve_once` answers without reading the request body, so closing the socket can reset the connection before the client reads the reply. Read the request's `Content-Length` bytes of body before responding (and keep returning the request text to the test). No production code changes; no assertion weakened.
 
