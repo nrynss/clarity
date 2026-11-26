@@ -73,7 +73,7 @@ Each message takes the cheapest path that can answer it.
    to Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`). If core rejects
    its answer or it fails, the message is asked once more of the stable Nano
    model (Nano 3) on the device. About 13 s, or about 28 s with the retry, on
-   our test phone. Free, and it works offline.
+   our test phone. Free, offline, and the message never leaves the phone.
 3. **Cloud fallback, through Firebase AI Logic.** Only when the phone has no
    on-device model, or the retry fails on the device, does the SDK's
    `PREFER_ON_DEVICE` mode send the redacted prompt to `gemini-4-hydrogen`
