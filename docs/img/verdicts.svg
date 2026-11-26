@@ -47,7 +47,7 @@
   </defs>
 
   <rect class="bg" width="880" height="560" rx="24"/>
-  <text class="ink t-title" x="32" y="52">Three answers, and one rule that keeps them safe</text>
+  <text class="ink t-title" x="32" y="52">Three verdicts and one safety rule</text>
 
   <!-- REAL -->
   <rect class="card" x="32" y="76" width="264" height="232" rx="18"/>
