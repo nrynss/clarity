@@ -752,3 +752,19 @@ status:     in-review
   - *Tile:* `cmd statusbar add-tile` and `click-tile` on `ClipboardTileService` bind the service and bring `IntakeActivity` to the front, no crash.
 - **No release check added to the gate.** A minified release build takes about 1.5 minutes on top of the debug build and needs the release R8 pass, which is not cheap enough for `tools/check.sh`; a unit test that only greps `proguard-rules.pro` for the rule would not prove what R8 does. `tools/release.sh` plus an emulator launch is the check; the orchestrator may want an opt-in `CLARITY_RELEASE=required` section later.
 - **Seen, not changed.** When the reminder job runs, the worker's own `enqueueUniqueWork(..., REPLACE)` for the next slot cancels the work that is still running, so WorkManager logs `Work [...] was cancelled` with a stack trace at info level after `doWork` has done its job. The next job is scheduled (Job ID 1) and nothing crashes. This is T5.9's behaviour in debug too; returning before rescheduling, or `KEEP`/`APPEND_OR_REPLACE`, would be a `reminder/` change.
+
+---
+
+### T5.10: A check the app leaves mid-request does not hang (T8.9 finding)
+```yaml
+requires:   [T5.3, T5.7, T8.9]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/app/clarity/android/{model,intake,verdict,helper}/, android/app/src/test/, android/README.md, this task's notes
+status:     claimed:opus-t5.10@opus-a
+```
+T8.9's run found that a check still in flight when Clarity goes to the background hangs. Android blocks a background app's network (`blocked=APP_BACKGROUND`), freezes the process (`isFrozen=true`), and AICore refuses background inference (`[ErrorCode 30]`). The check then ended `failure=Timeout` only when the app came back, after 148 s and 90 s, and the cloud request may still have been billed. Pick the least surprising behaviour and build it. The preferred one: when the screen or the bubble running a check stops being visible, cancel the model call, and do not start a new model or cloud call while the app is not in the foreground. When the user returns, re-run the check from the start and show "Checking…" again, never a stale Timeout. The signature scan's answer, which needs no model, stands as it is. A timeout measured while the process was frozen never counts as a model failure. The cloud cap (`CloudCap`) counts a cancelled cloud call once, never twice.
+
+The safety invariant, the engine, core/ and ffi/ are untouched. This task changes `android/`, so T8.9 runs again after it lands.
+
+**Done when:** unit tests cover cancel-on-background and re-run-on-return for the verdict screen and the bubble, and a background-time timeout is not recorded as a model failure. On an emulator, with the release build, a check whose screen is backgrounded mid-model call (HOME pressed during CHECKING) re-runs on return and reaches a verdict with no Timeout screen, shown by log lines. The gate passes with `CLARITY_ANDROID=required`.
