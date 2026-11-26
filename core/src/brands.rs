@@ -445,8 +445,14 @@ fn one_edit(mark: &[u8], word: &[u8]) -> bool {
 /// `\S`, `\d`, `\D`, `\w`, `\W`, `\A`, `\z`, `\p`, `\n` and the like) read as
 /// a space, so a definitions regex such as `\bsebi` or `\brbi\b` cannot hide
 /// a mark inside the token "bsebi". An escaped backslash (`\\`) is kept as
-/// it is and never starts an escape. No such escape is part of a word, and
-/// a phrase holds none, so plain text is unchanged.
+/// it is and never starts an escape.
+///
+/// The reading is applied to every text [`find`] is given, a phrase or a test
+/// message included, where a backslash is an ordinary character. Such text is
+/// unchanged unless it holds a backslash right before an ASCII letter; then
+/// the letter goes with the backslash, so a path such as `C:\sbi\kyc.exe`
+/// names no mark (the `s` is read as the escape `\s`). Only a regex needs
+/// the reading; [`find`] cannot tell a regex from other text.
 fn strip_escapes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -481,7 +487,8 @@ pub fn find_near(text: &str) -> Option<String> {
         })
 }
 
-/// The first embedded mark found as a substring of `text`, if any.
+/// The first embedded mark found as a substring of `text`, if any. Exact
+/// only: a misspelt mark glued inside a word is not caught.
 pub fn find_embedded(text: &str) -> Option<String> {
     let n = normalize(text);
     for m in BLOCKED_EMBEDDED {
@@ -492,7 +499,9 @@ pub fn find_embedded(text: &str) -> Option<String> {
     None
 }
 
-/// The first header mark found as a substring of `text`, if any.
+/// The first header mark found as a substring of `text`, if any. Exact
+/// only: a misspelt mark in a sender header is caught when a separator
+/// makes it a whole word, by [`find`]'s near-miss pass, and not otherwise.
 pub fn find_header(text: &str) -> Option<String> {
     let n = normalize(text);
     for m in BLOCKED_HEADER {
@@ -520,7 +529,9 @@ fn matcher() -> &'static Regex {
 /// The first blocked mark found in `text`, if any: an exact whole-word mark
 /// from [`BLOCKED`] (returned as matched), else a near-miss of a
 /// [`BLOCKED_FUZZY`] mark ([`find_near`]). Regex escapes of letters are read
-/// as spaces first ([`strip_escapes`]), so `\bsebi` names `sebi`.
+/// as spaces first (by `strip_escapes`), so `\bsebi` names `sebi`. The same
+/// reading is given to plain text, where a backslash is an ordinary
+/// character: see `strip_escapes`.
 pub fn find(text: &str) -> Option<String> {
     let text = strip_escapes(text);
     matcher()
