@@ -30,9 +30,12 @@
 //!    the whole list over-fires on everyday words (canada/canara,
 //!    delivery/delhivery, apply/apple, via/nia, old/ola, upi/ups, phone/iphone,
 //!    email/gmail, repay/rupay, finance/binance, user/uber, room/zoom,
-//!    data/tata, train/trai, buses/bses), so a mark is fuzzy only if no
-//!    ordinary word sits one edit from it. The list is the public bodies a
-//!    scam impersonates (the `cisef` case) and the most distinctive
+//!    data/tata, train/trai, buses/bses), so a mark joins the list only after
+//!    its one-edit neighbours have been searched for ordinary words and
+//!    names, and any that matter are in [`NEAR_MISS_ORDINARY`]. That search
+//!    does not find everything; the ordinary words known to have been
+//!    missed are listed on [`BLOCKED_FUZZY`]. The list is the public bodies
+//!    a scam impersonates (the `cisef` case) and the most distinctive
 //!    commercial marks.
 //! 2. **Word tokens.** The normalized text is split into words on any
 //!    non-alphanumeric character; each ASCII word is compared with each fuzzy
@@ -340,9 +343,19 @@ pub const BLOCKED_HEADER: &[&str] = &[
 ];
 
 /// Marks also caught one edit off, as a whole word (see the module doc,
-/// "Near-misses"). Each is in [`BLOCKED`], is one ASCII word of four letters
-/// or more, and has no ordinary word one edit away outside
-/// [`NEAR_MISS_ORDINARY`].
+/// "Near-misses"). Each is in [`BLOCKED`] and is one ASCII word of four
+/// letters or more.
+///
+/// Not every ordinary word one edit from these marks is in
+/// [`NEAR_MISS_ORDINARY`]. Still flagged: `papal` (`paypal`), `phoneme`
+/// (`phonepe`), `besom` (`bescom`) and `twiggy` (`swiggy`), which are English
+/// dictionary words; `payal` and `jaypal` (`paypal`), `udai` (`uidai`) and
+/// `sebin` (`sebi`), which are given names; `kota` (`kotak`), a place.
+/// A false hit rejects a definition or a test case, which can be reworded.
+/// To stop one, add the word to [`NEAR_MISS_ORDINARY`] with its reason or
+/// take the mark off this list, changing the copy of the list that the test
+/// `every_fuzzy_mark_is_caught_one_edit_off` holds; do not loosen the rule
+/// for one case.
 pub const BLOCKED_FUZZY: &[&str] = &[
     // Public bodies, schemes and services impersonated in scams. `cisef`
     // (T6.6) is the case that opened this list.
