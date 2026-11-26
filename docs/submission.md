@@ -11,6 +11,17 @@ Placeholders still to fill before submitting:
 
 ---
 
+## Images to upload
+
+The Devpost image gallery, in this order. Each PNG is a 2x render of the SVG
+beside it in `docs/img/`.
+
+1. `docs/img/hybrid.png`: where hybrid inference happens, with each step's
+   time and cost.
+2. `docs/img/loop.png`: the learning loop.
+3. `docs/img/before-after.png`: the same scam under definitions v1 and v2.
+4. `docs/img/verdicts.png`: the three verdicts and the safety rule.
+
 ## Project name
 
 Clarity

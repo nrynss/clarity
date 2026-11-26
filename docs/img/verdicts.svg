@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="880" height="560" role="img" aria-labelledby="title desc">
+  <title id="title">Three verdicts and the safety rule</title>
+  <desc id="desc">Clarity answers one of three verdicts. REAL, marked with a check: from a sender you trust, or checked and not flagged; nothing to do. ASK SOMEONE, marked with a question mark: unsure, so treated as suspicious; forward it to the person you chose in one tap. FAKE, marked with a cross: a known scam family, or the model found a scam; report it. The safety rule: the model can only move a verdict towards suspicion, from REAL towards ASK SOMEONE and FAKE, never back towards REAL. Anything asking for money, an OTP, credentials or urgency can never be REAL.</desc>
+  <style>
+    .bg{fill:#F4F5F7}
+    .card{fill:#FFFFFF;stroke:#DADDE2;stroke-width:1.5}
+    .band{fill:#E5ECF5;stroke:#B9C8DC;stroke-width:1.5}
+    .ink{fill:#1B1C1F}
+    .soft{fill:#5A5F66}
+    .brand{fill:#1F3A5F}
+    .real{fill:#146C43}.ask{fill:#8F4E00}.fake{fill:#B3261E}
+    .treal{fill:#E2F3E8}.task{fill:#FFF0DC}.tfake{fill:#FBE9E7}
+    .line{fill:none;stroke:#8E959E;stroke-width:3;stroke-linecap:round}
+    .up{fill:none;stroke:#1F3A5F;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+    .no{fill:none;stroke:#8E959E;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 7}
+    .xno{fill:none;stroke:#B3261E;stroke-width:3;stroke-linecap:round}
+    .ion{color:#FFFFFF}
+    .ib{color:#1F3A5F}
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif}
+    .t-title{font-size:24px;font-weight:700}
+    .t-word{font-size:28px;font-weight:900;letter-spacing:.3px}
+    .t-name{font-size:20px;font-weight:700}
+    .t-small{font-size:16px}
+    .t-bold{font-size:16px;font-weight:700}
+    @media (prefers-color-scheme: dark){
+      .bg{fill:#16191D}
+      .card{fill:#262B31;stroke:#3A4048}
+      .band{fill:#1C2A3F;stroke:#3D5676}
+      .ink{fill:#E8EAED}
+      .soft{fill:#A8AEB6}
+      .brand{fill:#A8C7FA}
+      .real{fill:#6DD58C}.ask{fill:#F6B15A}.fake{fill:#F28B82}
+      .treal{fill:#173322}.task{fill:#3A2B17}.tfake{fill:#3B1F1D}
+      .line{stroke:#6B727B}
+      .up{stroke:#A8C7FA}
+      .no{stroke:#6B727B}
+      .xno{stroke:#F28B82}
+      .ion{color:#16191D}
+      .ib{color:#A8C7FA}
+    }
+  </style>
+  <defs>
+    <symbol id="m-real" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z"/><path d="m8.6 12.1 2.4 2.4 4.6-4.8"/></symbol>
+    <symbol id="m-ask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z"/><path d="M9.9 9.6a2.2 2.2 0 1 1 3 2.05c-.55.25-.9.7-.9 1.3v.35M12 16.1h.01"/></symbol>
+    <symbol id="m-fake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z"/><path d="m9.6 9.4 4.8 4.8m0-4.8-4.8 4.8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.75" y="10.25" width="14.5" height="10.5" rx="2.5"/><path d="M8 10.25V7.5a4 4 0 0 1 8 0v2.75M12 14.5v2.25"/></symbol>
+  </defs>
+
+  <rect class="bg" width="880" height="560" rx="24"/>
+  <text class="ink t-title" x="32" y="52">Three answers, and one rule that keeps them safe</text>
+
+  <!-- REAL -->
+  <rect class="card" x="32" y="76" width="264" height="232" rx="18"/>
+  <circle class="real" cx="76" cy="124" r="28"/>
+  <use href="#m-real" class="ion" x="58" y="106" width="36" height="36"/>
+  <text class="real t-word" x="52" y="196">REAL</text>
+  <text class="soft t-small" x="52" y="224">From a sender you trust, or</text>
+  <text class="soft t-small" x="52" y="246">checked and not flagged.</text>
+  <rect class="treal" x="52" y="262" width="136" height="30" rx="15"/>
+  <text class="real t-bold" x="120" y="283" text-anchor="middle">Nothing to do</text>
+
+  <!-- ASK SOMEONE -->
+  <rect class="card" x="308" y="76" width="264" height="232" rx="18"/>
+  <circle class="ask" cx="352" cy="124" r="28"/>
+  <use href="#m-ask" class="ion" x="334" y="106" width="36" height="36"/>
+  <text class="ask t-word" x="328" y="196">ASK SOMEONE</text>
+  <text class="soft t-small" x="328" y="224">Unsure, so it is treated</text>
+  <text class="soft t-small" x="328" y="246">as suspicious.</text>
+  <rect class="task" x="328" y="262" width="176" height="30" rx="15"/>
+  <text class="ask t-bold" x="416" y="283" text-anchor="middle">Forward in one tap</text>
+
+  <!-- FAKE -->
+  <rect class="card" x="584" y="76" width="264" height="232" rx="18"/>
+  <circle class="fake" cx="628" cy="124" r="28"/>
+  <use href="#m-fake" class="ion" x="610" y="106" width="36" height="36"/>
+  <text class="fake t-word" x="604" y="196">FAKE</text>
+  <text class="soft t-small" x="604" y="224">A known scam family, or the</text>
+  <text class="soft t-small" x="604" y="246">model found a scam.</text>
+  <rect class="tfake" x="604" y="262" width="96" height="30" rx="15"/>
+  <text class="fake t-bold" x="652" y="283" text-anchor="middle">Report it</text>
+
+  <!-- the safety rule -->
+  <rect class="band" x="32" y="328" width="816" height="204" rx="18"/>
+  <use href="#i-lock" class="ib" x="56" y="352" width="32" height="32"/>
+  <text class="brand t-name" x="100" y="375">The safety rule</text>
+  <text class="ink t-bold" x="56" y="418">The model can only move a</text>
+  <text class="ink t-bold" x="56" y="440">verdict towards suspicion.</text>
+  <text class="soft t-small" x="56" y="482">Money, an OTP, credentials or</text>
+  <text class="soft t-small" x="56" y="504">urgency: never REAL.</text>
+
+  <text class="brand t-bold" x="630" y="370" text-anchor="middle">the model may raise it</text>
+  <path class="up" d="M470 386h318m-9-8 9 8-9 8"/>
+  <path class="line" d="M450 424h360"/>
+  <circle class="real" cx="450" cy="424" r="17"/>
+  <use href="#m-real" class="ion" x="438" y="412" width="24" height="24"/>
+  <circle class="ask" cx="630" cy="424" r="17"/>
+  <use href="#m-ask" class="ion" x="618" y="412" width="24" height="24"/>
+  <circle class="fake" cx="810" cy="424" r="17"/>
+  <use href="#m-fake" class="ion" x="798" y="412" width="24" height="24"/>
+  <text class="real t-bold" x="450" y="462" text-anchor="middle">REAL</text>
+  <text class="ask t-bold" x="630" y="462" text-anchor="middle">ASK SOMEONE</text>
+  <text class="fake t-bold" x="810" y="462" text-anchor="middle">FAKE</text>
+  <path class="no" d="M788 486H478"/>
+  <path class="no" style="stroke-dasharray:none" d="m486 478-9 8 9 8"/>
+  <path class="xno" d="m622 478 16 16m0-16-16 16"/>
+  <text class="soft t-small" x="630" y="520" text-anchor="middle">never back towards REAL</text>
+</svg>

@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 520" width="880" height="520" role="img" aria-labelledby="title desc">
+  <title id="title">The learning loop</title>
+  <desc id="desc">A loop. A phone reports a scam its definitions did not know, with the person's consent and with numbers and codes removed. The report waits in Firestore. The brain, a hosted job, triages it with gemini-4-hydrogen, has gemini-4-carbon write new scam families, runs the gate (no REAL message called FAKE, recall no lower) and blocks families the team removed. A passing version is published through Remote Config, with the previous version kept for one-step rollback. Every phone adopts it: definitions v1 with 34 families became v2 with 36 families.</desc>
+  <style>
+    .bg{fill:#F4F5F7}
+    .card{fill:#FFFFFF;stroke:#DADDE2;stroke-width:1.5}
+    .cardb{fill:#E5ECF5;stroke:#B9C8DC;stroke-width:1.5}
+    .chip{fill:#EDEFF2}
+    .pill{fill:#1F3A5F}
+    .ink{fill:#1B1C1F}
+    .soft{fill:#5A5F66}
+    .brand{fill:#1F3A5F}
+    .on{fill:#FFFFFF}
+    .real{fill:#146C43}
+    .flow{fill:none;stroke:#1F3A5F;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    .flowd{fill:none;stroke:#5A5F66;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:2 7}
+    .flowa{stroke:#5A5F66}
+    .onl{fill:none;stroke:#FFFFFF;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    .i{color:#1F3A5F}
+    .is{color:#5A5F66}
+    .ion{color:#FFFFFF}
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif}
+    .t-title{font-size:24px;font-weight:700}
+    .t-name{font-size:19px;font-weight:700}
+    .t-small{font-size:16px}
+    .t-bold{font-size:16px;font-weight:700}
+    .t-num{font-size:15px;font-weight:800}
+    @media (prefers-color-scheme: dark){
+      .bg{fill:#16191D}
+      .card{fill:#262B31;stroke:#3A4048}
+      .cardb{fill:#1C2A3F;stroke:#3D5676}
+      .chip{fill:#333941}
+      .pill{fill:#A8C7FA}
+      .ink{fill:#E8EAED}
+      .soft{fill:#A8AEB6}
+      .brand{fill:#A8C7FA}
+      .on{fill:#16191D}
+      .real{fill:#6DD58C}
+      .flow{stroke:#A8C7FA}
+      .flowd{stroke:#A8AEB6}
+      .mk{stroke:#A8C7FA}
+      .flowa{stroke:#A8AEB6}
+      .onl{stroke:#16191D}
+      .i{color:#A8C7FA}
+      .is{color:#A8AEB6}
+      .ion{color:#16191D}
+    }
+  </style>
+  <defs>
+    <symbol id="i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.25" y="2.75" width="11.5" height="18.5" rx="2.5"/><path d="M10.5 5.9h3"/><path d="M12 16.25v-6.5M9.4 12.3 12 9.75l2.6 2.55"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.25" rx="7" ry="2.75"/><path d="M5 6.25v11.5c0 1.5 3.1 2.75 7 2.75s7-1.25 7-2.75V6.25M5 12c0 1.5 3.1 2.75 7 2.75s7-1.25 7-2.75"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 3.75 1.9 4.85 4.85 1.9-4.85 1.9-1.9 4.85-1.9-4.85-4.85-1.9 4.85-1.9Z"/><path d="m18 14.75.95 2.3 2.3.95-2.3.95-.95 2.3-.95-2.3-2.3-.95 2.3-.95Z"/></symbol>
+    <symbol id="i-cast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12h.01" stroke-width="3"/><path d="M8.8 8.8a4.5 4.5 0 0 0 0 6.4M15.2 8.8a4.5 4.5 0 0 1 0 6.4M5.9 5.9a8.6 8.6 0 0 0 0 12.2M18.1 5.9a8.6 8.6 0 0 1 0 12.2"/></symbol>
+    <symbol id="i-phones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="5.25" width="9.5" height="15.5" rx="2"/><path d="M15.75 18.75h3a2 2 0 0 0 2-2V5.25a2 2 0 0 0-2-2h-5.5a2 2 0 0 0-2 2"/><path d="m5.6 13.1 1.7 1.7 3.1-3.2"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.75 4.75 10.5l3.75 3.75"/><path d="M5 10.5h9.75a4.75 4.75 0 0 1 0 9.5H12"/></symbol>
+    <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="mk" d="M1 1.5 7.5 5 1 8.5" fill="none" stroke="#1F3A5F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+
+  <rect class="bg" width="880" height="520" rx="24"/>
+  <text class="ink t-title" x="32" y="52">One phone's report teaches every phone</text>
+
+  <!-- 1 the phone reports -->
+  <rect class="card" x="32" y="80" width="208" height="164" rx="16"/>
+  <use href="#i-report" class="i" x="48" y="96" width="36" height="36"/>
+  <text class="ink t-name" x="48" y="160">A phone reports</text>
+  <text class="soft t-small" x="48" y="182">a scam it did not know</text>
+  <rect class="chip" x="48" y="198" width="176" height="30" rx="15"/>
+  <text class="ink t-bold" x="136" y="219" text-anchor="middle">consented, redacted</text>
+
+  <path class="flow" d="M244 162h28" marker-end="url(#ah)"/>
+
+  <!-- 2 Firestore -->
+  <rect class="card" x="280" y="80" width="188" height="164" rx="16"/>
+  <use href="#i-db" class="i" x="296" y="96" width="36" height="36"/>
+  <text class="ink t-name" x="296" y="160">Firestore</text>
+  <text class="soft t-small" x="296" y="182">holds the report</text>
+  <text class="soft t-small" x="296" y="204">until the next run</text>
+
+  <path class="flow" d="M472 162h28" marker-end="url(#ah)"/>
+
+  <!-- 3 the brain -->
+  <rect class="cardb" x="508" y="80" width="340" height="208" rx="16"/>
+  <use href="#i-brain" class="i" x="524" y="96" width="36" height="36"/>
+  <text class="brand t-name" x="572" y="114">The brain</text>
+  <text class="soft t-small" x="572" y="134">a Cloud Run job, per batch</text>
+  <circle class="pill" cx="537" cy="168" r="13"/><text class="on t-num" x="537" y="173" text-anchor="middle">1</text>
+  <text class="ink t-small" x="560" y="174"><tspan font-weight="700">Triage</tspan> with gemini-4-hydrogen</text>
+  <circle class="pill" cx="537" cy="200" r="13"/><text class="on t-num" x="537" y="205" text-anchor="middle">2</text>
+  <text class="ink t-small" x="560" y="206"><tspan font-weight="700">Write families</tspan>: gemini-4-carbon</text>
+  <circle class="pill" cx="537" cy="232" r="13"/><text class="on t-num" x="537" y="237" text-anchor="middle">3</text>
+  <text class="ink t-small" x="560" y="238"><tspan font-weight="700">Gate</tspan>: no REAL called FAKE</text>
+  <circle class="pill" cx="537" cy="264" r="13"/><text class="on t-num" x="537" y="269" text-anchor="middle">4</text>
+  <text class="ink t-small" x="560" y="270"><tspan font-weight="700">Block</tspan> families the team removed</text>
+
+  <path class="flow" d="M678 292v32" marker-end="url(#ah)"/>
+  <text class="soft t-small" x="692" y="314">only if it passes</text>
+
+  <!-- 4 Remote Config -->
+  <rect class="card" x="508" y="332" width="340" height="120" rx="16"/>
+  <use href="#i-cast" class="i" x="524" y="348" width="36" height="36"/>
+  <text class="ink t-name" x="572" y="366">Remote Config</text>
+  <text class="soft t-small" x="572" y="388">publishes the new version</text>
+  <use href="#i-undo" class="is" x="572" y="404" width="26" height="26"/>
+  <text class="ink t-bold" x="604" y="423">v1 kept: one-step rollback</text>
+
+  <!-- 5 every phone -->
+  <path class="flow" d="M504 392H244" marker-end="url(#ah)"/>
+  <rect class="pill" x="282" y="372" width="184" height="40" rx="20"/>
+  <text class="on t-name" x="340" y="399" text-anchor="end">v1</text>
+  <path class="onl" d="M352 392h38m-8-7 8 7-8 7"/>
+  <text class="on t-name" x="400" y="399">v2</text>
+
+  <rect class="card" x="32" y="332" width="208" height="120" rx="16"/>
+  <use href="#i-phones" class="i" x="48" y="348" width="36" height="36"/>
+  <text class="ink t-name" x="48" y="408">Every phone</text>
+  <text class="soft t-small" x="48" y="430">scans with v2, offline</text>
+
+  <!-- and round again -->
+  <path class="flowd" d="M136 326v-70"/>
+  <path class="flow flowa" d="m129 259 7-9 7 9"/>
+  <text class="soft t-small" x="150" y="294">the next new scam</text>
+
+  <text class="soft t-small" x="32" y="486"><tspan class="ink" font-weight="700">Shown live:</tspan> definitions v1 (34 families) became v2 (36), with no REAL message</text>
+  <text class="soft t-small" x="32" y="508">called FAKE and recall no lower than v1. The brain's run cost US$0.32 at list price.</text>
+</svg>
