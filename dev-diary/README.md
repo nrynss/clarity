@@ -200,9 +200,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3d On-device proof on Nano 4 | done |
 | T5.3e Nano 4 and Nano 3 both, and a lenient wrapper | done |
 | T5.4 Verdict screen ★ | done |
-| T5.7 The helper: warnings from incoming message notifications ★ | claimed:opus-t5.7@opus-a |
+| T5.7 The helper: warnings from incoming message notifications ★ | in-review (landed; Pixel run: bubble with Nano on the phone in ~15–18 s, FAKE warning, allowlist, off; bubbles off by default for the app and phone-wide; 0 cloud calls) |
 | T5.8 Check with Clarity from text selection and a Quick Settings tile | in-review (landed; both shown on an emulator; one unplanned cloud call, US$0.006) |
 | T5.9 A daily reminder to open Clarity, and the model status | in-review (landed; 09:00 and 17:00, skipped on an opened day, off by default; status line) |
+| T5.9a Release build crashed on launch: R8 stripped WorkDatabase_Impl's constructor | in-review (landed; one keep rule; release shown on an emulator and on the Pixel) |
 | T5.5 Personal allowlist and trusted contact | done |
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
