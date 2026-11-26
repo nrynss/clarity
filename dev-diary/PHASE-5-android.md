@@ -646,3 +646,23 @@ status:     claimed:sonnet-t5.8@opus-a
 
 **Done when:** on the Pixel or an emulator, selecting text in another app and choosing "Check with Clarity" opens the verdict for that text, and the tile checks the clipboard; JVM tests for the intent parsing; screenshots outside the repository; the gate passes.
 
+---
+
+### T5.9: A daily reminder to open Clarity, and the on-device model's status
+```yaml
+requires:   [T5.6]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/**/reminder/, the manifest's reminder entries, reminder strings and icon, the home screen's model-status line (MainActivity.kt, that line only), their unit tests, dev-diary/PHASE-5-android.md (this task's notes)
+status:     claimed:sonnet-t5.9@opus-a
+```
+**User decision:** the app fetches new definitions (Remote Config) when it is opened, so remind people to open it on a **fixed daily schedule**: one reminder a day, and a second later the same day if the app still hasn't been opened since the first. No reminder on a day the app was already opened. The user chose this over a background refresh.
+
+- **Schedule:** WorkManager (or an exact-enough alarm): the first reminder in the morning, the second about eight hours later, both in the phone's local time; constants documented. Opening the app counts as "opened today" and cancels that day's reminders.
+- **The reminder:** a normal-priority notification in plain words ("Open Clarity to get today's scam signatures"), tapping opens the home screen, which fetches. Its own notification channel, so the user can silence it in system settings; plus an on/off switch in the app.
+- **`POST_NOTIFICATIONS`** asked in context on Android 13+ (share the request with T5.7's helper if it has already asked).
+- **Model status:** a short line on the home screen saying whether the on-device model is ready, downloading or unavailable (from the existing `prepare` check; AICore updates the model itself, the app only reports).
+- **Tests:** JVM tests for the "opened today" logic, the second-reminder rule and the day boundary; no test waits on real time.
+
+**Done when:** on an emulator or the Pixel, with the clock or WorkManager's test driver, a day without opening shows the first and then the second reminder, a day with an open shows none, tapping opens the app and it fetches; the status line shows the model state; screenshots outside the repository; the gate passes.
+
