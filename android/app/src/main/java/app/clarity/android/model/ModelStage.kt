@@ -5,6 +5,7 @@ import app.clarity.ffi.Rejection
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -101,6 +102,12 @@ class Backoff(
  * model's own try, after a busy or quota answer (the quota is the app's, not the model's), or
  * when no time is left. The whole message shares one budget, [timeoutMillis]: the first try
  * gets all of it less [retryReserveMillis], which the stable try is certain of.
+ *
+ * T5.10: the check's [CallGuard] (in the coroutine context) says whether the app is in the
+ * foreground. No call starts while it is away, and a call that timed out or failed while it was
+ * away is not the model's failure: either way the stage throws [ModelInterrupted], records
+ * nothing and starts no back-off, and the runner re-runs the check when the screen is back. Each
+ * call that may reach the cloud is marked on the context's [CloudCallMeter], if any.
  */
 class ModelStage(
     private val model: () -> VerdictModel?,
@@ -118,17 +125,21 @@ class ModelStage(
         val m = model() ?: return floor(core, ModelRecord(ModelOutcome.NO_MODEL))
         if (backoff.active()) return floor(core, ModelRecord(ModelOutcome.BACKING_OFF))
 
+        val guard = currentCoroutineContext()[CallGuard]
         val started = clock()
         val retryable = within(timeoutMillis) { m.hasStableRetry() } ?: false
         val firstBudget =
             if (retryable) (timeoutMillis - retryReserveMillis).coerceAtLeast(timeoutMillis / 2) else timeoutMillis
-        val first = attempt(firstBudget) { m.ask(prompt) }
+        guard.refuseIfAway("before-first")
+        // Without a stable retry the first try is the stable model, which may fall back to the cloud.
+        val first = attempt(firstBudget, cloudCapable = !retryable, guard) { m.ask(prompt) }
         val firstJudged = judge(core, first)
         if (!retryable || firstJudged.accepted || first.busy) return decision(core, first, firstJudged, started, null)
 
         val left = timeoutMillis - (clock() - started)
         if (left <= 0) return decision(core, first, firstJudged, started, null)
-        val second = attempt(left) { m.askStable(prompt) }
+        guard.refuseIfAway("before-retry")
+        val second = attempt(left, cloudCapable = true, guard) { m.askStable(prompt) }
         val secondJudged = judge(core, second)
         val firstTry = FirstTry(first.reply?.model ?: AnsweringModel.NONE, firstJudged.outcome, firstJudged.rejection, first.failure, first.millis, first.cause)
         return decision(core, second, secondJudged, started, firstTry)
@@ -167,8 +178,19 @@ class ModelStage(
         )
     }
 
-    private suspend fun attempt(budget: Long, call: suspend () -> ModelReply): Attempt {
+    /** T5.10: no call starts while the check's screen is away. */
+    private fun CallGuard?.refuseIfAway(where: String) {
+        if (this != null && !mayCall()) throw ModelInterrupted(where)
+    }
+
+    /** Whether the app left the foreground since [leaves] was read, or is away now. */
+    private fun CallGuard?.wasAway(leaves: Long): Boolean = this != null && (leaves() != leaves || !mayCall())
+
+    private suspend fun attempt(budget: Long, cloudCapable: Boolean, guard: CallGuard?, call: suspend () -> ModelReply): Attempt {
         val t0 = clock()
+        val leaves = guard?.leaves() ?: 0L
+        val meter = currentCoroutineContext()[CloudCallMeter]
+        if (cloudCapable) meter?.started()
         var failure: String? = null
         var cause: String? = null
         var busy = false
@@ -176,6 +198,9 @@ class ModelStage(
             try {
                 withTimeoutOrNull(budget) { call() }.also {
                     if (it == null) {
+                        // A timeout that ran while the app was away (frozen, or its network
+                        // blocked) measured Android, not the model.
+                        if (guard.wasAway(leaves)) throw ModelInterrupted("timeout-while-away")
                         failure = "Timeout"
                         cause = "Timeout"
                     }
@@ -183,6 +208,8 @@ class ModelStage(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A blocked network or AICore's background refusal is the app being away.
+                if (guard.wasAway(leaves)) throw ModelInterrupted("failure-while-away")
                 failure = e.javaClass.simpleName
                 // The wrapper's class alone (often UnknownException) names no real cause. T5.3f:
                 // walk the chain and keep only class names and machine reason codes, never text.
@@ -194,6 +221,7 @@ class ModelStage(
                 null
             }
         if (reply != null) backoff.answered()
+        if (reply?.path == AnswerPath.ON_DEVICE && cloudCapable) meter?.answeredOnDevice()
         return Attempt(reply, failure, cause, busy, clock() - t0)
     }
 

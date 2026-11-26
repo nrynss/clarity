@@ -15,8 +15,12 @@ import app.clarity.ffi.Rejection
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 import java.io.IOException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -508,5 +512,114 @@ class ModelStageTest {
         assertEquals(AnswerPath.CLOUD, d.record.path)
         assertEquals(AnsweringModel.NANO_V4_FAST, d.record.retry?.model)
         assertTrue(d.record.logLine(Stage.NEEDS_MODEL, Verdict.ASK, d.verdict).contains("model=cloud"))
+    }
+
+    // ----- T5.10: the app leaving the foreground is not a model failure -----
+
+    /** A guard the test moves: [away] is the app out of the foreground, [leaves] counts departures. */
+    private class Guard : CallGuard() {
+        @Volatile var away = false
+
+        @Volatile var left = 0L
+
+        fun leave() {
+            left++
+            away = true
+        }
+
+        override fun mayCall() = !away
+
+        override fun leaves() = left
+    }
+
+    private fun interrupted(block: suspend () -> Unit): ModelInterrupted? =
+        try {
+            runBlocking { block() }
+            null
+        } catch (e: ModelInterrupted) {
+            e
+        }
+
+    @Test
+    fun noCallStartsWhileTheAppIsAway() {
+        val model = FakeModel { cloud(fakeJson) }
+        val guard = Guard().apply { leave() }
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val e = interrupted { withContext(guard) { stage(model).decide(core) } }
+        assertEquals("before-first", e?.why)
+        assertTrue(model.prompts.isEmpty())
+    }
+
+    @Test
+    fun noStableRetryStartsWhileTheAppIsAway() {
+        val guard = Guard()
+        val model = TwoTier(first = { guard.leave(); nano4("not json") }, stable = { nano3(fakeJson) })
+        val e = interrupted { withContext(guard) { stage(model, timeout = 5_000).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) } }
+        assertEquals("before-retry", e?.why)
+        assertEquals(1, model.firstCalls)
+        assertEquals(0, model.stableCalls)
+    }
+
+    @Test
+    fun aTimeoutWhileTheAppWasAwayIsNotAModelFailure() {
+        // The freezer stops the process mid-call; the timeout fires when it thaws, the app back.
+        val guard = Guard()
+        val backoff = Backoff()
+        val model = FakeModel {
+            guard.leave()
+            guard.away = false
+            delay(5_000)
+            cloud(fakeJson)
+        }
+        val e = interrupted { withContext(guard) { stage(model, timeout = 100, backoff = backoff).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) } }
+        assertEquals("timeout-while-away", e?.why)
+        assertFalse(backoff.active())
+    }
+
+    @Test
+    fun aFailureWhileTheAppWasAwayIsNotAModelFailureAndStartsNoBackoff() {
+        val guard = Guard()
+        val backoff = Backoff()
+        val model = FakeModel {
+            guard.leave()
+            throw UnknownException("BUSY", IOException("blocked"))
+        }
+        val e = interrupted { withContext(guard) { stage(model, backoff = backoff).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) } }
+        assertEquals("failure-while-away", e?.why)
+        assertFalse(backoff.active())
+    }
+
+    @Test
+    fun aTimeoutInTheForegroundIsStillATimeout() {
+        val guard = Guard()
+        val model = FakeModel {
+            delay(5_000)
+            cloud(fakeJson)
+        }
+        val d = runBlocking { withContext(guard) { stage(model, timeout = 100).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) } }
+        assertEquals(ModelOutcome.NO_ANSWER, d.record.outcome)
+        assertEquals("Timeout", d.record.failure)
+    }
+
+    @Test
+    fun theMeterCountsAStableCallInFlightOnceAndNotANano4OrAnOnDeviceAnswer() {
+        // The stable try (which may reach the cloud) is cancelled mid-call: counted once.
+        val meter = CloudCallMeter()
+        val model = TwoTier(first = { nano4("not json") }, stable = { awaitCancellation() })
+        runBlocking {
+            val job = launch(meter) { stage(model, timeout = 5_000).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) }
+            while (model.stableCalls == 0) delay(5)
+            job.cancelAndJoin()
+        }
+        assertEquals(1, meter.unanswered())
+
+        // A Nano 4 first try cannot reach the cloud; a stable answer on the device costs nothing.
+        val onDevice = CloudCallMeter()
+        runBlocking {
+            withContext(onDevice) {
+                stage(TwoTier(first = { nano4("not json") }, stable = { nano3(fakeJson) })).decide(coreAccepting(fakeJson))
+            }
+        }
+        assertEquals(0, onDevice.unanswered())
     }
 }
