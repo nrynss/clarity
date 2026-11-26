@@ -211,6 +211,50 @@ An emulator works: an API 36 `google_apis` x86_64 image reports `arm64-v8a` in
 `ro.product.cpu.abilist` (ARM translation), so the arm64-only `.so` loads on it. It has no
 AICore, so it stands in for a phone without Gemini Nano (cloud path), not for one with it.
 
+## The helper: warnings from message notifications (T5.7)
+
+With the user's notification access, `helper/HelperListener` (a `NotificationListenerService`)
+checks each new message notification and warns when the message looks like a scam. It never
+reads the SMS store and asks for no SMS permission.
+
+- **Turning it on.** The home screen's "Warn me about scam messages" section explains it in plain
+  words. Its switch opens Android's notification access page at Clarity's own entry, then, on
+  Android 13+, asks to post notifications. Off is one tap: the listener reads nothing more (it
+  returns before touching a notification and asks the system to unbind it), the check in
+  progress is cancelled and warnings held in memory are dropped. A sideloaded APK may meet
+  Android's "Restricted setting" on the access page; then App info, the three-dot menu, "Allow
+  restricted settings".
+- **What it reads.** A notification of category `MESSAGE` or with a `MessagingStyle`, not a group
+  summary, not Clarity's own, from an app left on in the section's list (every messaging app is
+  on by default: the phone's SMS apps from the start, a chat app from its first message
+  notification). It takes the newest message someone else sent and its sender, and checks it
+  with `IntakePipeline.typed` to `TextEngine.check`, the sender as the From: the path a shared
+  message takes, so the allowlist, the safety invariant and the verdict contract are unchanged.
+  One check per message: a SHA-256 of the app, sender and text, in memory only.
+- **Instant first.** The scan runs at once; a settled FAKE posts a high-priority warning naming
+  the family. A message the scan found nothing in (floor REAL, including a trusted sender's
+  plain message) gets no notification and no model call. Any other message the engine routes to
+  the model is asked of it while a short foreground service (`shortService`, "Checking a new
+  message", silent) holds the app up; the answer gives FAKE (high priority), ASK (normal) or
+  nothing (REAL). When the model cannot answer, the user gets a quiet "Tap to check this
+  message", which checks it again in the foreground. See the T5.7 notes for what the Pixel
+  allows in the background.
+- **Cost.** An automatic check may reach the paid cloud model (about US$0.004 a call at list).
+  `CloudCap.MAX_AUTOMATIC_CLOUD_CHECKS_PER_DAY` is 10 a day, counted on the safe side (any asked
+  model that did not answer on the phone counts); past it, "Tap to check" instead.
+- **Privacy.** No warning shows the message; the lock screen shows only "Unlock to see which
+  message". The message and its verdict are held in memory for the tap (the last 20) and never
+  written. The settings file holds the switch, the apps turned off, the messaging apps seen
+  (package names) and the cap's day and count. The `ClarityHelper` log line has stages,
+  verdicts, the warning and timings; never text, a sender or an app.
+
+```sh
+adb logcat -s ClarityHelper ClarityModel
+# a test notification from the shell, in messaging style, invented sender and text:
+adb shell "cmd notification post -S messaging --conversation 'Mira Example' \
+  --message 'Mira Example:Your parcel is held. Pay the fee at http://parcel.example' t57 'New message'"
+```
+
 ## Remote Config
 
 Two parameters, defaults in `RemoteConfigKeys`: `definitions_pack` (the whole definitions pack
@@ -235,6 +279,7 @@ app/src/main    ClarityApp (Firebase + App Check + definitions), MainActivity (h
                 BootChecks, CoreBridge, FirebaseBootstrap, RemoteConfigGateway/Keys, AiLogicProbe,
                 intake/ (share target, OCR, paste, debrief), model/ (Firebase AI Logic hybrid call),
                 verdict/ (verdict screen), report/ (local report store),
+                helper/ (notification warnings: listener, rules, home screen section),
                 allowlist/ (personal senders, contacts, trusted contact),
                 definitions/ (bundled pack + Remote Config delivery)
 app/src/debug   AppAttestation (debug provider), DevSecretHandoff,
