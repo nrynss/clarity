@@ -2,11 +2,14 @@ package app.clarity.android.verdict
 
 import android.app.Activity
 import android.content.Intent
+import android.util.Log
 import app.clarity.android.intake.IntakeOutcome
 import app.clarity.android.intake.IntakeResult
 import app.clarity.android.intake.IntakeResultPresenter
 import app.clarity.android.intake.IntakeSource
 import app.clarity.android.intake.Provisional
+import app.clarity.android.model.CallGuard
+import app.clarity.android.model.ModelInterrupted
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,29 +42,71 @@ sealed interface VerdictState {
  * covered or reopened, and publishes its [state]: [VerdictState.Reading], then
  * [VerdictState.Checking] the moment the engine has a floor the model still has to check, then
  * [VerdictState.Done] (or [VerdictState.Problem]). A new check cancels the one before.
+ *
+ * T5.10: the screens that show a check (the verdict screen, the helper's bubble) say when they
+ * are [shown] and [hidden]. When the last one leaves the foreground (not for a rotation) the
+ * check is "away": a check that is [VerdictState.Checking] has its model call cancelled, and a
+ * check still reading may finish only if it needs no model (the signature scan's answer stands
+ * as it is), since the model stage refuses to call while away ([CallGuard], [ModelInterrupted]).
+ * When a screen is back, an interrupted check is run again from the start, under the same run
+ * number, so the screen shows "Checking…" again, never a stale timeout.
  */
 class VerdictRunner(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val log: (String) -> Unit = {},
 ) {
     private val mutable = MutableStateFlow<VerdictState>(VerdictState.Idle)
     val state: StateFlow<VerdictState> = mutable.asStateFlow()
 
     private var run = 0L
+
+    /** Which launch of the current run is live: a re-run is the same run, a new launch. */
+    private var launch = 0L
     private var job: Job? = null
+    private var source: IntakeSource = IntakeSource.PASTE
+    private var work: (suspend ((Provisional) -> Unit) -> IntakeOutcome)? = null
     private val reported = mutableSetOf<Long>()
+
+    /** Screens showing a check that are started. */
+    private var shown = 0
+
+    /** No screen showing a check is in the foreground since the last one left. */
+    private var away = false
+
+    /** How many times the last screen left the foreground. */
+    private var leaves = 0L
+
+    /** The current run was stopped by the app leaving the foreground and waits for a screen. */
+    private var interrupted = false
 
     /** Starts a check; [work] does it and calls its argument with the floor when there is one. Returns the run number. */
     @Synchronized
     fun start(source: IntakeSource, work: suspend ((Provisional) -> Unit) -> IntakeOutcome): Long {
         job?.cancel()
         val id = ++run
+        this.source = source
+        this.work = work
+        // A check is started from a screen in the foreground.
+        away = false
+        interrupted = false
+        launch(id)
+        return id
+    }
+
+    /** Runs the current check's work from the start, as launch [launch] of run [id]. Holds the lock. */
+    private fun launch(id: Long) {
+        val w = work ?: return
+        val n = ++launch
         mutable.value = VerdictState.Reading(id, source)
         job =
-            scope.launch {
+            scope.launch(Guard(n)) {
                 val outcome =
                     try {
-                        work { provisional -> publish(id, VerdictState.Checking(id, provisional, clock())) }
+                        w { provisional -> publish(id, n, VerdictState.Checking(id, provisional, clock())) }
+                    } catch (e: ModelInterrupted) {
+                        interruptedBy(n, e.why)
+                        return@launch
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -69,10 +114,62 @@ class VerdictRunner(
                     }
                 publish(
                     id,
+                    n,
                     if (outcome is IntakeOutcome.Judged) VerdictState.Done(id, outcome.result) else VerdictState.Problem(id, outcome),
                 )
             }
-        return id
+    }
+
+    /** A screen showing a check is started (its `onStart`). */
+    @Synchronized
+    fun shown() {
+        shown++
+        if (!away) return
+        away = false
+        if (interrupted) {
+            interrupted = false
+            log("VERDICT run=$run rerun reason=returned")
+            launch(run)
+        }
+    }
+
+    /**
+     * A screen showing a check is stopped (its `onStop`). [changing] is a rotation or another
+     * configuration change, which recreates the screen at once and is not leaving.
+     */
+    @Synchronized
+    fun hidden(changing: Boolean = false) {
+        if (shown > 0) shown--
+        if (shown > 0 || changing) return
+        away = true
+        leaves++
+        val s = mutable.value
+        if (s is VerdictState.Checking && s.run == run && job?.isActive == true) {
+            job?.cancel()
+            interrupted = true
+            log("VERDICT run=$run paused reason=background model_call=cancelled")
+        }
+    }
+
+    /** The model stage of launch [n] stopped because the app was away ([ModelInterrupted]). */
+    @Synchronized
+    private fun interruptedBy(n: Long, why: String) {
+        if (n != launch) return
+        if (away) {
+            interrupted = true
+            log("VERDICT run=$run paused reason=$why")
+        } else {
+            // Back already (a frozen call's timeout fired as the app thawed): run it again now.
+            log("VERDICT run=$run rerun reason=$why")
+            launch(run)
+        }
+    }
+
+    /** The check's [CallGuard]: calls are allowed while launch [n] is live and a screen is in the foreground. */
+    private inner class Guard(private val n: Long) : CallGuard() {
+        override fun mayCall(): Boolean = synchronized(this@VerdictRunner) { n == launch && !away }
+
+        override fun leaves(): Long = synchronized(this@VerdictRunner) { leaves }
     }
 
     /** Waits for the current check (tests). */
@@ -91,14 +188,14 @@ class VerdictRunner(
     fun wasReported(id: Long): Boolean = id in reported
 
     @Synchronized
-    private fun publish(id: Long, next: VerdictState) {
-        if (id == run) mutable.value = next
+    private fun publish(id: Long, n: Long, next: VerdictState) {
+        if (id == run && n == launch) mutable.value = next
     }
 }
 
 /** The app's runner and the intake seam's presenter: start the check, open the verdict screen. */
 object VerdictSession : IntakeResultPresenter {
-    val runner = VerdictRunner(CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    val runner = VerdictRunner(CoroutineScope(SupervisorJob() + Dispatchers.Default), log = { Log.i("ClarityVerdict", it) })
 
     override fun present(host: Activity, source: IntakeSource, work: suspend ((Provisional) -> Unit) -> IntakeOutcome) {
         runner.start(source, work)

@@ -77,6 +77,17 @@ class VerdictActivity : ComponentActivity() {
         }
     }
 
+    // T5.10: a check whose screen leaves the foreground stops its model call and runs again here.
+    override fun onStart() {
+        super.onStart()
+        runner.shown()
+    }
+
+    override fun onStop() {
+        runner.hidden(changing = isChangingConfigurations)
+        super.onStop()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         channel?.let { outState.putString(STATE_CHANNEL, it.code) }
