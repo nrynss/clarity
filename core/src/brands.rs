@@ -17,6 +17,46 @@
 //! everyday word is caught only through an unambiguous variant
 //! (`transferwise`). `apple` is listed (as a device mark) despite being a
 //! common noun, because the corpus generator reached for it.
+//!
+//! # Near-misses (T1.1c)
+//!
+//! Exact matching misses a mark spelt one letter off: Carbon wrote "cisef
+//! personnel buying" for `cisf` and the tripwire passed it. [`find`]
+//! therefore also reports a word one edit away from a mark, under a rule
+//! narrow enough not to flag ordinary words:
+//!
+//! 1. **Opt-in marks only.** Only the marks in [`BLOCKED_FUZZY`] are matched
+//!    loosely; every other mark stays exact. A plain edit-distance rule over
+//!    the whole list over-fires on everyday words (canada/canara,
+//!    delivery/delhivery, apply/apple, via/nia, old/ola, upi/ups, phone/iphone,
+//!    email/gmail, repay/rupay, finance/binance, user/uber, room/zoom,
+//!    data/tata, train/trai, buses/bses), so a mark is fuzzy only if no
+//!    ordinary word sits one edit from it. The list is the public bodies a
+//!    scam impersonates (the `cisef` case) and the most distinctive
+//!    commercial marks.
+//! 2. **Word tokens.** The normalized text is split into words on any
+//!    non-alphanumeric character; each ASCII word is compared with each fuzzy
+//!    mark. Multi-word and Indic-script marks stay exact.
+//! 3. **Length decides the edit.** A mark of four letters or fewer (`cisf`,
+//!    `sebi`, `hdfc`) is matched only by a word that is the mark with one
+//!    letter *inserted*: an acronym spelt out with a vowel ("cisef", "sebbi").
+//!    A deletion or substitution there yields another acronym or a real word
+//!    (`csf`, `cis`, `semi` for `sebi`). A mark of five letters or more is
+//!    matched by any single edit: one letter inserted, deleted or substituted,
+//!    or two adjacent letters swapped ("paytym", "flipcart", "icicl").
+//! 4. **Exceptions.** [`NEAR_MISS_ORDINARY`] lists the ordinary words that
+//!    still sit one edit from a fuzzy mark; they are never near-miss hits.
+//!    The list holds one word: `tomato` (one edit from `zomato`).
+//!
+//! Left exact on purpose: every mark of three letters (`rbi`, `cbi`, `nia`,
+//! `ncb`, `lic`), where one edit is nearly always another word; `trai`
+//! (train, trait, trail, tray); `bses` (buses); `umang` (also an ordinary
+//! Hindi word and a given name); `bandhan` (an ordinary Hindi word);
+//! `delhivery`, `canara`, `apple`, `iphone`, `gmail`, `rupay`, `binance`,
+//! `uber`, `zoom`, `tata`, `groww`, `dmart`, `rolex`, `rapido` and the rest,
+//! whose one-edit neighbours include ordinary words. A new fuzzy mark is
+//! checked the same way before it joins: no ordinary word one edit away, or
+//! the word joins [`NEAR_MISS_ORDINARY`] with its reason.
 
 use std::sync::OnceLock;
 
@@ -299,6 +339,130 @@ pub const BLOCKED_HEADER: &[&str] = &[
     "sbi", "pnb", "axis", "canara", "bob", "jio", "lic", "boi", "uco",
 ];
 
+/// Marks also caught one edit off, as a whole word (see the module doc,
+/// "Near-misses"). Each is in [`BLOCKED`], is one ASCII word of four letters
+/// or more, and has no ordinary word one edit away outside
+/// [`NEAR_MISS_ORDINARY`].
+pub const BLOCKED_FUZZY: &[&str] = &[
+    // Public bodies, schemes and services impersonated in scams. `cisef`
+    // (T6.6) is the case that opened this list.
+    "cisf",
+    "crpf",
+    "sebi",
+    "irda",
+    "irdai",
+    "epfo",
+    "npci",
+    "uidai",
+    "irctc",
+    "ippb",
+    "bsnl",
+    "mtnl",
+    "kseb",
+    "tneb",
+    "bescom",
+    "msedcl",
+    "mahadiscom",
+    "tangedco",
+    "parivahan",
+    "mparivahan",
+    "digilocker",
+    // Distinctive commercial marks a scam reaches for first.
+    "hdfc",
+    "icici",
+    "kotak",
+    "paytm",
+    "phonepe",
+    "mobikwik",
+    "razorpay",
+    "flipkart",
+    "swiggy",
+    "zomato",
+    "whatsapp",
+    "indusind",
+    "airtel",
+    "paypal",
+    "truecaller",
+    "anydesk",
+    "teamviewer",
+];
+
+/// Ordinary words one edit from a [`BLOCKED_FUZZY`] mark. They are never a
+/// near-miss hit (an exact mark is still caught).
+pub const NEAR_MISS_ORDINARY: &[&str] = &[
+    // One substitution from `zomato`; a food-scam text names it honestly.
+    "tomato",
+];
+
+/// `word` is one edit from `mark` under the near-miss rule: for a mark of
+/// four letters or fewer, one inserted letter; for a longer mark, one
+/// insertion, deletion, substitution or swap of adjacent letters. Equal
+/// strings are not a near-miss (the exact matcher owns them).
+fn one_edit(mark: &[u8], word: &[u8]) -> bool {
+    // `long` is `short` with one byte inserted.
+    let inserted = |short: &[u8], long: &[u8]| {
+        long.len() == short.len() + 1 && {
+            let i = short.iter().zip(long).take_while(|(a, b)| a == b).count();
+            short[i..] == long[i + 1..]
+        }
+    };
+    if mark.len() <= 4 {
+        return inserted(mark, word);
+    }
+    if inserted(mark, word) || inserted(word, mark) {
+        return true;
+    }
+    if mark.len() != word.len() {
+        return false;
+    }
+    let diff: Vec<usize> = (0..mark.len()).filter(|&i| mark[i] != word[i]).collect();
+    match diff[..] {
+        [_] => true,
+        [i, j] => j == i + 1 && mark[i] == word[j] && mark[j] == word[i],
+        _ => false,
+    }
+}
+
+/// `text` with every backslash escape of an ASCII letter (`\b`, `\B`, `\s`,
+/// `\S`, `\d`, `\D`, `\w`, `\W`, `\A`, `\z`, `\p`, `\n` and the like) read as
+/// a space, so a definitions regex such as `\bsebi` or `\brbi\b` cannot hide
+/// a mark inside the token "bsebi". An escaped backslash (`\\`) is kept as
+/// it is and never starts an escape. No such escape is part of a word, and
+/// a phrase holds none, so plain text is unchanged.
+fn strip_escapes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('\\', Some('\\')) => {
+                out.push_str("\\\\");
+                chars.next();
+            }
+            ('\\', Some(n)) if n.is_ascii_alphabetic() => {
+                out.push(' ');
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// The first word of `text` one edit from a [`BLOCKED_FUZZY`] mark, as
+/// `"<word> (near <mark>)"`, if any. Exact marks are [`find`]'s first pass;
+/// this is its second.
+pub fn find_near(text: &str) -> Option<String> {
+    let n = normalize(&strip_escapes(text));
+    n.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.is_ascii() && !w.is_empty() && !NEAR_MISS_ORDINARY.contains(w))
+        .find_map(|w| {
+            BLOCKED_FUZZY
+                .iter()
+                .find(|m| one_edit(m.as_bytes(), w.as_bytes()))
+                .map(|m| format!("{w} (near {m})"))
+        })
+}
+
 /// The first embedded mark found as a substring of `text`, if any.
 pub fn find_embedded(text: &str) -> Option<String> {
     let n = normalize(text);
@@ -335,11 +499,16 @@ fn matcher() -> &'static Regex {
     })
 }
 
-/// The first blocked mark found in `text`, if any.
+/// The first blocked mark found in `text`, if any: an exact whole-word mark
+/// from [`BLOCKED`] (returned as matched), else a near-miss of a
+/// [`BLOCKED_FUZZY`] mark ([`find_near`]). Regex escapes of letters are read
+/// as spaces first ([`strip_escapes`]), so `\bsebi` names `sebi`.
 pub fn find(text: &str) -> Option<String> {
+    let text = strip_escapes(text);
     matcher()
-        .find(&normalize(text))
+        .find(&normalize(&text))
         .map(|m| m.as_str().to_string())
+        .or_else(|| find_near(&text))
 }
 
 #[cfg(test)]
@@ -413,5 +582,133 @@ mod tests {
         assert_eq!(find("airtelling"), None); // mark inside a word
         assert_eq!(find("a public notice"), None); // "lic" inside a word
         assert_eq!(find("your bank account"), None);
+    }
+
+    #[test]
+    fn near_misses_of_fuzzy_marks_are_caught() {
+        for (text, hit) in [
+            // T6.6: Carbon's phrase, a vowel inserted into an acronym.
+            ("cisef personnel buying", "cisef (near cisf)"),
+            ("crepf constable posting", "crepf (near crpf)"),
+            ("sebbi registered adviser", "sebbi (near sebi)"),
+            ("irdaa licence renewal", "irdaa (near irda)"),
+            ("epfos claim settled", "epfos (near epfo)"),
+            ("uidaii update centre", "uidaii (near uidai)"),
+            ("uidi biometric lock", "uidi (near uidai)"),
+            ("irtcc ticket refund", "irtcc (near irctc)"),
+            ("bsnel sim upgrade", "bsnel (near bsnl)"),
+            ("parivahn challan", "parivahn (near parivahan)"),
+            ("digilocer document", "digilocer (near digilocker)"),
+            ("hdfcc netbanking", "hdfcc (near hdfc)"),
+            ("icicl card blocked", "icicl (near icici)"),
+            ("paytym wallet", "paytym (near paytm)"),
+            ("flipcart order", "flipcart (near flipkart)"),
+            ("whatsap group", "whatsap (near whatsapp)"),
+            ("airtle recharge", "airtle (near airtel)"),
+            ("anydesc support", "anydesc (near anydesk)"),
+            // Digits inside words fold first: "c1sef" reads "cisef".
+            ("C1SEF personnel", "cisef (near cisf)"),
+        ] {
+            assert_eq!(find(text).as_deref(), Some(hit), "{text}");
+        }
+    }
+
+    #[test]
+    fn ordinary_words_near_marks_are_not_flagged() {
+        // T6.6's distance-1 neighbours, and others one edit from a mark,
+        // whether the mark is exact-only or fuzzy.
+        for text in [
+            "a parcel from canada",
+            "delivery is pending",
+            "apply for the loan",
+            "pay via the link",
+            "an old number",
+            "pay by upi now",
+            "a new phone",
+            "the role of the agent",
+            "a trap to train you",
+            "a semi-urban branch",
+            "buses are late",
+            "tomato prices fell",
+            "finance company",
+            "send an email",
+            "repay the loan",
+            "your data is safe",
+            "the user account",
+            "a hotel room",
+            "a smart card",
+            "grow your savings",
+            "the job is a bot",
+            "your kyc is due",
+        ] {
+            assert_eq!(find(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn fuzzy_marks_are_listed_single_ascii_words_of_four_letters_or_more() {
+        for m in BLOCKED_FUZZY {
+            assert!(BLOCKED.contains(m), "{m} not in BLOCKED");
+            assert!(m.len() >= 4, "{m} shorter than four letters");
+            assert!(m.bytes().all(|b| b.is_ascii_lowercase()), "{m}");
+        }
+        for w in NEAR_MISS_ORDINARY {
+            assert!(
+                BLOCKED_FUZZY
+                    .iter()
+                    .any(|m| one_edit(m.as_bytes(), w.as_bytes())),
+                "{w} is near no fuzzy mark: drop it"
+            );
+        }
+    }
+
+    #[test]
+    fn short_fuzzy_marks_take_insertions_only() {
+        // Four letters or fewer: deletion, substitution and swap are not
+        // near-misses ("cis", "csf", "semi", "icsf").
+        for text in ["cis gender", "csf sample", "cicf", "icsf", "semi"] {
+            assert_eq!(find(text), None, "{text}");
+        }
+        // Five or more: all four edits.
+        assert!(one_edit(b"paytm", b"paytym")); // insertion
+        assert!(one_edit(b"paytm", b"patm")); // deletion
+        assert!(one_edit(b"paytm", b"paydm")); // substitution
+        assert!(one_edit(b"paytm", b"pyatm")); // adjacent swap
+        assert!(!one_edit(b"paytm", b"paytm")); // equal: exact's job
+        assert!(!one_edit(b"paytm", b"ptyam")); // two edits
+        assert!(one_edit(b"cisf", b"cisfs"));
+        assert!(!one_edit(b"cisf", b"cif"));
+    }
+
+    #[test]
+    fn regex_escapes_do_not_hide_a_mark() {
+        // Before T1.1c these read as the tokens "bsebi", "brbi", "bpaytm".
+        assert_eq!(find(r"\bsebi").as_deref(), Some("sebi"));
+        assert_eq!(find(r"\brbi\b").as_deref(), Some("rbi"));
+        assert_eq!(find(r"(?i)\bpaytm").as_deref(), Some("paytm"));
+        assert_eq!(find(r"\scisf\d+").as_deref(), Some("cisf"));
+        // Short fuzzy marks behind an escape: insertion still matches.
+        assert_eq!(
+            find(r"\bcisef\s+personnel").as_deref(),
+            Some("cisef (near cisf)")
+        );
+        assert_eq!(find(r"\Wsebbi\b").as_deref(), Some("sebbi (near sebi)"));
+        // Ordinary words behind escapes stay clean, and an escaped
+        // backslash does not start an escape.
+        assert_eq!(find(r"\b(apply|delivery)\s+now\b"), None);
+        assert_eq!(find(r"\\bapply"), None);
+        assert_eq!(strip_escapes(r"a\bb\\c"), r"a b\\c");
+    }
+
+    #[test]
+    fn exact_marks_are_reported_as_before() {
+        // The exact pass runs first and returns the matched mark unchanged.
+        assert_eq!(find("cisf recruitment fee").as_deref(), Some("cisf"));
+        assert_eq!(find("Your SBI account").as_deref(), Some("sbi"));
+        assert_eq!(find("zomato order").as_deref(), Some("zomato"));
+        assert_eq!(find("canara bank").as_deref(), Some("canara"));
+        // Exact-only marks are not loosened.
+        assert_eq!(find("canaara bank"), None);
+        assert_eq!(find("tri the rbii"), None);
     }
 }

@@ -1432,18 +1432,30 @@ fn a_removed_id_never_reaches_the_gate_or_a_publish() {
 
 #[test]
 fn with_no_removal_records_nothing_is_blocked() {
-    // The same Carbon answer with an empty removals directory: both families
-    // reach the gate, which passed them in step 3, and publish.
+    // The same Carbon answer with an empty removals directory: nothing is
+    // blocked, so both families reach the gate. Step 3's gate passed them;
+    // since T1.1c the brand tripwire catches the misspelt mark in
+    // `army-buyer-advance` ("cisef personnel buying", one letter from
+    // `cisf`), so the gate fails the run on that one issue and nothing is
+    // published. The removal block is no longer the only thing between this
+    // family and a publish.
     let s = Scratch::fixtures();
     let empty = s.tmp.path().join("no-removals");
     std::fs::create_dir_all(&empty).unwrap();
     let mut cfg = config(5.0);
     cfg.removals = empty;
     let (report, _) = s.run(&cfg, carbon_step3_answer());
-    assert!(report.record.outcome.published());
-    let got = published_ids(&s);
-    assert!(got.contains(&"army-buyer-advance".to_string()));
-    assert!(got.contains(&"insurance-bonus-lapse".to_string()));
+    let Outcome::GateFailed { failures, .. } = &report.record.outcome else {
+        panic!("expected a gate failure, got {:?}", report.record.outcome);
+    };
+    let brand: Vec<&String> = failures
+        .iter()
+        .filter(|f| f.contains("third-party mark"))
+        .collect();
+    assert_eq!(brand.len(), 1, "{failures:?}");
+    assert!(brand[0].contains("army-buyer-advance"), "{}", brand[0]);
+    assert!(brand[0].contains("cisef (near cisf)"), "{}", brand[0]);
+    assert!(!s.published().join("v2.json").exists(), "nothing published");
     assert_eq!(s.run_json()["blocked"], serde_json::json!([]));
 }
 
