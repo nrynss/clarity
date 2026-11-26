@@ -161,7 +161,7 @@ object HelperWork {
             val posted = settings.enabled && HelperNotifier.post(context, message, decision)
             Log.i(
                 HelperListener.TAG,
-                "HELPER stage=${decision.stage ?: "-"} floor=${decision.floor ?: "-"} warning=${decision.warning} " +
+                "HELPER stage=${decision.stage ?: "-"} floor=${decision.floor ?: "-"} reason=${decision.reason ?: "-"} warning=${decision.warning} " +
                     "posted=$posted bubbles=$bubbles bubble_pref=${HelperNotifier.bubblePreferenceName(context)} importance=${HelperListener.importance()} ms=${SystemClock.elapsedRealtime() - t0}",
             )
         } catch (e: CancellationException) {

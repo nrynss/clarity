@@ -7,6 +7,7 @@ import app.clarity.android.intake.IntakeResult
 import app.clarity.android.intake.IntakeSource
 import app.clarity.android.intake.Provisional
 import app.clarity.android.intake.TextEngine
+import app.clarity.ffi.Reason
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 
@@ -27,6 +28,10 @@ data class HelperDecision(
 
     val floor: Verdict?
         get() = result?.floor ?: provisional?.floor
+
+    /** The engine's reason (for example `ALLOWLISTED`), for the log only. */
+    val reason: Reason?
+        get() = result?.reason ?: provisional?.reason
 }
 
 /**
