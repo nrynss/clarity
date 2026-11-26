@@ -638,13 +638,23 @@ requires:   [T5.4]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/intake/ (the new entry points only), the manifest's PROCESS_TEXT and tile entries, their strings and the tile icon, their unit tests, dev-diary/PHASE-5-android.md (this task's notes)
-status:     claimed:sonnet-t5.8@opus-a
+status:     in-review
 ```
 **User request** (with T5.7). Two entry points into the existing check, no new permission:
 - **`ACTION_PROCESS_TEXT`:** "Check with Clarity" in the text-selection menu of any app; the selected text goes through the same intake as a paste (source `PASTE` or a new `SELECTION` source if the log needs it), read-only (never returns text to the caller).
 - **A Quick Settings tile** ("Check clipboard"): Android 10+ only lets the foreground app read the clipboard, so the tile opens Clarity's check screen with `startActivityAndCollapse`, which reads the clipboard there; empty clipboard: the check screen as for paste.
 
 **Done when:** on the Pixel or an emulator, selecting text in another app and choosing "Check with Clarity" opens the verdict for that text, and the tile checks the clipboard; JVM tests for the intent parsing; screenshots outside the repository; the gate passes.
+
+**Notes (T5.8, `sonnet-t5.8`).** Code is in `android/app/src/main/java/app/clarity/android/intake/`.
+
+- **Selection.** `<activity-alias android:name=".intake.CheckSelection">` targets `IntakeActivity` with its own label ("Check with Clarity", `intake_selection_label`) and one filter: `PROCESS_TEXT`, `text/plain`. `IntakeParser.parse` gained an `ACTION_PROCESS_TEXT` branch (same normaliser and cap as a share; empty is `EMPTY`, other types `UNSUPPORTED`). The activity checks the selection as `IntakeSource.PASTE` (no new source; the log shows `source=paste`), then calls `finish()` so Back from the verdict lands in the app the text came from. It never calls `setResult`, so nothing returns to the caller, and it adds no permission.
+- **Tile.** `ClipboardTileService` ("Check clipboard", `intake_tile_label`, icon `tile_check`). A tap calls `startActivityAndCollapse` (the `PendingIntent` form on API 34+, the `Intent` form below it) for `IntakeActivity` with `ACTION_CHECK_CLIPBOARD`. The activity sets a flag and reads the clipboard in `onWindowFocusChanged(true)`, the first moment Android 10+ lets it. Text goes through the paste path; an empty clipboard shows the check screen with "The clipboard has no text." The service holds `BIND_QUICK_SETTINGS_TILE` as the permission the system needs to bind it; the app requests nothing (`IntakeEntryPointsTest` pins this in both merged manifests).
+- **Icon.** `docs/img/app/tile_check.svg` (the `source_scan` lens and lines, white, 24 dp), converted by `svg2vd.py` to `drawable/tile_check.xml`.
+- **Tests.** `IntakeEntryPointsTest` (7): selection normalising, no-MIME and charset, empty, wrong type, cap, the tile action is not a way to inject text, and the merged-manifest check for the alias, the tile and no new permission. `ManifestTest` still passes untouched.
+- **Emulator evidence** (own AVD `clarity-t58`, API 36 google_apis, port 5580; deleted afterwards): in Settings' search box, typed an invented message, Select all, overflow, "Check with Clarity" opened the verdict (screenshots `04`, `05`); the tile, added with `cmd statusbar add-tile`, opened the check screen with "The clipboard has no text." on an empty clipboard (`07`) and checked the clipboard text with the network off (`08`: ASK from the floor, "No model answer").
+- **One paid call.** The first selection check ran with the network on and the emulator's cloud path answered (FAKE, `cost_usd=0.006164`, one call); the network was switched off straight after and every later check ran offline.
+- **Open.** On a half-width tile the label "Check clipboard" is cut off at the phone's default font size. The Pixel was not used.
 
 ---
 
