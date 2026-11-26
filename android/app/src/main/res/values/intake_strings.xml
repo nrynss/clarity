@@ -17,4 +17,6 @@
     <string name="intake_from_hint">A phone number, or the sender name an SMS shows</string>
     <string name="intake_from_explanation">Clarity uses this to recognise senders and contacts you trust. It stays on this phone.</string>
     <string name="intake_debrief_from_hint">The caller\'s number goes in Who sent it, above</string>
+    <string name="intake_selection_label">Check with Clarity</string>
+    <string name="intake_tile_label">Check clipboard</string>
 </resources>

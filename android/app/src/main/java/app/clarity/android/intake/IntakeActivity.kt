@@ -34,6 +34,9 @@ class IntakeActivity : ComponentActivity() {
     private lateinit var debriefField: EditText
     private lateinit var status: TextView
 
+    /** Set by the tile: read the clipboard once this screen has focus (T5.8). */
+    private var clipboardPending = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reader = MlKitTextReader(this)
@@ -48,6 +51,26 @@ class IntakeActivity : ComponentActivity() {
         handle(intent)
     }
 
+    /** Android 10+ lets only the focused foreground app read the clipboard, so the tile's check waits for focus. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && clipboardPending) {
+            clipboardPending = false
+            checkClipboard()
+        }
+    }
+
+    private fun checkClipboard() {
+        val text = clipboardText()
+        if (TextNormaliser.normalise(text).isEmpty()) {
+            setStatus(getString(R.string.intake_clipboard_empty))
+            Log.i(TAG, "INTAKE source=${IntakeSource.PASTE.label} outcome=clipboard-empty")
+            return
+        }
+        messageField.setText(text)
+        typed(IntakeSource.PASTE, text)
+    }
+
     override fun onDestroy() {
         reader.close()
         super.onDestroy()
@@ -56,6 +79,16 @@ class IntakeActivity : ComponentActivity() {
     private fun handle(incoming: Intent) {
         prefill(incoming)
         val action = incoming.action
+        if (IntakeParser.isClipboardCheck(action)) {
+            // The tile launched us: wait for focus, then read the clipboard (see onWindowFocusChanged).
+            clipboardPending = true
+            incoming.action = null
+            return
+        }
+        if (action == IntakeParser.ACTION_PROCESS_TEXT) {
+            processText(incoming)
+            return
+        }
         if (action != IntakeParser.ACTION_SEND && action != IntakeParser.ACTION_SEND_MULTIPLE) return
         val input = IntakeParser.parse(toRequest(incoming))
         // A shared text also lands in the field, so "add the sender and check again" has it.
@@ -63,6 +96,25 @@ class IntakeActivity : ComponentActivity() {
         val source = if (input is IntakeInput.Images) IntakeSource.SHARED_IMAGE else IntakeSource.SHARED_TEXT
         setStatus("")
         IntakeSeam.presenter.present(this, source) { onFloor -> logged(source, pipeline.run(input, onFloor)) }
+    }
+
+    /**
+     * "Check with Clarity" in a text-selection menu. Read-only: the selection is checked like a
+     * paste and nothing is ever returned to the app that sent it (no result is set). The check
+     * screen then closes, so Back from the verdict goes straight to the app the text came from.
+     */
+    private fun processText(incoming: Intent) {
+        val text = incoming.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+        val input = IntakeParser.parse(IntakeRequest(incoming.action, incoming.type ?: "text/plain", text, emptyList()))
+        incoming.removeExtra(Intent.EXTRA_PROCESS_TEXT)
+        if (input !is IntakeInput.Text) {
+            setStatus(getString(R.string.intake_no_text))
+            Log.i(TAG, "INTAKE source=${IntakeSource.PASTE.label} outcome=no-text")
+            return
+        }
+        messageField.setText(input.text)
+        typed(IntakeSource.PASTE, input.text)
+        finish()
     }
 
     /** The verdict screen's "check again" and "check another" come back here with these extras. */
@@ -136,9 +188,13 @@ class IntakeActivity : ComponentActivity() {
         status.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun pasteFromClipboard() {
+    private fun clipboardText(): String {
         val clip = (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
-        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        return clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+    }
+
+    private fun pasteFromClipboard() {
+        val text = clipboardText()
         messageField.setText(text)
         setStatus(if (text.isEmpty()) getString(R.string.intake_clipboard_empty) else "")
     }

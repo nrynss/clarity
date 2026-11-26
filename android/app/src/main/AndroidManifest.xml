@@ -48,6 +48,33 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- T5.8: "Check with Clarity" in the text-selection menu of any app. An alias of the check
+             screen with its own label, so the menu says what it does. Read-only: the screen never
+             sets a result, so no text goes back to the app that sent it. -->
+        <activity-alias
+            android:name=".intake.CheckSelection"
+            android:targetActivity=".intake.IntakeActivity"
+            android:exported="true"
+            android:label="@string/intake_selection_label">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+        <!-- T5.8: the "Check clipboard" Quick Settings tile. It opens the check screen, which reads
+             the clipboard in the foreground. The permission is the one the system must hold to bind
+             the service; the app requests nothing. -->
+        <service
+            android:name=".intake.ClipboardTileService"
+            android:exported="true"
+            android:icon="@drawable/tile_check"
+            android:label="@string/intake_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- T5.4: the verdict screen. Opened by intake only; no intent filter of its own. -->
         <activity
             android:name=".verdict.VerdictActivity"
