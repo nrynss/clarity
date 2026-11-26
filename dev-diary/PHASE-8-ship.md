@@ -350,7 +350,7 @@ T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 cha
 requires:   [T8.1, T6.6]
 fixture-ok: yes
 size:       M · frontier
-owns:       docs/img/, README.md (image embeds and their captions only), docs/submission.md (image references only), dev-diary/PHASE-8-ship.md (this task's notes only)
+owns:       docs/img/, README.md (image embeds and their captions only), docs/submission.md (image references only), android/app/src/main/res/drawable*/, android/app/src/main/res/mipmap*/, AndroidManifest.xml (the icon attributes only), the verdict and home screens' Kotlin and layouts where they place an image, their unit tests, dev-diary/PHASE-8-ship.md (this task's notes only)
 status:     claimed:opus-t8.10@opus-a
 ```
 **User request:** "very attractive and intuitive" SVG graphics. Four, each one idea a judge gets in five seconds:
@@ -361,5 +361,13 @@ status:     claimed:opus-t8.10@opus-a
 
 **Rules.** Hand-written SVG, valid, self-contained: no scripts, no external fonts, images or links; system font stacks. Light and dark through an embedded `@media (prefers-color-scheme: dark)` style (GitHub honours it in an `<img>`). Readable at README width (about 830 px) and on a phone; text at least 14 px at that width; colour never the only cue. The app's own colours (the verdict screen's red, the ASK amber, the REAL green) for verdicts. Every number from the recorded evidence (T8.8, T6.6), cited in the notes. No third-party logo or mark (Google product names as text are fine, as in the README); no real names, numbers or URLs. A PNG render of each (`rsvg-convert`, 2x) beside it for Devpost and the video; check each render by looking at it. Each SVG has a `<title>` and `<desc>` for accessibility, and each embed has alt text.
 
-**Done when:** four SVGs and their PNGs in `docs/img/`; the README embeds the first three where they belong (the hybrid one at the top of "Where hybrid inference happens", the loop and before-and-after with the loop paragraph) and `docs/submission.md` names the files to upload; every number is cited; the gate passes.
+**In the app too (the user: "For use in the app as well").** One visual language across the docs and the app. The app has no drawables and no launcher icon today. Design and ship, as Android VectorDrawables (XML, converted from the same SVG sources, which are kept in `docs/img/app/`):
+- **a launcher icon**: adaptive (`mipmap-anydpi-v26` foreground and background, plus a monochrome layer for themed icons), set in the manifest; no third-party mark;
+- **the three verdict marks** (REAL, FAKE, ASK SOMEONE) on the verdict screen, matching the screen's colours;
+- **the three source marks** (signature scan, on this phone, cloud) beside the "How Clarity decided" chip;
+- **a home-screen illustration**: share a message, get a verdict;
+- **the checking state**: a calm visual for the wait, not a spinner alone.
+Strings stay in resources; every image has a content description (or is marked decorative); light and dark themes both work; no layout breaks at the smallest supported width. No behaviour change: the engine, model calls, verdicts and the safety invariant are untouched. Because the app changes, T8.9 runs after this task.
+
+**Done when:** the app assets above are in the app and shown on the emulator or the Pixel (screenshots outside the repository, light and dark); four SVGs and their PNGs in `docs/img/`; the README embeds the first three where they belong (the hybrid one at the top of "Where hybrid inference happens", the loop and before-and-after with the loop paragraph) and `docs/submission.md` names the files to upload; every number is cited; the gate passes.
 
