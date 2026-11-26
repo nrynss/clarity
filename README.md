@@ -14,9 +14,9 @@ Our entry for #BuildHybridAI 2026. Platform: Android. Licence: Apache-2.0.
 
 ![A message's path: on the phone, the signature scan (0 s, free), then Gemini Nano 4 Fast (about 13 s, free), then one Nano 3 retry (about 28 s, free); the cloud model gemini-4-hydrogen only when the phone cannot answer (about 22 s, US$0.0044). clarity-core checks every answer. The brain, above, sends definitions through Remote Config and is never on the phone path.](docs/img/hybrid.svg)
 
-The device/cloud split is the product. Every message takes the cheapest path
-that can answer it: a message the engine settles never reaches a model, and
-the cloud model is asked only when the phone's own model cannot answer.
+Every message takes the cheapest path that can answer it: a message the
+engine settles never reaches a model, and the cloud model is asked only when
+the phone's own model cannot answer.
 
 ```text
  PHONE, every message                                            CLOUD
@@ -61,7 +61,7 @@ on-device model it goes to the cloud.
 
 ![The learning loop: a phone reports a scam it did not know, consented and redacted; Firestore holds it; the brain triages it, gemini-4-carbon writes families, the gate checks them and removed families are blocked; Remote Config publishes v2 with v1 kept for rollback; every phone scans with v2.](docs/img/loop.svg)
 
-**The learning loop, shown live.** A phone reported a scam its definitions
+We ran the learning loop live. A phone reported a scam its definitions
 did not know; the brain triaged it, had `gemini-4-carbon` write the families,
 gated them and published **definitions v2** (36 families) through Remote
 Config, with v1 kept for one-step rollback. On the test phone the same
@@ -73,7 +73,7 @@ refused by the gate and published nothing. Evidence: `lab/runs/t6.6/loop/`.
 
 ![The same scam on one phone: 35.5 s to FAKE by the on-device model under definitions v1, 50 ms to FAKE by the signature scan under v2, with no model asked, drawn to scale.](docs/img/before-after.svg)
 
-**In the code:**
+Where it is in the code:
 
 - The hybrid call: `android/app/src/main/java/app/clarity/android/model/`.
   `HybridVerdictModel.kt` builds the Firebase AI Logic models
@@ -86,8 +86,8 @@ refused by the gate and published nothing. Evidence: `lab/runs/t6.6/loop/`.
   check). Kotlin reaches the core through `ffi/` (uniffi).
 - The brain: `brain/`, documented in [`docs/brain.md`](docs/brain.md).
 
-**The rule of thumb:** Rust decides what to ask the model and whether to
-trust the answer; Kotlin makes the call.
+Rust decides what to ask the model and whether to trust the answer; Kotlin
+makes the call.
 
 ## The three verdicts
 
@@ -226,7 +226,7 @@ variables. A live run calls a paid model under a per-run ceiling.
 - **Nothing is read without you.** No SMS permission and no call audio. A
   message reaches Clarity only when you share, paste or type it.
 - **The phone decides first.** A message the engine settles, or Nano answers,
-  never leaves the phone. Only the residue goes to the cloud model, and only
+  never leaves the phone. Only the rest goes to the cloud model, and only
   when the phone has no on-device model or its model fails.
 - **Redaction before anything leaves the phone.** The model prompt is built
   by `clarity-core` from redacted text (OTP digits, account numbers and

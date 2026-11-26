@@ -29,8 +29,8 @@ Clarity
 ## Elevator pitch
 
 A scam check for your phone. A Rust engine checks every message on the
-device; Gemini Nano, through Firebase AI Logic, reads what it cannot settle;
-the cloud is the fallback and the teacher.
+device; Gemini Nano, through Firebase AI Logic, reads what it cannot settle.
+The cloud is the fallback, and it learns new scams.
 
 ## Platform
 
@@ -63,8 +63,7 @@ fails safe. It is one tested Rust function used on every path.
 
 ### How Firebase AI Logic is used: where hybrid inference happens
 
-The device/cloud split is the product. Each message takes the cheapest path
-that can answer it.
+Each message takes the cheapest path that can answer it.
 
 1. **Signature scan, on the phone, no model.** A deterministic Rust engine
    (`clarity-core`) checks the message against the current definitions, the
@@ -74,7 +73,7 @@ that can answer it.
    to Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`). If core rejects
    its answer or it fails, the message is asked once more of the stable Nano
    model (Nano 3) on the device. About 13 s, or about 28 s with the retry, on
-   our test phone. Free, private, works offline.
+   our test phone. Free, and it works offline.
 3. **Cloud fallback, through Firebase AI Logic.** Only when the phone has no
    on-device model, or the retry fails on the device, does the SDK's
    `PREFER_ON_DEVICE` mode send the redacted prompt to `gemini-4-hydrogen`
@@ -104,8 +103,8 @@ allowlist sync), and Analytics for one parameterless app-open count.
 Scam messages ask for money, codes or haste, and they change faster than a
 fixed filter. A big model on every message is slow, costly and sends private
 text away. Clarity keeps every message on the phone unless the phone cannot
-decide it, and spends cloud intelligence where it pays: once per new scam
-family, for every phone at the same time.
+decide it. The largest model, in the cloud, is called once per new scam
+family, and what it writes reaches every phone at the same time.
 
 ### How accurate it is
 
@@ -141,7 +140,7 @@ scored on this slice. All test messages are invented.
 
 - Nano 4 is a preview model and runs on the CPU on our phone. Some answers
   were malformed, so the app retries once on Nano 3 on the device before the
-  cloud is considered: a slip costs time, not money.
+  cloud is considered. A bad answer costs time but no money.
 - A small model must never make a scam look safe. The safety invariant and
   the answer check live in Rust, outside the model, and are tested.
 - The distiller's answers must pass the same gate as everything else. In the
