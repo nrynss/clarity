@@ -11,16 +11,29 @@ import app.clarity.android.model.ModelOutcome
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 
+/** Why an automatic check stopped at the floor without asking the model. */
+enum class Skip(val logName: String) {
+    /** The scan found nothing (floor REAL): no warning is due, so no model call is spent on it. */
+    NOTHING_FOUND("nothing-found"),
+
+    /** The day's automatic cloud cap was reached. */
+    CAP("cap"),
+}
+
 /** What one automatic check came to: the warning, and the verdict when the engine reached one. */
 data class HelperDecision(
     val warning: Warning,
-    /** The full result; null when the model was skipped (the cloud cap) or the check found no text. */
+    /** The full result; null when the model was skipped or the check found no text. */
     val result: IntakeResult?,
     /** The floor and its evidence when the engine routed the message to the model. */
     val provisional: Provisional?,
-    val modelSkipped: Boolean,
+    /** Why the model was not asked about a message the engine routed to it; null when it was asked or not needed. */
+    val skipped: Skip?,
     val cloudCalls: Int,
 ) {
+    val modelSkipped: Boolean
+        get() = skipped != null
+
     /** The scam families named, from the result, or from the floor when the model was skipped. */
     val families: List<String>
         get() = result?.families ?: provisional?.families.orEmpty()
@@ -50,8 +63,11 @@ class HelperChecker(engine: TextEngine, private val cap: CloudCap) {
 
     /**
      * Checks [message]. First the scan alone: the check stops at the floor, before any model
-     * call. A settled message is decided there. A message routed to the model is then checked
-     * again in full (the scan is deterministic and takes milliseconds) when [cap] allows one more
+     * call. A settled message is decided there. A message routed to the model whose floor is
+     * REAL (the scan found nothing, or a trusted sender's message asking for nothing) gets no
+     * warning whatever the model says that is not FAKE or ASK, so no automatic call is spent on
+     * it: "REAL or nothing found: no notification". Otherwise the message is checked again in
+     * full (the scan is deterministic and takes milliseconds) when [cap] allows one more
      * automatic check today; [beforeModel] runs just before that, so the listener can put the
      * app in a state the model can run in. Past the cap, the floor decides the warning.
      */
@@ -67,20 +83,21 @@ class HelperChecker(engine: TextEngine, private val cap: CloudCap) {
                 null
             }
         if (scanned != null) return decided(scanned, null)
-        val p = floor ?: return HelperDecision(Warning.NONE, null, null, modelSkipped = false, cloudCalls = 0)
-        if (!cap.allowed()) return HelperDecision(WarningRule.skipped(p.floor), null, p, modelSkipped = true, cloudCalls = 0)
+        val p = floor ?: return HelperDecision(Warning.NONE, null, null, skipped = null, cloudCalls = 0)
+        if (p.floor == Verdict.REAL) return HelperDecision(Warning.NONE, null, p, Skip.NOTHING_FOUND, cloudCalls = 0)
+        if (!cap.allowed()) return HelperDecision(WarningRule.skipped(p.floor), null, p, Skip.CAP, cloudCalls = 0)
         beforeModel()
         val full = pipeline.typed(IntakeSource.SHARED_TEXT, message.text, message.sender)
         return decided(full, p)
     }
 
     private fun decided(outcome: IntakeOutcome, floor: Provisional?): HelperDecision {
-        if (outcome !is IntakeOutcome.Judged) return HelperDecision(Warning.NONE, null, floor, modelSkipped = false, cloudCalls = 0)
+        if (outcome !is IntakeOutcome.Judged) return HelperDecision(Warning.NONE, null, floor, skipped = null, cloudCalls = 0)
         val r = outcome.result
         val calls = CloudCap.cloudCalls(r.model)
         cap.record(calls)
         val warning = WarningRule.of(r.stage, r.floor, r.verdict, r.model.outcome)
-        return HelperDecision(warning, r, floor, modelSkipped = false, cloudCalls = calls)
+        return HelperDecision(warning, r, floor, skipped = null, cloudCalls = calls)
     }
 
     /** Thrown from the floor callback to stop the check before the model is asked; never escapes [check]. */
@@ -97,7 +114,7 @@ class HelperChecker(engine: TextEngine, private val cap: CloudCap) {
         /** Whether a decision's model stage ran and answered on this phone (for the log only). */
         fun answeredBy(d: HelperDecision): String =
             when {
-                d.modelSkipped -> "skipped-cap"
+                d.skipped != null -> "skipped-${d.skipped.logName}"
                 d.result == null -> "-"
                 d.result.model.outcome == ModelOutcome.NOT_NEEDED -> "scan"
                 else -> d.result.model.path.name.lowercase()

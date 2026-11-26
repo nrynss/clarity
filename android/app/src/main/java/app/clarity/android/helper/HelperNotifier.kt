@@ -76,7 +76,8 @@ object HelperNotifier {
     fun post(context: Context, message: Incoming, decision: HelperDecision): Boolean {
         if (decision.warning == Warning.NONE || !canPost(context)) return false
         channels(context)
-        val entry = HelperInbox.put(message, decision.result)
+        // A "Tap to check" message is checked again in the foreground on the tap, not shown at its floor.
+        val entry = HelperInbox.put(message, if (decision.warning == Warning.TAP_TO_CHECK) null else decision.result)
         val (channel, title, body) =
             when (decision.warning) {
                 Warning.FAKE ->
@@ -109,7 +110,7 @@ object HelperNotifier {
                 .setColor(context.getColor(colorOf(decision.warning)))
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(if (where == null) body else "$body\n$where"))
+                .setStyle(Notification.BigTextStyle().bigText(body))
                 .setSubText(where)
                 .setCategory(if (decision.warning == Warning.FAKE) Notification.CATEGORY_ALARM else Notification.CATEGORY_RECOMMENDATION)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)

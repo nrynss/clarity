@@ -33,6 +33,9 @@ class HelperSection(private val activity: ComponentActivity) {
             refresh()
         }
 
+    /** Set when turning the helper on sent the user to the access setting: on return, ask to post warnings. */
+    private var askPostOnReturn = false
+
     private lateinit var toggle: Switch
     private lateinit var status: TextView
     private lateinit var access: View
@@ -100,6 +103,10 @@ class HelperSection(private val activity: ComponentActivity) {
         val granted = hasAccess()
         val canPost = HelperNotifier.canPost(ctx)
         toggle.isChecked = on
+        if (on && granted && !canPost && askPostOnReturn) {
+            askPostOnReturn = false
+            askToPost()
+        }
         status.setText(
             when {
                 !on -> R.string.helper_status_off
@@ -135,7 +142,12 @@ class HelperSection(private val activity: ComponentActivity) {
         Log.i(HelperListener.TAG, "HELPER switched ${if (on) "on" else "off"}")
         if (on) {
             NotificationListenerService.requestRebind(HelperListener.component(activity))
-            if (!hasAccess()) openAccessSetting() else askToPost()
+            if (!hasAccess()) {
+                askPostOnReturn = true
+                openAccessSetting()
+            } else {
+                askToPost()
+            }
         } else {
             // Off: the listener reads nothing from now on and asks to be unbound; warnings already
             // in memory are dropped.

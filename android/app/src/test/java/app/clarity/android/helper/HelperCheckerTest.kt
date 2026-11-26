@@ -116,7 +116,7 @@ class HelperCheckerTest {
         repeat(2) { assertFalse(checker.check(message).modelSkipped) }
         var beforeModel = 0
         val d = checker.check(message) { beforeModel++ }
-        assertTrue(d.modelSkipped)
+        assertEquals(Skip.CAP, d.skipped)
         assertEquals(Warning.TAP_TO_CHECK, d.warning)
         assertNull(d.result)
         assertEquals(2, engine.modelCalls)
@@ -131,9 +131,17 @@ class HelperCheckerTest {
     }
 
     @Test
-    fun aTrustedSendersCleanMessageGetsNoNotification() = runBlocking {
-        val engine = Engine(Stage.NEEDS_MODEL, Verdict.REAL, Verdict.REAL to ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.ON_DEVICE, model = AnsweringModel.NANO_V3))
-        assertEquals(Warning.NONE, HelperChecker(engine, cap()).check(message.copy(sender = "AX-ZEPHBK-S")).warning)
+    fun nothingFoundOrATrustedSendersCleanMessageGetsNoNotificationAndNoModelCall() = runBlocking {
+        for (sender in listOf("Kiran Example", "AX-ZEPHBK-S")) {
+            val engine = Engine(Stage.NEEDS_MODEL, Verdict.REAL, Verdict.FAKE to ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD))
+            var beforeModel = 0
+            val d = HelperChecker(engine, cap()).check(message.copy(sender = sender)) { beforeModel++ }
+            assertEquals(Warning.NONE, d.warning)
+            assertEquals(Skip.NOTHING_FOUND, d.skipped)
+            assertEquals(0, engine.modelCalls)
+            assertEquals(0, beforeModel)
+            assertEquals(0, d.cloudCalls)
+        }
     }
 
     @Test

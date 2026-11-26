@@ -130,27 +130,22 @@ object WarningRule {
      * The warning for one checked message. A verdict core reached (the scan settled it, or the
      * model answered and core finalized the answer) is shown as it is: FAKE warns loudly, ASK
      * normally, REAL not at all. When the model was needed but did not answer (it could not run,
-     * was refused, timed out, or was skipped by the cloud cap), the floor is all there is: a
-     * REAL floor (a sender you trust) stays silent, as the verdict contract makes it REAL; a FAKE
-     * floor still warns; anything else asks the user to tap and check it in the foreground.
-     * Nothing here can make a verdict safer than core made it.
+     * was refused or timed out), the floor is all there is: a FAKE floor still warns; a REAL
+     * floor (the scan found nothing, or a sender you trust) stays silent, "REAL or nothing
+     * found"; an ASK floor asks the user to tap and check it in the foreground. No verdict is
+     * changed here: this only chooses what to post.
      */
     fun of(stage: Stage, floor: Verdict, verdict: Verdict, outcome: ModelOutcome): Warning {
         val answered = stage == Stage.SETTLED || outcome == ModelOutcome.ACCEPTED || outcome == ModelOutcome.REJECTED
-        if (answered) return forVerdict(verdict)
-        return when {
-            verdict == Verdict.FAKE || floor == Verdict.FAKE -> Warning.FAKE
-            floor == Verdict.REAL && verdict == Verdict.REAL -> Warning.NONE
-            else -> Warning.TAP_TO_CHECK
-        }
+        return if (answered) forVerdict(verdict) else if (verdict == Verdict.FAKE) Warning.FAKE else skipped(floor)
     }
 
-    /** The model was not asked at all (the cloud cap), so only the floor is known. */
+    /** The model was not asked, or did not answer: only the floor is known. */
     fun skipped(floor: Verdict): Warning =
         when (floor) {
             Verdict.FAKE -> Warning.FAKE
             Verdict.REAL -> Warning.NONE
-            else -> Warning.TAP_TO_CHECK
+            Verdict.ASK -> Warning.TAP_TO_CHECK
         }
 
     private fun forVerdict(v: Verdict): Warning =
