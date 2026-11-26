@@ -200,6 +200,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3d On-device proof on Nano 4 | done |
 | T5.3e Nano 4 and Nano 3 both, and a lenient wrapper | done |
 | T5.4 Verdict screen ★ | done |
+| T5.7 The helper: warnings from incoming message notifications ★ | claimed:opus-t5.7@opus-a |
+| T5.8 Check with Clarity from text selection and a Quick Settings tile | claimed:sonnet-t5.8@opus-a |
 | T5.5 Personal allowlist and trusted contact | done |
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |

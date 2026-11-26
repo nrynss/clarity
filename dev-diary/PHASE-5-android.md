@@ -607,3 +607,42 @@ T5.3g measured Nano 3 on the Pixel at 6.9–8.6 s (median 7.5 s), 20/20 accepted
 
 - [ ] The demo story runs end to end on a phone: FAKE, ASK SOMEONE and REAL, offline on a Nano 4 device, and with cloud fallback on another. (review-p5b: FAKE, ASK and REAL are proved on the Pixel with the network on; the full offline three-verdict story in one run and the cloud fallback on a phone are not. **T8.8** owns the sideloaded release build's cloud fallback with App Check enforcement relaxed for judging.)
 - [x] Firebase AI Logic is imported and called at runtime. (review-p5b: `firebase-ai` 18.2.0 and `firebase-ai-ondevice` 16.0.0-beta08 are in the build, and the Pixel device runs log `path=ON_DEVICE outcome=ACCEPTED model=nano-v4-fast`. Cloud fallback at runtime on a phone is T8.8's.)
+
+---
+
+### T5.7: The helper: warnings from incoming message notifications ★
+```yaml
+requires:   [T5.4, T6.6, T8.10]
+fixture-ok: yes
+size:       L · frontier
+owns:       android/app/src/main/java/**/helper/, the manifest's helper entries, helper strings and drawables, the home screen's helper switch (MainActivity.kt, its helper section only), their unit tests, android/README.md (a helper section), dev-diary/PHASE-5-android.md (this task's notes)
+status:     claimed:opus-t5.7@opus-a
+```
+**User request:** "make the app act as a helper in addition to sharing… that would be a killer feature." The user chose notification watching, and allowed automatic checks to use the redacted cloud fallback.
+
+A `NotificationListenerService`, enabled only when the user turns the helper on and grants notification access (the home screen explains why, in plain words, and links to the system setting). For each new message notification from a messaging source (category `MESSAGE` or a `MessagingStyle` notification; a per-app on/off list the user controls, with the common SMS and chat apps on by default when installed), it takes the newest message text and the conversation's sender, and checks it with **the same engine path as a shared message** (`TextEngine.check`, the sender as the From), so the allowlist, the safety invariant and the verdict contract apply unchanged.
+
+- **Instant first, model when needed.** The signature scan runs at once. A settled FAKE posts a high-priority warning straight away. A message that needs the model is checked by the model path; **find out on the Pixel what a listener can do in the background**: T8.8 found AICore refuses inference from a background app ("Background usage is blocked") and Android blocks a background app's network. Use what works (for example a short foreground service while checking) and fall back cleanly: if the model can't run, post a quiet "Tap to check this message" notification that opens the check in the foreground. Record the measured behaviour.
+- **Warnings.** FAKE: a high-priority notification naming the family, tapping opens the verdict screen. ASK: a normal notification. REAL or nothing found: no notification. One warning per message (dedupe updates, group summaries and repeats by a hash of the source app, sender and text); never a warning about Clarity's own notifications.
+- **Privacy.** Nothing is stored except what the user chooses to report; no message text, sender or app name in any log; the helper can be turned off in one tap and then reads nothing; `POST_NOTIFICATIONS` asked in context on Android 13+.
+- **Cost.** Each automatic cloud fallback is a paid call (about US$0.004 at list): cap automatic cloud checks per day (a constant, documented) and say so in the notes.
+- **Tests.** JVM tests for the filtering, the dedupe, the sender and text extraction from `MessagingStyle`, the warning rules per verdict and the cap; no test sends a real message.
+
+**Done when:** on the Pixel (adb `-s 4C061FDAP003D2`; the user unlocks it and grants the access; never change a phone setting yourself, never enter a PIN, never send a message), notifications posted with `adb shell cmd notification post` in messaging style (invented senders and texts) produce: a FAKE warning from the scan in about a second, an ASK or FAKE from the model path (or the documented fallback), and nothing for a clean message from an allowlisted sender; turning the helper off stops all checks; screenshots outside the repository; the gate passes.
+
+---
+
+### T5.8: Check with Clarity from the text-selection menu and a Quick Settings tile
+```yaml
+requires:   [T5.4]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/**/intake/ (the new entry points only), the manifest's PROCESS_TEXT and tile entries, their strings and the tile icon, their unit tests, dev-diary/PHASE-5-android.md (this task's notes)
+status:     claimed:sonnet-t5.8@opus-a
+```
+**User request** (with T5.7). Two entry points into the existing check, no new permission:
+- **`ACTION_PROCESS_TEXT`:** "Check with Clarity" in the text-selection menu of any app; the selected text goes through the same intake as a paste (source `PASTE` or a new `SELECTION` source if the log needs it), read-only (never returns text to the caller).
+- **A Quick Settings tile** ("Check clipboard"): Android 10+ only lets the foreground app read the clipboard, so the tile opens Clarity's check screen with `startActivityAndCollapse`, which reads the clipboard there; empty clipboard: the check screen as for paste.
+
+**Done when:** on the Pixel or an emulator, selecting text in another app and choosing "Check with Clarity" opens the verdict for that text, and the tile checks the clipboard; JVM tests for the intent parsing; screenshots outside the repository; the gate passes.
+

@@ -77,7 +77,8 @@ Everything Carbon produces is committed here, so nothing lives only in an expiri
 ## Intake
 
 - Share-sheet from WhatsApp / Messages: text or screenshot (on-device OCR); paste; post-call debrief (type what the caller wanted).
-- No SMS-read permission, no live call audio (CallScreening is dialer-only). Say so openly.
+- **The helper (user decision, 26 Nov 2026):** with the user's **notification access**, Clarity checks incoming message notifications from SMS and chat apps on the phone and warns when one looks like a scam; it never reads the SMS store and asks for no SMS permission. Automatic checks use the same engine and model path as a shared message, including the redacted cloud fallback (the user allowed it). Also: **"Check with Clarity" in the text-selection menu** of any app, and a **Quick Settings tile** that checks the clipboard; neither needs a permission.
+- No live call audio (CallScreening is dialer-only). Say so openly.
 
 ## Personal allowlist
 
