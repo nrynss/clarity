@@ -614,6 +614,92 @@ mod tests {
     }
 
     #[test]
+    fn every_fuzzy_mark_is_caught_one_edit_off() {
+        // The examples above spell some of the marks wrong. A mark that leaves
+        // BLOCKED_FUZZY must take its near-miss cover with it on purpose, not
+        // through an edit nobody noticed, so every mark is caught here by every
+        // edit its length allows. A misspelling one edit from two marks ("idai"
+        // from `irdai` and `uidai`) proves nothing about either, so each one
+        // used is one edit from its own mark alone, and the hit names that mark.
+        let near = |w: &str| -> Vec<&str> {
+            BLOCKED_FUZZY
+                .iter()
+                .copied()
+                .filter(|x| one_edit(x.as_bytes(), w.as_bytes()))
+                .collect()
+        };
+        for m in BLOCKED_FUZZY {
+            let long = m.len() >= 5;
+            let edits = [
+                (
+                    "an insertion",
+                    (0..=m.len())
+                        .map(|i| format!("{}q{}", &m[..i], &m[i..]))
+                        .collect::<Vec<_>>(),
+                ),
+                (
+                    "a deletion",
+                    if long {
+                        (0..m.len())
+                            .map(|i| format!("{}{}", &m[..i], &m[i + 1..]))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
+                ),
+                (
+                    "a substitution",
+                    if long {
+                        (0..m.len())
+                            .map(|i| format!("{}q{}", &m[..i], &m[i + 1..]))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
+                ),
+                (
+                    "a swap",
+                    if long {
+                        (0..m.len() - 1)
+                            .map(|i| {
+                                format!(
+                                    "{}{}{}{}",
+                                    &m[..i],
+                                    &m[i + 1..i + 2],
+                                    &m[i..i + 1],
+                                    &m[i + 2..]
+                                )
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
+                ),
+            ];
+            for (edit, candidates) in edits {
+                if candidates.is_empty() {
+                    continue; // a short mark takes insertions only
+                }
+                let own: Vec<String> = candidates
+                    .into_iter()
+                    .filter(|w| near(w) == vec![*m])
+                    .collect();
+                assert!(
+                    !own.is_empty(),
+                    "{m}: no {edit} of it is one edit from that mark alone"
+                );
+                for w in own {
+                    assert_eq!(
+                        find_near(&w).as_deref(),
+                        Some(format!("{w} (near {m})").as_str()),
+                        "{m}: {w:?}, by {edit}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn ordinary_words_near_marks_are_not_flagged() {
         // T6.6's distance-1 neighbours, and others one edit from a mark,
         // whether the mark is exact-only or fuzzy.
