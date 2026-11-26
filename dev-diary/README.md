@@ -226,14 +226,14 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.3h Make stable Nano 3 the first try on this phone? | superseded (the user decided to keep Nano 4 Fast; no code change) |
 | T6.6 Definitions vN+1 end to end ★ | in-review (landed; v2 published by Carbon, gate passed; the Pixel went from a 35 s Nano 3 FAKE to a 50 ms signature-scan FAKE; US$0.633 list) |
 | T8.1 README and submission text ★ | in-review (review-p8b: clause 1 met; clause 2 waits on T8.3, T8.4 and T8.5; the 392 tuning claim fixed; four wording calls open for the user; a short doc-only pass closes it once the text is final) |
-| T8.2a Harden the release script | in-review (landed; refusals tested; the signing path is proved by T8.9's full run) |
+| T8.2a Harden the release script | in-review (landed; refusals tested; signing path proved end to end by T8.9's run: certificate `1b5237cc…6001`, no temp files left) |
 | T6.5b env.sh takes the project from a named gcloud configuration | in-review (landed; unset output byte-identical; tested on fake configurations) |
 | T1.1c The brand tripwire catches misspelt marks | in-review (landed; opt-in near-miss rule over 38 marks, one exception; regex escapes no longer hide a mark) |
 | T8.10 Graphics for the README, the submission and the app ★ | in-review (landed; four docs SVGs with PNGs, launcher icon, verdict and source marks, home and checking visuals) |
 | T8.11 Plain-language pass: no AI-isms ★ | in-review (landed; dashes, slogans and fillers rewritten across the README, docs, app strings and two graphics; definitions text is a finding) |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
 | T8.8 Live Pixel test of the release build ★ | done (review-p8b; all six steps hold against the saved evidence; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b, all done or superseded) |
-| T8.9 The APK to be published, on the Pixel ★ | claimed:opus-t8.9@opus-a |
+| T8.9 The APK to be published, on the Pixel ★ | in-review (landed; APK built at `c076b8f`, sha256 `682a9dea…b4ef`, installed digest equal; all six steps on the Pixel; 1 cloud call confirmed, up to 3 at worst, about US$0.014 at list; finding: a check left in the background is frozen mid-request and hangs until the app returns, needs an owner) |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
