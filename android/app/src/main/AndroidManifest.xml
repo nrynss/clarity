@@ -65,7 +65,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity-alias>
-        <!-- T5.8: the "Check clipboard" Quick Settings tile. It opens the check screen, which reads
+        <!-- T5.8: the "Check Clarity" Quick Settings tile. It opens the check screen, which reads
              the clipboard in the foreground. The permission is the one the system must hold to bind
              the service; the app requests nothing. -->
         <service
