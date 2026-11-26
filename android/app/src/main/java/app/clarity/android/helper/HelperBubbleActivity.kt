@@ -59,6 +59,17 @@ class HelperBubbleActivity : ComponentActivity() {
         }
     }
 
+    // T5.10: a collapsed bubble stops the check's model call; expanding it again runs the check again.
+    override fun onStart() {
+        super.onStart()
+        VerdictSession.runner.shown()
+    }
+
+    override fun onStop() {
+        VerdictSession.runner.hidden(changing = isChangingConfigurations)
+        super.onStop()
+    }
+
     private fun start(e: HelperInbox.Entry) {
         e.run = VerdictSession.runner.start(IntakeSource.SHARED_TEXT, HelperCheck.work(this, e.message))
         Log.i(HelperListener.TAG, "HELPER bubble check started importance=${HelperListener.importance()}")
