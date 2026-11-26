@@ -1,6 +1,7 @@
 package app.clarity.android.reminder
 
 import android.content.Context
+import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -43,6 +44,6 @@ class ReminderWorker(context: Context, params: WorkerParameters) : Worker(contex
 object Reminders {
     fun controller(context: Context): ReminderController {
         val app = context.applicationContext
-        return ReminderController(ReminderPrefs(app), WorkReminderScheduler(app), ReminderNotification(app))
+        return ReminderController(ReminderPrefs(app), WorkReminderScheduler(app), ReminderNotification(app)) { Log.i(ReminderOpenTracker.TAG, "REMINDER $it") }
     }
 }

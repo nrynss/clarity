@@ -31,6 +31,12 @@ object ReminderHome {
                 textSize = 16f
                 setTextColor(Ui.color(activity, R.color.clarity_ink))
                 isChecked = prefs.enabled
+                // The app's brand colour when on, a quiet grey when off (not the system accent).
+                val brand = Ui.color(activity, R.color.clarity_brand)
+                val off = Ui.color(activity, R.color.clarity_ink_soft)
+                val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                thumbTintList = android.content.res.ColorStateList(states, intArrayOf(brand, off))
+                trackTintList = android.content.res.ColorStateList(states, intArrayOf(brand and 0x00FFFFFF or 0x66000000, off and 0x00FFFFFF or 0x44000000))
             }
         lateinit var listener: CompoundButton.OnCheckedChangeListener
         fun set(on: Boolean) {

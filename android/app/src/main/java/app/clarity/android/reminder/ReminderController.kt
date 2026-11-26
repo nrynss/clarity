@@ -36,18 +36,22 @@ class ReminderController(
     private val store: ReminderStore,
     private val scheduler: ReminderScheduler,
     private val notifier: ReminderNotifier,
+    private val log: (String) -> Unit = {},
 ) {
     private fun openedToday(now: ZonedDateTime): Boolean = store.lastOpened == now.toLocalDate()
 
     /** The user turned reminders on. */
     fun enable(now: ZonedDateTime) {
         store.enabled = true
-        scheduler.scheduleAt(ReminderSchedule.nextFromNow(now, openedToday(now)), now)
+        val next = ReminderSchedule.nextFromNow(now, openedToday(now))
+        log("on; next=$next")
+        scheduler.scheduleAt(next, now)
     }
 
     /** The user turned reminders off. */
     fun disable() {
         store.enabled = false
+        log("off")
         scheduler.cancel()
         notifier.clear()
     }
@@ -60,6 +64,7 @@ class ReminderController(
         if (openedToday(now)) return false
         store.lastOpened = now.toLocalDate()
         notifier.clear()
+        log("first open of ${now.toLocalDate()}; enabled=${store.enabled}")
         if (store.enabled) scheduler.scheduleAt(ReminderSchedule.nextAfterOpen(now), now)
         return true
     }
@@ -68,6 +73,7 @@ class ReminderController(
     fun fire(now: ZonedDateTime) {
         if (!store.enabled) return
         val fired = ReminderSchedule.onFire(now, openedToday(now))
+        log("fired at $now notify=${fired.notify} next=${fired.next}")
         if (fired.notify) notifier.post()
         scheduler.scheduleAt(fired.next, now)
     }
