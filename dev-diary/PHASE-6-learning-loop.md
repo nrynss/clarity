@@ -326,7 +326,7 @@ requires:   [T6.1, T6.3, T6.4, T6.5]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/ (extended below)
-status:     claimed:opus-t6.6@opus-a
+status:     in-review
 ```
 A new scam submitted from a phone reaches the brain, which writes vN+1, gates it and auto-publishes it; a phone that called that scam ASK now calls it FAKE after the update. The published version is committed to `definitions/` with its run record.
 
@@ -575,3 +575,59 @@ From T6.6: `CLARITY_GCP=personal source tools/env.sh` exports the active configu
 - **No literal id, account or path** is in the file (grep for `example-project`, `@` and `/home` finds nothing). The awk that reads `[core] project` moved into one small function used by both paths, which does not change what it reads.
 - **Gate.** `./tools/check.sh` passes from the worktree.
 
+**Notes (T6.6 loop done, `opus-t6.6`; in review).** The phone-to-phone loop ran once, on the user's authorisation, with one paid execute (of the two allowed). The new solar-subsidy scam went from **FAKE by the on-phone model in about 35 s under v1** to **FAKE by the signature scan in about 50 ms under v2, with no model asked**. v2 is published to the app's real Remote Config pair and committed as `definitions/v2.json`, byte for byte.
+- **Before (v1, release build `bde55ea`, after `pm clear`).** Shared the message.
+  - `ClarityIntake: INTAKE source=share-text len=170 sender=none stage=NEEDS_MODEL floor=ASK final=FAKE reason=RISK_SIGNALS families=0 matched=no`.
+  - The checking screen appeared at 07:11:46.97 and the verdict at 07:12:22.51 (35.5 s); 39.0 s wall from the share.
+  - FAKE, chip "On this phone · Nano 3". The scan left it at ASK, so it needed the on-device model.
+  - Screenshot: `lab/runs/t6.6/loop/phone/before-v1-model-fake.png`.
+- **The submission.** "Help protect others by sharing this", then the consent screen (`lab/runs/t6.6/loop/phone/consent.png`), showing exactly "Your solar rooftop subsidy is approved. Pay the registration charge of Rs 1,250 at https://solar-desk.example/[PATH] within 24 hours to release the subsidy to your account.", then "Send this report". `ClarityVerdict: SUBMIT sent text_len=172` at 07:12:50.
+  - Read back: exactly one pending document `c6oi1FV2n-drEwlXrY6ZKF` with `verdict FAKE`, `stage needs_model`, `definitions_version 1`, `lang en`, `channel sms`, a server-set `created_at`, `schema 1` and the 172-character text above. `brain_consumed` was empty.
+- **The paid run.** Spend check first: US$0.317016 spent of US$4, plus a US$1.25 ceiling. `deploy.sh --apply execute` ran execution `clarity-brain-2h4br`, about 3 min; record `run-20261126T014419Z`, now under `lab/runs/t6.6/loop/`. Outcome **`published`, version 2, target `remote-config`**.
+  - **Triage:** one hydrogen call; one cluster `c1` holding the one submission; nothing dropped.
+  - **Distil:** one Carbon call, at `global`, thinking LOW, 40,051 prompt and 7,687 candidate tokens.
+  - **Blocked** (the user's removal records), both from the answer:
+    - `insurance-bonus-fee`, a variant of the removed `insurance-bonus`;
+    - `army-buyer-advance`.
+  - **Merge:** 36 answered after the block; 34 of v1's ids replaced, none carried; `subsidy-scheme-fee` and `wedding-invite-apk` added; 36 merged.
+  - **Relevance:** `subsidy-scheme-fee` (medium) settles the submission FAKE.
+  - Consumed: the one document.
+- **The published v2's gate.** Passed with no failures.
+  - Required ids: all 22 present (the required-id check passed).
+  - REAL false FAKEs: **0**.
+  - FAKE recall: 22/151 (0.1457), equal to v1's baseline 0.1457.
+  - English FAKE recall: 22/108 (20.4%). Held-out: 1/20 (5.0%), as v1.
+  - ASK cases called FAKE: 0 of 115. 23 "matched nothing in the test set" warnings.
+  - 36 families: 3 low, 25 medium, 8 high. `generated_by` Carbon, `generated_at` 2026-11-26T01:44:19Z.
+  - Brands grep (`lab/runs/t6.6/loop/brands_grep.txt`): no exact mark. Its distance-1 hits are the same ordinary words and regex artefacts as the held candidate's (no change). `wedding-invite-apk` names no mark.
+- **What reached phones.** Remote Config was read back after the run:
+  - `definitions_version` = `2`;
+  - `definitions_pack` sha256 **`b2fd23041fd225e80484347a9e498bf5d72e6eab7d71c98d6bf823b942dff6b4`**, identical to the record's `v2.json` and to the committed `definitions/v2.json`;
+  - `definitions_pack_previous` is byte-identical to `definitions/v1.json`, and `definitions_version_previous` = `1`, so `rollback` can restore v1 in one step.
+- **After (v2).** The v2 fetch: `adb shell pm clear app.clarity.android`, then one launch.
+  - The release build caches Remote Config for up to 12 hours; clearing its data makes the launch fetch. No setting was changed.
+  - Logged `ClarityDefs: DEFINITIONS adopted version=2 len=36296 fetched pack active` and `ClarityBoot: PASS remote-config: fetch ok … definitions_version=2`.
+  - Shared the same message:
+    - the share started at 07:17:29.999;
+    - `ClarityIntake: INTAKE source=share-text len=170 sender=none stage=SETTLED floor=FAKE final=FAKE reason=DEFINITION_MATCH families=1 matched=no` at 07:17:30.049, **50 ms**;
+    - the verdict screen was displayed 104 ms after the share (system `Displayed … VerdictActivity +126ms`).
+  - The screen: FAKE, "Fake government subsidy fee", chip **"Signature scan"**, "Matched against the known-scam signatures on this phone. No model was needed." Screenshot: `lab/runs/t6.6/loop/phone/after-v2-signature-scan.png`.
+  - The only AI-related log after the verdict is a model-availability check at 07:17:30.120 (`checkFeatureStatus`), 70 ms after the verdict was final. No inference.
+- **Done-when, as the user redefined it for this message.** v1 needed the on-device model to call it FAKE; v2 settles it FAKE by the signature scan, with no model call: **met**. vN+1 and its run record are committed: **met**. The spend is in the notes; the handoff-log line is the orchestrator's, below.
+- **Spend.**
+  - This run: US$0.3159405 list (Carbon US$0.313944 list, US$0.156972 net; hydrogen US$0.0019965) = US$0.1589685 net.
+  - **Task total: US$0.6329565 list expected** (step 3's Carbon US$0.317016 plus this run), US$0.3174765 net while Carbon's promotion lasts (through 30 Nov 2026).
+  - Counting Neon's refused call at the guard's worst case (US$0.703806): at most US$1.3367625. Both are under the **US$4 list** budget.
+  - Neither paid execute needed a retry.
+- **Changes in this last session.**
+  - `definitions/v2.json` (new);
+  - `lab/runs/t6.6/loop/` (the run record, the brands grep, three phone screenshots);
+  - the brain tests now seed the published version from `definitions/v1.json` alone. `definitions/` holds v2 now, and seeding the whole directory made every fixture run extend v2. The `cli.rs` read-only check now checks the seed.
+  - `docs/brain.md`'s dry-run example seeds v1 the same way.
+  - No identity, role, key, console setting or rule changed in this session.
+- **Handoffs.**
+  1. The handoff-log line for the spend (US$0.6329565 list expected for T6.6; T6.5's US$0.482648 was separate).
+  2. The misspelt-mark gap in `core/src/brands.rs`. The removal block caught `army-buyer-advance` again in this run.
+  3. Firestore data-access audit logs, if denials should be visible.
+  4. The user's `clarity-app` gcloud configuration for `CLARITY_GCP_CONFIGURATION`.
+  5. The five consumed T6.5 fixture files still in the state bucket's `submissions/` prefix, which the cloud backends no longer read.
