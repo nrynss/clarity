@@ -50,6 +50,11 @@
 //! 4. **Exceptions.** [`NEAR_MISS_ORDINARY`] lists the ordinary words that
 //!    still sit one edit from a fuzzy mark; they are never near-miss hits.
 //!    The list holds one word: `tomato` (one edit from `zomato`).
+//! 5. **Digits fold first.** Both passes read the normalized text, so a
+//!    digit between two letters is already a letter when the rule runs:
+//!    `C1SEF` reads `cisef`, an ordinary insertion. A digit the fold leaves
+//!    alone is an ordinary character, and inserted into a mark it counts as
+//!    an inserted letter (`cisf9`, `cis9f`).
 //!
 //! Left exact on purpose: every mark of three letters (`rbi`, `cbi`, `nia`,
 //! `ncb`, `lic`), where one edit is nearly always another word; `trai`
