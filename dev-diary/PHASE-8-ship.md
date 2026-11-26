@@ -342,3 +342,24 @@ status:     not-started
 T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 changed the app after it. Run T8.8's six steps again on the release APK built from the final tree, once no task will change `android/`, `core/` or `ffi/` again and before the APK is published (T8.4, T8.5). Same rules as T8.8: the user unlocks the phone, changes no setting and enters no PIN; App Check enforcement is already relaxed; one or two cloud calls, about US$0.01 at list, stated in the notes. Save what T8.8 did not: the uninstall and install outputs, the installed file's digest, the package flags, both blocked tries' raw logs and the `dumpsys` outputs.
 
 **Done when:** a clean install of the final APK, the three verdicts through the UI, the same FAKE and ASK offline, one accepted cloud answer, a report read back after a force-stop and a forward that is never sent, each with its log line or screenshot in the notes; the installed APK's digest equals the file to be published; the gate passes.
+
+---
+
+### T8.10: Graphics for the README and the submission ★
+```yaml
+requires:   [T8.1, T6.6]
+fixture-ok: yes
+size:       M · frontier
+owns:       docs/img/, README.md (image embeds and their captions only), docs/submission.md (image references only), dev-diary/PHASE-8-ship.md (this task's notes only)
+status:     claimed:opus-t8.10@opus-a
+```
+**User request:** "very attractive and intuitive" SVG graphics. Four, each one idea a judge gets in five seconds:
+1. **Where hybrid inference happens** (`hybrid.svg`): a message's path on the phone (signature scan → Nano 4 Fast → Nano 3 retry) and the cloud fallback, with each step's time and cost (scan 0 s; Nano 4 Fast about 13 s; Nano 3 retry about 28 s; cloud about 22 s) and the brain above, never on the phone path.
+2. **The learning loop** (`loop.svg`): report from the phone (consented, redacted) → Firestore → brain (triage, Carbon, gate, removed ids blocked) → Remote Config → every phone; with v1 → v2 and rollback.
+3. **Before and after** (`before-after.svg`): the same scam, 35.5 s FAKE by the on-device model under v1 against 50 ms FAKE by the signature scan under v2, to scale or with an honest broken axis that says so.
+4. **Three verdicts and the safety rule** (`verdicts.svg`): REAL, FAKE, ASK SOMEONE with their actions, and "the model can only move a verdict towards suspicion".
+
+**Rules.** Hand-written SVG, valid, self-contained: no scripts, no external fonts, images or links; system font stacks. Light and dark through an embedded `@media (prefers-color-scheme: dark)` style (GitHub honours it in an `<img>`). Readable at README width (about 830 px) and on a phone; text at least 14 px at that width; colour never the only cue. The app's own colours (the verdict screen's red, the ASK amber, the REAL green) for verdicts. Every number from the recorded evidence (T8.8, T6.6), cited in the notes. No third-party logo or mark (Google product names as text are fine, as in the README); no real names, numbers or URLs. A PNG render of each (`rsvg-convert`, 2x) beside it for Devpost and the video; check each render by looking at it. Each SVG has a `<title>` and `<desc>` for accessibility, and each embed has alt text.
+
+**Done when:** four SVGs and their PNGs in `docs/img/`; the README embeds the first three where they belong (the hybrid one at the top of "Where hybrid inference happens", the loop and before-and-after with the loop paragraph) and `docs/submission.md` names the files to upload; every number is cited; the gate passes.
+
