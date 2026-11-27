@@ -640,7 +640,7 @@ requires:   [T6.6]
 fixture-ok: yes
 size:       XS · mid
 owns:       brain/tests/ (one new test only)
-status:     not-started
+status:     claimed:zcode-t6.6a@zcode
 ```
 From review-p1d (finding 8). T1.1c rewrote `brain/tests/run.rs::with_no_removal_records_nothing_is_blocked`. Its first point stands, that `blocked` is empty, and its new assertions follow from the brand tripwire. Before, the same test also proved end to end that with no removal record a family the user removed elsewhere publishes. It was the only test with an empty removals directory, so that path now rests on a unit test of `removed.rs`.
 
