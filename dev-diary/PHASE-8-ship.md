@@ -315,7 +315,7 @@ requires:   [T8.2]
 fixture-ok: yes
 size:       S · mid
 owns:       tools/release.sh, android/app/src/debug/AndroidManifest.xml (the one stale comment only), README.md ("3. The release APK" only, if its wording must follow)
-status:     in-review
+status:     done
 ```
 From review-p8b: five low items in `tools/release.sh` and one stale comment.
 
@@ -431,7 +431,7 @@ requires:   [T8.1, T6.6]
 fixture-ok: yes
 size:       M · frontier
 owns:       docs/img/, README.md (image embeds and their captions only), docs/submission.md (image references only), android/app/src/main/res/drawable*/, android/app/src/main/res/mipmap*/, AndroidManifest.xml (the icon attributes only), the verdict and home screens' Kotlin and layouts where they place an image, their unit tests, dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     in-review
+status:     done
 ```
 **User request:** "very attractive and intuitive" SVG graphics. Four, each one idea a judge gets in five seconds:
 1. **Where hybrid inference happens** (`hybrid.svg`): a message's path on the phone (signature scan → Nano 4 Fast → Nano 3 retry) and the cloud fallback, with each step's time and cost (scan 0 s; Nano 4 Fast about 13 s; Nano 3 retry about 28 s; cloud about 22 s) and the brain above, never on the phone path.
@@ -501,7 +501,7 @@ requires:   [T8.1, T8.10]
 fixture-ok: yes
 size:       M · frontier
 owns:       README.md, docs/*.md, docs/img/*.svg and their PNGs (visible text only), android/README.md, android/app/src/main/res/values/*_strings.xml and strings.xml (string values only), the unit tests that pin exact strings, dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     in-review
+status:     done
 ```
 **User request:** a pass to make sure the text has no AI-isms. Everything a judge, a user or a reader of the repository sees: the README, the submission text, the docs, the graphics' words and the app's strings.
 
