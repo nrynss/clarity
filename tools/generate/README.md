@@ -11,6 +11,7 @@ source tools/env.sh                        # exports FEATHERLESS_API_KEY from th
 python3 -I tools/generate/generate.py --scratch "$SCRATCH" all            # every recipe
 python3 -I tools/generate/generate.py --scratch "$SCRATCH" kyc_block      # one family
 python3 -I tools/generate/generate.py --dry-run challan                  # print the prompts, send nothing
+python3 -I tools/generate/test_generate.py                # the filter's tests, offline
 ```
 
 `--scratch` must be a directory outside the repository. It holds the raw
@@ -87,6 +88,50 @@ when it:
 `generate.py` reads the mark lists and the threshold from `core/tests/corpus.rs`
 and the blocked brands from `core/src/brands.rs`, so the filter and the test
 cannot disagree.
+
+## The brand rule
+
+The brand stage of the filter is a mirror of `core/src/brands.rs`, whose lists
+it reads and never copies. It applies exactly what `core/tests/corpus.rs`
+applies again to every committed line:
+
+- `brands::find`: the first exact whole-word mark of `BLOCKED`, then a
+  near-miss pass, `"<word> (near <mark>)"` for a whole ASCII word one edit
+  from a `BLOCKED_FUZZY` mark. The length decides the edit: a mark of four
+  letters or fewer takes one inserted letter only (an acronym spelt with a
+  vowel, "cisef"); a longer mark takes an insertion, deletion, substitution
+  or adjacent swap ("paytym", "flipcart"). `NEAR_MISS_ORDINARY` holds the
+  ordinary words that are never a near-miss hit (`tomato`, `papal`, `payal`,
+  `jaypal`, `kota`); other ordinary words one edit from a fuzzy mark
+  (`phoneme`, `besom`, `twiggy`, `udai`, `sebin`) stay flagged, as in core.
+  An exact mark is reported ahead of a near-miss word wherever each sits.
+- The two readings of `brands::find`: every pass reads the raw text and then,
+  when a backslash escape of a letter makes a different text, that text too.
+  So `C:\sbi\kyc.exe` names `sbi`, `C:\paytym\kyc.exe` names
+  `paytym (near paytm)`, and a regex's `\bsebi` still names `sebi`.
+- `brands::find_embedded` and `brands::find_header`: `BLOCKED_EMBEDDED`
+  inside a word, and `BLOCKED_HEADER` inside a sender header, exact
+  substring, no near-miss pass.
+- The digit fold of `clarity_core::normalize`: a digit between two ASCII
+  letters reads as the letter it stands for (`c1sef` reads `cisef`,
+  `acc0unt` reads `account`), so the filter, the corpus test and the dedup
+  keys read the same text.
+
+One detail is mirrored by hand rather than borrowed from Python: Python's
+`\b` is no word boundary beside a combining mark (a Devanagari vowel sign is
+not alphanumeric to it), while the regex crate's `\w` includes them, so
+`search_word_bounded` checks the boundary itself with the regex crate's word
+characters. That is what keeps the Indic-script marks (`फोनपे`,
+`പേടിഎം`) whole-word. The near-miss pass splits into words the same way
+(`word_tokens`): a Latin word with a glued combining mark is one non-ASCII
+word, not two ASCII ones.
+
+The rule lives in two places by necessity — Rust in `brands.rs`, this mirror
+in `generate.py` — and the lists are the one thing that must never be
+copied, so they are read from `brands.rs` every run. The rule logic is
+pinned by `tools/generate/test_generate.py`, and `core/tests/corpus.rs` is
+the authority: it re-checks every committed line through the compiled
+`brands`, so anything the filter lets through fails the gate.
 
 ## Guard
 
