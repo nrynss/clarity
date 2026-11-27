@@ -163,7 +163,7 @@ product plan and the Apache-2.0 licence, about 1,900 lines of Rust.
 Everything after it was built during the event, task by task in the
 repository's `dev-diary/`: the core finished and frozen, the test set grown
 to 392 messages, the lab, the bindings, the whole Android app, the brain and
-its deploy, and judge-visit counting, about 39,000 lines of Rust and Kotlin
+its deploy, and judge-visit counting, about 45,000 lines of Rust and Kotlin
 in all. It was built with AI coding agents working from that diary.
 Third-party libraries are the declared dependencies.
 

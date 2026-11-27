@@ -282,7 +282,7 @@ Cargo manifests and in `android/gradle/libs.versions.toml`.
   with one-command rollback, and its deploy as a Cloud Run job;
 - judge-visit counting.
 
-The repository now holds about 39,000 lines of Rust and Kotlin. It was built
+The repository now holds about 45,000 lines of Rust and Kotlin. It was built
 with AI coding agents working from the task diary.
 
 ## Repository layout
