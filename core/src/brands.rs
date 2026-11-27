@@ -976,6 +976,10 @@ mod tests {
         for (text, mark) in [(r"\bsebi", "sebi"), (r"\brbi\b", "rbi")] {
             assert_eq!(find(text).as_deref(), Some(mark), "{text}");
         }
+        // The raw text is read first. Where the two readings name different
+        // exact marks, the mark before T1.1c reported is kept: "union bank"
+        // on the raw text, "city union bank" once the escape goes.
+        assert_eq!(find(r"\bcity union bank").as_deref(), Some("union bank"));
     }
 
     #[test]
