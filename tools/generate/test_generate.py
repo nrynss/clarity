@@ -242,6 +242,23 @@ class ListReadingTests(unittest.TestCase):
         )
         self.assertIsNone(self.hyg.brand_find("a wise choice"))
 
+    def test_the_lists_are_read_whole(self) -> None:
+        # The extraction stops at the first `];`, so a comment or a string
+        # inside a list that holds one would silently truncate the list at
+        # generation time and the filter would miss every mark after the cut
+        # (the corpus test would catch it at the gate, but late). The five
+        # lengths are the compiled lists' as counted against clarity-core
+        # when this test was written; a mark added to brands.rs changes its
+        # count here on purpose, with the list.
+        for name, count in [
+            ("BLOCKED", 219),
+            ("BLOCKED_EMBEDDED", 20),
+            ("BLOCKED_HEADER", 9),
+            ("BLOCKED_FUZZY", 38),
+            ("NEAR_MISS_ORDINARY", 5),
+        ]:
+            self.assertEqual(len(gen.rust_str_list(gen.BRANDS_RS, name)), count, name)
+
     def test_the_lists_still_read_their_marks(self) -> None:
         for mark in ["sbi", "paytm", "cisf", "sebi"]:
             self.assertIn(mark, gen.rust_str_list(gen.BRANDS_RS, "BLOCKED"))
