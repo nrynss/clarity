@@ -262,7 +262,7 @@ def word_alternatives(words) -> list[re.Pattern]:
 
 
 def is_word_char(c: str) -> bool:
-    """A word character as the regex crate's `\w` defines one for `\b`:
+    """A word character as the regex crate's `\\w` defines one for `\\b`:
     alphabetic (letters and letter-numbers), a combining mark, a decimal
     digit, or connector punctuation. The other numbers (`No`: superscripts,
     vulgar fractions, circled numerals) are not word characters there, and
