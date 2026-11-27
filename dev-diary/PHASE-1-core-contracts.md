@@ -571,7 +571,7 @@ requires:   [T1.1c]
 fixture-ok: yes
 size:       XS · mid
 owns:       tools/generate/generate.py, tools/generate/README.md, tools/generate/ (its tests)
-status:     in-review
+status:     done
 ```
 From review-p1d (finding 6). `tools/generate/generate.py` reads `BLOCKED`, `BLOCKED_EMBEDDED` and `BLOCKED_HEADER` and matches whole words. It has no near-miss pass, no escape reading and no digit fold, while `tools/generate/README.md` says its filter and the corpus test cannot disagree. Since T1.1c they can: a line the generator accepts can fail `core/tests/corpus.rs`. That fails safe, because the gate fails, but the README is untrue.
 
