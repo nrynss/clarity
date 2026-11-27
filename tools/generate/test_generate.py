@@ -159,6 +159,19 @@ class BrandFindTests(unittest.TestCase):
     def test_the_empty_string_is_clean(self) -> None:
         self.assertIsNone(self.hyg.brand_find(""))
 
+    def test_a_no_character_next_to_a_mark_is_not_a_word_character(self) -> None:
+        # The regex crate's \w is Alphabetic, Nd, Pc and the join controls: a
+        # character of category No (superscripts, vulgar fractions, circled
+        # numerals) is not a word character, so core's \b falls before and
+        # after a mark beside one. Roman numerals (Nl) are Alphabetic and do
+        # end no word. Mirrored by is_word_char.
+        self.assertEqual(self.hyg.brand_find("sbi\u00b2"), "sbi")
+        self.assertEqual(self.hyg.brand_find("rbi\u00b3"), "rbi")
+        self.assertEqual(self.hyg.brand_find("\u00b2sbi"), "sbi")
+        self.assertEqual(self.hyg.brand_find("paytm\u00b2s"), "paytm")
+        self.assertEqual(self.hyg.brand_find("kotak\u00b2"), "kotak")
+        self.assertIsNone(self.hyg.brand_find("sbi\u2163"))
+
     def test_indic_marks_ending_in_a_combining_mark_are_matched_whole_word(self) -> None:
         # Python's \b is no boundary between a combining mark and anything
         # (a Devanagari vowel sign is not alphanumeric to it), so फोनपे would

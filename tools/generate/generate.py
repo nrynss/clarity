@@ -262,12 +262,15 @@ def word_alternatives(words) -> list[re.Pattern]:
 
 
 def is_word_char(c: str) -> bool:
-    """A word character as the regex crate's `\\w` defines one for `\\b`:
-    alphabetic, a mark, a decimal digit, or connector punctuation. The N
-    categories beyond Nd are included (no mark, corpus line or test message
-    has one); the join controls are normalized away before matching."""
+    """A word character as the regex crate's `\w` defines one for `\b`:
+    alphabetic (letters and letter-numbers), a combining mark, a decimal
+    digit, or connector punctuation. The other numbers (`No`: superscripts,
+    vulgar fractions, circled numerals) are not word characters there, and
+    the mirror leaves them out too, or a mark before one loses its end
+    boundary (`sbi²` would stop matching). The join controls are normalized
+    away before matching."""
     cat = unicodedata.category(c)
-    return cat[0] in "LNM" or cat == "Pc"
+    return cat[0] in "LM" or cat in ("Nd", "Nl", "Pc")
 
 
 def word_tokens(n: str) -> list[str]:
