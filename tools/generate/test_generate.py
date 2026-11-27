@@ -172,6 +172,23 @@ class BrandFindTests(unittest.TestCase):
         self.assertEqual(self.hyg.brand_find("kotak\u00b2"), "kotak")
         self.assertIsNone(self.hyg.brand_find("sbi\u2163"))
 
+    def test_a_surviving_non_alphabetic_mark_glued_to_a_word_is_a_known_difference(self) -> None:
+        # core's near-miss split (char::is_alphanumeric) separates a combining
+        # mark that survives NFC and is not itself alphabetic (Other_Alphabetic)
+        # from the word: "irada" + U+035C is the near-miss "irada (near irda)"
+        # there, and "irdax" + U+035C is "irdax (near irda)". The mirror keeps
+        # every surviving mark inside the word and passes both, because
+        # Python's unicodedata cannot see which marks are alphabetic and the
+        # property table is not copied into this stdlib-only script. The
+        # difference is stated in tools/generate/README.md; core/tests/corpus.rs
+        # is the authority and fails the gate on a line the filter lets
+        # through. No committed corpus line, sender, test-set text or benign
+        # line holds the shape. Marks that are alphabetic stay inside the word
+        # on both sides (irdax + a Devanagari aa matra).
+        self.assertIsNone(self.hyg.brand_find("irada\u035c"))
+        self.assertIsNone(self.hyg.brand_find("irdax\u035c"))
+        self.assertIsNone(self.hyg.brand_find("irdax\u093e"))
+
     def test_indic_marks_ending_in_a_combining_mark_are_matched_whole_word(self) -> None:
         # Python's \b is no boundary between a combining mark and anything
         # (a Devanagari vowel sign is not alphanumeric to it), so फोनपे would

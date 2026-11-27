@@ -86,14 +86,16 @@ when it:
   threshold are defined in `core/tests/corpus.rs`.
 
 `generate.py` reads the mark lists and the threshold from `core/tests/corpus.rs`
-and the blocked brands from `core/src/brands.rs`, so the filter and the test
-cannot disagree.
+and the blocked brands from `core/src/brands.rs`, so the lists cannot drift.
+The rule is mirrored, and its one known difference is stated under
+"The brand rule" below, with the corpus test as the authority.
 
 ## The brand rule
 
 The brand stage of the filter is a mirror of `core/src/brands.rs`, whose lists
-it reads and never copies. It applies exactly what `core/tests/corpus.rs`
-applies again to every committed line:
+it reads and never copies. It applies what `core/tests/corpus.rs` applies
+again to every committed line, with one known difference stated at the end of
+this section:
 
 - `brands::find`: the first exact whole-word mark of `BLOCKED`, then a
   near-miss pass, `"<word> (near <mark>)"` for a whole ASCII word one edit
@@ -122,9 +124,25 @@ One detail is mirrored by hand rather than borrowed from Python: Python's
 not alphanumeric to it), while the regex crate's `\w` includes them, so
 `search_word_bounded` checks the boundary itself with the regex crate's word
 characters. That is what keeps the Indic-script marks (`फोनपे`,
-`പേടിഎം`) whole-word. The near-miss pass splits into words the same way
-(`word_tokens`): a Latin word with a glued combining mark is one non-ASCII
-word, not two ASCII ones.
+`പേടിഎം`) whole-word. A character of category `No` (superscripts, vulgar
+fractions, circled numerals) is not a word character to the regex crate's
+`\w` either, and `is_word_char` leaves it out, so a mark before one keeps
+its end boundary (`sbi²` matches; a Roman numeral, which is alphabetic, does
+not end a word). The near-miss pass splits into words the same way
+(`word_tokens`) for marks that are themselves alphabetic: a Latin word glued
+to one of those is one non-ASCII word, not two ASCII ones.
+
+One known difference is accepted here, with `core/tests/corpus.rs` as the
+authority: core's near-miss split (`char::is_alphanumeric`) separates a
+combining mark that survives NFC and is not itself alphabetic — a generic
+diacritic, a Hebrew accent, an Indic nukta or anusvara — from the word
+(`irada` + U+035C is the near-miss `irada (near irda)` there), while the
+mirror keeps every surviving mark inside the word, because Python's
+`unicodedata` cannot see which marks are alphabetic (the Other_Alphabetic
+property) and the property table is not copied into this stdlib-only script.
+The direction is safe: the filter passes a line the corpus test rejects, and
+the gate fails on it. No committed corpus line, sender, test-set text or
+benign line holds the shape.
 
 The rule lives in two places by necessity — Rust in `brands.rs`, this mirror
 in `generate.py` — and the lists are the one thing that must never be

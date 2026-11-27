@@ -274,12 +274,17 @@ def is_word_char(c: str) -> bool:
 
 
 def word_tokens(n: str) -> list[str]:
-    """The words of the normalized `n`, split on every character that is not
-    alphanumeric — nearest_in's split. Alphanumeric here is the regex-crate
-    notion, letters and numbers plus the combining marks (a Devanagari vowel
-    sign is alphabetic there), so "sebiiि" is one non-ASCII word and is
-    skipped, not the near-miss "sebii". An underscore is a separator, as it
-    is to char::is_alphanumeric."""
+    """The words of the normalized `n` — nearest_in's words. core splits on
+    every character that is not alphanumeric (char::is_alphanumeric:
+    Alphabetic or a number), which glues letters, numbers and the marks that
+    are themselves alphabetic, and separates every other surviving mark.
+    Python's unicodedata cannot see which marks are alphabetic (the
+    Other_Alphabetic property), so every surviving mark is kept inside the
+    word here: "sebiiि" is one non-ASCII word on both sides (a Devanagari
+    vowel sign is alphabetic), but a mark core separates ("irada" plus a
+    generic diacritic) is glued here. That one difference is stated in
+    tools/generate/README.md, and core/tests/corpus.rs is the authority. An
+    underscore is a separator on both sides."""
     toks: list[str] = []
     cur: list[str] = []
     for c in n:
