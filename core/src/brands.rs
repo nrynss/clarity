@@ -376,7 +376,11 @@ pub const BLOCKED_HEADER: &[&str] = &[
 /// Not every ordinary word one edit from these marks is in
 /// [`NEAR_MISS_ORDINARY`]. Still flagged: `phoneme` (`phonepe`), `besom`
 /// (`bescom`) and `twiggy` (`swiggy`), which are English dictionary words;
-/// `udai` (`uidai`) and `sebin` (`sebi`), which are given names.
+/// `udai` (`uidai`) and `sebin` (`sebi`), which are given names; `pomato`,
+/// `somato` (`zomato`), `wiggy`, `swaggy` (`swiggy`) and `artel` (`airtel`),
+/// rarer English words; `cici` (`icici`), a nickname; and `vidai`, `bidai`
+/// (`uidai`), `irada` (`irda`) and `paribahan` (`parivahan`), words of
+/// Hindi, Urdu and Bengali in Latin letters.
 /// A false hit rejects a definition or a test case, which can be reworded.
 /// To stop one, add the word to [`NEAR_MISS_ORDINARY`] with its reason or
 /// take the mark off this list, changing the copy of the list that the test
@@ -898,14 +902,25 @@ mod tests {
     #[test]
     fn ordinary_words_that_stay_flagged_are_flagged() {
         // The other half of that decision: every other ordinary word one edit
-        // from a fuzzy mark stays flagged, with the mark it is near. No test
-        // held these words: with `phoneme` on the list, none failed.
+        // from a fuzzy mark stays flagged, with the mark it is near. These are
+        // the words BLOCKED_FUZZY's note names. No test held them: with
+        // `phoneme` on the list, none failed.
         for (word, hit) in [
             ("phoneme", "phoneme (near phonepe)"),
             ("besom", "besom (near bescom)"),
             ("twiggy", "twiggy (near swiggy)"),
             ("udai", "udai (near uidai)"),
             ("sebin", "sebin (near sebi)"),
+            ("pomato", "pomato (near zomato)"),
+            ("somato", "somato (near zomato)"),
+            ("wiggy", "wiggy (near swiggy)"),
+            ("swaggy", "swaggy (near swiggy)"),
+            ("artel", "artel (near airtel)"),
+            ("cici", "cici (near icici)"),
+            ("vidai", "vidai (near uidai)"),
+            ("bidai", "bidai (near uidai)"),
+            ("irada", "irada (near irda)"),
+            ("paribahan", "paribahan (near parivahan)"),
         ] {
             assert_eq!(find(word).as_deref(), Some(hit), "{word}");
         }
