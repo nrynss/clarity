@@ -616,7 +616,7 @@ requires:   [T5.4, T6.6, T8.10]
 fixture-ok: yes
 size:       L · frontier
 owns:       android/app/src/main/java/**/helper/, the manifest's helper entries, helper strings and drawables, the home screen's helper switch (MainActivity.kt, its helper section only), their unit tests, android/README.md (a helper section), dev-diary/PHASE-5-android.md (this task's notes)
-status:     in-review
+status:     done
 ```
 **User request:** "make the app act as a helper in addition to sharing… that would be a killer feature." The user chose notification watching, and allowed automatic checks to use the redacted cloud fallback.
 
@@ -679,7 +679,7 @@ requires:   [T5.4]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/intake/ (the new entry points only), the manifest's PROCESS_TEXT and tile entries, their strings and the tile icon, their unit tests, dev-diary/PHASE-5-android.md (this task's notes)
-status:     in-review
+status:     done
 ```
 **User request** (with T5.7). Two entry points into the existing check, no new permission:
 - **`ACTION_PROCESS_TEXT`:** "Check with Clarity" in the text-selection menu of any app; the selected text goes through the same intake as a paste (source `PASTE` or a new `SELECTION` source if the log needs it), read-only (never returns text to the caller).
@@ -716,7 +716,7 @@ requires:   [T5.6]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/**/reminder/, the manifest's reminder entries, reminder strings and icon, the home screen's model-status line (MainActivity.kt, that line only), their unit tests, dev-diary/PHASE-5-android.md (this task's notes)
-status:     in-review
+status:     done
 ```
 **User decision:** the app fetches new definitions (Remote Config) when it is opened, so remind people to open it on a **fixed daily schedule**: one reminder a day, and a second later the same day if the app still hasn't been opened since the first. No reminder on a day the app was already opened. The user chose this over a background refresh.
 
@@ -766,7 +766,7 @@ requires:   [T5.9]
 fixture-ok: yes
 size:       XS · mid
 owns:       android/app/proguard-rules.pro, a cheap release-build check (tools/check.sh or the Android unit tests) if needed, dev-diary/PHASE-5-android.md (this task's notes)
-status:     in-review
+status:     done
 ```
 **Bug.** The R8-minified release build crashed on launch on the Pixel: `Unable to get provider androidx.startup.InitializationProvider`, caused by `NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init> []` in `WorkManagerInitializer`. WorkManager came in with T5.9's reminder.
 
@@ -807,7 +807,7 @@ requires:   [T5.3, T5.7, T8.9]
 fixture-ok: yes
 size:       S · mid
 owns:       android/app/src/main/java/app/clarity/android/{model,intake,verdict,helper}/, android/app/src/test/, android/README.md, this task's notes
-status:     in-review
+status:     done
 ```
 T8.9's run found that a check still in flight when Clarity goes to the background hangs. Android blocks a background app's network (`blocked=APP_BACKGROUND`), freezes the process (`isFrozen=true`), and AICore refuses background inference (`[ErrorCode 30]`). The check then ended `failure=Timeout` only when the app came back, after 148 s and 90 s, and the cloud request may still have been billed. Pick the least surprising behaviour and build it. The preferred one: when the screen or the bubble running a check stops being visible, cancel the model call, and do not start a new model or cloud call while the app is not in the foreground. When the user returns, re-run the check from the start and show "Checking…" again, never a stale Timeout. The signature scan's answer, which needs no model, stands as it is. A timeout measured while the process was frozen never counts as a model failure. The cloud cap (`CloudCap`) counts a cancelled cloud call once, never twice.
 
