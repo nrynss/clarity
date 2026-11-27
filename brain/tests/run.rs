@@ -1460,6 +1460,51 @@ fn with_no_removal_records_nothing_is_blocked() {
 }
 
 #[test]
+fn with_an_empty_removals_directory_a_passing_answer_publishes() {
+    // review-p1d finding 8, the other half of the empty-removals story: the
+    // answer that passes the gate is the fixture `answer-v2.sse` (v1's
+    // families as T2.3b left them plus the water family; the triage fixture
+    // is not a distil answer at all). With no removal record anywhere,
+    // nothing is blocked and nothing fails, so the run publishes v2 end to
+    // end: the written version, the record's byte-identical copy, the gate's
+    // pass, an empty `blocked` and the consumed batch.
+    let s = Scratch::fixtures();
+    let empty = s.tmp.path().join("no-removals");
+    std::fs::create_dir_all(&empty).unwrap();
+    let mut cfg = config(5.0);
+    cfg.removals = empty;
+    let (report, http) = s.run(&cfg, v2_answer());
+    assert_eq!(http.calls(), 1, "one distil call");
+    assert_eq!(
+        report.record.outcome,
+        Outcome::Published {
+            version: 2,
+            target: "directory".to_string(),
+        }
+    );
+    let published = std::fs::read_to_string(s.published().join("v2.json")).unwrap();
+    let defs = Definitions::from_json(&published).expect("the published version loads");
+    assert_eq!(defs.version, 2);
+    defs.clone()
+        .compile()
+        .expect("the published version compiles");
+    assert!(
+        defs.families
+            .iter()
+            .any(|f| f.id == "water-reconnection-fee")
+    );
+    assert_eq!(s.file("v2.json"), published.as_bytes());
+    let gate: Value = serde_json::from_slice(&s.file("gate.json")).unwrap();
+    assert_eq!(gate["passed"], true);
+    let run = s.run_json();
+    assert_eq!(run["blocked"], serde_json::json!([]));
+    assert_eq!(run["outcome"]["kind"], "published");
+    assert_eq!(run["published_before"], 1);
+    assert_eq!(run["candidate_version"], 2);
+    assert_eq!(consumed(&s), all_fixture_ids());
+}
+
+#[test]
 fn a_removed_id_the_published_version_holds_is_not_carried_back() {
     // v1 holds no removed id; this published version does (`insurance-bonus`,
     // removed by T2.3b). An answer that leaves it out would have it carried
