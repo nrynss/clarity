@@ -71,11 +71,32 @@ GUARD_FRACTION = 0.9
 INVISIBLE = {"\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"}
 QUOTES = {"\u2018": "'", "\u2019": "'", "\u02bc": "'", "\u201c": '"', "\u201d": '"'}
 
+# core/src/normalize.rs: OCR noise and deliberate obfuscation write digits
+# inside words ("acc0unt", "c1sef"). A digit that sits between two ASCII
+# letters is read as the letter it stands for; a digit at a word edge or next
+# to another digit or punctuation is a real digit. `1` keeps its single `i`
+# reading ("detai1s" reads "detaiis"), as the pinned contract says.
+DIGIT_AS_LETTER = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b"}
+
+
+def fold_digits(s: str) -> str:
+    chars = list(s)
+    out = []
+    for i, c in enumerate(chars):
+        letter = None
+        if c in DIGIT_AS_LETTER and i > 0:
+            prev = chars[i - 1]
+            nxt = chars[i + 1] if i + 1 < len(chars) else " "
+            if "a" <= prev <= "z" and "a" <= nxt <= "z":
+                letter = DIGIT_AS_LETTER[c]
+        out.append(letter if letter else c)
+    return "".join(out)
+
 
 def normalize(s: str) -> str:
     s = unicodedata.normalize("NFC", s)
     s = "".join(QUOTES.get(c, c) for c in s if c not in INVISIBLE)
-    return " ".join(s.lower().split())
+    return " ".join(fold_digits(s.lower()).split())
 
 
 URL_TOKEN = re.compile(r"https?://\S+|(?:[a-z0-9-]+\.)+example\S*")
@@ -103,11 +124,46 @@ def jaccard(a: set, b: set) -> float:
 
 
 def rust_str_list(path: Path, name: str) -> list[str]:
+    """The strings of a `const NAME: &[&str]` in a Rust source file, in order.
+
+    Line comments are stripped first, outside a string: a quoted word in a
+    comment beside an entry ("wise", "500USDT") is not a list entry, and
+    reading it as one made this filter flag texts core's matcher passes.
+    """
     body = path.read_text(encoding="utf-8")
     m = re.search(rf"const {name}: &\[&str\] = &\[(.*?)\];", body, re.S)
     if not m:
         sys.exit(f"generate: cannot read {name} from {path.relative_to(ROOT)}")
-    return re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+    src = m.group(1)
+    out: list[str] = []
+    cur: list[str] = []
+    in_str = escaped = False
+    i = 0
+    while i < len(src):
+        c = src[i]
+        if in_str:
+            if escaped:
+                cur.append(c)
+                escaped = False
+            elif c == "\\":
+                cur.append(c)
+                escaped = True
+            elif c == '"':
+                out.append("".join(cur))
+                cur = []
+                in_str = False
+            else:
+                cur.append(c)
+            i += 1
+        elif src.startswith("//", i):
+            nl = src.find("\n", i)
+            i = len(src) if nl < 0 else nl + 1
+        elif c == '"':
+            in_str = True
+            i += 1
+        else:
+            i += 1
+    return out
 
 
 def near_dup_threshold() -> float:
@@ -120,11 +176,136 @@ def near_dup_threshold() -> float:
 NEAR_DUP_JACCARD = near_dup_threshold()
 
 
-def word_matcher(words) -> re.Pattern:
-    if not words:
-        return re.compile(r"(?!.*)")
-    alts = "|".join(re.escape(normalize(w)) for w in words)
-    return re.compile(rf"\b(?:{alts})\b")
+# --- the brand tripwire (mirror of core/src/brands.rs) ------------------------
+#
+# core/tests/corpus.rs re-checks every committed line through
+# clarity_core::brands::find, find_embedded and find_header; this filter
+# applies the same rules before a line is written, so a dropped line is never
+# one the test would have kept. The mark lists are read from core/src/brands.rs
+# and never copied; the three functions below are a direct mirror of that
+# file's rule (the module doc's "Near-misses" and "Two readings"): `one_edit`
+# is `one_edit`, `strip_escapes` is `strip_escapes`, and `each_reading` reads
+# the raw text and then its escape-stripped reading. A change there is a
+# change here; if the two ever disagree, the corpus test is the authority and
+# the gate fails on it.
+
+def strip_escapes(text: str) -> str:
+    """`text` with every backslash escape of an ASCII letter (`\\b`, `\\s`,
+    `\\d` and the like) read as a space, so a definitions regex such as
+    `\\bsebi` cannot hide a mark inside the token "bsebi". An escaped
+    backslash (`\\\\`) is kept as it is and never starts an escape."""
+    out = []
+    i = 0
+    while i < len(text):
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < len(text) else ""
+        if c == "\\" and nxt == "\\":
+            out.append("\\\\")
+            i += 2
+        elif c == "\\" and nxt.isascii() and nxt.isalpha():
+            out.append(" ")
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def one_edit(mark: str, word: str) -> bool:
+    """`word` is one edit from `mark` under the near-miss rule: for a mark of
+    four letters or fewer, one inserted letter; for a longer mark, one
+    insertion, deletion, substitution or swap of adjacent letters. Equal
+    strings are not a near-miss (the exact matcher owns them)."""
+    def inserted(short: str, long: str) -> bool:
+        if len(long) != len(short) + 1:
+            return False
+        i = 0
+        while i < len(short) and short[i] == long[i]:
+            i += 1
+        return short[i:] == long[i + 1:]
+
+    if len(mark) <= 4:
+        return inserted(mark, word)
+    if inserted(mark, word) or inserted(word, mark):
+        return True
+    if len(mark) != len(word):
+        return False
+    diff = [i for i in range(len(mark)) if mark[i] != word[i]]
+    if len(diff) == 1:
+        return True
+    if len(diff) == 2:
+        i, j = diff
+        return j == i + 1 and mark[i] == word[j] and mark[j] == word[i]
+    return False
+
+
+def each_reading(text: str) -> list[str]:
+    """The raw `text` and then, when a backslash escape of a letter makes it a
+    different text, its escape-stripped reading. The raw text comes first: it
+    is what a phrase or a path says. Without an escape the two readings are
+    the same text, which is read once."""
+    readings = [text]
+    stripped = strip_escapes(text)
+    if stripped != text:
+        readings.append(stripped)
+    return readings
+
+
+def word_alternatives(words) -> list[re.Pattern]:
+    """One compiled pattern per normalized word, tried in order: the
+    alternatives of brands::matcher. The word boundaries are not in the
+    pattern, because Python's `\\b` sees no word character in a combining
+    mark (a Devanagari vowel sign would end the word `फोनपे` there), while
+    the regex crate's `\\w` includes them and brands.rs's whole-word matching
+    relies on that. search_word_bounded applies the boundary instead."""
+    return [re.compile(re.escape(normalize(w))) for w in words]
+
+
+def is_word_char(c: str) -> bool:
+    """A word character as the regex crate's `\\w` defines one for `\\b`:
+    alphabetic, a mark, a decimal digit, or connector punctuation. The N
+    categories beyond Nd are included (no mark, corpus line or test message
+    has one); the join controls are normalized away before matching."""
+    cat = unicodedata.category(c)
+    return cat[0] in "LNM" or cat == "Pc"
+
+
+def word_tokens(n: str) -> list[str]:
+    """The words of the normalized `n`, split on every character that is not
+    alphanumeric — nearest_in's split. Alphanumeric here is the regex-crate
+    notion, letters and numbers plus the combining marks (a Devanagari vowel
+    sign is alphabetic there), so "sebiiि" is one non-ASCII word and is
+    skipped, not the near-miss "sebii". An underscore is a separator, as it
+    is to char::is_alphanumeric."""
+    toks: list[str] = []
+    cur: list[str] = []
+    for c in n:
+        if unicodedata.category(c)[0] in "LNM":
+            cur.append(c)
+        elif cur:
+            toks.append("".join(cur))
+            cur = []
+    if cur:
+        toks.append("".join(cur))
+    return toks
+
+
+def search_word_bounded(alternatives: list[re.Pattern], n: str) -> str | None:
+    """The first whole-word match of `alternatives` in the normalized `n`,
+    returned as matched, or None: the leftmost start, then the alternatives
+    in their order, each with a word boundary on both sides — the same
+    leftmost-first reading brands::matcher's `\\b(?:...)\\b` gives."""
+    for start in range(len(n) + 1):
+        for alt in alternatives:
+            m = alt.match(n, start)
+            if m is None:
+                continue
+            s, e = m.span()
+            if (s == 0 or not is_word_char(n[s - 1])) and (
+                e == len(n) or not is_word_char(n[e])
+            ):
+                return m.group(0)
+    return None
 
 
 URL_RE = re.compile(r"https?://([^/\s]+)")
@@ -149,22 +330,81 @@ HINGLISH = {
 
 class Hygiene:
     def __init__(self) -> None:
-        self.brand = word_matcher(rust_str_list(BRANDS_RS, "BLOCKED"))
+        self.brand = word_alternatives(rust_str_list(BRANDS_RS, "BLOCKED"))
         self.brand_embedded = [normalize(m) for m in rust_str_list(BRANDS_RS, "BLOCKED_EMBEDDED")]
         self.brand_header = [normalize(m) for m in rust_str_list(BRANDS_RS, "BLOCKED_HEADER")]
-        self.extra = word_matcher(rust_str_list(CORPUS_RS, "EXTRA_MARKS"))
+        self.fuzzy = rust_str_list(BRANDS_RS, "BLOCKED_FUZZY")
+        self.exceptions = rust_str_list(BRANDS_RS, "NEAR_MISS_ORDINARY")
+        self.extra = word_alternatives(rust_str_list(CORPUS_RS, "EXTRA_MARKS"))
         self.embedded = [normalize(m) for m in rust_str_list(CORPUS_RS, "EMBEDDED_MARKS")] + self.brand_embedded
         self.header = [normalize(m) for m in rust_str_list(CORPUS_RS, "HEADER_MARKS")] + self.brand_header
+
+    def brand_find(self, text: str) -> str | None:
+        """The first mark brands.rs blocks in `text`, or None: the mirror of
+        brands::find. First the exact whole-word pass over BLOCKED, then the
+        near-miss pass, `"<word> (near <mark>)"` for a word one edit from a
+        BLOCKED_FUZZY mark that NEAR_MISS_ORDINARY does not except. Each pass
+        reads the raw text and then its escape-stripped reading; the exact
+        pass covers both readings before the near-miss pass starts on either,
+        so an exact mark is reported ahead of a near-miss word."""
+        for reading in each_reading(text):
+            hit = search_word_bounded(self.brand, normalize(reading))
+            if hit:
+                return hit
+        for reading in each_reading(text):
+            hit = self._nearest_in(reading)
+            if hit:
+                return hit
+        return None
+
+    def _nearest_in(self, text: str) -> str | None:
+        """The mirror of brands::find_near's pass: the normalized text is
+        split into words on non-alphanumerics, each ASCII word is compared
+        with each fuzzy mark, and the exception list holds the ordinary words
+        that are never a near-miss hit."""
+        for w in word_tokens(normalize(text)):
+            if not w.isascii() or w in self.exceptions:
+                continue
+            for m in self.fuzzy:
+                if one_edit(m, w):
+                    return f"{w} (near {m})"
+        return None
+
+    def embedded_find(self, text: str) -> str | None:
+        """The mirror of brands::find_embedded: the first BLOCKED_EMBEDDED
+        mark found as a substring of the normalized text. Exact only: a
+        misspelt mark glued inside a word is not caught."""
+        n = normalize(text)
+        for m in self.brand_embedded:
+            if m in n:
+                return m
+        return None
+
+    def header_find(self, text: str) -> str | None:
+        """The mirror of brands::find_header: the first BLOCKED_HEADER mark
+        found as a substring of the normalized text."""
+        n = normalize(text)
+        for m in self.brand_header:
+            if m in n:
+                return m
+        return None
 
     def check(self, text: str, sender: bool = False) -> str | None:
         """The first rule `text` breaks, or None. Same rules as corpus.rs."""
         n = normalize(text)
-        if self.brand.search(n):
+        if self.brand_find(text):
             return "brand"
-        if self.extra.search(n):
+        if search_word_bounded(self.extra, n):
             return "extra_mark"
-        if any(m in n for m in self.embedded) or (sender and any(m in n for m in self.header)):
+        if self.embedded_find(text):
             return "embedded_mark"
+        if any(m in n for m in self.embedded):
+            return "embedded_mark"
+        if sender:
+            if self.header_find(text):
+                return "embedded_mark"
+            if any(m in n for m in self.header):
+                return "embedded_mark"
         for m in URL_RE.finditer(text):
             if not m.group(1).endswith(".example"):
                 return "non_example_url"

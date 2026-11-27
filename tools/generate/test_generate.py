@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Tests for the brand filter and text helpers of tools/generate/generate.py.
+
+Run with the standard library only, from the repository root:
+
+    python3 -I tools/generate/test_generate.py
+
+The brand rules are a mirror of core/src/brands.rs (near-miss, escape
+readings, digit fold), whose lists are read from that file, and the corpus
+test core/tests/corpus.rs stays the authority that rejects anything the
+filter lets through. These tests pin the mirror's side of that agreement:
+a misspelling is caught, an exception word is not, a path with a backslash
+is caught, and the ordinary words that stay flagged are caught.
+"""
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+sys.dont_write_bytecode = True  # keep the worktree free of __pycache__
+_spec = importlib.util.spec_from_file_location("clarity_generate", HERE / "generate.py")
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
+
+
+class NormalizeTests(unittest.TestCase):
+    """normalize mirrors clarity_core::normalize, digit fold included."""
+
+    def test_lowercases_and_collapses_whitespace(self) -> None:
+        self.assertEqual(gen.normalize("  Your  ACCOUNT\n\tis blocked "), "your account is blocked")
+
+    def test_reads_digits_inside_words_as_letters(self) -> None:
+        self.assertEqual(gen.normalize("acc0unt"), "account")
+        self.assertEqual(gen.normalize("BL0CKED"), "blocked")
+        self.assertEqual(gen.normalize("t0day"), "today")
+        self.assertEqual(gen.normalize("cred1ted"), "credited")
+        self.assertEqual(gen.normalize("s3curity"), "security")
+        self.assertEqual(gen.normalize("ax1s"), "axis")
+
+    def test_one_between_letters_keeps_the_i_reading(self) -> None:
+        self.assertEqual(gen.normalize("detai1s"), "detaiis")
+
+    def test_real_digits_are_never_rewritten(self) -> None:
+        self.assertEqual(gen.normalize("Rs 3,250"), "rs 3,250")
+        self.assertEqual(gen.normalize("482913 is your OTP"), "482913 is your otp")
+        self.assertEqual(gen.normalize("A/c XX4521"), "a/c xx4521")
+        self.assertEqual(gen.normalize("2nd floor"), "2nd floor")
+
+
+class StripEscapesTests(unittest.TestCase):
+    """strip_escapes mirrors brands::strip_escapes."""
+
+    def test_a_letter_escape_is_read_as_a_space(self) -> None:
+        self.assertEqual(gen.strip_escapes("\\bsebi"), " sebi")
+        self.assertEqual(gen.strip_escapes("C:\\sbi\\kyc.exe"), "C: bi yc.exe")
+
+    def test_an_escaped_backslash_starts_no_escape(self) -> None:
+        self.assertEqual(gen.strip_escapes("a\\bb\\\\c"), "a b\\\\c")
+        self.assertEqual(gen.strip_escapes("\\\\bapply"), "\\\\bapply")
+
+    def test_text_without_escapes_is_unchanged(self) -> None:
+        self.assertEqual(gen.strip_escapes("your bank account"), "your bank account")
+
+
+class OneEditTests(unittest.TestCase):
+    """one_edit mirrors brands::one_edit: the length decides the edit."""
+
+    def test_short_marks_take_insertions_only(self) -> None:
+        self.assertTrue(gen.one_edit("cisf", "cisef"))
+        self.assertTrue(gen.one_edit("sebi", "bsebi"))
+        self.assertTrue(gen.one_edit("cisf", "cisfs"))
+        self.assertFalse(gen.one_edit("cisf", "csf"))
+        self.assertFalse(gen.one_edit("cisf", "cicf"))
+        self.assertFalse(gen.one_edit("cisf", "icsf"))
+
+    def test_long_marks_take_all_four_edits(self) -> None:
+        self.assertTrue(gen.one_edit("paytm", "paytym"))  # insertion
+        self.assertTrue(gen.one_edit("paytm", "patm"))  # deletion
+        self.assertTrue(gen.one_edit("paytm", "paydm"))  # substitution
+        self.assertTrue(gen.one_edit("paytm", "pyatm"))  # adjacent swap
+        self.assertFalse(gen.one_edit("paytm", "paytm"))  # equal: exact's job
+        self.assertFalse(gen.one_edit("paytm", "ptyam"))  # two edits
+        self.assertFalse(gen.one_edit("paytm", "cif"))
+
+
+class BrandFindTests(unittest.TestCase):
+    """brand_find mirrors brands::find on the same lists, read from brands.rs."""
+
+    def setUp(self) -> None:
+        self.hyg = gen.Hygiene()
+
+    def test_exact_marks_are_reported_as_matched(self) -> None:
+        self.assertEqual(self.hyg.brand_find("Your SBI account"), "sbi")
+        self.assertEqual(self.hyg.brand_find("cisf recruitment fee"), "cisf")
+        self.assertEqual(self.hyg.brand_find("zomato order"), "zomato")
+
+    def test_a_misspelling_one_edit_from_a_fuzzy_mark_is_caught(self) -> None:
+        self.assertEqual(self.hyg.brand_find("cisef personnel buying"), "cisef (near cisf)")
+        self.assertEqual(self.hyg.brand_find("paytym wallet"), "paytym (near paytm)")
+        self.assertEqual(self.hyg.brand_find("paypall"), "paypall (near paypal)")
+        self.assertEqual(self.hyg.brand_find("kotok"), "kotok (near kotak)")
+        self.assertEqual(self.hyg.brand_find("C1SEF personnel"), "cisef (near cisf)")
+
+    def test_an_exception_word_is_not_flagged(self) -> None:
+        self.assertIsNone(self.hyg.brand_find("tomato"))
+        self.assertIsNone(self.hyg.brand_find("tomato soup"))
+        self.assertIsNone(self.hyg.brand_find("the papal visit"))
+        self.assertIsNone(self.hyg.brand_find("payal filed the complaint"))
+        self.assertIsNone(self.hyg.brand_find("jaypal filed the complaint"))
+        self.assertIsNone(self.hyg.brand_find("a train to kota"))
+        self.assertIsNone(self.hyg.brand_find("PAPAL"))
+        self.assertIsNone(self.hyg.brand_find("Kota"))
+        self.assertIsNone(self.hyg.brand_find("k0ta"))
+
+    def test_ordinary_words_that_stay_flagged_are_caught(self) -> None:
+        self.assertEqual(self.hyg.brand_find("phoneme"), "phoneme (near phonepe)")
+        self.assertEqual(self.hyg.brand_find("besom"), "besom (near bescom)")
+        self.assertEqual(self.hyg.brand_find("twiggy"), "twiggy (near swiggy)")
+        self.assertEqual(self.hyg.brand_find("udai"), "udai (near uidai)")
+        self.assertEqual(self.hyg.brand_find("sebin"), "sebin (near sebi)")
+
+    def test_ordinary_words_are_not_flagged(self) -> None:
+        for text in [
+            "your bank account", "a parcel from canada", "delivery is pending",
+            "apply for the loan", "a new phone", "send an email", "a wise choice",
+            "airtelling", "a public notice", "cis gender", "csf sample",
+        ]:
+            self.assertIsNone(self.hyg.brand_find(text), text)
+
+    def test_a_word_with_a_glued_combining_mark_is_one_non_ascii_token(self) -> None:
+        # The near-miss pass splits into words on non-alphanumerics, and the
+        # regex-crate alphabetics include combining marks: "sebiiि" is one
+        # non-ASCII word and is skipped, not the near-miss "sebii".
+        self.assertIsNone(self.hyg.brand_find("sebiiि"))
+        self.assertIsNone(self.hyg.brand_find("paytmiि"))
+        self.assertEqual(self.hyg.brand_find("sebii"), "sebii (near sebi)")
+
+    def test_a_path_with_a_backslash_is_caught(self) -> None:
+        self.assertEqual(self.hyg.brand_find("C:\\sbi\\kyc.exe"), "sbi")
+        self.assertEqual(self.hyg.brand_find("C:\\paytm\\kyc.exe"), "paytm")
+        self.assertEqual(self.hyg.brand_find("C:\\paytym\\kyc.exe"), "paytym (near paytm)")
+        self.assertEqual(self.hyg.brand_find("pay \\kotak bank today"), "kotak")
+
+    def test_a_regex_escape_does_not_hide_a_mark(self) -> None:
+        self.assertEqual(self.hyg.brand_find("\\bsebi"), "sebi")
+        self.assertEqual(self.hyg.brand_find("\\brbi\\b"), "rbi")
+        self.assertEqual(self.hyg.brand_find("\\bcisef"), "cisef (near cisf)")
+
+    def test_an_exact_mark_is_reported_ahead_of_a_near_miss_word(self) -> None:
+        self.assertEqual(self.hyg.brand_find("cisef and paytm"), "paytm")
+        self.assertEqual(self.hyg.brand_find("cisef sbi"), "sbi")
+        self.assertEqual(self.hyg.brand_find("C:\\sbi\\kyc.exe cisef"), "sbi")
+        self.assertEqual(self.hyg.brand_find("\\bcity union bank"), "union bank")
+
+    def test_the_empty_string_is_clean(self) -> None:
+        self.assertIsNone(self.hyg.brand_find(""))
+
+    def test_indic_marks_ending_in_a_combining_mark_are_matched_whole_word(self) -> None:
+        # Python's \b is no boundary between a combining mark and anything
+        # (a Devanagari vowel sign is not alphanumeric to it), so फोनपे would
+        # end "mid-word" there; the regex crate's \w includes combining marks,
+        # and brands::matcher relies on that. The mirror checks the boundary
+        # itself, with the regex crate's word characters.
+        self.assertEqual(self.hyg.brand_find("फोनपे"), "फोनपे")
+        self.assertEqual(self.hyg.brand_find("जियो"), "जियो")
+        self.assertEqual(self.hyg.brand_find("आपका पेटीएम खाता"), "पेटीएम")
+        self.assertIsNone(self.hyg.brand_find("xफोनपे"))
+        self.assertIsNone(self.hyg.brand_find("फोनपेx"))
+
+
+class EmbeddedAndHeaderTests(unittest.TestCase):
+    """embedded_find and header_find mirror brands::find_embedded/find_header."""
+
+    def setUp(self) -> None:
+        self.hyg = gen.Hygiene()
+
+    def test_a_mark_glued_into_a_word_is_caught(self) -> None:
+        self.assertEqual(self.hyg.embedded_find("pay 500USDT now"), "usdt")
+        self.assertEqual(self.hyg.embedded_find("Alert from CityKotak Bank"), "kotak")
+        self.assertIsNone(self.hyg.embedded_find("your bank account"))
+
+    def test_a_short_mark_in_a_sender_header_is_caught(self) -> None:
+        self.assertEqual(self.hyg.header_find("AX-SBIINB"), "sbi")
+        self.assertIsNone(self.hyg.header_find("AX-INFOBK"))
+
+    def test_a_distinctive_mark_glued_into_a_header_is_caught(self) -> None:
+        # hdfc is not a BLOCKED_HEADER mark: a header is checked through
+        # brands::find_embedded first, as corpus.rs does with every sender.
+        self.assertEqual(self.hyg.embedded_find("VM-HDFCBK"), "hdfc")
+        self.assertIsNone(self.hyg.header_find("VM-HDFCBK"))
+
+
+class ListReadingTests(unittest.TestCase):
+    """The lists are read from core/src/brands.rs, comments and all."""
+
+    def setUp(self) -> None:
+        self.hyg = gen.Hygiene()
+
+    def test_a_quoted_word_in_a_comment_is_not_a_list_entry(self) -> None:
+        # BLOCKED's comment says bare "wise" is left out on purpose, and a
+        # BLOCKED_EMBEDDED comment quotes "500USDT" as an example. Reading
+        # those quotes as entries made this filter flag "a wise choice",
+        # which brands::find passes.
+        blocked = gen.rust_str_list(gen.BRANDS_RS, "BLOCKED")
+        self.assertNotIn("wise", blocked)
+        self.assertNotIn(
+            "500usdt", [gen.normalize(m) for m in gen.rust_str_list(gen.BRANDS_RS, "BLOCKED_EMBEDDED")]
+        )
+        self.assertIsNone(self.hyg.brand_find("a wise choice"))
+
+    def test_the_lists_still_read_their_marks(self) -> None:
+        for mark in ["sbi", "paytm", "cisf", "sebi"]:
+            self.assertIn(mark, gen.rust_str_list(gen.BRANDS_RS, "BLOCKED"))
+        self.assertIn("usdt", [gen.normalize(m) for m in gen.rust_str_list(gen.BRANDS_RS, "BLOCKED_EMBEDDED")])
+        self.assertIn("sbi", [gen.normalize(m) for m in gen.rust_str_list(gen.BRANDS_RS, "BLOCKED_HEADER")])
+        self.assertEqual(
+            self.hyg.fuzzy, gen.rust_str_list(gen.BRANDS_RS, "BLOCKED_FUZZY")
+        )
+
+
+class HygieneCheckTests(unittest.TestCase):
+    """check() applies the brand rules first, exactly as corpus.rs does."""
+
+    def setUp(self) -> None:
+        self.hyg = gen.Hygiene()
+
+    def test_brand_rules_fire_before_the_rest(self) -> None:
+        self.assertEqual(self.hyg.check("Your SBI account"), "brand")
+        self.assertEqual(self.hyg.check("cisef personnel"), "brand")
+        self.assertEqual(self.hyg.check("C:\\sbi\\kyc.exe"), "brand")
+
+    def test_a_clean_line_passes(self) -> None:
+        self.assertIsNone(self.hyg.check("tomato soup"))
+        self.assertIsNone(self.hyg.check("your bank account"))
+
+    def test_a_sender_header_is_checked_when_it_is_a_sender(self) -> None:
+        self.assertEqual(self.hyg.check("AX-SBIINB", sender=True), "embedded_mark")
+        self.assertIsNone(self.hyg.check("AX-INFOBK", sender=True))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
