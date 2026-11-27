@@ -873,6 +873,36 @@ mod tests {
     }
 
     #[test]
+    fn the_exception_list_is_the_five_decided_words() {
+        // The user's decision on review-p1d finding 2: `papal`, `payal`,
+        // `jaypal` and `kota` are exceptions, and no other word is. The list
+        // is written out here as BLOCKED_FUZZY is above. Without this copy a
+        // word could join it and no test failed.
+        let decided = ["tomato", "papal", "payal", "jaypal", "kota"];
+        assert_eq!(
+            NEAR_MISS_ORDINARY,
+            &decided[..],
+            "NEAR_MISS_ORDINARY changed: change this copy with it, on purpose"
+        );
+    }
+
+    #[test]
+    fn ordinary_words_that_stay_flagged_are_flagged() {
+        // The other half of that decision: every other ordinary word one edit
+        // from a fuzzy mark stays flagged, with the mark it is near. No test
+        // held these words: with `phoneme` on the list, none failed.
+        for (word, hit) in [
+            ("phoneme", "phoneme (near phonepe)"),
+            ("besom", "besom (near bescom)"),
+            ("twiggy", "twiggy (near swiggy)"),
+            ("udai", "udai (near uidai)"),
+            ("sebin", "sebin (near sebi)"),
+        ] {
+            assert_eq!(find(word).as_deref(), Some(hit), "{word}");
+        }
+    }
+
+    #[test]
     fn fuzzy_marks_are_listed_single_ascii_words_of_four_letters_or_more() {
         for m in BLOCKED_FUZZY {
             assert!(BLOCKED.contains(m), "{m} not in BLOCKED");
