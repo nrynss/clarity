@@ -68,6 +68,15 @@
 //!    plain text is visible on the raw text alone. The exact pass covers both
 //!    readings before the near-miss pass starts on either, so an exact mark
 //!    is reported ahead of a near-miss word wherever each of them sits.
+//!    Reading both keeps every hit and has two known false hits, accepted
+//!    because a hit only rejects a text that can be reworded. On plain text,
+//!    a backslash and the letters after it can spell a mark only once the
+//!    escape goes (`C:\vsbi\letter.pdf` names `sbi`). On a regex, the raw
+//!    reading gives back a hit that the stripped text alone has not (`\bhim\b`
+//!    names `bhim`). Neither was in a definitions file, a test message or a
+//!    corpus line at review-p1e. Stripping escapes only where the caller
+//!    knows the text is a regex would remove both; that needs the call in
+//!    `definitions.rs` and is not done.
 //!
 //! Left exact on purpose: every mark of three letters (`rbi`, `cbi`, `nia`,
 //! `ncb`, `lic`), where one edit is nearly always another word; `trai`
