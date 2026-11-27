@@ -326,7 +326,7 @@ requires:   [T6.1, T6.3, T6.4, T6.5]
 fixture-ok: no
 size:       M · frontier · b
 owns:       definitions/, lab/runs/ (extended below)
-status:     in-review
+status:     done
 ```
 A new scam submitted from a phone reaches the brain, which writes vN+1, gates it and auto-publishes it; a phone that called that scam ASK now calls it FAKE after the update. The published version is committed to `definitions/` with its run record.
 
@@ -561,7 +561,7 @@ requires:   [T6.5]
 fixture-ok: yes
 size:       XS · mid
 owns:       tools/env.sh
-status:     in-review
+status:     done
 ```
 From T6.6: `CLARITY_GCP=personal source tools/env.sh` exports the active configuration's project, which is not the brain's, so the deploys had to set `CLARITY_GCP_PROJECT` by hand (the T6.5 wrong-project trap). Add an optional `CLARITY_GCP_CONFIGURATION=<name>`: when set, the project is read from that gcloud configuration's `[core] project` instead of the active one's; unset, nothing changes. A variable already set is still left alone. Document it in the file's header with the one-time setup (`gcloud config configurations create <name> --no-activate`, then `gcloud config set project <id> --configuration <name>`), with no id written anywhere.
 
@@ -662,7 +662,7 @@ requires:   [T6.6]
 fixture-ok: yes
 size:       XS · mid
 owns:       brain/tests/ (one new test only)
-status:     in-review
+status:     done
 ```
 From review-p1d (finding 8). T1.1c rewrote `brain/tests/run.rs::with_no_removal_records_nothing_is_blocked`. Its first point stands, that `blocked` is empty, and its new assertions follow from the brand tripwire. Before, the same test also proved end to end that with no removal record a family the user removed elsewhere publishes. It was the only test with an empty removals directory, so that path now rests on a unit test of `removed.rs`.
 
