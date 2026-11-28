@@ -839,3 +839,21 @@ The safety invariant, the engine, core/ and ffi/ are untouched. This task change
 - The gate passes on the review tree, the final run with the Android section required and running (see the finding above).
 
 T5.10 can close.
+
+---
+
+### T5.11: The waiting screen says where the check runs (found while shooting the demo)
+```yaml
+requires:   [T5.3, T5.4, T5.7, T5.10]
+fixture-ok: yes
+size:       S · mid
+owns:       android/app/src/main/java/app/clarity/android/{verdict,helper}/, android/app/src/main/java/app/clarity/android/model/ (a read-only accessor for the model check's availability only), android/app/src/main/res/values/verdict_strings.xml and helper_strings.xml (values and new strings), android/app/src/test/, this task's notes
+status:     claimed:opus-t5.11@opus-a
+```
+While shooting the demo, the Pixel 7 Pro (AICore is a stub there: `fast_status=UNAVAILABLE stable_status=UNAVAILABLE`) showed the waiting screen's "What is happening: On this phone. The model on this phone is reading it. This can take up to a minute." while the check went straight to the cloud. The verdict screen was right ("Cloud model"). `VerdictPresentation.checking()` always uses `verdict_chip_device_waiting` and `verdict_checking_on_phone`, whatever the phone has.
+
+Make the waiting state follow the start-up model check (the `CHECK first=... fast_status=... stable_status=...` result): both on-device models unavailable means the cloud chip and a cloud line ("The cloud model is reading it, with numbers and codes removed first."), at least one available means today's wording, and not known yet means a neutral line that names neither place. The same in the bubble's checking state if it shows a source. Plain language as in T8.11. No change to routing, the engine, core/, ffi/ or the safety invariant; no model or cloud call in tests.
+
+This task changes `android/`, so T8.9 runs again after it lands and the draft release's APK is replaced. The demo video keeps its recorded take and covers the old wording in the edit (user decision).
+
+**Done when:** unit tests cover the three states for the verdict screen (and the bubble if it shows a source); on an emulator with the release build and the network blocked (no spend), a shared ASK message shows the cloud wording while waiting, shown by a screenshot and the CHECK log line; the gate passes with `CLARITY_ANDROID=required`.

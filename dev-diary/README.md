@@ -205,6 +205,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.9 A daily reminder to open Clarity, and the model status | done (review-p5h; the schedule and open-today logic pinned by the 24 tests, switch off by default, the six screenshots match) |
 | T5.9a Release build crashed on launch: R8 stripped WorkDatabase_Impl's constructor | done (review-p5h; the one narrowest keep rule, the root cause re-proved from the saved R8 outputs and the fixed APK's dex) |
 | T5.10 A check the app leaves mid-request does not hang (T8.9 finding) | done (review-p5h; the runner/stage/meter design verified, the named tests re-run, the saved APK digest matches, the paused/rerun lines found) |
+| T5.11 The waiting screen says where the check runs | claimed:opus-t5.11@opus-a |
 | T5.5 Personal allowlist and trusted contact | done |
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
