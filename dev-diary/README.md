@@ -205,7 +205,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T5.9 A daily reminder to open Clarity, and the model status | done (review-p5h; the schedule and open-today logic pinned by the 24 tests, switch off by default, the six screenshots match) |
 | T5.9a Release build crashed on launch: R8 stripped WorkDatabase_Impl's constructor | done (review-p5h; the one narrowest keep rule, the root cause re-proved from the saved R8 outputs and the fixed APK's dex) |
 | T5.10 A check the app leaves mid-request does not hang (T8.9 finding) | done (review-p5h; the runner/stage/meter design verified, the named tests re-run, the saved APK digest matches, the paused/rerun lines found) |
-| T5.11 The waiting screen says where the check runs | claimed:opus-t5.11@opus-a |
+| T5.11 The waiting screen says where the check runs | in-review (landed; from the start-up model check: on-device wording, cloud wording ("The cloud model is reading it, with numbers and codes removed first."), or neutral; release shown on an emulator with the network blocked, no spend; T8.9 runs again after it) |
 | T5.5 Personal allowlist and trusted contact | done |
 | T5.6 Definitions delivery | done |
 | T6.2 Brain service ★ | done |
@@ -237,7 +237,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T8.11 Plain-language pass: no AI-isms ★ | done (review-p8c; the grep is clean with the five justified leftovers, the strings commit is values-only, the distillation-prompt finding recorded) |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
 | T8.8 Live Pixel test of the release build ★ | done (review-p8b; all six steps hold against the saved evidence; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b, all done or superseded) |
-| T8.9 The APK to be published, on the Pixel ★ | in-review (rerun landed: APK built at `9f381b8`, sha256 `5ecc193a…9622`, installed digest equal on both phones; the six steps on the Pixel 9 Pro, the one cloud answer on the Pixel 7 Pro (no on-device model; user's decision), 1 call, US$0.00456; README, submission and hybrid graphic cite this run; this APK is the file to publish while `android/`, `core/` and `ffi/` stay unchanged) |
+| T8.9 The APK to be published, on the Pixel ★ | in-review, to run again after T5.11 changed `android/` (rerun landed: APK built at `9f381b8`, sha256 `5ecc193a…9622`, installed digest equal on both phones; the six steps on the Pixel 9 Pro, the one cloud answer on the Pixel 7 Pro (no on-device model; user's decision), 1 call, US$0.00456; README, submission and hybrid graphic cite this run; this APK is the file to publish while `android/`, `core/` and `ffi/` stay unchanged) |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
