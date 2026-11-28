@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 648" width="880" height="648" role="img" aria-labelledby="title desc">
   <title id="title">Where hybrid inference happens</title>
-  <desc id="desc">A message's path in Clarity. On the phone, every message first meets the signature scan, in Rust and offline: 0 seconds, free. If it is not settled, Gemini Nano 4 Fast answers on the device, about 13 seconds, free. If that answer fails, Nano 3 retries once on the device, about 28 seconds for the whole message, free. Only if the phone cannot answer does the cloud model gemini-4-hydrogen answer, about 22 seconds for the whole message, US$0.0044 for the measured call. Every answer returns to clarity-core, which checks it and applies the safety invariant before the verdict. Above, never on the phone path, the brain in the cloud learns new scam families per batch and sends definitions to the phone through Remote Config.</desc>
+  <desc id="desc">A message's path in Clarity. On the phone, every message first meets the signature scan, in Rust and offline: 0 seconds, free. If it is not settled, Gemini Nano 4 Fast answers on the device, about 15 seconds, free. If that answer fails, Nano 3 retries once on the device, about 36 seconds for the whole message, free. Only if the phone cannot answer does the cloud model gemini-4-hydrogen answer: on a phone with no on-device model, about 4.4 seconds for the whole message, US$0.0046 for the measured call. Every answer returns to clarity-core, which checks it and applies the safety invariant before the verdict. Above, never on the phone path, the brain in the cloud learns new scam families per batch and sends definitions to the phone through Remote Config.</desc>
   <style>
     .bg{fill:#F4F5F7}
     .surface{fill:#FFFFFF;stroke:#DADDE2;stroke-width:1.5}
@@ -99,7 +99,7 @@
   <use href="#i-phone" class="i" x="252" y="284" width="36" height="36"/>
   <text class="ink t-name" x="254" y="346">Nano 4 Fast</text>
   <text class="soft t-small" x="254" y="368">Gemini, on device</text>
-  <text class="ink t-big" x="254" y="418">≈13 s</text>
+  <text class="ink t-big" x="254" y="418">≈15 s</text>
   <rect class="chip" x="254" y="430" width="56" height="28" rx="14"/>
   <text class="ink t-pill" x="282" y="450" text-anchor="middle">free</text>
 
@@ -111,7 +111,7 @@
   <use href="#i-retry" class="i" x="454" y="284" width="36" height="36"/>
   <text class="ink t-name" x="456" y="346">Nano 3, once</text>
   <text class="soft t-small" x="456" y="368">Gemini, on device</text>
-  <text class="ink t-big" x="456" y="418">≈28 s</text>
+  <text class="ink t-big" x="456" y="418">≈36 s</text>
   <rect class="chip" x="456" y="430" width="56" height="28" rx="14"/>
   <text class="ink t-pill" x="484" y="450" text-anchor="middle">free</text>
 
@@ -123,9 +123,9 @@
   <use href="#i-cloud" class="i" x="680" y="284" width="36" height="36"/>
   <text class="ink t-name" x="682" y="346">Cloud model</text>
   <text class="soft t-small" x="682" y="368">gemini-4-hydrogen</text>
-  <text class="ink t-big" x="682" y="418">≈22 s</text>
+  <text class="ink t-big" x="682" y="418">≈4.4 s</text>
   <rect class="chip" x="682" y="430" width="112" height="28" rx="14"/>
-  <text class="ink t-pill" x="738" y="450" text-anchor="middle">US$0.0044</text>
+  <text class="ink t-pill" x="738" y="450" text-anchor="middle">US$0.0046</text>
 
   <!-- every answer comes back to core -->
   <path class="flow" d="M127 470v32" marker-end="url(#ah)"/>
@@ -138,5 +138,5 @@
   <text class="on t-pill" x="88" y="540">clarity-core checks every answer, then the safety rule</text>
 
   <text class="soft t-small" x="32" y="604">Times for the whole message: signed release build, Pixel 9 Pro, Nano 4 Fast on the CPU.</text>
-  <text class="soft t-small" x="32" y="626">The 28 s and 22 s include a failed first try; the cost is one measured call at list price.</text>
+  <text class="soft t-small" x="32" y="626">36 s includes a failed first try. Cloud: one call, list price, on a phone with no on-device model.</text>
 </svg>

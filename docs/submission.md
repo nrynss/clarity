@@ -72,13 +72,14 @@ Each message takes the cheapest path that can answer it.
 2. **Gemini Nano on the device, through Firebase AI Logic.** The residue goes
    to Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`). If core rejects
    its answer or it fails, the message is asked once more of the stable Nano
-   model on the device (Nano 3 on our test phone, Nano 3 or 2 elsewhere). About 13 s, or about 28 s with the retry, on
+   model on the device (Nano 3 on our test phone, Nano 3 or 2 elsewhere). About 15 s, or about 36 s with the retry, on
    our test phone. Free, offline, and the message never leaves the phone.
 3. **Cloud fallback, through Firebase AI Logic.** Only when the phone has no
    on-device model, or the retry fails on the device, does the SDK's
    `PREFER_ON_DEVICE` mode send the redacted prompt to `gemini-4-hydrogen`
-   (Vertex AI backend, thinking `LOW`). About 22 s for the whole message in
-   our test, US$0.004362 for that call at list price.
+   (Vertex AI backend, thinking `LOW`). About 4.4 s for the whole message in
+   our test, on a phone with no on-device model, US$0.004560 for that call at
+   list price.
 4. **Core checks every answer.** The model's raw text goes back to
    `clarity-core`, which validates it against the verdict contract and
    applies the safety invariant. Kotlin never reads a verdict itself.
@@ -91,7 +92,8 @@ Each message takes the cheapest path that can answer it.
 
 Rust decides what to ask the model and whether to trust the answer; Kotlin
 makes the call. The times are from the signed release build on a Pixel 9 Pro,
-where Nano 4 Fast runs on the CPU.
+where Nano 4 Fast runs on the CPU; the cloud time is from the same build on a
+Pixel 7 Pro, which has no on-device model.
 
 Other Firebase products: **App Check** (Play Integrity in the release build),
 **Remote Config** (definitions delivery), **Firestore** (consented

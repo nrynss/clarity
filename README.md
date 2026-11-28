@@ -12,7 +12,7 @@ Our entry for #BuildHybridAI 2026. Platform: Android. Licence: Apache-2.0.
 
 ## Where hybrid inference happens
 
-![A message's path: on the phone, the signature scan (0 s, free), then Gemini Nano 4 Fast (about 13 s, free), then one Nano 3 retry (about 28 s, free); the cloud model gemini-4-hydrogen only when the phone cannot answer (about 22 s, US$0.0044). clarity-core checks every answer. The brain, above, sends definitions through Remote Config and is never on the phone path.](docs/img/hybrid.svg)
+![A message's path: on the phone, the signature scan (0 s, free), then Gemini Nano 4 Fast (about 15 s, free), then one Nano 3 retry (about 36 s, free); the cloud model gemini-4-hydrogen only when the phone cannot answer (about 4.4 s on a phone with no on-device model, US$0.0046). clarity-core checks every answer. The brain, above, sends definitions through Remote Config and is never on the phone path.](docs/img/hybrid.svg)
 
 Every message takes the cheapest path that can answer it: a message the
 engine settles never reaches a model, and the cloud model is asked only when
@@ -45,15 +45,16 @@ the phone's own model cannot answer.
 | Step | Model | Where it runs | Cost | Time on our test phone |
 |---|---|---|---|---|
 | Signature scan, allowlist, invariant | none (Rust, `clarity-core`) | phone, offline | free | 0 s |
-| First model try | Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 13 s |
-| Retry after a rejected or failed Nano 4 answer | the stable Nano model (`STABLE`, `PREFER_ON_DEVICE`): Gemini Nano 3 on our test phone, Nano 3 or 2 elsewhere | phone, through Firebase AI Logic | free | about 28 s for the whole message |
-| Cloud fallback | `gemini-4-hydrogen`, thinking `LOW` | cloud, through Firebase AI Logic (Vertex AI backend, `global`) | US$0.004362 for the one measured call, at list price | about 22 s for the whole message |
+| First model try | Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 15 s |
+| Retry after a rejected or failed Nano 4 answer | the stable Nano model (`STABLE`, `PREFER_ON_DEVICE`): Gemini Nano 3 on our test phone, Nano 3 or 2 elsewhere | phone, through Firebase AI Logic | free | about 36 s for the whole message |
+| Cloud fallback | `gemini-4-hydrogen`, thinking `LOW` | cloud, through Firebase AI Logic (Vertex AI backend, `global`) | US$0.004560 for the one measured call, at list price | about 4.4 s for the whole message, on a phone with no on-device model |
 | Learning new scam families | triage: `gemini-4-hydrogen`; distil: `gemini-4-carbon` | cloud, the brain (Cloud Run job) | one guarded call each per run, under `CLARITY_BRAIN_MAX_USD_PER_RUN` | per batch, never on the phone path |
 
 The times are from the signed release build on a Pixel 9 Pro, where Nano 4
-Fast runs on the CPU. The 28 s and 22 s include a first Nano 4 try that
-failed; the cloud leg alone took 6.5 s. Across 20 test messages on the same
-phone, a debug build saw Nano 4 Fast accepted on 16 first tries (median 23.0 s
+Fast runs on the CPU. The 36 s includes a first Nano 4 try that failed. The
+cloud time is from the same build on a Pixel 7 Pro, which has no on-device
+model, so the message went straight to the cloud. Across 20 test messages on
+the Pixel 9 Pro, a debug build saw Nano 4 Fast accepted on 16 first tries (median 23.0 s
 and max 41.9 s over those 16), and Nano 3 accepted all 4 retries. Nano 4 is a preview model: a
 phone gets it only when its owner enrols in the AICore Developer Preview.
 Without it the app asks the phone's stable Nano model first; without any

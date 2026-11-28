@@ -365,7 +365,7 @@ requires:   [T8.2, T8.2a, T8.8]
 fixture-ok: no
 size:       S · mid
 owns:       dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     claimed:opus-t8.9b@opus-a
+status:     in-review
 ```
 T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 changed the app after it. Run T8.8's six steps again on the release APK built from the final tree, once no task will change `android/`, `core/` or `ffi/` again and before the APK is published (T8.4, T8.5). Same rules as T8.8: the user unlocks the phone, changes no setting and enters no PIN; App Check enforcement is already relaxed; one or two cloud calls, about US$0.01 at list, stated in the notes. Save what T8.8 did not: the uninstall and install outputs, the installed file's digest, the package flags, both blocked tries' raw logs and the `dumpsys` outputs.
 
@@ -434,6 +434,74 @@ T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 cha
 
 
 **User decision (timings).** The README and `docs/submission.md` cite the final run's timings and cloud cost, not T8.8's. After the rerun, the device times (scan, Nano 4 Fast, Nano 3 retry, cloud whole message and cloud leg) and the cloud call's cost in both files are replaced with this run's figures, from its log lines, in the same doc-only commit as the run's notes.
+
+**Rerun (T8.9, `opus-t8.9b@opus-a`).** No source change. The release APK built from `9f381b8` (after T5.10 and the T1.1c wave) was run end to end on the Pixel 9 Pro. One step, the cloud answer, ran on the Pixel 7 Pro with the same APK, by the user's decision (below). Evidence is outside the repository, in `~/.local/share/clarity/evidence/t89b/`, and the Pixel 7 Pro's is in its `p7/` subdirectory. Screenshots are cropped to Clarity's own surface, or to the SMS composer for the forward. The helper refuses a capture unless the expected app has focus, and the full-size capture is deleted at once. Clarity was on screen for every model and cloud try. On the Pixel 9 Pro, the user unlocked the phone, picked the contact and switched airplane mode and Wi-Fi. This task changed no setting, entered no PIN and sent no message.
+
+- **Step 1, the APK to be published: met.**
+  - `tools/release.sh` exited 0 (`release.log`). It printed `Verifies`, one signer, `app.clarity.android` 0.1.0 (versionCode 1), minSdk 26 / targetSdk 36 and `--project <PROJECT_ID>`. The certificate is the same one: SHA-1 `6507f19e…`, SHA-256 `1b5237cc3a0b3203b8f8d1b7927694ca1e48d0aa0c21fbd350ecf4ca1fe56001`.
+  - No `/tmp/clarity-release.*` was left (`tmp-leftovers.txt` is empty). The `*.p12`/`*.jks`/`*.keystore` `find` printed nothing (`keystore-find.txt`). The keystore password and the project id, loaded and never shown, are in 0 files of the worktree or the evidence (`grep -rlF`).
+  - **The file to be published:** `clarity-release.apk`, 20,596,899 bytes, sha256 `5ecc193a3f950ed3c6b9a583edd94ca7cf7fd3596d95b1d46fc89c97a67f9622` (`apk-sha256.txt`).
+  - The dex has 0 matches for `DevSecretHandoff`, `RawAnswerCapture`, `DebugModelSettings` and `appcheck.debug`, and 4 for `playintegrity` (`dex-counts.txt`, `dex-packages.txt`). The manifest has the Play Integrity registrar and no `debuggable` (`manifest.xml`).
+- **Step 2, clean install: met; the installed digest equals the file.**
+  - `adb uninstall` printed `Success`, and `pm list packages` then listed nothing (`uninstall.txt`). `adb install` printed `Performing Streamed Install` and `Success` (`install.txt`).
+  - The pulled `base.apk` has sha256 `5ecc193a…9622` and is byte-identical to the file (`cmp`, `installed-digest.txt`).
+  - The flags are `flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]` (`pkgFlags` the same, `flags=0x0`), and `run-as` answers `package not debuggable` (`package-flags.txt`, `run-as.txt`, `dumpsys-package-before.txt`, `dumpsys-package-after.txt`).
+  - First start (`logs-01-first-start.txt`):
+    - `PASS core-bridge` and `PASS firebase-init`;
+    - `CHECK first=nano-v4-fast … fast_status=AVAILABLE … stable_status=AVAILABLE stable_model=nano-v3`;
+    - `DEFINITIONS adopted version=2 len=36296 fetched pack active`;
+    - `PASS app-check: token fetched provider=play-integrity length=961`;
+    - `PASS remote-config: fetch ok … definitions_version=2`.
+- **Step 3a, the three verdicts through the UI, network on: met.**
+  - **FAKE by the scan,** en-016 shared: `MODEL stage=SETTLED floor=FAKE final=FAKE path=NONE outcome=NOT_NEEDED … ms=0` and `INTAKE source=share-text len=135 … reason=DEFINITION_MATCH families=1`. The screen shows FAKE, "Fake parcel hold and fee", chip "Signature scan" (`logs-02-fake-en016.txt`, `03-fake-en016.png`).
+  - **ASK on the device,** en-054. The CHECKING screen came first (`06-ask-wait-en054.png`). The log then gave `MODEL stage=NEEDS_MODEL floor=ASK final=ASK path=ON_DEVICE outcome=ACCEPTED model=nano-v4-fast … ms=15627 stable_retry=no` and `reason=CAUTION`. The screen shows ASK SOMEONE, "On this phone · Nano 4 Fast" (`logs-06-ask-en054.txt`, `07-ask-en054.png`).
+  - **REAL from an allowlisted sender:**
+    - `ZEPHBK` was typed into "Sender headers you trust" (`09-allowlist-zephbk.png`). The invented message "Your Zephyr Bank statement for October is now available in the app." was typed with From `AX-ZEPHBK-S` (`10-real-check-screen.png`).
+    - The wait screen said "So far: it is from ZEPHBK, which you trust. The message itself is still being checked." (`11-real-wait.png`).
+    - The log gave `MODEL stage=NEEDS_MODEL floor=REAL final=REAL path=ON_DEVICE outcome=ACCEPTED model=nano-v4-fast … ms=16236` and `INTAKE source=paste len=67 sender=given … reason=ALLOWLISTED … matched=yes`.
+    - The screen shows REAL, "This is ZEPHBK, a sender you trust.", "From AX-ZEPHBK-S" (`logs-09-real.txt`, `12-real.png`).
+  - **The Nano 3 retry,** en-020, with Clarity's focus checked every 6 s throughout: `MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=ON_DEVICE outcome=ACCEPTED model=nano-v3 … ms=36026 stable_retry=yes first_model=nano-v4-fast first_outcome=REJECTED first_rejection=MALFORMED … first_ms=21923`. The screen shows FAKE, chip "On this phone · Nano 3" (`logs-10-retry-en020.txt`, `13-retry-en020.png`). The process log has no `Falling back` line (`raw-retry-en020-pid.txt`), so no cloud call was made.
+- **Step 3b, offline, the same FAKE and ASK: met.** The user turned airplane mode on and Wi-Fi off.
+  - `offcheck.sh` read `Active default network: none`, `airplane_mode_on=1`, `ping=FAILED` and `Wifi is disabled` six times: before the cold start, before and after each case, and after the forward (`net-offline.txt`, 15:17:57 to 15:20:06). The cropped status bar shows the airplane icon and no Wi-Fi icon (`17b`, `18b`, `20b-offline-statusbar.png`).
+  - **Offline cold start** after a force-stop (`pidof` exit 1): `PASS app-check` and `PASS remote-config … definitions_version=2`, from the cached token and fetch, as in the first run. Home read "You ask: Asha Nair" and "Reports saved on this phone: 1" (`logs-11-offline-cold-start.txt`, `17-offline-home.png`).
+  - **FAKE,** en-016: `MODEL stage=SETTLED floor=FAKE final=FAKE path=NONE outcome=NOT_NEEDED … ms=0` (`logs-12-offline-fake-en016.txt`, `18-offline-fake-en016.png`).
+  - **ASK,** en-054: `MODEL stage=NEEDS_MODEL floor=ASK final=ASK path=ON_DEVICE outcome=ACCEPTED model=nano-v4-fast … ms=14484 stable_retry=no` (`logs-13-offline-ask-en054.txt`, `19-offline-ask-wait.png`, `20-offline-ask-en054.png`).
+- **Step 4, one accepted cloud answer: met, on the Pixel 7 Pro with the same APK.**
+  - **Why another phone.** Since T5.10, a check whose verdict screen leaves the foreground is cancelled and re-run on return. So the first run's method no longer reaches the cloud: Home pressed during CHECKING, so that AICore refuses the stable retry. On the Pixel 9 Pro both Nanos are `AVAILABLE`. With Clarity on screen, the release build reaches the cloud only if the stable model fails on the device, and en-020's retry answered on the device. **User decision:** the cloud answer comes from the Pixel 7 Pro. That phone has no on-device model: its AICore is a stub (`0.stub…`, `p7-readonly.txt`).
+  - **Who ran it.** The Claude Code permission system refused this agent's `adb install` to the Pixel 7 Pro twice. On the user's direct approval, the orchestrator ran the install, the launch and the cloud check, and saved the evidence in `p7/`. This task ran only the read-only checks on that phone: model, Android 17, AICore version, Clarity absent, unlocked.
+  - **Install.** `Performing Streamed Install` and `Success` (`p7/install.txt`). The pulled `base.apk` has sha256 `5ecc193a…9622`, equal to the file to be published, re-checked here (`p7/base.apk`).
+  - **Start** (`p7/check.txt`, `p7/start.txt`):
+    - `CHECK first=nano-v3 setting=AUTO … fast_status=UNAVAILABLE … stable_status=UNAVAILABLE` and AICore `[ErrorCode 601] … BINDING_FAILURE`;
+    - `PASS core-bridge`, `PASS firebase-init`, `DEFINITIONS adopted version=2 len=36296` and `PASS remote-config … definitions_version=2`;
+    - `FAIL app-check: … 403 … App attestation failed`. As in T8.8, the cloud then accepted a request without a valid token: enforcement is relaxed.
+  - **The answer.** en-020 was shared, and the verdict screen kept focus throughout. The SDK logged `Falling back` at once. Then `MODEL stage=NEEDS_MODEL floor=ASK final=FAKE path=CLOUD outcome=ACCEPTED model=cloud … ms=4407 stable_retry=no prompt_tokens=2140 output_tokens=66 thought_tokens=114 cost_usd=0.004560`, and `INTAKE … final=FAKE reason=RISK_SIGNALS`. The screen shows FAKE, chip "Cloud model", "with numbers and codes removed from the message first" (`p7/cloud-model.txt`, `p7/cloud-log.txt`, `p7/p7-cloud-fake.png`). There was no on-device try, so the whole message, 4.4 s, is the cloud leg. It is not comparable with T8.8's or the first run's cloud-after-a-failed-retry path.
+  - The crash buffer on the Pixel 7 Pro has 0 `app.clarity` lines. Clarity is left installed there.
+- **Spend.** One cloud call: US$0.004560 at `gemini-4-hydrogen` list price (2,140 in at 1.50, plus 66 out and 114 thought at 7.50, per million). No other `MODEL` line in the run is `path=CLOUD`, no blocked try happened, and no Carbon call was made. That is within the brief's two calls.
+- **Step 5, report and forward: met.**
+  - **Report.** On the FAKE screen, "Report this scam" logged `REPORT saved verdict=FAKE stage=SETTLED channel=sms sender=none reports=1`. The button became "Report saved", with "Saved on this phone, with numbers and codes removed. Nothing has been sent." (`logs-03-report.txt`, `04-fake-reported.png`). Then `am force-stop`, and `pidof` exited 1 (`pidof-after-force-stop.txt`). A cold start came up in a new process (pid 18027, was 17477), and home read "Reports saved on this phone: 1" (`logs-04-cold-start-after-report.txt`, `05-home-reports-1.png`).
+  - **Forward with no one to ask:** `FORWARD no trusted contact; opening the allowlist` (`logs-07-forward-no-contact.txt`, `08-allowlist-screen.png`).
+  - **Forward to the person to ask, offline.**
+    - The user picked the invented contact "Asha Nair" under "Ask someone else", and the permission grant was the user's tap (`READ_CONTACTS: granted=true … USER_SET`, `perm-contacts.txt`). The ASK screen's button read "Ask Asha Nair".
+    - Tapping it logged `FORWARD sms intent to the trusted contact` (`logs-14-forward.txt`). The phone's SMS app opened "New Message", "Sending to 1 recipient", Asha Nair. The body was "Can you check this message for me? Clarity was not sure about it." followed by en-054 (`21-forward-composer.png`).
+    - **Send was never tapped.** The body was selected and deleted. It then showed its "Message" hint, with Send greyed (`22-composer-emptied.png`). The composer was left with Back, and the SMS app with Home.
+    - The SMS app's list had 0 matches for "Asha Nair", "Draft", "Clarity was not sure" and "school transport". Matches were counted; nothing was read or recorded (`sms-list-check.txt`). The phone had no network at the time.
+- **Step 6, timings (whole message), now in the public text.**
+
+  | path | this run | was (T8.8) |
+  |---|---|---|
+  | signature scan | 0 ms (en-016, online and offline) | 0 ms |
+  | Nano 4 Fast | 14.5 s (en-054 offline), 15.6 s (en-054), 16.2 s (REAL with a From): "about 15 s" | about 13 s |
+  | Nano 3 retry | 36.0 s, en-020, first try 21.9 s malformed: "about 36 s" | about 28 s |
+  | cloud | 4.4 s on the Pixel 7 Pro, with no on-device model, so the whole message is the cloud leg: "about 4.4 s"; US$0.004560 | about 22 s after a failed retry, leg 6.5 s; US$0.004362 |
+
+  Every figure was measured in this run, so none of T8.8's is kept. Nano 4 Fast was slower in this session than in T8.8's and the first run's (12.3 to 17.5 s), and so was its malformed first try on en-020 (21.9 s against 15.0 to 15.4 s). This is one session's reading, not a regression shown by this run.
+- **Public text changed** (the user's decision on timings): `README.md` (the timings table, the paragraph under it, and the hybrid graphic's alt text), `docs/submission.md` (steps 2 and 3, and the paragraph under them), and `docs/img/hybrid.svg` with `hybrid.png`. The graphic was added to this task's owns by the orchestrator. In the graphic, the labels now read ≈15 s, ≈36 s, ≈4.4 s and US$0.0046, the `<desc>` text was updated, and the footnote now says only the 36 s includes a failed first try and that the cloud figures are from a phone with no on-device model. `xmllint --noout` is clean. The PNG was re-rendered with `rsvg-convert -z 2` and looked at in light, and a forced-dark copy (the `@media` block unwrapped, in the scratch directory) was looked at in dark: nothing clipped.
+- **No crash.** The crash buffer had 137 lines before the install and 171 at the end, none naming `app.clarity` (`crash-before.txt`, `crash-check-1.txt`, `crash-check-2.txt` keep the Clarity lines only, and are empty). The other lines are other apps' and are not recorded.
+- **The phone, as left.** The release APK is installed on the Pixel 9 Pro. **Its app data was not cleared**, unlike the first run: the permission system refused `pm clear`, and the orchestrator said to leave it. Clarity there still holds the ZEPHBK allowlist entry, Asha Nair as the person to ask, one saved report and the contacts permission. The user may clear it in the phone's app settings. The invented contact is still in the phone's contacts. Airplane mode and Wi-Fi were the user's to turn back. On the Pixel 7 Pro, Clarity stays installed.
+- **Gate.** `CLARITY_ANDROID=required ./tools/check.sh` ends with `GATE PASSED` from the worktree.
+- **Findings.**
+  1. **T5.10 holds on the phone, by design, and it removes the old way to force the cloud.** No try was left in the background, so no blocked, frozen or hanging check happened. The Home-press cancel itself was not exercised on the phone, by instruction: Clarity stayed on screen. Its emulator run and unit tests are T5.10's.
+  2. **A phone with no on-device model is the realistic cloud case,** and it is fast, 4.4 s. The figure is not comparable with the earlier cloud-after-retry figures, and the public text now says which phone it is from.
 ---
 
 ### T8.10: Graphics for the README and the submission ★
