@@ -2,7 +2,7 @@
 
 Scam antivirus for your phone. Our entry for **#BuildHybridAI 2026** (Firebase AI Logic hybrid inference, Devpost). Event facts, rules, judging and the submission checklist live in the hackathon brief: `~/work/hackathons/firebase-hybrid-ai.md`. This file is the product and engineering plan.
 
-**Hard dates (IST):** submissions close **Tue 1 Dec, 03:30**. Repo, video, APK and the App Check debug token must keep working until **17 Dec, 03:30** (end of judging).
+**Hard dates (IST):** submissions close **Tue 1 Dec, 03:30**. Repo, video, APK and its cloud path must keep working until **17 Dec, 03:30** (end of judging). The published APK carries no App Check debug token: enforcement is relaxed for the judging window instead.
 
 ## The idea in one paragraph
 
@@ -42,7 +42,7 @@ Three-way, never binary:
 | `lab/` (`clarity-lab`) | Rust library + CLI | Calls Carbon on Vertex (ADC), structured output against the schema, validation via `clarity-core`, regression against the test set, versioning. The CLI wrote definitions v1; the library is the brain's engine. |
 | `brain/` | Rust service | **The brain: a hosted cloud service** (the cloud is the brain; the phone applies what it sends). Picks up redacted submissions from Firestore, triages and clusters them, distils new families with the configured model, runs the `clarity-core` gate, and **auto-publishes** a passing version to Remote Config, keeping the previous version for one-command rollback. Built and proven on the lab account, redeployed to the personal account at the cutover. Not set-and-forget: it is watched, and rolled back if a version misbehaves. |
 | `ffi/` | Rust (uniffi) | Kotlin bindings; Android `arm64-v8a` `.so` via the NDK. |
-| `android/` | Kotlin | UI, share-sheet intake, ML Kit OCR, **Firebase AI Logic calls** (the rules require it imported and called at runtime), App Check (Play Integrity + debug token), Remote Config fetch, Firestore, trusted-contact forward. |
+| `android/` | Kotlin | UI, share-sheet intake, ML Kit OCR, **Firebase AI Logic calls** (the rules require it imported and called at runtime), App Check (Play Integrity in the release build; a debug token for debug builds only, never in the published APK), Remote Config fetch, Firestore, trusted-contact forward. |
 | `web/` (optional) | WASM + JS | Thin Chrome-extension surface on the same core and definitions; answers "multi-platform preferred". Decide by ~18 Nov. |
 
 Rule of thumb: **Rust decides what to ask the model and whether to trust the answer; Kotlin makes the call.**
@@ -68,7 +68,7 @@ Rule of thumb: **Rust decides what to ask the model and whether to trust the ans
 
 | Use | Account / project | Lifetime |
 |---|---|---|
-| Carbon v1 distillation, test set, prompt tuning | Sprint 1 lab account, project `firebaselogic26nyc-2304`, ADC via `CLOUDSDK_CONFIG=~/.config/gcloud-clarity` (API keys disallowed by its org). Carbon answers only at `location=global`. | expires **~16 Nov** — do v1 first |
+| Carbon v1 distillation, test set, prompt tuning | Sprint 1 lab account; the project is read from `CLARITY_GCP_PROJECT`, which `source tools/env.sh` exports from the gcloud configuration, with ADC only (API keys disallowed by its org). Carbon answers only at `location=global`. | expires **~16 Nov** — do v1 first |
 | The real Firebase project (app, App Check, Remote Config, Firestore, AI Logic) **and the brain after the cutover** | Own account on the **Blaze** (pay-as-you-go) plan with a hard budget alert; hosting the brain needs billing enabled, and light use stays inside the free tier. AI Logic on the Gemini Developer API + Nano 4 | must outlive judging |
 | Carbon vN+1 for the learning-loop demo | Sprint 3 account — request by **25 Nov, 23:30 IST** | 4 days |
 
