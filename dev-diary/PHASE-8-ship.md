@@ -233,7 +233,7 @@ status:     done
 ```
 **User request:** prove the build judges will install, end to end on the real phone, before the video and the submission. The user relaxes App Check enforcement for the judging window (the user's decision; a sideloaded APK cannot pass Play Integrity), and does that console change themselves; this task proves the result, it changes no console setting.
 
-On the Pixel (adb `-s 4C061FDAP003D2`; the user unlocks it; never change phone settings, never enter a PIN), with the signed release APK from `tools/release.sh`:
+On the Pixel 9 Pro (the user unlocks it; never change phone settings, never enter a PIN), with the signed release APK from `tools/release.sh`:
 1. **Clean install.** Uninstall the debug build first (the signatures differ), install the release APK, and record that it carries no debug App Check provider or secret.
 2. **The three verdicts through the real UI:** a FAKE settled by the signature scan (en-016), an ASK answered on the device (en-045 or en-054, Nano 4 Fast, Nano 3 retry if it slips), and a REAL from an allowlisted sender with a From (an invented header).
 3. **Offline:** the same FAKE and ASK with the network off, which the user switches (the app is offline first: the device path must need no network).
@@ -245,7 +245,7 @@ Leave the phone as found: test data deleted, the debug build reinstalled if the 
 
 **Done when:** every step above has its log line or screenshot in the notes (screenshots outside the repository); the cloud step shows an accepted answer with enforcement relaxed, or the notes say plainly why not; T8.2's clean-phone clause is closed by this run.
 
-**Notes (T8.8, `fable-t88@fable-a`).** No source change. The signed release APK was run end to end on the Pixel 9 Pro (`4C061FDAP003D2`, Android 17, AICore `26.10.15.11`). Every step is met; the cloud step needed a workaround, described where it happens. Screenshots, per-step log excerpts, the raw process logs, `release.log` and the helper scripts are outside the repository in `~/.local/share/clarity/evidence/t88/` (file names below are in that directory). The App Check console change and the API-key restriction were the user's and were not touched here.
+**Notes (T8.8, `fable-t88@fable-a`).** No source change. The signed release APK was run end to end on the Pixel 9 Pro (Android 17, AICore `26.10.15.11`). Every step is met; the cloud step needed a workaround, described where it happens. Screenshots, per-step log excerpts, the raw process logs, `release.log` and the helper scripts are outside the repository in `~/.local/share/clarity/evidence/t88/` (file names below are in that directory). The App Check console change and the API-key restriction were the user's and were not touched here.
 
 - **Step 1, clean install: met.**
   - `tools/release.sh` exited 0 from the worktree at `2e9689a`: `Verifies`, 18,851,731 bytes, `app.clarity.android` 0.1.0 (versionCode 1), minSdk 26 / targetSdk 36, certificate SHA-1 `6507f19e5bc62cec9b4e8e81d153158a6e781aa6`, SHA-256 `1b5237cc3a0b3203b8f8d1b7927694ca1e48d0aa0c21fbd350ecf4ca1fe56001`.
