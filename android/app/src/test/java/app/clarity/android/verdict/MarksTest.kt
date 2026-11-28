@@ -9,6 +9,7 @@ import app.clarity.android.model.AnswerPath
 import app.clarity.android.model.AnsweringModel
 import app.clarity.android.model.ModelOutcome
 import app.clarity.android.model.ModelRecord
+import app.clarity.android.model.OnDeviceCheck
 import app.clarity.ffi.Reason
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
@@ -53,7 +54,10 @@ class MarksTest {
         val cloud = done(Verdict.FAKE, ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, model = AnsweringModel.CLOUD))
         assertEquals(R.drawable.source_cloud, Marks.source(cloud.chip))
         val p = Provisional(IntakeSource.PASTE, "a message", Verdict.ASK, Reason.CAUTION, emptyList(), null, null)
-        assertEquals(R.drawable.source_device, Marks.source(VerdictPresentation.screen(VerdictState.Checking(1, p, 0), look).chip))
+        val waiting = { onDevice: OnDeviceCheck -> VerdictPresentation.screen(VerdictState.Checking(1, p, 0), Lookups(onDevice = onDevice)).chip }
+        assertEquals(R.drawable.source_device, Marks.source(waiting(OnDeviceCheck.AVAILABLE)))
+        assertEquals(R.drawable.source_cloud, Marks.source(waiting(OnDeviceCheck.UNAVAILABLE)))
+        assertNull("a wait that names no place has no mark", Marks.source(waiting(OnDeviceCheck.UNKNOWN)))
     }
 
     @Test

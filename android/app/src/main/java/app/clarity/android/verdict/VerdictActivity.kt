@@ -38,6 +38,7 @@ import app.clarity.android.allowlist.PersonalAllowlist
 import app.clarity.android.intake.IntakeActivity
 import app.clarity.android.intake.IntakeResult
 import app.clarity.android.intake.IntakeSource
+import app.clarity.android.model.VerdictModels
 import app.clarity.android.report.ReportChannel
 import app.clarity.android.report.ReportRecord
 import app.clarity.android.report.Reports
@@ -107,6 +108,7 @@ class VerdictActivity : ComponentActivity() {
                 family = { id -> Families.current(this).lookup(id, FamilyCatalog.ENGLISH) },
                 contacts = repo?.contacts().orEmpty(),
                 trusted = repo?.trusted(),
+                onDevice = VerdictModels.onDevice,
             )
         val screen = VerdictPresentation.screen(state, look)
         Log.i(TAG, "VERDICT run=$run state=${state.javaClass.simpleName} tone=${screen.tone} final=${screen.final} action=${screen.action}")

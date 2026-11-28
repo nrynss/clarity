@@ -10,6 +10,7 @@ import app.clarity.android.intake.Provisional
 import app.clarity.android.model.AnswerPath
 import app.clarity.android.model.AnsweringModel
 import app.clarity.android.model.ModelOutcome
+import app.clarity.android.model.OnDeviceCheck
 import app.clarity.android.report.ReportChannel
 import app.clarity.ffi.SenderKey
 import app.clarity.ffi.Signals
@@ -64,11 +65,16 @@ data class Screen(
     val incompleteNote: Line? = null,
 )
 
-/** What the screen looks up besides the state: family words, allowlisted contacts and the trusted contact. */
+/**
+ * What the screen looks up besides the state: family words, allowlisted contacts, the trusted
+ * contact, and what the start-up model check found ([onDevice], T5.11), which says where the wait
+ * is happening.
+ */
 data class Lookups(
     val family: (String) -> FamilyText? = { null },
     val contacts: List<AllowlistedContact> = emptyList(),
     val trusted: TrustedContact? = null,
+    val onDevice: OnDeviceCheck = OnDeviceCheck.UNKNOWN,
 )
 
 object VerdictPresentation {
@@ -100,11 +106,30 @@ object VerdictPresentation {
             final = false,
             family = family?.name?.takeIf { p.floor != Verdict.REAL },
             lines = listOf(soFar, Line(R.string.verdict_checking_not_final)),
-            chip = Line(R.string.verdict_chip_device_waiting),
-            source = Line(R.string.verdict_checking_on_phone),
+            chip = waitingChip(look.onDevice),
+            source = waitingSource(look.onDevice),
             waiting = true,
         )
     }
+
+    /**
+     * T5.11: where the wait is happening, from the start-up model check. Both on-device models
+     * unavailable means the cloud; at least one available means this phone; not known yet names
+     * neither place, and so has no chip.
+     */
+    private fun waitingChip(onDevice: OnDeviceCheck): Line? =
+        when (onDevice) {
+            OnDeviceCheck.AVAILABLE -> Line(R.string.verdict_chip_device_waiting)
+            OnDeviceCheck.UNAVAILABLE -> Line(R.string.verdict_chip_cloud)
+            OnDeviceCheck.UNKNOWN -> null
+        }
+
+    private fun waitingSource(onDevice: OnDeviceCheck): Line =
+        when (onDevice) {
+            OnDeviceCheck.AVAILABLE -> Line(R.string.verdict_checking_on_phone)
+            OnDeviceCheck.UNAVAILABLE -> Line(R.string.verdict_checking_in_cloud)
+            OnDeviceCheck.UNKNOWN -> Line(R.string.verdict_checking_somewhere)
+        }
 
     private fun done(r: IntakeResult, look: Lookups): Screen {
         val family = r.families.firstNotNullOfOrNull(look.family)

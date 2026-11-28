@@ -12,6 +12,7 @@ import app.clarity.android.model.AnsweringModel
 import app.clarity.android.model.FirstTry
 import app.clarity.android.model.ModelOutcome
 import app.clarity.android.model.ModelRecord
+import app.clarity.android.model.OnDeviceCheck
 import app.clarity.android.report.ReportChannel
 import app.clarity.ffi.Reason
 import app.clarity.ffi.Rejection
@@ -81,6 +82,51 @@ class VerdictPresentationTest {
                 assertNotEquals(R.string.verdict_real_checked, line.res)
             }
             assertTrue("the wait says it is not final", Line(R.string.verdict_checking_not_final) in s.lines)
+        }
+    }
+
+    // --- T5.11: the wait says where the check runs, from the start-up model check -----------------
+
+    private fun waiting(onDevice: OnDeviceCheck, floor: Verdict = Verdict.ASK) =
+        VerdictPresentation.screen(VerdictState.Checking(1, provisional(floor), 0), look.copy(onDevice = onDevice))
+
+    @Test
+    fun theWaitSaysThisPhoneWhenAnOnDeviceModelIsAvailable() {
+        val s = waiting(OnDeviceCheck.AVAILABLE)
+        assertEquals(Line(R.string.verdict_chip_device_waiting), s.chip)
+        assertEquals(Line(R.string.verdict_checking_on_phone), s.source)
+    }
+
+    @Test
+    fun theWaitSaysTheCloudWhenBothOnDeviceModelsAreUnavailable() {
+        for (floor in Verdict.entries) {
+            val s = waiting(OnDeviceCheck.UNAVAILABLE, floor)
+            assertEquals("$floor", Line(R.string.verdict_chip_cloud), s.chip)
+            assertEquals("$floor", Line(R.string.verdict_checking_in_cloud), s.source)
+            // Still a wait: the place it runs changes nothing about the floor's rules.
+            assertFalse(s.final)
+            assertEquals(Tone.PENDING, s.tone)
+            assertTrue(Line(R.string.verdict_checking_not_final) in s.lines)
+        }
+    }
+
+    @Test
+    fun theWaitNamesNeitherPlaceBeforeTheCheckHasAnswered() {
+        val s = waiting(OnDeviceCheck.UNKNOWN)
+        assertNull("no chip names a place", s.chip)
+        assertEquals(Line(R.string.verdict_checking_somewhere), s.source)
+        // The default lookups are the not-known-yet state.
+        assertEquals(s, checking(provisional(Verdict.ASK)))
+    }
+
+    @Test
+    fun theWaitPlaceIsOnlyForTheWait() {
+        // A finished check keeps its own source, whatever the start-up check said.
+        for (onDevice in OnDeviceCheck.entries) {
+            val cloud = result(Verdict.ASK, model = ModelRecord(ModelOutcome.ACCEPTED, AnswerPath.CLOUD, model = AnsweringModel.CLOUD))
+            val d = VerdictPresentation.screen(VerdictState.Done(1, cloud), look.copy(onDevice = onDevice))
+            assertEquals("$onDevice", Line(R.string.verdict_chip_cloud), d.chip)
+            assertEquals("$onDevice", Line(R.string.verdict_source_cloud), d.source)
         }
     }
 

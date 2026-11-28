@@ -15,6 +15,7 @@ import app.clarity.android.MainActivity
 import app.clarity.android.R
 import app.clarity.android.allowlist.PersonalAllowlist
 import app.clarity.android.intake.IntakeSource
+import app.clarity.android.model.VerdictModels
 import app.clarity.android.verdict.Arg
 import app.clarity.android.verdict.Families
 import app.clarity.android.verdict.FamilyCatalog
@@ -97,6 +98,7 @@ class HelperBubbleActivity : ComponentActivity() {
                 family = { id -> Families.current(this).lookup(id, FamilyCatalog.ENGLISH) },
                 contacts = repo?.contacts().orEmpty(),
                 trusted = repo?.trusted(),
+                onDevice = VerdictModels.onDevice,
             )
         val screen = VerdictPresentation.screen(state, look)
         val ctx = this

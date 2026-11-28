@@ -23,6 +23,8 @@
     <string name="verdict_so_far_nothing">So far: no warning signs found. That is not a verdict.</string>
     <string name="verdict_checking_not_final">Wait for the verdict before you act on it.</string>
     <string name="verdict_checking_on_phone">The model on this phone is reading it. This can take up to a minute.</string>
+    <string name="verdict_checking_in_cloud">The cloud model is reading it, with numbers and codes removed first.</string>
+    <string name="verdict_checking_somewhere">A model is reading it. This can take up to a minute.</string>
     <string name="verdict_elapsed">%1$d s</string>
 
     <!-- Why. -->

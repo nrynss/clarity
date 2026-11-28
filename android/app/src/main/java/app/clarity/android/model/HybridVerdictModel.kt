@@ -153,6 +153,7 @@ class HybridVerdictModel(
         val stableStatus = statusOf(stableExt)
         val chosen = Tier.first(settings.onDeviceOption, fastStatus == OnDeviceModelStatus.AVAILABLE)
         first = chosen
+        VerdictModels.onDevice = OnDeviceCheck.of(fastStatus, stableStatus, fastMissing = fastExt == null)
         // Logged before any warm-up or download, either of which can take long or, offline,
         // never end: the run still names the options, statuses and models AICore reports.
         val fastName = if (fastExt == null) "-" else modelName(fastExt)
@@ -227,6 +228,14 @@ object VerdictModels {
     /** The debug build's raw-reply capture (`src/debug/`); null in release. */
     @Volatile
     var tap: ReplyTap? = null
+
+    /**
+     * What the start-up check found about the on-device models (T5.11), set as soon as the
+     * `CHECK` line is logged, before any warm-up or download. Read only, by the waiting screen.
+     */
+    @Volatile
+    var onDevice: OnDeviceCheck = OnDeviceCheck.UNKNOWN
+        internal set
 
     /** The last start-up preparation's status line, for the probe. */
     @Volatile
