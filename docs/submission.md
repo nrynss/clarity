@@ -111,10 +111,10 @@ family, and what it writes reaches every phone at the same time.
 On a held-out slice of 60 synthetic English messages (20 REAL, 20 FAKE, 20
 ASK), scored once with the final prompt on the cloud model
 `gemini-4-hydrogen`: 20 of 20 REAL kept REAL, 20 of 20 FAKE caught, and the
-ASK messages came out 13 ASK, 5 FAKE and 2 REAL. On the first tuning model,
-`gemini-3.5-flash-lite`: 20 of 20, 20 of 20, and 9 ASK, 3 FAKE, 8 REAL. No
-REAL message was called FAKE in either run. The on-device models were not
-scored on this slice. All test messages are invented.
+ASK messages came out 13 ASK, 5 FAKE and 2 REAL. No REAL message was called
+FAKE. The prompt was tuned on the English tuning slice, which does not
+include these 60. The on-device models were not scored on this slice. All
+test messages are invented.
 
 ### How we built it
 
@@ -123,7 +123,7 @@ scored on this slice. All test messages are invented.
   verdict prompt and the answer check. Pure and deterministic.
 - **The lab** (Rust): distilled definitions v1 (34 families) with
   `gemini-4-carbon`, and tuned the verdict prompt on the English tuning
-  cases of a synthetic test set that now holds 392 labelled messages.
+  slice of a synthetic test set that now holds 392 labelled messages.
 - **`ffi/`**: uniffi bindings; the core runs on the phone as an `arm64-v8a`
   library.
 - **The Android app** (Kotlin): share-sheet, paste, on-device OCR and

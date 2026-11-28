@@ -106,16 +106,16 @@ fails safe. This lives in one tested function, `invariant::enforce` in
 ## How accurate it is
 
 Measured on a held-out slice of 60 synthetic English messages (20 REAL, 20
-FAKE, 20 ASK), scored once, at the end, with the final verdict prompt. These
-numbers are for the cloud model. The on-device models were not scored on
-this slice.
+FAKE, 20 ASK), scored once, at the end, with the final verdict prompt, on the
+app's cloud model. The prompt was tuned on the English tuning slice of the
+test set, which does not include these 60. The on-device models were not
+scored on this slice.
 
 | Held-out run | Model | REAL kept REAL | FAKE caught | ASK messages |
 |---|---|---|---|---|
 | T3.2a (the app's cloud model) | `gemini-4-hydrogen` | 20 of 20 | 20 of 20 | 13 ASK, 5 FAKE, 2 REAL |
-| T3.2 (the first tuning model) | `gemini-3.5-flash-lite` | 20 of 20 | 20 of 20 | 9 ASK, 3 FAKE, 8 REAL |
 
-No REAL message was called FAKE in either run. Every message is invented: no
+No REAL message was called FAKE. Every message is invented: no
 real numbers, names or brands. The full record, with each prompt hash and
 confusion matrix, is in
 [`dev-diary/research/tuning.md`](dev-diary/research/tuning.md).
@@ -269,7 +269,8 @@ Cargo manifests and in `android/gradle/libs.versions.toml`.
   routing, redaction, the verdict contract and its answer check;
 - the synthetic test set, now 392 labelled messages, with a held-out slice;
 - the lab: definitions v1 (34 families) distilled in the cloud with
-  `gemini-4-carbon`, and the verdict prompt tuned on cloud models;
+  `gemini-4-carbon`, and the verdict prompt tuned on cloud models over the
+  English tuning slice;
 - definitions v2 (36 families), written by the brain from a phone's report
   and published to phones (the learning loop);
 - the uniffi bindings and the Android library;
