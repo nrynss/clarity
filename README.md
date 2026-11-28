@@ -252,18 +252,15 @@ Counting judge visits, in the words of [`docs/telemetry.md`](docs/telemetry.md):
 
 That page lists exactly what is counted and what is not.
 
-## Built during the event, and what existed before
+## Built during the event
 
-**Before.** The repository's first commit, `ba817fb`, holds drafts written
-before the task diary was opened: the Cargo workspace, a first
+Everything in this repository was written during the event. The first
+commit, `ba817fb`, holds the first drafts: the Cargo workspace, a first
 `clarity-core` (definitions schema, signature scan, risk signals and the
 safety invariant, allowlist, redaction, test-set evaluation), 140 synthetic
-test messages, the product plan and the Apache-2.0 licence: about 1,900
-lines of Rust. Third-party libraries are the dependencies declared in the
-Cargo manifests and in `android/gradle/libs.versions.toml`.
-
-**During the event**, everything after `ba817fb`, task by task in
-[`dev-diary/`](dev-diary/):
+test messages, the product plan and the Apache-2.0 licence, about 1,900
+lines of Rust. The task diary in [`dev-diary/`](dev-diary/) then records the
+rest, task by task:
 
 - the core finished and frozen: definitions schema and gate, risk signals,
   routing, redaction, the verdict contract and its answer check;
@@ -284,7 +281,9 @@ Cargo manifests and in `android/gradle/libs.versions.toml`.
 - judge-visit counting.
 
 The repository now holds about 45,000 lines of Rust and Kotlin. It was built
-with AI coding agents working from the task diary.
+with AI coding agents working from the task diary. Third-party libraries are
+the dependencies declared in the Cargo manifests and in
+`android/gradle/libs.versions.toml`.
 
 ## Repository layout
 

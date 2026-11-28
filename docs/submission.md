@@ -153,15 +153,15 @@ test messages are invented.
 - Hindi and Malayalam: the test set already holds messages in both; the
   lexicon, definitions, prompt and app strings are next.
 
-### Built during the event, and pre-existing code
+### Built during the event
 
-The repository's first commit, `ba817fb`, holds drafts written before the
-task diary was opened: the Cargo workspace, a first `clarity-core`
-(definitions schema, signature scan, risk signals and the safety invariant,
-allowlist, redaction, test-set evaluation), 140 synthetic test messages, the
-product plan and the Apache-2.0 licence, about 1,900 lines of Rust.
-Everything after it was built during the event, task by task in the
-repository's `dev-diary/`: the core finished and frozen, the test set grown
+Everything in the repository was written during the event. The first
+commit, `ba817fb`, holds the first drafts: the Cargo workspace, a first
+`clarity-core` (definitions schema, signature scan, risk signals and the
+safety invariant, allowlist, redaction, test-set evaluation), 140 synthetic
+test messages, the product plan and the Apache-2.0 licence, about 1,900
+lines of Rust. The task diary in the repository's `dev-diary/` then records
+the rest, task by task: the core finished and frozen, the test set grown
 to 392 messages, the lab, the bindings, the whole Android app, the brain and
 its deploy, and judge-visit counting, about 45,000 lines of Rust and Kotlin
 in all. It was built with AI coding agents working from that diary.
