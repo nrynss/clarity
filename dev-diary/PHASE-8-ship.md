@@ -365,7 +365,7 @@ requires:   [T8.2, T8.2a, T8.8]
 fixture-ok: no
 size:       S · mid
 owns:       dev-diary/PHASE-8-ship.md (this task's notes only)
-status:     in-review
+status:     claimed:opus-t8.9b@opus-a
 ```
 T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 changed the app after it. Run T8.8's six steps again on the release APK built from the final tree, once no task will change `android/`, `core/` or `ffi/` again and before the APK is published (T8.4, T8.5). Same rules as T8.8: the user unlocks the phone, changes no setting and enters no PIN; App Check enforcement is already relaxed; one or two cloud calls, about US$0.01 at list, stated in the notes. Save what T8.8 did not: the uninstall and install outputs, the installed file's digest, the package flags, both blocked tries' raw logs and the `dumpsys` outputs.
 

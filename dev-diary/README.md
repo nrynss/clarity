@@ -236,7 +236,7 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T8.11 Plain-language pass: no AI-isms ★ | done (review-p8c; the grep is clean with the five justified leftovers, the strings commit is values-only, the distillation-prompt finding recorded) |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
 | T8.8 Live Pixel test of the release build ★ | done (review-p8b; all six steps hold against the saved evidence; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b, all done or superseded) |
-| T8.9 The APK to be published, on the Pixel ★ | in-review, to run again (review-p8c re-verified the recorded run offline and fixed one count; T5.10 changed `android/` and the T1.1 wave changed `brands.rs` after the `c076b8f` build, so the final APK is rebuilt and the six steps run again on the Pixel before T8.4 and T8.5) |
+| T8.9 The APK to be published, on the Pixel ★ | claimed:opus-t8.9b@opus-a for the rerun (review-p8c re-verified the recorded run offline and fixed one count; T5.10 changed `android/` and the T1.1 wave changed `brands.rs` after the `c076b8f` build, so the final APK is rebuilt and the six steps run again on the Pixel before T8.4 and T8.5) |
 | T8.6 Licence | done |
 | T2.1f Lab APIs the brain needs | done |
 | T2.1g The required-ids marker with no list after it errors | done |
