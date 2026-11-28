@@ -1,0 +1,57 @@
+---
+title: Try the scan in your browser
+description: Paste a message and run Clarity's scan on it in your browser. Nothing you type is sent anywhere.
+---
+
+import LiveScan from '../../components/LiveScan.astro';
+
+Paste a message in the box, or select one of the example messages. Then select **Check message**. The answer appears under the button.
+
+<LiveScan
+  examples={[
+    {
+      label: 'Parcel redelivery fee',
+      sender: '+91 01999 00123',
+      text: 'Your parcel could not be delivered due to incomplete address. Pay Rs 25 redelivery fee within 12 hours: http://parcel-redeliver.example',
+    },
+    {
+      label: 'School transport callback',
+      sender: '+91 01666 78787',
+      text: 'Hello, I am calling from the school transport office. Please call back on 01666 78787 regarding the bus route change.',
+    },
+    {
+      label: 'Lottery prize fee',
+      sender: '+91 01555 77001',
+      text: 'Congratulations! Your number has won Rs 25,00,000 in the lucky draw. To claim, pay the processing fee of Rs 12,500.',
+    },
+    {
+      label: 'Parent meeting notice',
+      text: 'Hi, this is the class teacher. The parent meeting is moved to Friday 4 PM. Thank you.',
+    },
+  ]}
+/>
+
+## This page runs the scan only
+
+The scan is the first step Clarity takes with every message. This page uses the same Rust engine and the same scam definitions (version 2) as the Android app, compiled to WebAssembly so that it runs in your browser.
+
+When the scan matches a known scam, it settles the message as FAKE, and the app needs nothing else. When the scan cannot settle a message, the Android app then asks Gemini Nano on your phone, or the cloud model, to read it. This page has no model. It stops at the scan and tells you what the app does next.
+
+## Nothing you type leaves your browser
+
+The page loads the scan with its other files. After that, it makes no network requests. If you disconnect from the internet after the page loads, the scan still works.
+
+Spell checking is turned off in the message box, because some browsers send what you type to an online spell checker.
+
+## The safety rule applies here too
+
+A message that asks for money, a one-time code, a password, or a quick decision is never REAL in Clarity. A model can make an answer more cautious, but never safer. This page shows the engine's own answer and does not work out a verdict by itself.
+
+## How this page differs from the app
+
+- The page has no list of trusted senders. In the app, a message from a sender you trust, with no warning signs in it, starts as REAL, and a model still checks it.
+- The page shows the scam explanations in English only.
+
+## Where the examples come from
+
+The example messages come from Clarity's test set. Their names, numbers, and links are invented. The phone numbers start with 0 and cannot be dialed, and the links end in `.example`.
