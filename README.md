@@ -228,9 +228,9 @@ variables. A live run calls a paid model under a per-run ceiling.
 - **The phone decides first.** A message the engine settles, or Nano answers,
   never leaves the phone. Only the rest goes to the cloud model, and only
   when the phone has no on-device model or its model fails.
-- **Redaction before anything leaves the phone.** The model prompt is built
-  by `clarity-core` from redacted text (OTP digits, account numbers and
-  similar removed), on the device path and the cloud path alike.
+- **Redaction before message text leaves the phone.** The model prompt is
+  built by `clarity-core` from redacted text (OTP digits, account numbers
+  and similar removed), on the device path and the cloud path alike.
 - **Reports are sent only with consent.** "Report this scam" saves a redacted
   record on the phone and sends nothing. From an ASK verdict, or a FAKE no
   definition named, you can also submit the message to the brain: the
@@ -245,10 +245,10 @@ variables. A live run calls a paid model under a per-run ceiling.
 Counting judge visits, in the words of [`docs/telemetry.md`](docs/telemetry.md):
 
 > **Privacy.** To see whether people looked at the entry, we count only aggregate opens of
-> the release build, APK downloads and repository views/clones. We do not collect your
-> messages, phone numbers, names, contacts, device or advertising identifiers, or any
-> information about who you are; we never read your SMS. Video views are read by hand in
-> YouTube Studio.
+> the release build, APK downloads and repository views/clones. For this counting we do not
+> collect your messages, phone numbers, names, contacts, device or advertising identifiers,
+> or any information about who you are; we never read your SMS. Video views are read by hand
+> in YouTube Studio.
 
 That page lists exactly what is counted and what is not.
 

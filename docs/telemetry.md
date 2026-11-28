@@ -31,6 +31,11 @@ daily counts in its snapshot the same way.
   not a list we can attribute to anyone.
 - No YouTube data is fetched or copied into the tree; the user reads the studio page.
 
+The release manifest declares the advertising-id permission
+(`com.google.android.gms.permission.AD_ID`), which the Analytics library adds to it; two flags
+in the manifest, `google_analytics_adid_collection_enabled` and
+`google_analytics_ssaid_collection_enabled`, both `false`, turn that collection off.
+
 The snapshot file holds UTC dates and small integers and nothing else (see below).
 
 ## App opens: release only
@@ -116,10 +121,10 @@ The README's privacy note (T8.1) carries this text word for word, and must keep 
 document:
 
 > **Privacy.** To see whether people looked at the entry, we count only aggregate opens of
-> the release build, APK downloads and repository views/clones. We do not collect your
-> messages, phone numbers, names, contacts, device or advertising identifiers, or any
-> information about who you are; we never read your SMS. Video views are read by hand in
-> YouTube Studio.
+> the release build, APK downloads and repository views/clones. For this counting we do not
+> collect your messages, phone numbers, names, contacts, device or advertising identifiers,
+> or any information about who you are; we never read your SMS. Video views are read by hand
+> in YouTube Studio.
 
 ## Limits
 
