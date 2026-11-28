@@ -432,6 +432,8 @@ T8.8 proved the release APK built at `2e9689a`; T5.5a, T5.3f, T5.5b and T8.7 cha
 - **Could not verify, and why**: the outputs the notes themselves list as not saved stay not verifiable offline (the uninstall and install outputs' full text beyond what was kept, the keyring grep and the keystore `find` are recorded, not re-runnable from here).
 - **Closing.** T8.9 cannot close on this record: a live run is still owed — the final APK must be rebuilt from the tree that holds T5.10 and the T1.1 wave, and the six steps run again on the Pixel before T8.4 and T8.5.
 
+
+**User decision (timings).** The README and `docs/submission.md` cite the final run's timings and cloud cost, not T8.8's. After the rerun, the device times (scan, Nano 4 Fast, Nano 3 retry, cloud whole message and cloud leg) and the cloud call's cost in both files are replaced with this run's figures, from its log lines, in the same doc-only commit as the run's notes.
 ---
 
 ### T8.10: Graphics for the README and the submission ★
