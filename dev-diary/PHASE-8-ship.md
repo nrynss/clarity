@@ -718,3 +718,43 @@ Each is justified: "Elevator pitch" is Devpost's field name; "not only whitespac
 - **Findings.** None new.
 - **The gate.** `./tools/check.sh` exits 0 on this branch's final tree with every section running (fmt, clippy, the workspace tests, the deploy dry run, the Android build and its unit tests, the secret scan); the baseline on the untouched tree passed first, and each fix was gated before its commit. The logs are in the review's scratch.
 - **Closing.** T8.11 can close: the grep is clean with the five justified leftovers, the re-renders hold, the string tests pass, and the gate is green.
+
+---
+
+### T8.12: The docs site ★
+```yaml
+requires:   [T8.1, T8.11]
+fixture-ok: yes
+size:       M · frontier
+owns:       site/ (except site/src/components/LiveScan.astro, site/src/content/docs/live-scan.mdx and site/public/wasm/, which are T8.13's), .github/workflows/docs.yml, this task's notes
+status:     claimed:opus-t8.12@opus-a
+```
+**User request:** a docs site modelled after Vimanam's (`~/work/vimanam/site`) and Lambo's (`~/work/lambo/site`): Astro with the Starlight theme in `site/`, its own fonts and colours in `src/styles/custom.css`, a landing page with a hero, a meta bar and a metric strip, small Astro components where a picture helps, Mermaid where a diagram helps, and a GitHub Pages workflow. It deploys to `https://nrynss.github.io/clarity` (`site: 'https://nrynss.github.io'`, `base: '/clarity'`); Pages works once T8.4 makes the repository public.
+
+**The user's decisions:** the landing page is for **people first**, the people Clarity protects and their families: the scams, the three answers, asking someone you trust, privacy. How it works under the hood is a later section, for judges and developers. Clarity is **an Android app**, and the site says so plainly (the hero, the install page). 
+
+**Pages (suggested; adjust if a better order reads well):**
+- Start here: the landing page (`index.mdx`: hero; meta bar "Android app · works offline · free"; why it exists, with a few cited public figures from `~/work/demo-shoot/clarity/script.md`'s "News sources" and the FBI IC3 and GASA reports, links only, no screenshots; the three answers; a metric strip from the README's measured figures; cards to the next pages); Get the app (the APK from the GitHub release, Android 8.0+ arm64, what Android asks when sideloading, the first run); Try it in five minutes (the testing steps from `docs/submission.md`).
+- Using Clarity: check a message (share, paste, screenshot, after a call); the three answers and what to do; ask someone you trust (the one-tap forward); trusted senders; warnings from notifications (the helper and its bubble, what it reads and what it does not); the daily reminder.
+- Privacy and safety: the safety rule (nothing asking for money, a code, a password or urgency is ever REAL; the model can only add suspicion); what leaves the phone and when (redaction, consented reports, allowlist sync only when signed in); judge-visit counting (`docs/telemetry.md`).
+- How Clarity learns: reports, the brain, the gate, Remote Config; the live run (35.5 s model FAKE to 50 ms scan FAKE; definitions v1 34 families to v2 36).
+- Under the hood (for judges and developers): the hybrid path and where hybrid inference happens (scan, Gemini Nano 4 Fast, Nano 3 retry, `gemini-4-hydrogen` through Firebase AI Logic, timings and cost from T8.9's last run); the engine and the verdict contract; the brain; accuracy (the hydrogen held-out row); build from source (from the README).
+- Project: what's next (Hindi and Malayalam); licence and credits (Apache-2.0); how it was built (the task diary).
+
+Reuse `docs/img/*.svg` and `docs/img/app/` graphics and the brand: navy `#1F3A5F`, the shield-and-lens mark (`docs/img/app/ic_launcher_*`), the verdict colours. Every number comes from the README, `docs/` or the diary and matches them; nothing new is claimed. Plain language as T8.11 defines it. No third-party marks beyond Google's own platform names. Leave a clearly marked place on the landing page and a sidebar group for "Try the scan in your browser" (T8.13 adds the page `live-scan` and links it in; until then nothing links to it, so the build passes).
+
+**Done when:** `cd site && npm install && npm run build` succeeds from a clean tree; every page renders, checked by looking at screenshots of each page (desktop and phone width, light and dark); internal links resolve (a link checker over `dist/` or Starlight's own); a grep for T8.11's AI-isms over `site/src` finds none or each is justified; `.github/workflows/docs.yml` builds and deploys on pushes to main touching `site/**`; `./tools/check.sh` passes (the site does not join the gate).
+
+### T8.13: The scan in the browser ★
+```yaml
+requires:   [T1.1, T8.12]
+fixture-ok: yes
+size:       M · frontier
+owns:       wasm/ (a new workspace crate), the workspace `members` line and `Cargo.lock` (orchestrator's waiver for this task), rust-toolchain.toml (adding the wasm32 target only), tools/build-wasm.sh, site/src/components/LiveScan.astro, site/src/content/docs/live-scan.mdx, site/public/wasm/, this task's notes
+status:     claimed:opus-t8.13@opus-a
+```
+**User request:** a live demo on the docs site: a visitor pastes a message and the real Rust engine answers in the browser. Compile `clarity-core` to WebAssembly (`wasm32-unknown-unknown`, `wasm-bindgen`), with the bundled definitions v2 (`definitions/v2.json`) built in, exposing one function: text (and an optional sender) in, the engine's floor result out: the floor verdict, the stage (settled or needs the model), the matched family's name and words, the risk signals, and the safety invariant applied. No model and no network: the page says plainly that the full app then asks Gemini Nano on the phone, or the cloud model, when the scan cannot settle a message. Nothing typed leaves the browser.
+
+The page `live-scan.mdx` holds the component, a short explanation and a few example buttons with invented test-set messages (en-016, en-054, en-020 and a REAL one). The built `.wasm` and its JS glue go in `site/public/wasm/` (committed, so the site build needs no Rust); `tools/build-wasm.sh` rebuilds them reproducibly. The crate must not change `core/`'s behaviour; if `core` needs a change to build for wasm, stop and report it.
+
+**Done when:** `tools/build-wasm.sh` builds from a clean tree; a test (native, in `wasm/`) shows the exported function gives the same floor, stage and family as `clarity-core` for the whole English test set; in the built site (`npm run build && npm run preview`) the page answers en-016 FAKE by the scan, en-054 needs the model with a floor of ASK, and a message asking for money is never REAL, checked in a headless browser; the `.wasm` size is stated; `./tools/check.sh` passes with the new crate in the workspace.

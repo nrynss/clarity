@@ -235,6 +235,8 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 | T1.1d The corpus generator's brand filter matches the tripwire again | done (review-p1f; the mirror agrees with core on the reviewer's 3,277 inputs and the orchestrator's 37; one disagreement class fixed, one documented; the five lists pinned by length) |
 | T8.10 Graphics for the README, the submission and the app ★ | done (review-p8c; the four SVGs re-render byte-identical, the drawables pass the staleness check, every figure recomputed, the screenshots viewed) |
 | T8.11 Plain-language pass: no AI-isms ★ | done (review-p8c; the grep is clean with the five justified leftovers, the strings commit is values-only, the distillation-prompt finding recorded) |
+| T8.12 The docs site ★ | claimed:opus-t8.12@opus-a |
+| T8.13 The scan in the browser ★ | claimed:opus-t8.13@opus-a |
 | T8.2 Release APK | done (review-p8b; both clauses met, the clean-phone clause on T8.8's Pixel run of the APK built at `2e9689a`; hardening is T8.2a, the final APK's phone run is T8.9) |
 | T8.8 Live Pixel test of the release build ★ | done (review-p8b; all six steps hold against the saved evidence; cloud answer with App Check relaxed, US$0.004; findings became T5.3f, T5.3g, T5.5b, all done or superseded) |
 | T8.9 The APK to be published, on the Pixel ★ | in-review (run after T5.11 landed: APK built at `4779cea` (code as `dcfdc9c`), sha256 `739e1524…dc87`, installed digest equal on both phones; the six steps on the Pixel 9 Pro, the cloud answer on the Pixel 7 Pro (no on-device model), 1 call, US$0.004688; T5.11 wording seen on real phones (on-device and cloud); README, submission and hybrid graphic cite this run; the draft release still holds the earlier APK until it is replaced) |
