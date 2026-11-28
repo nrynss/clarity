@@ -72,7 +72,7 @@ Each message takes the cheapest path that can answer it.
 2. **Gemini Nano on the device, through Firebase AI Logic.** The residue goes
    to Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`). If core rejects
    its answer or it fails, the message is asked once more of the stable Nano
-   model (Nano 3) on the device. About 13 s, or about 28 s with the retry, on
+   model on the device (Nano 3 on our test phone, Nano 3 or 2 elsewhere). About 13 s, or about 28 s with the retry, on
    our test phone. Free, offline, and the message never leaves the phone.
 3. **Cloud fallback, through Firebase AI Logic.** Only when the phone has no
    on-device model, or the retry fails on the device, does the SDK's
@@ -139,8 +139,8 @@ test messages are invented.
 ### Challenges
 
 - Nano 4 is a preview model and runs on the CPU on our phone. Some answers
-  were malformed, so the app retries once on Nano 3 on the device before the
-  cloud is considered. A bad answer costs time but no money.
+  were malformed, so the app retries once on the stable Nano model on the
+  device before the cloud is considered. A bad answer costs time but no money.
 - A small model must never make a scam look safe. The safety invariant and
   the answer check live in Rust, outside the model, and are tested.
 - The distiller's answers must pass the same gate as everything else. In the
@@ -185,4 +185,8 @@ Vertex AI, uniffi, ML Kit
    network connection for the cloud fallback. App Check enforcement is
    relaxed for the judging window, so the sideloaded build can reach the
    cloud.
-4. To build from source, follow the README's "Build and run".
+4. To try the one-tap forward on an ASK SOMEONE answer, choose a contact
+   first: on the home screen, open "Trusted senders and contacts" and tap
+   "Choose who to ask". With no one chosen, the forward button opens that
+   screen instead.
+5. To build from source, follow the README's "Build and run".

@@ -46,15 +46,15 @@ the phone's own model cannot answer.
 |---|---|---|---|---|
 | Signature scan, allowlist, invariant | none (Rust, `clarity-core`) | phone, offline | free | 0 s |
 | First model try | Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 13 s |
-| Retry after a rejected or failed Nano 4 answer | Gemini Nano 3 (`STABLE`, `PREFER_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 28 s for the whole message |
+| Retry after a rejected or failed Nano 4 answer | the stable Nano model (`STABLE`, `PREFER_ON_DEVICE`): Gemini Nano 3 on our test phone, Nano 3 or 2 elsewhere | phone, through Firebase AI Logic | free | about 28 s for the whole message |
 | Cloud fallback | `gemini-4-hydrogen`, thinking `LOW` | cloud, through Firebase AI Logic (Vertex AI backend, `global`) | US$0.004362 for the one measured call, at list price | about 22 s for the whole message |
 | Learning new scam families | triage: `gemini-4-hydrogen`; distil: `gemini-4-carbon` | cloud, the brain (Cloud Run job) | one guarded call each per run, under `CLARITY_BRAIN_MAX_USD_PER_RUN` | per batch, never on the phone path |
 
 The times are from the signed release build on a Pixel 9 Pro, where Nano 4
 Fast runs on the CPU. The 28 s and 22 s include a first Nano 4 try that
 failed; the cloud leg alone took 6.5 s. Across 20 test messages on the same
-phone, a debug build saw Nano 4 Fast accepted on 16 first tries (median 23.0 s,
-max 41.9 s), and Nano 3 accepted all 4 retries. Nano 4 is a preview model: a
+phone, a debug build saw Nano 4 Fast accepted on 16 first tries (median 23.0 s
+and max 41.9 s over those 16), and Nano 3 accepted all 4 retries. Nano 4 is a preview model: a
 phone gets it only when its owner enrols in the AICore Developer Preview.
 Without it the app asks the phone's stable Nano model first; without any
 on-device model it goes to the cloud.
@@ -94,7 +94,7 @@ makes the call.
 | Verdict | When | What the app offers |
 |---|---|---|
 | **REAL** | An allowlisted sender (a bank or utility header, or one of your contacts) whose message the model does not raise; or an unknown message the model checked and did not flag. Nothing else. | nothing to do |
-| **FAKE** | A definition matched, or the model found a scam. A matched family is named and explained. | report it |
+| **FAKE** | A definition matched with a medium- or high-severity family (a low-severity match goes to the model), or the model found a scam. A matched family is named and explained. | report it |
 | **ASK SOMEONE** | Unsure. Treated as suspicious. | forward it in one tap to the person you chose to ask |
 
 **The safety invariant.** Anything asking for money, an OTP, credentials or
@@ -188,7 +188,12 @@ console: Firebase AI Logic on the Vertex AI backend, App Check (a debug
 token for a debug build, kept in your keyring; see
 [`android/README.md`](android/README.md)), Remote Config, and Firestore with
 `firestore.rules`. Google sign-in for allowlist sync is optional and off when
-it is not configured.
+it is not configured. To switch it on: enable Google as a sign-in provider in
+Firebase Authentication, register the app's SHA-1 certificate fingerprint,
+use a client config that includes the OAuth client, and set the
+`auth_web_client_id` string (empty in this repository) to your web client id
+in a resource overlay you do not commit. The steps are under T5.5a in
+[`dev-diary/PHASE-5-android.md`](dev-diary/PHASE-5-android.md).
 
 The device steps (checking which Nano model a phone has, trying it offline,
 reading the `MODEL` log line) are in [`android/README.md`](android/README.md).
