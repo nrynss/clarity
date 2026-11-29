@@ -1,0 +1,90 @@
+---
+title: "Try it in five minutes"
+description: "Check three invented messages and see each of Clarity's three answers."
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+This walk-through uses invented messages from Clarity's test set. Use invented messages when you try Clarity, and do not share real personal data.
+
+Before you start, [install Clarity](/clarity/install/) on an Android phone with Android 8.0 or later.
+
+## See a known scam
+
+<Steps>
+
+1. Copy this invented message:
+
+   ```text wrap
+   Your parcel could not be delivered due to incomplete address. Pay Rs 25 redelivery fee within 12 hours: http://parcel-redeliver.example
+   ```
+
+2. Open Clarity and tap "Check a message".
+
+3. Tap "Paste", then tap "Check this message".
+
+</Steps>
+
+Clarity answers **FAKE** at once and names the scam, "Fake parcel hold and fee". The "How Clarity decided" panel shows "Signature scan": the scan on the phone knew this scam, and no model was asked. It works with the network off.
+
+## See a message Clarity is not sure about
+
+<Steps>
+
+1. Copy this invented message:
+
+   ```text wrap
+   Hello, I am calling from the school transport office. Please call back on 01666 78787 regarding the bus route change.
+   ```
+
+2. Check it the same way, with "Check a message", "Paste", and "Check this message".
+
+3. Wait for the verdict. While Clarity checks, the screen shows "CHECKING" and says where the check runs.
+
+</Steps>
+
+The scan cannot settle this message, so a model reads it. On a phone with Gemini Nano 4 Fast this took about 15 seconds in testing. Clarity answers **ASK SOMEONE**.
+
+To try the one-tap forward on this answer, choose a person first:
+
+<Steps>
+
+1. On the home screen, open "Trusted senders and contacts".
+
+2. Tap "Choose who to ask", and pick a contact.
+
+3. Check the message again. On the **ASK SOMEONE** answer, tap "Ask" followed by the person's name.
+
+</Steps>
+
+Your messages app opens with the message and a short note, ready for you to send or delete. Clarity never sends it for you. With no one chosen, the button opens the screen where you choose.
+
+## See a trusted sender
+
+<Steps>
+
+1. On the home screen, open "Trusted senders and contacts".
+
+2. Under "Sender headers you trust", type `ZEPHBK` and tap "Add sender".
+
+3. Tap "Check a message", and paste this invented message:
+
+   ```text wrap
+   Your Zephyr Bank statement for October is now available in the app.
+   ```
+
+4. In "Who sent it? (optional)", type `AX-ZEPHBK-S`.
+
+5. Tap "Check this message".
+
+</Steps>
+
+A model still reads the message. Clarity then answers **REAL**: "This is ZEPHBK, a sender you trust."
+
+<Aside type="note" title="When the network matters">
+The signature scan works on any phone with no network. The model needs Gemini Nano on the phone, or a network connection for the cloud model. For the judging window, the project has relaxed the Firebase App Check rules, so an app installed from the APK can reach the cloud model.
+</Aside>
+
+## Build it yourself
+
+To build Clarity from its source code, read [build from source](/clarity/technical/build/).
