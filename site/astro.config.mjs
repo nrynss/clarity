@@ -74,13 +74,10 @@ export default defineConfig({
             { label: 'The daily reminder', slug: 'using/reminder' },
           ],
         },
-        // T8.13-LIVE-SCAN: T8.13 adds this group with its page. Uncomment it
-        // when site/src/content/docs/live-scan.mdx exists; until then nothing
-        // links to that page, so the build passes.
-        // {
-        //   label: 'Try the scan in your browser',
-        //   items: [{ label: 'Try the scan', slug: 'live-scan' }],
-        // },
+        {
+          label: 'Try the scan in your browser',
+          items: [{ label: 'Try the scan', slug: 'live-scan' }],
+        },
         {
           label: 'Privacy and safety',
           items: [

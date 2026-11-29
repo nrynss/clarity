@@ -41,7 +41,7 @@ beyond Google's platform names.
 
 ## The scan in the browser (T8.13)
 
-T8.13 adds `src/content/docs/live-scan.mdx`, `src/components/LiveScan.astro`
-and `public/wasm/`. Two marked places wait for it: the commented
-`T8.13-LIVE-SCAN` sidebar group in `astro.config.mjs`, and the
-`T8.13-LIVE-SCAN` comment on the landing page above "Where to go next".
+T8.13 owns `src/content/docs/live-scan.mdx`, `src/components/LiveScan.astro`
+and `public/wasm/` (built by `tools/build-wasm.sh`). This site links the page
+from the "Try the scan in your browser" sidebar group and from the landing
+page's section of the same name.

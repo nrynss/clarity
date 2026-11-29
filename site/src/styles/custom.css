@@ -355,8 +355,6 @@ header.header {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.4rem 1.8rem;
   margin: 1.5rem 0 2rem;
-  padding-top: 1.3rem;
-  border-top: 1px solid var(--cl-border);
 }
 
 .cl-pillar {
