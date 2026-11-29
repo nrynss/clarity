@@ -1,0 +1,44 @@
+---
+title: "What leaves your phone"
+description: "What Clarity keeps on the phone, what it sends, and when it asks you first."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Clarity decides on the phone whenever it can. This page lists everything that can leave the phone, and when.
+
+## Nothing is read without you
+
+- Clarity has no permission to read your text messages, and it does not listen to calls.
+- A message reaches Clarity only when you share it, paste it, select it, or type it, or when you turn on [warnings from notifications](/clarity/using/notifications/).
+- Clarity needs no account and no login.
+
+## Most messages never leave the phone
+
+- A message the signature scan settles never leaves the phone.
+- A message that Gemini Nano answers on the phone never leaves the phone.
+- Only the rest goes to the cloud model, and only when the phone has no on-device model or its model fails.
+
+## Numbers and codes are removed first
+
+Before any message text goes to the cloud model, Clarity's engine removes one-time code digits, account numbers, and similar details from it. The screen tells you when this happens: "Checked by the cloud model, with numbers and codes removed from the message first."
+
+## Reports go only with your consent
+
+- **Report this scam** saves a report on the phone, with numbers and codes removed. It sends nothing.
+- **Help protect others by sharing this** opens a consent screen. It shows "Exactly what will be sent": the message with numbers and codes removed. Nothing is sent until you tap "Send this report".
+- A report you send holds that text and a few labels. It never includes who you are, your number, your contacts, or the sender of the message.
+
+See [how reports teach Clarity new scams](/clarity/learning/).
+
+## Allowlist backup only when you sign in
+
+Your [allowlist](/clarity/using/trusted-senders/) lives on the phone. Only if you sign in with a Google account does Clarity copy it to your account in Cloud Firestore, Google's cloud database. Signing in is your consent for those sender headers and contact numbers to leave the phone. Nothing is sent while you are signed out.
+
+## Updates come in, not out
+
+Clarity gets new scam signatures from Firebase Remote Config when you open it. Getting an update sends none of your messages.
+
+<Aside type="note" title="Counting visits">
+To see whether people looked at the project, the project counts app opens and downloads in aggregate, with no personal data. See [how visits are counted](/clarity/privacy/visit-counting/).
+</Aside>

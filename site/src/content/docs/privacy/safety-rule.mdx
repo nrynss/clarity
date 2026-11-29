@@ -1,0 +1,32 @@
+---
+title: "The safety rule"
+description: "A message that asks for money, a code, a password, or urgent action is never marked REAL, whatever a model says."
+---
+
+import Mermaid from '../../../components/Mermaid.astro';
+
+Clarity has one fixed rule:
+
+> A message that asks for money, a one-time code, a password or card details, or urgent action is never marked **REAL**, whatever a model says.
+
+## A model can only add suspicion
+
+Clarity's engine on the phone decides first. It reaches a starting answer, called the floor, from the scams it knows and the warning signs in the message. A model can then move that answer towards suspicion: from **REAL** to **ASK SOMEONE** or **FAKE**, or from **ASK SOMEONE** to **FAKE**. A model can never move an answer back towards **REAL**.
+
+<Mermaid
+  caption="The engine decides first, and the safety rule has the last word"
+  code={`flowchart TB
+    MSG["A message"] --> ENGINE["The engine on the phone sets the floor"]
+    ENGINE -- "settled" --> RULE
+    ENGINE -- "not settled" --> MODEL["A model reads it"]
+    MODEL -- "may raise the floor, never lower it" --> RULE["The safety rule: never REAL when it asks<br/>for money, a code, a password, or urgency"]
+    RULE --> FINAL["Your answer: REAL, ASK SOMEONE, or FAKE"]`}
+/>
+
+So a mistake by a small model on the phone can make Clarity more careful than it needs to be, but never less careful.
+
+## Where the rule lives
+
+The rule is one tested function in Clarity's engine, `invariant::enforce` in `core/src/invariant.rs`. The phone, the test tools, and the cloud service that learns new scams all use the same function. No setting, update, or model answer can turn it off.
+
+See [the engine and the verdict](/clarity/technical/engine/) for how the engine reaches the floor and checks a model's answer.
