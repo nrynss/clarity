@@ -1,6 +1,6 @@
-name: Docs
+name: Site
 
-# Builds the docs site in site/ and deploys it to GitHub Pages at
+# Builds the product site in site/ and deploys it to GitHub Pages at
 # https://nrynss.github.io/clarity. Pages must first be switched on in the
 # repository settings (Source: GitHub Actions), which is the user's step once
 # the repository is public (T8.4). Pull requests build the site only.
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build docs site
+    name: Build the site
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,7 +45,7 @@ jobs:
         working-directory: site
         run: npm install --no-audit --no-fund
 
-      - name: Build the Astro Starlight site and check its internal links
+      - name: Build the site and check its internal links
         working-directory: site
         run: npm run build
 
