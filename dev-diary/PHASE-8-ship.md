@@ -790,3 +790,42 @@ The page `live-scan.mdx` holds the component, a short explanation and a few exam
 - **Left for the merge.** T8.12's sidebar group and landing-page slot link to `live-scan`; that is T8.12's file. en-020 (lottery fee) does not match a family in v2: the scan gives ASK on the money signal, so the page shows ASK SOMEONE for it, not FAKE.
 - **Gate.** `./tools/check.sh` passes with `clarity-wasm` in the workspace: fmt, clippy with `-D warnings`, the workspace tests (the five in `wasm/tests/equivalence.rs` among them), the deploy dry run, the Android debug build and unit tests, and the secret scan. No `#[allow]`.
 - **One function, plus one.** Besides `scan`, the crate exports `definitions_version()`, which the page does not use (the version is also in every `scan` result). It can go if the brief's "one function" is meant strictly.
+
+### T8.14: The product site ★
+```yaml
+requires:   [T8.12, T8.13]
+fixture-ok: yes
+size:       M · frontier
+owns:       site/ (except site/public/wasm/), .github/workflows/docs.yml, this task's notes
+status:     claimed:opus-a
+```
+**User request:** turn T8.12's docs site into a product site; a docs site is too much for Clarity. "For judges and developers" becomes **For developers**, with nothing written for judges.
+
+**The user's decisions:**
+- **Home page** (`/`): one long page, read top to bottom, with these sections:
+  1. **Hero:** "A scam check for your Android phone", a phone screenshot and a **Get the app** button.
+  2. **Why it matters:** the Rs 22,846 crore figure ("so far that year", as told to Parliament in July 2025) and one or two of T8.12's cited public figures, as links.
+  3. **How you use it:** share or paste a message and get one of three answers. Each answer has its app screenshot and a single line.
+  4. **Features,** a short block each: warnings from notifications, ask someone you trust, trusted senders, the daily reminder.
+  5. **The rule:** anything asking for money, a code or a password is never marked safe. One sentence, no mechanism.
+  6. **Privacy:** what leaves the phone, in three lines, linking to the privacy page.
+  7. **It gets better:** reported scams teach Clarity new ones. Plain words: no "brain", no "definitions", no "Remote Config".
+  8. **Try it now:** T8.13's live scan, embedded on the home page itself.
+  9. **What's next:** Hindi and Malayalam.
+  10. **Footer:** licence (Apache-2.0), GitHub, For developers.
+- **Get the app** (`/install/`): the download and the sideloading steps, as T8.12 wrote them.
+- **Privacy** (`/privacy/`): T8.12's three privacy pages merged into one, short.
+- **For developers** (`/developers/`): the architecture, with **a well-drawn diagram**. Draw it as an SVG, in the site's colours, following light and dark; not a default Mermaid chart. Show the message's path: the scan in Rust on the phone, then Gemini Nano 4 Fast with the Nano 3 retry, then `gemini-4-hydrogen` through Firebase AI Logic. Show the safety rule over all three, and reports going to the learning loop and back to phones as new definitions. Then add the timings and cost from T8.9's last run, build from source, and the accuracy (hydrogen held-out row) as one short paragraph. Nothing addressed to judges.
+- **Dropped:** the six Using Clarity pages (folded into the home page), the live run, How it was built, the separate engine, brain, hybrid and accuracy pages, Try it in five minutes, and the standalone live-scan page. Their URLs need not survive. The link check must still pass.
+
+**Build:** plain Astro pages with T8.12's look: Atkinson Hyperlegible Next and Mono, navy `#1F3A5F`, the verdict colours, light and dark with a toggle, the launcher icon as logo and favicon. No Starlight docs chrome: no sidebar, no search, no "On this page". A simple top bar (logo, Get the app, Privacy, For developers, GitHub) and the footer. Dropping `@astrojs/starlight` is fine if the pages no longer need it; keep the pins exact. Keep `site/scripts/check-links.mjs` in `npm run build`. Keep `base: '/clarity'` and `docs.yml`. Reuse T8.12's components where they fit (`Mark`, `VerdictCards`, `Figure`). `LiveScan.astro` may be restyled and moved, but its scan behaviour, its offline-after-load property and `site/public/wasm/` do not change.
+
+Writing follows T8.12's voice (Vimanam and Lambo's style, with Clarity's British spelling) and T8.11's plain-language rules. The home page should read like a product page, not a manual: short, concrete, with screenshots doing the work. Every number comes from the README, `docs/` or the diary; nothing new is claimed. No PII, no third-party marks beyond Google's own platform names.
+
+**Done when:**
+- `cd site && npm install && npm run build` succeeds from a clean tree, with the link check at 0 broken.
+- Every page is checked by screenshots at desktop and phone width, light and dark, looked at by eye, with no horizontal overflow and no console errors.
+- The live scan on the home page gives FAKE for en-016, and no request leaves the site after load.
+- The developers diagram is legible at phone width.
+- T8.11's AI-ism grep over `site/src` is clean, or each hit is justified.
+- `./tools/check.sh` passes.
