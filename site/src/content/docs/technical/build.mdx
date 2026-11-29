@@ -1,0 +1,65 @@
+---
+title: "Build from source"
+description: "The tools you need, the gate, and the Android, release, and brain builds."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Run every command from the repository root. Nothing on this page spends money, deploys, or calls a model.
+
+## What you need
+
+| Tool | Version | Used for |
+|---|---|---|
+| Rust | pinned by `rust-toolchain.toml` (rustup installs it) | the core, lab, brain, and FFI |
+| JDK | 21, found at `$JAVA_HOME` | the Android build |
+| Android SDK | `platforms/android-36` and build-tools, found at `$ANDROID_HOME` | the Android build |
+| Android NDK | r30 (`30.0.16248370`) | the core library for the phone |
+| cargo-ndk | 4.1.2 (`cargo install cargo-ndk --version 4.1.2`) | the core library for the phone |
+| Rust target | `rustup target add aarch64-linux-android` | the core library for the phone |
+| adb | the SDK's `platform-tools`, on `PATH` | installing the app on a device |
+
+Gradle is the pinned wrapper in `android/`, and it downloads its dependencies on the first build. Cargo does the same for the Rust crates. The first build on a new machine needs a network; later builds do not.
+
+## Run the gate
+
+The gate runs `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace`, the brain's deploy dry run, the Android debug build with its unit tests, and a secret scan. It needs no credential.
+
+```sh
+export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk
+./tools/check.sh
+```
+
+When every check passes, the last line it prints is `GATE PASSED`. It stops at the first check that fails.
+
+Without a JDK 21 or an Android SDK, the gate prints `android: skipped (...)` and still passes, so the Android build and its unit tests do not run. To make that a failure, run `CLARITY_ANDROID=required ./tools/check.sh`.
+
+## Build the Android app
+
+```sh
+export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk
+tools/build-android-lib.sh       # the core as libclarity_ffi.so, for arm64-v8a
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The debug APK lands in `android/app/build/outputs/apk/debug/`.
+
+<Aside type="note" title="Firebase needs your own project">
+The app reads a Firebase client config file at build time from `-Pclarity.firebaseConfig=/path` or `CLARITY_FIREBASE_CONFIG=/path`. The file is never copied into the repository. Without it, the app still builds and runs: the signature scan, the allowlist, and the safety rule work, the start-up log says `no client values in this build`, and no model is called.
+</Aside>
+
+With a config file, you also need these in the Firebase console: Firebase AI Logic on the Vertex AI backend, App Check, Remote Config, and Cloud Firestore with `firestore.rules`. Google sign-in for the allowlist backup is optional and off when it is not configured. The steps are in [the Android app's README on GitHub](https://github.com/nrynss/clarity/blob/main/android/README.md) and [the repository README's build section](https://github.com/nrynss/clarity/blob/main/README.md#build-and-run).
+
+## Build the release APK
+
+```sh
+tools/release.sh
+```
+
+The script builds, zipaligns, signs, and verifies `android/app/build/outputs/apk/release/clarity-release.apk`. It needs a signing key in your keyring (`secret-tool`, `service android-keystore account clarity`), and `tools/release.sh --help` gives its format. Reading the key needs `jq` or `python3`. Without a key, `./gradlew :app:assembleRelease` in `android/` builds an unsigned APK.
+
+## Run the brain
+
+The brain is a Rust service deployed as a Cloud Run job. Its offline dry run, with recorded model answers, no network, and no credential, and its deploy runbook are in [the brain document on GitHub](https://github.com/nrynss/clarity/blob/main/docs/brain.md). A deploy needs a Google Cloud project with billing, `gcloud`, and Application Default Credentials. A live run calls a paid model under a per-run ceiling.

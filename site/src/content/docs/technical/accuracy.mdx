@@ -1,0 +1,21 @@
+---
+title: "Accuracy"
+description: "The held-out test of the final verdict prompt on the app's cloud model."
+---
+
+Clarity's accuracy figure comes from a held-out slice of 60 invented English messages: 20 REAL, 20 FAKE, and 20 ASK. The slice was scored once, at the end, with the final verdict prompt, on the app's cloud model.
+
+| Held-out run | Model | REAL kept REAL | FAKE caught | ASK messages |
+|---|---|---|---|---|
+| T3.2a (the app's cloud model) | `gemini-4-hydrogen` | 20 of 20 | 20 of 20 | 13 ASK, 5 FAKE, 2 REAL |
+
+No REAL message was called FAKE.
+
+## How to read it
+
+- The prompt was tuned on the English tuning slice of the test set, which does not include these 60 messages.
+- The on-device models were not scored on this slice.
+- Every message is invented: no real numbers, names, or brands.
+- The test set now holds 392 labelled messages, in English, Hindi, and Malayalam.
+
+The full record, with each prompt hash and confusion matrix, is in [the tuning record on GitHub](https://github.com/nrynss/clarity/blob/main/dev-diary/research/tuning.md).

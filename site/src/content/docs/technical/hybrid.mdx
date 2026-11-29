@@ -1,0 +1,53 @@
+---
+title: "Where hybrid inference happens"
+description: "The on-device and cloud paths through Firebase AI Logic, with each step's model, place, time, and cost."
+---
+
+import Figure from '../../../components/Figure.astro';
+import PathSteps from '../../../components/PathSteps.astro';
+
+Every message takes the cheapest path that can answer it. A message the engine settles never reaches a model, and the cloud model is asked only when the phone's own model cannot answer.
+
+<Figure
+  src="hybrid.svg"
+  alt="A message's path: on the phone, the signature scan (0 s, free), then Gemini Nano 4 Fast (about 15 s, free), then one Nano 3 retry (about 30 s, free); the cloud model gemini-4-hydrogen only when the phone cannot answer (about 4.7 s on a phone with no on-device model, US$0.0047). clarity-core checks every answer. The brain, above, sends definitions through Remote Config and is never on the phone path."
+  width={880}
+  height={648}
+/>
+
+<PathSteps />
+
+## Each step
+
+| Step | Model | Where it runs | Cost | Time on the test phone |
+|---|---|---|---|---|
+| Signature scan, allowlist, safety rule | none (Rust, `clarity-core`) | phone, offline | free | 0 s |
+| First model try | Gemini Nano 4 Fast (`PREVIEW_FAST`, `ONLY_ON_DEVICE`) | phone, through Firebase AI Logic | free | about 15 s |
+| Retry after a rejected or failed Nano 4 answer | the stable Nano model (`STABLE`, `PREFER_ON_DEVICE`): Gemini Nano 3 on the test phone, Nano 3 or 2 elsewhere | phone, through Firebase AI Logic | free | about 30 s for the whole message |
+| Cloud fallback | `gemini-4-hydrogen`, thinking `LOW` | cloud, through Firebase AI Logic (Vertex AI backend, `global`) | US$0.004688 for the one measured call, at list price | about 4.7 s for the whole message, on a phone with no on-device model |
+| Learning new scam families | triage: `gemini-4-hydrogen`; distil: `gemini-4-carbon` | cloud, the brain (Cloud Run job) | one guarded call each per run, under `CLARITY_BRAIN_MAX_USD_PER_RUN` | per batch, never on the phone path |
+
+## Where the figures come from
+
+- The times are from the signed release build on a Pixel 9 Pro, where Nano 4 Fast runs on the CPU.
+- The 30 s includes a first Nano 4 try that failed.
+- The cloud time is from the same build on a Pixel 7 Pro, which has no on-device model, so the message went straight to the cloud.
+- Across 20 test messages on the Pixel 9 Pro, a debug build saw Nano 4 Fast accepted on 16 first tries (median 23.0 s and maximum 41.9 s over those 16), and Nano 3 accepted all 4 retries.
+
+Nano 4 is a preview model: a phone gets it only when its owner enrols in the AICore Developer Preview. Without it, the app asks the phone's stable Nano model first. Without any on-device model, the app goes to the cloud.
+
+## Where it is in the code
+
+- **The hybrid call**: `android/app/src/main/java/app/clarity/android/model/`. `HybridVerdictModel.kt` builds the Firebase AI Logic models (`Firebase.ai(...).generativeModel(..., onDeviceConfig = ...)`) and calls `generateContent`. `ModelConfig.kt` holds the inference modes and the cloud model. `ModelStage.kt` runs the first try, the retry, and the timeout.
+- **The decision before and after the model**: `core/src/engine.rs` (routing), `core/src/invariant.rs` (the safety rule), `core/src/prompt.rs` (the prompt, built from the definitions), and `core/src/model_verdict.rs` (the answer check). Kotlin reaches the core through `ffi/` (uniffi).
+- **The brain**: `brain/`. See [the brain](/clarity/technical/brain/).
+
+Rust decides what to ask the model and whether to trust the answer. Kotlin makes the call.
+
+## Other Firebase products
+
+- **Firebase App Check**: Play Integrity in the release build.
+- **Firebase Remote Config**: delivers the definitions.
+- **Cloud Firestore**: holds consented reports and the optional allowlist backup.
+- **Firebase Authentication**: optional Google sign-in for the allowlist backup.
+- **Firebase Analytics**: one app-open count with no parameters. See [counting visits](/clarity/privacy/visit-counting/).
