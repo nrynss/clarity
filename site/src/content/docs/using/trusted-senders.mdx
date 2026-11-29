@@ -1,0 +1,63 @@
+---
+title: "Trusted senders and contacts"
+description: "Add the sender headers and contacts you trust, and optionally back up your allowlist."
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Your allowlist is the list of senders and contacts you trust. A message from someone on it can be **REAL**, and the answer says who it is from. The allowlist lives on your phone and works offline.
+
+## Add a sender header
+
+Banks and other companies often send text messages from a short sender header, a few letters such as `ZEPHBK`, instead of a phone number.
+
+<Steps>
+
+1. On the home screen, open "Trusted senders and contacts".
+
+2. Under "Sender headers you trust", type the letters or short code the messages come from.
+
+3. Tap "Add sender".
+
+</Steps>
+
+To take a sender off the list, tap "Remove" next to it.
+
+## Add a contact
+
+<Steps>
+
+1. On the "Trusted senders and contacts" screen, go to "Trust Contacts".
+
+2. Tap "Add a contact", and pick a person from your contacts. If Android asks, allow Clarity to see your contacts.
+
+</Steps>
+
+Clarity stores only the contact's number, on the phone.
+
+## A trusted sender is still checked
+
+A message from a trusted sender or contact still goes to a model. A scammer can copy a sender's name, so trust alone does not settle the message:
+
+- A message that matches a known scam is **FAKE**, even from a trusted sender.
+- A message that asks for money, a code, a password, or urgent action is never **REAL**.
+
+See [the safety rule](/clarity/privacy/safety-rule/).
+
+## Back up your allowlist
+
+You can copy your allowlist to your Google account, so it follows you to another phone. This is optional.
+
+<Steps>
+
+1. Under "Back up your allowlist", tap "Sign in with Google to sync".
+
+2. Sign in with your Google account.
+
+</Steps>
+
+Signing in is your consent for the sender headers and contact numbers to leave the phone. Nothing is sent while you are signed out. To stop, tap "Sign out".
+
+<Aside type="note">
+Some builds of Clarity do not have Google Sign-In set up. Then the screen says "Google Sign-In is not set up in this build. Your allowlist stays on this phone."
+</Aside>

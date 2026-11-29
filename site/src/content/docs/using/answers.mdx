@@ -1,0 +1,66 @@
+---
+title: "The three answers"
+description: "What REAL, FAKE, and ASK SOMEONE mean, and what to do after each one."
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import VerdictCards from '../../../components/VerdictCards.astro';
+import Figure from '../../../components/Figure.astro';
+
+Clarity gives every message one of three answers. Each has its own colour, its own mark on a shield, and its own word, so the answer is clear without colour.
+
+<VerdictCards />
+
+## FAKE: a scam
+
+Clarity answers **FAKE** in two cases:
+
+- The signature scan matched a scam that Clarity knows. The screen names the scam and explains it.
+- A model read the message and found the signs of a scam. The screen says "The model found the signs of a scam in it."
+
+The screen tells you: "Do not reply, pay, or share any code." You can then:
+
+- Tap "How to block the sender" for the steps to block the sender in your messages app, chat app, or phone app. Clarity cannot block a sender for you.
+- Tap "Report this scam". Clarity saves a report on the phone, with numbers and codes removed, and sends nothing.
+- When no known scam was named, tap "Help protect others by sharing this" to send the report so Clarity can learn the scam. See [how reports teach Clarity new scams](/clarity/learning/).
+
+## ASK SOMEONE: not sure
+
+Clarity answers **ASK SOMEONE** when it is not sure. It treats the message as suspicious. The screen says why, for example:
+
+- **I don't recognise this, so I'm treating it as suspicious.**
+- **It looks a little like this scam, but not enough to be sure.**
+- **It asks for money**, or a one-time code, your login or card details, or a quick decision.
+
+The screen tells you: "Ask someone you trust before you do anything it asks." One tap sends the message to the person you chose. See [ask someone you trust](/clarity/using/ask-someone/).
+
+You can also tap "Help protect others by sharing this" to send a report so Clarity can learn the message, if it is a scam.
+
+## REAL: from a sender you trust, or checked
+
+Clarity answers **REAL** only in two cases:
+
+- The message is from a sender header or a contact you trust, and a model did not raise a concern. The screen says, for example, "This is ZEPHBK, a sender you trust."
+- A model checked a message from an unknown sender and found nothing to worry about.
+
+A message that asks for money, a code, a password, or urgent action is never REAL, whatever a model says. See [the safety rule](/clarity/privacy/safety-rule/).
+
+## How Clarity decided
+
+Under the answer, the "How Clarity decided" panel shows where the answer came from:
+
+| The panel shows | What it means |
+|---|---|
+| "Signature scan" | The scan on the phone knew this scam. No model was needed. |
+| "On this phone" and a model name, such as Nano 4 Fast | Gemini Nano read the message on the phone. Nothing left the phone. |
+| "Cloud model" | The cloud model read the message, with numbers and codes removed first. |
+| "No model answer" | No model gave a usable answer, so this is the verdict without one. |
+
+When a check cannot finish, the screen says "The check could not finish, so we kept the safe verdict."
+
+<Figure
+  src="verdicts.svg"
+  alt="The three verdicts and the safety rule. REAL, marked with a check: from a sender you trust, or checked and not flagged; nothing to do. ASK SOMEONE, marked with a question mark: unsure, so treated as suspicious; forward it to the person you chose in one tap. FAKE, marked with a cross: a known scam, or a model found a scam; report it. The rule: a model can only move a verdict towards suspicion, never back towards REAL, and anything that asks for money, a one-time code, credentials, or urgency is never REAL."
+  width={880}
+  height={560}
+/>
