@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base title="Page not found" description="This page does not exist on the Clarity site.">
+  <div class="wrap">
+    <header class="page-head prose">
+      <p class="eyebrow">404</p>
+      <h1>This page does not exist</h1>
+      <p class="lead">The site is now one home page and three short pages. Try one of these.</p>
+      <p class="links-404">
+        <a class="btn btn-primary" href={`${base}/`}>Home</a>
+        <a class="btn btn-secondary" href={`${base}/install/`}>Get the app</a>
+        <a class="btn btn-secondary" href={`${base}/privacy/`}>Privacy</a>
+        <a class="btn btn-secondary" href={`${base}/developers/`}>For developers</a>
+      </p>
+    </header>
+  </div>
+</Base>
+
+<style>
+  .links-404 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding-bottom: 4rem;
+  }
+</style>

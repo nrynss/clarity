@@ -1,0 +1,44 @@
+---
+// An app screenshot in a simple phone outline. The screenshots in
+// public/img/app/ are from the signed release build on the test phone
+// (T8.9), with invented messages only, scaled to 600 px wide.
+interface Props {
+  src: string;
+  alt: string;
+  /** Shown width in CSS pixels at full size; the frame shrinks on a phone. */
+  width?: number;
+  eager?: boolean;
+}
+
+const { src, alt, width = 300, eager = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<div class="phone" style={`--phone-w: ${width}px`}>
+  <img
+    src={`${base}/img/app/${src}`}
+    alt={alt}
+    width="600"
+    height="1209"
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+  />
+</div>
+
+<style>
+  .phone {
+    width: min(var(--phone-w), 100%);
+    padding: 0.55rem;
+    border-radius: 2.1rem;
+    background: #1b1c1f;
+    box-shadow:
+      0 0 0 1px var(--cl-border-strong),
+      var(--cl-shadow-phone);
+  }
+  .phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 1.6rem;
+  }
+</style>

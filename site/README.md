@@ -1,9 +1,9 @@
-# Clarity docs site
+# Clarity product site
 
-The Clarity documentation site: an [Astro](https://astro.build) site with the
-[Starlight](https://starlight.astro.build) theme. It deploys to GitHub Pages at
-`https://nrynss.github.io/clarity` through `.github/workflows/docs.yml`, on
-pushes to `main` that touch `site/`. It is not part of `tools/check.sh`.
+The Clarity product site: a plain [Astro](https://astro.build) site. It
+deploys to GitHub Pages at `https://nrynss.github.io/clarity` through
+`.github/workflows/docs.yml`, on pushes to `main` that touch `site/`. It is
+not part of `tools/check.sh`.
 
 ## Run locally
 
@@ -19,18 +19,25 @@ npm run preview
 
 `npm run build` runs `scripts/check-links.mjs` after Astro: every internal
 link, asset and `#fragment` in `dist/` must resolve, or the build fails.
+`astro preview` detaches in Astro 7; stop it with `npx astro preview stop`.
 
 ## Layout
 
-- `src/content/docs/`: the pages. The landing page is `index.mdx`; the
-  sidebar order is in `astro.config.mjs`. People-facing pages come first;
-  `technical/` is for judges and developers.
-- `src/components/`: `Mark.astro` (the app's verdict and source marks,
-  drawn inline), `VerdictCards.astro`, `PathSteps.astro`, `Figure.astro`
-  and `Mermaid.astro` (diagrams in the browser, in the site's colours).
-- `src/styles/custom.css`: fonts and colours, from the app's palette.
-- `public/img/`: copies of `docs/img/*.svg`. When a graphic changes there,
-  copy it here too.
+- `src/pages/`: four pages and the 404. `index.astro` is the home page, one
+  long page with the scan in the browser on it; then `install.astro` (Get
+  the app), `privacy.astro` and `developers.astro` (For developers).
+- `src/layouts/Base.astro`: the head, the top bar, the footer, and the light
+  and dark theme with its toggle.
+- `src/components/`: `ArchDiagram.astro` (the architecture diagram, drawn
+  as inline SVG in the site's colours, wide for desktop and tall for a
+  phone), `LiveScan.astro` (the scan in the browser, T8.13), `Mark.astro`
+  (the app's verdict marks) and `Phone.astro` (an app screenshot in a phone
+  outline).
+- `src/styles/site.css`: fonts and colour tokens, from the app's palette.
+- `public/img/app/`: screenshots of the signed release build (T8.9), with
+  invented messages only, as 600 px WebP.
+- `public/wasm/`: the engine for the browser, built by
+  `tools/build-wasm.sh`. Do not edit it by hand.
 
 ## Content rules
 
@@ -38,10 +45,3 @@ Every number on the site comes from the README, `docs/` or the task diary,
 and matches it. Plain language as T8.11 defines it, British spelling as in
 the rest of the repository, invented messages only, and no third-party marks
 beyond Google's platform names.
-
-## The scan in the browser (T8.13)
-
-T8.13 owns `src/content/docs/live-scan.mdx`, `src/components/LiveScan.astro`
-and `public/wasm/` (built by `tools/build-wasm.sh`). This site links the page
-from the "Try the scan in your browser" sidebar group and from the landing
-page's section of the same name.

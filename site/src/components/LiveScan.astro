@@ -281,9 +281,9 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
     gap: 0.5rem;
     margin-block: 1.5rem;
     padding: 1.25rem;
-    border: 1px solid var(--sl-color-gray-5);
+    border: 1px solid var(--cl-border);
     border-radius: 0.75rem;
-    background: var(--sl-color-bg-nav);
+    background: var(--cl-surface);
   }
   :global([data-theme='dark']) .live-scan {
     --ls-real: #7fd3a4;
@@ -296,7 +296,7 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
   }
   .ls-label {
     font-weight: 600;
-    color: var(--sl-color-white);
+    color: var(--cl-ink);
   }
   .ls-text,
   .ls-sender {
@@ -304,9 +304,9 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
     box-sizing: border-box;
     padding: 0.6rem 0.75rem;
     font: inherit;
-    color: var(--sl-color-white);
-    background: var(--sl-color-black);
-    border: 1px solid var(--sl-color-gray-4);
+    color: var(--cl-ink);
+    background: var(--cl-bg);
+    border: 1px solid var(--cl-border-strong);
     border-radius: 0.5rem;
   }
   .ls-text {
@@ -316,7 +316,7 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
   .ls-text:focus-visible,
   .ls-sender:focus-visible,
   .live-scan button:focus-visible {
-    outline: 2px solid var(--sl-color-accent);
+    outline: 2px solid var(--cl-brand);
     outline-offset: 2px;
   }
   .ls-actions {
@@ -344,11 +344,11 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
     cursor: progress;
   }
   .ls-status {
-    color: var(--sl-color-gray-2);
+    color: var(--cl-ink-soft);
   }
   .ls-examples-title {
     margin: 0.75rem 0 0.25rem;
-    color: var(--sl-color-gray-2);
+    color: var(--cl-ink-soft);
   }
   .ls-example-list {
     display: flex;
@@ -358,10 +358,10 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
   .ls-example {
     padding: 0.4rem 0.9rem;
     font: inherit;
-    font-size: var(--sl-text-sm);
-    color: var(--sl-color-white);
+    font-size: 0.9rem;
+    color: var(--cl-ink);
     background: transparent;
-    border: 1px solid var(--sl-color-gray-4);
+    border: 1px solid var(--cl-border-strong);
     border-radius: 999px;
     cursor: pointer;
   }
@@ -372,8 +372,8 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
     margin-top: 0.75rem;
     padding: 1rem 1.25rem;
     border-radius: 0.6rem;
-    border-left: 6px solid var(--sl-color-gray-4);
-    background: var(--sl-color-black);
+    border-left: 6px solid var(--cl-border-strong);
+    background: var(--cl-bg);
   }
   .ls-result[data-verdict='REAL'] {
     border-left-color: var(--ls-real);
@@ -389,16 +389,16 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
   }
   .ls-eyebrow {
     margin: 0;
-    font-size: var(--sl-text-sm);
+    font-size: 0.9rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--sl-color-gray-2);
+    color: var(--cl-ink-soft);
   }
   .ls-verdict {
     margin: 0.15rem 0 0.5rem;
-    font-size: var(--sl-text-2xl);
+    font-size: 1.9rem;
     font-weight: 700;
-    color: var(--sl-color-white);
+    color: var(--cl-ink);
   }
   .ls-result[data-verdict='REAL'] .ls-verdict {
     color: var(--ls-real);
@@ -411,14 +411,14 @@ const binary = `${base}/wasm/clarity_wasm_bg.wasm`;
   }
   .ls-body :global(p) {
     margin: 0.4rem 0 0;
-    color: var(--sl-color-white);
+    color: var(--cl-ink);
   }
   .ls-body :global(code) {
     overflow-wrap: anywhere;
   }
   .ls-privacy {
     margin: 0.5rem 0 0;
-    font-size: var(--sl-text-sm);
-    color: var(--sl-color-gray-2);
+    font-size: 0.9rem;
+    color: var(--cl-ink-soft);
   }
 </style>

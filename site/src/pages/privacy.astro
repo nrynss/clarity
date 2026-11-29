@@ -1,0 +1,80 @@
+---
+import Base from '../layouts/Base.astro';
+
+const github = 'https://github.com/nrynss/clarity';
+---
+
+<Base
+  title="Privacy"
+  description="What Clarity reads, what can leave your phone and when, and the rule that keeps a scam from being marked REAL."
+  current="privacy"
+>
+  <div class="wrap">
+    <header class="page-head prose">
+      <p class="eyebrow">Privacy</p>
+      <h1>What stays on your phone, and what can leave it</h1>
+      <p class="lead">
+        Clarity decides on the phone whenever it can. This page lists everything that can leave the phone, and
+        when.
+      </p>
+    </header>
+
+    <article class="doc prose">
+      <h2 id="reads">What Clarity reads</h2>
+      <ul>
+        <li>
+          A message reaches Clarity only when you share it, paste it, select it, or type it, or when you turn
+          on warnings from notifications.
+        </li>
+        <li>
+          With warnings on, Clarity reads the newest message in a message notification, and its sender, from
+          the apps you leave on. It keeps the last 20 in memory and never writes them to storage.
+        </li>
+        <li>
+          Clarity has no permission to read your text messages, and it does not listen to calls. It needs no
+          account and no login.
+        </li>
+      </ul>
+
+      <h2 id="leaves">What leaves the phone</h2>
+      <ul>
+        <li>
+          A message the scan settles, or that Gemini Nano answers on the phone, never leaves the phone.
+        </li>
+        <li>
+          Only the rest goes to the cloud model, and only when the phone has no on-device model or its model
+          fails. Clarity removes one-time code digits, account numbers, and similar details first, and the
+          screen says so.
+        </li>
+        <li>
+          A report goes only with your consent. “Report this scam” saves it on the phone and sends nothing.
+          “Help protect others by sharing this” shows exactly what will be sent, and nothing goes until you tap
+          “Send this report”. A report never includes who you are, your number, your contacts, or the sender.
+        </li>
+        <li>
+          Your trusted senders and contacts stay on the phone. Only if you sign in with a Google account does
+          Clarity copy them to your account in Cloud Firestore. Nothing is sent while you are signed out.
+        </li>
+        <li>New scam signatures come in when you open Clarity. Getting them sends none of your messages.</li>
+      </ul>
+
+      <h2 id="rule">The safety rule</h2>
+      <p>
+        A message that asks for money, a one-time code, a password or card details, or urgent action is never
+        marked REAL, whatever a model says. A model can only make an answer more careful, never less. The rule
+        is one tested function in Clarity’s engine, and no setting, update, or model answer can turn it off.
+      </p>
+
+      <h2 id="counting">Counting app opens</h2>
+      <p>
+        The published app counts how often it is opened, with one event that has no fields at all: no user,
+        device, advertising, session, or install ID. The project also reads GitHub’s download and visit totals.
+        None of this collects your messages, numbers, contacts, or anything about who you are. A test build of
+        the app sends nothing.
+      </p>
+      <p>
+        The full details are in <a href={`${github}/blob/main/docs/telemetry.md`}>the telemetry document on GitHub</a>.
+      </p>
+    </article>
+  </div>
+</Base>

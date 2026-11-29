@@ -1,0 +1,707 @@
+---
+import Base from '../layouts/Base.astro';
+import Phone from '../components/Phone.astro';
+import Mark from '../components/Mark.astro';
+import LiveScan from '../components/LiveScan.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const github = 'https://github.com/nrynss/clarity';
+
+const answers = [
+  {
+    kind: 'fake' as const,
+    word: 'FAKE',
+    line: 'A scam. Do not reply, pay, or share any code.',
+    src: 'fake.webp',
+    alt: 'The FAKE screen in Clarity: a red header with a crossed shield, the word FAKE and the scam’s name, “Fake parcel hold and fee”, then what to do and the buttons “Report this scam” and “How to block the sender”.',
+  },
+  {
+    kind: 'ask' as const,
+    word: 'ASK SOMEONE',
+    line: 'Clarity is not sure. Ask someone you trust before you do anything it asks.',
+    src: 'ask.webp',
+    alt: 'The ASK SOMEONE screen in Clarity: an amber header with a question-mark shield, the words ASK SOMEONE, the line “I don’t recognise this, so I’m treating it as suspicious.”, and the button “Choose someone to ask”.',
+  },
+  {
+    kind: 'real' as const,
+    word: 'REAL',
+    line: 'From a sender you trust, or checked with nothing to worry about.',
+    src: 'real.webp',
+    alt: 'The REAL screen in Clarity: a green header with a ticked shield, the word REAL, and the line “This is ZEPHBK, a sender you trust.”',
+  },
+];
+
+const features = [
+  {
+    icon: 'bell',
+    title: 'Warnings from notifications',
+    text: 'Turn on warnings, and Clarity checks each new message notification from your text and chat apps. A known scam gets a warning at once. Clarity never reads your text message store or your calls.',
+  },
+  {
+    icon: 'person',
+    title: 'Ask someone you trust',
+    text: 'Choose a family member or a friend. When Clarity is not sure, one tap opens your messages app with the message and a short note for them. You decide whether to send it.',
+  },
+  {
+    icon: 'check',
+    title: 'Trusted senders',
+    text: 'Add the sender headers and contacts you trust. A message from them can be REAL, and a scam that copies their name is still caught. Your list stays on the phone.',
+  },
+  {
+    icon: 'clock',
+    title: 'The daily reminder',
+    text: 'Clarity gets the latest scams when you open it. Turn on a reminder at 09:00, with a second one at 17:00 if you have not opened Clarity yet.',
+  },
+];
+
+const examples = [
+  {
+    label: 'Parcel redelivery fee',
+    sender: '+91 01999 00123',
+    text: 'Your parcel could not be delivered due to incomplete address. Pay Rs 25 redelivery fee within 12 hours: http://parcel-redeliver.example',
+  },
+  {
+    label: 'School transport callback',
+    sender: '+91 01666 78787',
+    text: 'Hello, I am calling from the school transport office. Please call back on 01666 78787 regarding the bus route change.',
+  },
+  {
+    label: 'Lottery prize fee',
+    sender: '+91 01555 77001',
+    text: 'Congratulations! Your number has won Rs 25,00,000 in the lucky draw. To claim, pay the processing fee of Rs 12,500.',
+  },
+  {
+    label: 'Parent meeting notice',
+    text: 'Hi, this is the class teacher. The parent meeting is moved to Friday 4 PM. Thank you.',
+  },
+];
+---
+
+<Base
+  title="Clarity"
+  description="Clarity is a free Android app that checks a message you are not sure about and answers REAL, FAKE, or ASK SOMEONE."
+>
+  <!-- 1. Hero -->
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-text">
+        <p class="hero-name">
+          <img src={`${base}/favicon.svg`} alt="" width="40" height="40" />
+          Clarity
+        </p>
+        <h1>A scam check for your Android phone</h1>
+        <p class="lead">
+          Share a message you are not sure about. Clarity tells you if it is REAL, FAKE, or worth asking
+          someone about.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href={`${base}/install/`}>
+            Get the app
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <a class="btn btn-secondary" href="#try">Try it in your browser</a>
+        </div>
+        <ul class="hero-meta">
+          <li>Android 8.0 or later</li>
+          <li>Works offline</li>
+          <li>Free</li>
+          <li>No account</li>
+        </ul>
+      </div>
+      <div class="hero-phone">
+        <Phone
+          src="home.webp"
+          width={300}
+          eager
+          alt="Clarity’s home screen: the line “Got a message you’re not sure about? Clarity tells you if it’s REAL, FAKE, or worth asking someone.”, a picture of a message going to the Clarity shield and three answers, and the “Check a message” button."
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Why it matters -->
+  <section class="section" id="why" aria-labelledby="why-title">
+    <div class="wrap">
+      <p class="eyebrow">Why it matters</p>
+      <h2 id="why-title">Scams take real money from ordinary people</h2>
+      <p class="lead">
+        Many scams start with one message or one call that asks for money, a code, or a quick decision.
+        Older people are often the target.
+      </p>
+      <div class="figures">
+        <div class="figure-card is-big">
+          <p class="figure-value">Rs 22,846 crore</p>
+          <p>
+            reported lost to cyber fraud across India so far that year, as the Government of India told
+            Parliament in July 2025. See the <a href="https://www.etvbharat.com/en/!bharat/rs-22846-crore-lost-to-cyberfraud-cases-across-india-this-year-centre-tells-parliament-enn25072204912">news report on the figures given to Parliament</a>.
+          </p>
+        </div>
+        <div class="figure-card">
+          <p class="figure-value">Over half of adults</p>
+          <p>
+            worldwide met a scam in the past year, and 23% lost money, in a Global Anti-Scam Alliance
+            survey. See the <a href="https://gasa.org/knowledge-base/blog/global-scams-on-the-rise-over-half-of-adults-worldwide-report-scam-encounters">survey summary (October 2025)</a>.
+          </p>
+        </div>
+        <div class="figure-card">
+          <p class="figure-value">Over US$20 billion</p>
+          <p>
+            lost by Americans to online scams in 2025, in the FBI’s 2025 Internet Crime Report. See the <a href="https://kutv.com/news/nation-world/americans-lost-over-20-billion-in-2025-to-online-scams-fbi-report-finds-cryptocurrency-online">news report on the FBI figures</a> or the <a href="https://www.ic3.gov/AnnualReport/Reports">IC3 annual reports</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. How you use it -->
+  <section class="section alt" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <p class="eyebrow">How you use it</p>
+      <h2 id="how-title">Share or paste a message, and get one of three answers</h2>
+      <p class="lead">
+        In your messages or chat app, share the message to Clarity, or paste it into the app. A
+        screenshot works too. Most known scams get an answer at once, on the phone, with no network.
+      </p>
+      <div class="answers">
+        {
+          answers.map((a) => (
+            <article class={`answer is-${a.kind}`}>
+              <Phone src={a.src} alt={a.alt} width={260} />
+              <div class="answer-text">
+                <h3>
+                  <Mark kind={a.kind} size={30} />
+                  {a.word}
+                </h3>
+                <p>{a.line}</p>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Features -->
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <p class="eyebrow">Features</p>
+      <h2 id="features-title">Help for the moments that matter</h2>
+      <div class="features">
+        {
+          features.map((f) => (
+            <div class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  {f.icon === 'bell' && (
+                    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5ZM10 20.5a2.2 2.2 0 0 0 4 0" />
+                  )}
+                  {f.icon === 'person' && (
+                    <>
+                      <circle cx="12" cy="8" r="3.6" />
+                      <path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0" />
+                    </>
+                  )}
+                  {f.icon === 'check' && (
+                    <>
+                      <path d="M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z" />
+                      <path d="M8.6 12.1l2.4 2.4 4.6-4.8" />
+                    </>
+                  )}
+                  {f.icon === 'clock' && (
+                    <>
+                      <circle cx="12" cy="12" r="8.5" />
+                      <path d="M12 7.5V12l3 2" />
+                    </>
+                  )}
+                </svg>
+              </span>
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. The rule -->
+  <section class="rule" aria-labelledby="rule-title">
+    <div class="wrap rule-inner">
+      <svg class="rule-mark" viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z" />
+        <path d="M9.6 9.4l4.8 4.8M14.4 9.4l-4.8 4.8" />
+      </svg>
+      <div>
+        <p class="eyebrow">The rule</p>
+        <h2 id="rule-title">
+          Anything that asks for money, a code, or a password is never marked REAL.
+        </h2>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Privacy -->
+  <section class="section" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">Privacy</p>
+        <h2 id="privacy-title">Your messages stay yours</h2>
+        <p><a class="more" href={`${base}/privacy/`}>What leaves your phone, and when</a></p>
+      </div>
+      <ul class="privacy-list">
+        <li>Clarity reads a message only when you share or paste it, or when you turn on warnings.</li>
+        <li>
+          Most messages are checked on the phone. Only one the phone cannot settle goes to the cloud,
+          with numbers and codes removed first.
+        </li>
+        <li>No account and no login. A report, or a backup of your trusted senders, leaves the phone only when you choose.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 7. It gets better -->
+  <section class="section alt" id="better" aria-labelledby="better-title">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">It gets better</p>
+        <h2 id="better-title">Each new scam someone reports helps every phone</h2>
+        <p>
+          When Clarity meets a scam it does not know, you can send it in. It goes only if you agree, with
+          numbers and codes removed. Clarity learns the new scam, and every phone gets the update the
+          next time Clarity opens. From then on, phones spot that scam at once, with no network.
+        </p>
+      </div>
+      <div class="better-figure">
+        <div class="better-row">
+          <span class="better-label">Before one report</span>
+          <span class="better-bar is-before"><span>35.5 s</span></span>
+        </div>
+        <div class="better-row">
+          <span class="better-label">After it</span>
+          <span class="better-bar is-after"></span><span class="better-after-value">50 ms</span>
+        </div>
+        <p class="better-caption">
+          The same new scam on our test phone. Both times the answer was FAKE; after the update, the phone
+          knew the scam and needed no model.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Try it now -->
+  <section class="section" id="try" aria-labelledby="try-title">
+    <div class="wrap">
+      <div class="prose">
+        <p class="eyebrow">Try it now</p>
+        <h2 id="try-title">Check a message here, in your browser</h2>
+        <p class="lead">
+          Paste a message and select “Check message”, or pick an invented example. This runs Clarity’s
+          scan, the first check the app makes, with the same Rust engine and scam list as the app.
+        </p>
+      </div>
+      <div class="try-box">
+        <LiveScan examples={examples} />
+      </div>
+      <p class="try-note prose">
+        This page has no model, so it stops at the scan. When the scan cannot settle a message, the app then
+        asks Gemini Nano on the phone, or the cloud model. Nothing you type leaves the page: once it has
+        loaded, the scan works with no network.
+      </p>
+    </div>
+  </section>
+
+  <!-- 9. What's next -->
+  <section class="section alt" id="next" aria-labelledby="next-title">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">What’s next</p>
+        <h2 id="next-title">Hindi and Malayalam</h2>
+        <p>
+          Clarity works in English today. Hindi and Malayalam come next. Clarity’s test messages already
+          include both languages; the warning-sign words, the scam descriptions, and the app’s text come
+          next. Follow <a href={`${github}/blob/main/dev-diary/PHASE-9-local-languages.md`}>the language work on GitHub</a>.
+        </p>
+      </div>
+      <div class="next-cta">
+        <p class="next-cta-title">Get Clarity on your phone</p>
+        <p>Free, for Android 8.0 or later.</p>
+        <a class="btn btn-primary" href={`${base}/install/`}>Get the app</a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  /* Hero */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2.5rem, 6vw, 4rem);
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(50% 70% at 80% 30%, color-mix(in srgb, var(--cl-brand) 16%, transparent), transparent 70%),
+      radial-gradient(40% 60% at 5% 95%, color-mix(in srgb, var(--cl-real) 8%, transparent), transparent 70%);
+    pointer-events: none;
+  }
+  .hero-inner {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: center;
+  }
+  .hero-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--cl-ink);
+  }
+  .hero-name img {
+    border-radius: 0.55rem;
+  }
+  .hero h1 {
+    font-size: clamp(2.4rem, 5.6vw, 4rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+    margin-bottom: 1.1rem;
+  }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1.6rem 0 1.4rem;
+  }
+  .hero-meta {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .hero-meta li {
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    background: var(--cl-accent-low);
+    color: var(--cl-accent-high);
+    border: 1px solid var(--cl-band-line);
+  }
+  .hero-phone {
+    display: flex;
+    justify-content: center;
+  }
+  @media (max-width: 50rem) {
+    .hero-inner {
+      grid-template-columns: 1fr;
+    }
+    .hero-phone :global(.phone) {
+      width: min(16rem, 80%);
+    }
+  }
+
+  /* Why it matters */
+  .figures {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+  .figure-card {
+    padding: 1.2rem 1.3rem;
+    border: 1px solid var(--cl-border);
+    border-top: 4px solid var(--cl-fake);
+    border-radius: 1rem;
+    background: var(--cl-surface);
+    box-shadow: var(--cl-shadow-sm);
+  }
+  .figure-card p {
+    margin: 0;
+    color: var(--cl-ink-2);
+  }
+  .figure-card p.figure-value {
+    margin-bottom: 0.4rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--cl-ink);
+  }
+  .figure-card.is-big p.figure-value {
+    font-size: clamp(1.9rem, 3.6vw, 2.5rem);
+    color: var(--cl-fake);
+  }
+  @media (max-width: 58rem) {
+    .figures {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* How you use it */
+  .answers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+    margin-top: 2.5rem;
+  }
+  .answer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.2rem;
+  }
+  .answer-text {
+    max-width: 18rem;
+    text-align: center;
+  }
+  .answer h3 {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    margin-bottom: 0.4rem;
+  }
+  .answer.is-real h3 {
+    color: var(--cl-real);
+  }
+  .answer.is-ask h3 {
+    color: var(--cl-ask);
+  }
+  .answer.is-fake h3 {
+    color: var(--cl-fake);
+  }
+  .answer p {
+    margin: 0;
+    color: var(--cl-ink-2);
+  }
+  @media (max-width: 50rem) {
+    .answers {
+      grid-template-columns: 1fr;
+      gap: 3rem;
+    }
+    .answer :global(.phone) {
+      width: min(15rem, 75%);
+    }
+  }
+
+  /* Features */
+  .features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.2rem;
+    margin-top: 2rem;
+  }
+  .feature {
+    padding: 1.3rem 1.4rem;
+    border: 1px solid var(--cl-border);
+    border-radius: 1rem;
+    background: var(--cl-surface);
+    box-shadow: var(--cl-shadow-sm);
+  }
+  .feature-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.8rem;
+    background: var(--cl-accent-low);
+    color: var(--cl-brand);
+    margin-bottom: 0.8rem;
+  }
+  .feature h3 {
+    font-size: 1.15rem;
+    margin-bottom: 0.4rem;
+  }
+  .feature p {
+    margin: 0;
+    color: var(--cl-ink-2);
+  }
+  @media (max-width: 44rem) {
+    .features {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* The rule */
+  .rule {
+    background: var(--cl-brand-solid);
+    color: #ffffff;
+    padding: clamp(2.5rem, 6vw, 4rem) 0;
+  }
+  .rule-inner {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .rule-mark {
+    flex: none;
+    color: #ffffff;
+    opacity: 0.9;
+  }
+  .rule .eyebrow {
+    color: rgba(255, 255, 255, 0.78);
+  }
+  .rule h2 {
+    font-size: clamp(1.5rem, 3.2vw, 2.2rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    max-width: 44rem;
+  }
+  @media (max-width: 44rem) {
+    .rule-inner {
+      align-items: flex-start;
+    }
+    .rule-mark {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  /* Two columns: text and a side panel */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: center;
+  }
+  .split p {
+    color: var(--cl-ink-2);
+  }
+  @media (max-width: 50rem) {
+    .split {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+  }
+  .more {
+    font-weight: 700;
+  }
+  .more::after {
+    content: ' →';
+  }
+
+  /* Privacy */
+  .privacy-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.8rem;
+  }
+  .privacy-list li {
+    position: relative;
+    padding: 0.9rem 1rem 0.9rem 3rem;
+    border: 1px solid var(--cl-border);
+    border-radius: 0.9rem;
+    background: var(--cl-surface);
+  }
+  .privacy-list li::before {
+    content: '';
+    position: absolute;
+    left: 1rem;
+    top: 1.05rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    background: var(--cl-real);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z'/%3E%3Cpath d='M8.6 12.1l2.4 2.4 4.6-4.8'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  /* It gets better */
+  .better-figure {
+    padding: 1.4rem;
+    border: 1px solid var(--cl-border);
+    border-radius: 1rem;
+    background: var(--cl-surface);
+  }
+  .better-row {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 0.9rem;
+  }
+  .better-row:has(.better-after-value) {
+    grid-template-columns: 8.5rem auto 1fr;
+  }
+  .better-label {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--cl-ink-2);
+  }
+  .better-bar {
+    display: flex;
+    align-items: center;
+    height: 2.2rem;
+    border-radius: 0.5rem;
+  }
+  .better-bar.is-before {
+    width: 100%;
+    justify-content: flex-end;
+    padding-right: 0.8rem;
+    background: var(--cl-ask-tint);
+    border: 1px solid color-mix(in srgb, var(--cl-ask) 50%, var(--cl-border));
+    font-weight: 800;
+    color: var(--cl-ask);
+  }
+  .better-bar.is-after {
+    width: 4px;
+    background: var(--cl-real);
+  }
+  .better-after-value {
+    font-weight: 800;
+    color: var(--cl-real);
+  }
+  .better-caption {
+    margin: 0.4rem 0 0;
+    font-size: 0.9rem;
+    color: var(--cl-ink-soft) !important;
+  }
+  @media (max-width: 30rem) {
+    .better-row,
+    .better-row:has(.better-after-value) {
+      grid-template-columns: 1fr;
+      gap: 0.3rem;
+    }
+    .better-row:has(.better-after-value) {
+      grid-template-columns: auto 1fr;
+    }
+    .better-row:has(.better-after-value) .better-label {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Try it now */
+  .try-box {
+    max-width: 48rem;
+  }
+  .try-note {
+    font-size: 0.95rem;
+    color: var(--cl-ink-soft);
+  }
+
+  /* What's next */
+  .next-cta {
+    padding: 1.5rem;
+    border-radius: 1rem;
+    border: 1px solid var(--cl-band-line);
+    background: var(--cl-band);
+  }
+  .next-cta-title {
+    font-size: 1.3rem;
+    font-weight: 800;
+    margin-bottom: 0.2rem;
+    color: var(--cl-ink) !important;
+  }
+</style>

@@ -1,0 +1,414 @@
+/* ==========================================================================
+   Clarity product site
+   Palette: the app's own colours (verdict_colors.xml) in light, and the dark
+   tones of the docs graphics (docs/img/*.svg) in dark. Brand navy #1F3A5F.
+   Verdicts: REAL #146C43, ASK #8F4E00, FAKE #B3261E (light);
+             #6DD58C, #F6B15A, #F28B82 (dark).
+   Type: Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono, a face
+   drawn for readers with low vision, which suits the people Clarity is for.
+   The theme is <html data-theme="light|dark">, set before first paint by the
+   script in Base.astro from the visitor's choice or the system setting.
+   ========================================================================== */
+
+:root {
+  --cl-font: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --cl-font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --cl-width: 72rem;
+  --cl-prose: 44rem;
+  --cl-gutter: clamp(1rem, 4vw, 2rem);
+
+  color-scheme: light;
+  --cl-bg: #f4f5f7;
+  --cl-bg-alt: #eceef2;
+  --cl-nav: rgba(244, 245, 247, 0.9);
+  --cl-surface: #ffffff;
+  --cl-surface-raised: #f8f9fa;
+  --cl-ink: #1b1c1f;
+  --cl-ink-2: #3f444a;
+  --cl-ink-soft: #5a5f66;
+  --cl-line: #dadde2;
+  --cl-line-soft: #e4e7eb;
+  --cl-border: #dadde2;
+  --cl-border-strong: #b9c0c9;
+  --cl-code-bg: #e9ecf0;
+  --cl-brand: #1f3a5f;
+  --cl-brand-solid: #1f3a5f;
+  --cl-brand-ink: #ffffff;
+  --cl-accent-low: #e5ecf5;
+  --cl-accent-high: #142a47;
+  --cl-band: #e5ecf5;
+  --cl-band-line: #b9c8dc;
+  --cl-real: #146c43;
+  --cl-ask: #8f4e00;
+  --cl-fake: #b3261e;
+  --cl-real-tint: #e2f3e8;
+  --cl-ask-tint: #fff0dc;
+  --cl-fake-tint: #fbe9e7;
+  --cl-shadow-sm: 0 1px 2px rgba(27, 28, 31, 0.06);
+  --cl-shadow-md: 0 10px 26px -14px rgba(27, 28, 31, 0.18);
+  --cl-shadow-phone: 0 30px 60px -30px rgba(20, 42, 71, 0.45);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --cl-bg: #16191d;
+  --cl-bg-alt: #1a1e22;
+  --cl-nav: rgba(22, 25, 29, 0.88);
+  --cl-surface: #1e2227;
+  --cl-surface-raised: #262b31;
+  --cl-ink: #f1f3f5;
+  --cl-ink-2: #c3c8ce;
+  --cl-ink-soft: #a8aeb6;
+  --cl-line: #2e343b;
+  --cl-line-soft: #262b31;
+  --cl-border: #3a4048;
+  --cl-border-strong: #4a525c;
+  --cl-code-bg: #232831;
+  --cl-brand: #a8c7fa;
+  --cl-brand-solid: #2b4c78;
+  --cl-brand-ink: #ffffff;
+  --cl-accent-low: #1c2a3f;
+  --cl-accent-high: #d3e3fd;
+  --cl-band: #1c2a3f;
+  --cl-band-line: #3d5676;
+  --cl-real: #6dd58c;
+  --cl-ask: #f6b15a;
+  --cl-fake: #f28b82;
+  --cl-real-tint: #173322;
+  --cl-ask-tint: #3a2b17;
+  --cl-fake-tint: #3b1f1d;
+  --cl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --cl-shadow-md: 0 10px 26px -14px rgba(0, 0, 0, 0.6);
+  --cl-shadow-phone: 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--cl-bg);
+  color: var(--cl-ink);
+  font-family: var(--cl-font);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.2;
+  font-weight: 700;
+  text-wrap: balance;
+  margin: 0;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--cl-brand);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cl-brand);
+  outline-offset: 2px;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--cl-font-mono);
+}
+
+:not(pre) > code {
+  font-size: 0.86em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  border: 1px solid var(--cl-border);
+  background: var(--cl-code-bg);
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 1rem 0 1.4rem;
+  padding: 0.9rem 1.1rem;
+  overflow-x: auto;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  border-radius: 0.75rem;
+  border: 1px solid var(--cl-border);
+  background: var(--cl-code-bg);
+  color: var(--cl-ink);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--cl-brand-solid);
+  color: var(--cl-brand-ink);
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+.wrap {
+  max-width: var(--cl-width);
+  margin: 0 auto;
+  padding: 0 var(--cl-gutter);
+}
+
+.prose {
+  max-width: var(--cl-prose);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.btn-primary {
+  background: var(--cl-brand-solid);
+  color: var(--cl-brand-ink);
+}
+
+.btn-primary:hover {
+  background: color-mix(in srgb, var(--cl-brand-solid) 85%, #000000);
+}
+
+.btn-secondary {
+  background: var(--cl-surface);
+  border-color: var(--cl-border-strong);
+  color: var(--cl-ink);
+}
+
+.btn-secondary:hover {
+  border-color: var(--cl-brand);
+}
+
+/* ==========================================================================
+   Sections
+   ========================================================================== */
+
+.section {
+  padding: clamp(3rem, 7vw, 5rem) 0;
+  border-top: 1px solid var(--cl-line);
+}
+
+.section.alt {
+  background: var(--cl-bg-alt);
+}
+
+.eyebrow {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cl-ink-soft);
+}
+
+.section h2 {
+  font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.9rem;
+}
+
+.lead {
+  font-size: clamp(1.08rem, 1.6vw, 1.2rem);
+  line-height: 1.6;
+  color: var(--cl-ink-2);
+  max-width: 40rem;
+}
+
+/* A plain page (Get the app, Privacy, For developers). */
+.page-head {
+  padding: clamp(2.5rem, 6vw, 4rem) 0 1.5rem;
+}
+
+.page-head h1 {
+  font-size: clamp(2.1rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.8rem;
+}
+
+.doc {
+  padding-bottom: 4rem;
+}
+
+.doc h2 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  margin: 2.6rem 0 0.9rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--cl-line);
+}
+
+.doc h3 {
+  font-size: 1.15rem;
+  margin: 1.8rem 0 0.6rem;
+}
+
+.doc ul,
+.doc ol {
+  padding-left: 1.4rem;
+  margin: 0 0 1.2rem;
+}
+
+.doc li {
+  margin: 0.3rem 0;
+}
+
+.doc li::marker {
+  color: var(--cl-ink-soft);
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1.2rem 0 1.6rem;
+  border: 1px solid var(--cl-border);
+  border-radius: 0.75rem;
+  background: var(--cl-surface);
+}
+
+.table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll th {
+  background: var(--cl-surface-raised);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  color: var(--cl-ink-2);
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--cl-border);
+}
+
+.table-scroll td {
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--cl-line-soft);
+  vertical-align: top;
+}
+
+.table-scroll tr:last-child td {
+  border-bottom: none;
+}
+
+.note {
+  margin: 1.4rem 0;
+  padding: 0.95rem 1.1rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--cl-band-line);
+  border-left-width: 4px;
+  background: var(--cl-band);
+}
+
+.note.caution {
+  border-color: color-mix(in srgb, var(--cl-ask) 55%, var(--cl-border));
+  background: var(--cl-ask-tint);
+}
+
+.note p:last-child {
+  margin-bottom: 0;
+}
+
+.note-title {
+  font-weight: 700;
+  margin-bottom: 0.3rem;
+}
+
+/* Numbered steps, as on the install page. */
+.steps {
+  list-style: none;
+  counter-reset: step;
+  padding: 0 !important;
+  margin: 1.2rem 0 1.6rem;
+}
+
+.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 1.1rem 3rem;
+  margin: 0 !important;
+}
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.05rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  background: var(--cl-accent-low);
+  color: var(--cl-accent-high);
+  border: 1px solid var(--cl-band-line);
+}
+
+.steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 2.2rem;
+  bottom: 0.2rem;
+  border-left: 1px solid var(--cl-line);
+}

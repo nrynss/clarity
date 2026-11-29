@@ -1,0 +1,104 @@
+---
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const release = 'https://github.com/nrynss/clarity/releases/latest';
+---
+
+<Base
+  title="Get the app"
+  description="Download the Clarity Android app, install it, and open it for the first time."
+  current="install"
+>
+  <div class="wrap">
+    <header class="page-head prose">
+      <p class="eyebrow">Get the app</p>
+      <h1>Install Clarity on your Android phone</h1>
+      <p class="lead">
+        Clarity is an Android app. You install it from an APK file on the project’s release page, not from an
+        app store. It is free and needs no account.
+      </p>
+      <p><a class="btn btn-primary" href={release}>Open the release page</a></p>
+    </header>
+
+    <article class="doc prose">
+      <h2 id="what-you-need">What you need</h2>
+      <ul>
+        <li>An Android phone with Android 8.0 or later.</li>
+        <li>A phone with a 64-bit ARM processor (<code>arm64-v8a</code>).</li>
+        <li>No account and no login.</li>
+      </ul>
+      <p>
+        The scan works on any such phone, with no network. Messages the scan cannot settle need Gemini Nano on
+        the phone, or a network connection for the cloud model. See <a href="#without-gemini-nano">what happens on a phone without Gemini Nano</a>.
+      </p>
+
+      <h2 id="install">Install Clarity</h2>
+      <ol class="steps">
+        <li>Open the <a href={release}>Clarity release page on GitHub</a> in your phone’s browser.</li>
+        <li>Download the file whose name ends in <code>.apk</code>.</li>
+        <li>Open the downloaded file from your browser’s downloads or from your file manager.</li>
+        <li>
+          Allow the install when Android asks. Android lets only the apps you allow install other apps, so it
+          may ask you to allow your browser or file manager to “Install unknown apps”. Turn that on for the one
+          app, then go back and continue.
+        </li>
+        <li>
+          Tap “Install”. Google Play Protect may warn you that it does not know the app, because Clarity does
+          not come from Google Play. Read the warning, and continue if you trust the download.
+        </li>
+        <li>Open Clarity.</li>
+      </ol>
+
+      <div class="note caution">
+        <p class="note-title">Download only from the release page</p>
+        <p>
+          Install the APK only from the Clarity release page. An APK that someone sends you in a message can be
+          a scam of its own.
+        </p>
+      </div>
+
+      <h2 id="first-run">Open Clarity for the first time</h2>
+      <p>
+        The home screen opens with a short line about what Clarity does, and the “Check a message” button. You
+        do not have to set anything up first.
+      </p>
+      <p>A line on the home screen tells you about the model on your phone:</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>The line says</th><th>What it means</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>“Model on this phone: ready”</td><td>Gemini Nano can read messages on this phone.</td></tr>
+            <tr><td>“Model on this phone: downloading”</td><td>Android is still getting the model.</td></tr>
+            <tr>
+              <td>“Model on this phone: not available”</td>
+              <td>This phone has no on-device model. Messages the scan cannot settle go to the cloud model.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Android, not Clarity, downloads and updates the on-device model.</p>
+      <p>
+        You can then set up who to ask, the senders you trust, warnings from notifications, and the daily
+        reminder. Each one is optional. See <a href={`${base}/#features`}>the features</a>.
+      </p>
+
+      <h2 id="without-gemini-nano">On a phone without Gemini Nano</h2>
+      <p>
+        Gemini Nano runs only on some phones. Gemini Nano 4, the newer model Clarity asks first, is a preview: a
+        phone gets it only when its owner joins the AICore Developer Preview. Without it, Clarity asks the
+        phone’s stable Gemini Nano model. Without any on-device model, Clarity sends the message to the cloud
+        model, with numbers and codes removed first.
+      </p>
+
+      <h2 id="restricted-setting">When Android blocks a setting</h2>
+      <p>
+        If you turn on warnings from notifications, Android may show “Restricted setting” for an app you
+        installed from a file. To allow it, open Clarity’s “App info” page, open the three-dot menu, and tap
+        “Allow restricted settings”. Then turn on notification access again.
+      </p>
+    </article>
+  </div>
+</Base>

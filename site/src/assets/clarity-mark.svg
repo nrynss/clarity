@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
-  <title>Clarity: a lens on a shield</title>
-  <rect width="108" height="108" rx="24" fill="#1F3A5F"/>
-  <g transform="translate(25.2 25.2) scale(2.4)">
-    <path d="M10.9 2.35Q12 1.95 13.1 2.35L19.2 4.65Q20 4.98 20 5.8V11.1C20 16.05 16.75 20.05 12.35 21.95Q12 22.1 11.65 21.95C7.25 20.05 4 16.05 4 11.1V5.8Q4 4.98 4.8 4.65Z" fill="#FFFFFF"/>
-    <path d="M6.95 10.90a4.55 4.55 0 1 0 9.1 0a4.55 4.55 0 1 0 -9.1 0ZM8.85 10.90a2.65 2.65 0 1 0 5.3 0a2.65 2.65 0 1 0 -5.3 0Z" fill="#1F3A5F" fill-rule="evenodd"/>
-    <path d="M13.97 14.93L15.60 16.56A1.1 1.1 0 0 0 17.16 15.00L15.53 13.37Z" fill="#1F3A5F"/>
-  </g>
-</svg>

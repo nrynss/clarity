@@ -1,0 +1,568 @@
+---
+// The architecture diagram on the For developers page: a message's path
+// (the scan, Gemini Nano 4 Fast with the Nano 3 retry, gemini-4-hydrogen),
+// the safety rule over all three, and the learning loop that sends new
+// definitions back to every phone's scan.
+//
+// Two drawings of the same diagram: a wide one for desktop and a tall one
+// for a phone, so the text stays legible at phone width. CSS shows one.
+// Every colour is a site token, so both follow the light and dark theme.
+// Figures are T8.9's last run, as on the page's table.
+
+type Chip = 'phone' | 'cloud';
+interface Card {
+  x: number;
+  y: number;
+  w: number;
+  /** Fixed height, so the cards in a row line up. */
+  h: number;
+  chip?: Chip;
+  num?: number;
+  title: string;
+  mono?: boolean;
+  subs?: { t: string; mono?: boolean }[];
+  metric?: string;
+}
+
+const CHIP_LABEL: Record<Chip, string> = { phone: 'ON THE PHONE', cloud: 'IN THE CLOUD' };
+
+// Where each line of a card sits, from the card's top.
+function layout(c: Card) {
+  let y = c.y + 14;
+  const chipY = y;
+  if (c.chip) y += 32;
+  const titleY = y + 18;
+  y += 32;
+  const subs = (c.subs ?? []).map((s) => {
+    const sy = y + 12;
+    y += 20;
+    return { ...s, y: sy };
+  });
+  const metricY = c.y + c.h - 16;
+  return { chipY, titleY, subs, metricY };
+}
+
+const midX = (c: Card) => c.x + c.w / 2;
+const midY = (c: Card) => c.y + c.h / 2;
+const bottom = (c: Card) => c.y + c.h;
+
+// ---------------------------------------------------------------- wide ----
+const W = {
+  msg: {
+    x: 24, y: 44, w: 156, h: 152,
+    title: 'A message',
+    subs: [{ t: 'shared, pasted, or' }, { t: 'from a notification' }],
+  },
+  scan: {
+    x: 212, y: 44, w: 206, h: 152, chip: 'phone', num: 1,
+    title: 'Signature scan',
+    subs: [{ t: 'Rust, ' }, { t: 'the scams it knows' }],
+    metric: '0 s · free',
+  },
+  nano: {
+    x: 450, y: 44, w: 226, h: 152, chip: 'phone', num: 2,
+    title: 'Gemini Nano 4 Fast',
+    subs: [{ t: 'if the scan cannot settle it;' }, { t: 'one retry on Nano 3' }],
+    metric: 'about 15 s · free',
+  },
+  cloud: {
+    x: 708, y: 44, w: 228, h: 152, chip: 'cloud', num: 3,
+    title: 'gemini-4-hydrogen', mono: true,
+    subs: [{ t: 'through Firebase AI Logic,' }, { t: 'if the phone cannot answer' }],
+    metric: 'about 4.7 s · US$0.0047',
+  },
+  report: {
+    x: 766, y: 448, w: 170, h: 152, chip: 'phone',
+    title: 'A report',
+    subs: [{ t: 'only with your consent,' }, { t: 'numbers and codes out' }],
+  },
+  store: {
+    x: 570, y: 448, w: 160, h: 152, chip: 'cloud',
+    title: 'Cloud Firestore',
+    subs: [{ t: 'reports wait here,' }, { t: 'with no sender' }],
+  },
+  brain: {
+    x: 244, y: 448, w: 290, h: 152, chip: 'cloud',
+    title: 'The brain, a Cloud Run job',
+    subs: [
+      { t: 'groups: gemini-4-hydrogen', mono: true },
+      { t: 'writes: gemini-4-carbon', mono: true },
+    ],
+    metric: 'a gate tests every new version',
+  },
+  rc: {
+    x: 24, y: 448, w: 184, h: 152, chip: 'cloud',
+    title: 'Remote Config',
+    subs: [{ t: 'new definitions,' }, { t: 'for every phone' }],
+  },
+} satisfies Record<string, Card>;
+const wRule = { x: 212, y: 240, w: 724, h: 88 };
+const wVerdicts = { y: 352, h: 38, cx: wRule.x + wRule.w / 2 };
+
+// --------------------------------------------------------------- narrow ---
+const NX = 32;
+const NW = 284;
+const N = {
+  msg: {
+    x: NX, y: 36, w: NW, h: 86,
+    title: 'A message',
+    subs: [{ t: 'shared, pasted, or from a notification' }],
+  },
+  scan: {
+    x: NX, y: 146, w: NW, h: 152, chip: 'phone', num: 1,
+    title: 'Signature scan',
+    subs: [{ t: 'Rust, ' }, { t: 'the scams it knows' }],
+    metric: '0 s · free',
+  },
+  nano: {
+    x: NX, y: 322, w: NW, h: 152, chip: 'phone', num: 2,
+    title: 'Gemini Nano 4 Fast',
+    subs: [{ t: 'if the scan cannot settle it;' }, { t: 'one retry on Nano 3' }],
+    metric: 'about 15 s · free',
+  },
+  cloud: {
+    x: NX, y: 498, w: NW, h: 152, chip: 'cloud', num: 3,
+    title: 'gemini-4-hydrogen', mono: true,
+    subs: [{ t: 'through Firebase AI Logic,' }, { t: 'if the phone cannot answer' }],
+    metric: 'about 4.7 s · US$0.0047',
+  },
+  report: {
+    x: NX, y: 996, w: NW, h: 132, chip: 'phone',
+    title: 'A report',
+    subs: [{ t: 'only with your consent,' }, { t: 'numbers and codes taken out' }],
+  },
+  store: {
+    x: NX, y: 1152, w: NW, h: 132, chip: 'cloud',
+    title: 'Cloud Firestore',
+    subs: [{ t: 'reports wait here,' }, { t: 'with no sender and no account' }],
+  },
+  brain: {
+    x: NX, y: 1308, w: NW, h: 152, chip: 'cloud',
+    title: 'The brain, a Cloud Run job',
+    subs: [
+      { t: 'groups: gemini-4-hydrogen', mono: true },
+      { t: 'writes: gemini-4-carbon', mono: true },
+    ],
+    metric: 'a gate tests every new version',
+  },
+  rc: {
+    x: NX, y: 1484, w: NW, h: 132, chip: 'cloud',
+    title: 'Remote Config',
+    subs: [{ t: 'new definitions for' }, { t: "every phone's scan" }],
+  },
+} satisfies Record<string, Card>;
+const nRule = { x: NX, y: 692, w: 316, h: 168 };
+const nVerdicts = { y: 892, h: 38, cx: 190 };
+const NCOL = 348;
+const NRET = 14;
+
+const verdicts = [
+  { kind: 'real', word: 'REAL' },
+  { kind: 'ask', word: 'ASK SOMEONE' },
+  { kind: 'fake', word: 'FAKE' },
+] as const;
+function verdictRow(cx: number, gap: number, widths: number[]) {
+  const total = widths.reduce((s, w) => s + w, 0) + gap * (verdicts.length - 1);
+  let x = cx - total / 2;
+  return verdicts.map((v, i) => {
+    const out = { ...v, w: widths[i], x };
+    x += widths[i] + gap;
+    return out;
+  });
+}
+const wRow = verdictRow(wVerdicts.cx, 12, [92, 150, 92]);
+const nRow = verdictRow(nVerdicts.cx, 8, [84, 144, 84]);
+
+const shield =
+  'M12 2.75 19.25 5.5v5.6c0 4.6-3.05 8.3-7.25 10.15C7.8 19.4 4.75 15.7 4.75 11.1V5.5Z';
+const inner = {
+  real: 'M8.6 12.1l2.4 2.4 4.6-4.8',
+  ask: 'M9.9 9.6a2.2 2.2 0 1 1 3 2.05c-0.55 0.25-0.9 0.7-0.9 1.3v0.35M12 16.1h0.01',
+  fake: 'M9.6 9.4l4.8 4.8M14.4 9.4l-4.8 4.8',
+};
+
+const wCards = Object.values(W) as Card[];
+const nCards = Object.values(N) as Card[];
+
+const desc =
+  'A message first goes to the signature scan, in Rust on the phone (0 s, free). ' +
+  'If the scan cannot settle it, Gemini Nano 4 Fast reads it on the phone (about 15 s, free), with one retry on Nano 3. ' +
+  'If the phone cannot answer, gemini-4-hydrogen reads it in the cloud through Firebase AI Logic (about 4.7 s, US$0.0047). ' +
+  'The safety rule in clarity-core checks every answer from all three: a message that asks for money, a code, a password, or urgency is never REAL, and a model can only move an answer towards suspicion. ' +
+  'The answer is REAL, ASK SOMEONE, or FAKE. ' +
+  'A report of a new scam, sent only with consent and with numbers and codes removed, waits in Cloud Firestore. ' +
+  'The brain, a Cloud Run job, groups reports with gemini-4-hydrogen and has gemini-4-carbon write new scam families; a gate tests every new version. ' +
+  "Remote Config sends the new definitions to every phone's signature scan.";
+---
+
+<figure class="arch">
+  {
+    [
+      { key: 'wide', vb: '0 0 960 624', cards: wCards, rule: wRule, row: wRow, vy: wVerdicts },
+      { key: 'narrow', vb: '0 0 380 1630', cards: nCards, rule: nRule, row: nRow, vy: nVerdicts },
+    ].map((d) => (
+      <svg
+        class={`arch-svg arch-${d.key}`}
+        viewBox={d.vb}
+        role="img"
+        aria-labelledby={`arch-${d.key}-title arch-${d.key}-desc`}
+      >
+        <title id={`arch-${d.key}-title`}>How Clarity checks a message, and how it learns new scams</title>
+        <desc id={`arch-${d.key}-desc`}>{desc}</desc>
+        <defs>
+          <marker
+            id={`arch-${d.key}-head`}
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M0 0.8 9 5 0 9.2Z" class="a-head" />
+          </marker>
+        </defs>
+
+        {/* Section labels */}
+        {d.key === 'wide' ? (
+          <>
+            <text class="a-eyebrow" x="24" y="26">A MESSAGE'S PATH</text>
+            <text class="a-eyebrow" x="24" y="430">HOW IT LEARNS</text>
+          </>
+        ) : (
+          <>
+            <text class="a-eyebrow" x={NX} y="22">A MESSAGE'S PATH</text>
+            <text class="a-eyebrow" x={NX} y="978">HOW IT LEARNS NEW SCAMS</text>
+          </>
+        )}
+
+        {/* Arrows: drawn first, so the cards sit on top of their ends. */}
+        <g class="a-lines" fill="none" marker-end={`url(#arch-${d.key}-head)`}>
+          {d.key === 'wide' ? (
+            <>
+              <path d={`M${W.msg.x + W.msg.w} ${midY(W.msg)}H${W.scan.x - 2}`} />
+              <path d={`M${W.scan.x + W.scan.w} ${midY(W.scan)}H${W.nano.x - 2}`} />
+              <path d={`M${W.nano.x + W.nano.w} ${midY(W.nano)}H${W.cloud.x - 2}`} />
+              <path d={`M${midX(W.scan)} ${bottom(W.scan)}V${wRule.y - 2}`} />
+              <path d={`M${midX(W.nano)} ${bottom(W.nano)}V${wRule.y - 2}`} />
+              <path d={`M${midX(W.cloud)} ${bottom(W.cloud)}V${wRule.y - 2}`} />
+              <path d={`M${wVerdicts.cx} ${wRule.y + wRule.h}V${wVerdicts.y - 2}`} />
+              <path
+                d={`M${wRow[2].x + wRow[2].w} ${wVerdicts.y + wVerdicts.h / 2}H${W.report.x + W.report.w - 30}V${W.report.y - 2}`}
+              />
+              <path d={`M${W.report.x} ${midY(W.report)}H${W.store.x + W.store.w + 2}`} />
+              <path d={`M${W.store.x} ${midY(W.store)}H${W.brain.x + W.brain.w + 2}`} />
+              <path d={`M${W.brain.x} ${midY(W.brain)}H${W.rc.x + W.rc.w + 2}`} />
+              <path
+                class="a-return"
+                d={`M180 ${W.rc.y}V220H${W.scan.x + 36}V${bottom(W.scan) + 2}`}
+              />
+            </>
+          ) : (
+            <>
+              <path d={`M${midX(N.msg)} ${bottom(N.msg)}V${N.scan.y - 2}`} />
+              <path d={`M${midX(N.scan)} ${bottom(N.scan)}V${N.nano.y - 2}`} />
+              <path d={`M${midX(N.nano)} ${bottom(N.nano)}V${N.cloud.y - 2}`} />
+              <path
+                marker-end="none"
+                d={`M${N.scan.x + N.scan.w} ${midY(N.scan)}H${NCOL}M${N.nano.x + N.nano.w} ${midY(N.nano)}H${NCOL}M${N.cloud.x + N.cloud.w} ${midY(N.cloud)}H${NCOL}`}
+              />
+              <path d={`M${NCOL} ${midY(N.scan)}V${nRule.y - 2}`} />
+              <path d={`M${nVerdicts.cx} ${nRule.y + nRule.h}V${nVerdicts.y - 2}`} />
+              <path d={`M300 ${nVerdicts.y + nVerdicts.h}V${N.report.y - 2}`} />
+              <path d={`M${midX(N.report)} ${bottom(N.report)}V${N.store.y - 2}`} />
+              <path d={`M${midX(N.store)} ${bottom(N.store)}V${N.brain.y - 2}`} />
+              <path d={`M${midX(N.brain)} ${bottom(N.brain)}V${N.rc.y - 2}`} />
+              <path
+                class="a-return"
+                d={`M${N.rc.x} ${midY(N.rc)}H${NRET}V${midY(N.scan) + 24}H${N.scan.x - 2}`}
+              />
+            </>
+          )}
+        </g>
+
+        {/* Arrow labels */}
+        {d.key === 'wide' ? (
+          <>
+            <text class="a-label" x={midX(W.scan) + 8} y="224">settled</text>
+            <text class="a-label" x={midX(W.nano) + 8} y="224">answer</text>
+            <text class="a-label" x={midX(W.cloud) + 8} y="224">answer</text>
+            <text class="a-label" text-anchor="end" x={W.report.x + W.report.w - 38} y="424">
+              you report a new scam
+            </text>
+            <text class="a-label a-label-strong" text-anchor="end" x="170" y="268">new scam</text>
+            <text class="a-label a-label-strong" text-anchor="end" x="170" y="286">definitions</text>
+            <text class="a-label a-label-strong" text-anchor="end" x="170" y="304">for the scan</text>
+          </>
+        ) : (
+          <>
+            <text class="a-label" text-anchor="end" x="290" y="954">you report a new scam</text>
+            <text class="a-label" text-anchor="end" x={NCOL - 8} y={nRule.y - 12}>every answer</text>
+          </>
+        )}
+
+        {/* Cards */}
+        {d.cards.map((c) => {
+          const l = layout(c);
+          const tx = c.x + (c.num ? 52 : 18);
+          return (
+            <g class={`a-card ${c.chip ? `is-${c.chip}` : 'is-plain'}`}>
+              <rect class="a-card-bg" x={c.x} y={c.y} width={c.w} height={c.h} rx="14" />
+              {c.chip && (
+                <>
+                  <rect class="a-chip" x={c.x + 16} y={l.chipY} width="112" height="22" rx="11" />
+                  <text class="a-chip-text" x={c.x + 72} y={l.chipY + 15} text-anchor="middle">
+                    {CHIP_LABEL[c.chip]}
+                  </text>
+                </>
+              )}
+              {c.num && (
+                <>
+                  <circle class="a-num" cx={c.x + 32} cy={l.titleY - 6} r="13" />
+                  <text class="a-num-text" x={c.x + 32} y={l.titleY - 1} text-anchor="middle">
+                    {c.num}
+                  </text>
+                </>
+              )}
+              <text class:list={['a-title', { 'is-mono': c.mono }]} x={tx} y={l.titleY}>
+                {c.title}
+              </text>
+              {l.subs.map((s, i) =>
+                c.title === 'Signature scan' && i === 0 ? (
+                  <text class="a-sub" x={c.x + 18} y={s.y}>
+                    Rust, <tspan class="is-mono">clarity-core</tspan>
+                  </text>
+                ) : (
+                  <text class:list={['a-sub', { 'is-mono': s.mono }]} x={c.x + 18} y={s.y}>
+                    {s.t}
+                  </text>
+                ),
+              )}
+              {c.metric && (
+                <text class="a-metric" x={c.x + 18} y={l.metricY}>
+                  {c.metric}
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {/* The safety rule, over all three steps */}
+        <g class="a-rule">
+          <rect class="a-rule-bg" x={d.rule.x} y={d.rule.y} width={d.rule.w} height={d.rule.h} rx="14" />
+          {d.key === 'wide' ? (
+            <>
+              <text class="a-rule-title" x={d.rule.x + 22} y={d.rule.y + 30}>
+                The safety rule, in <tspan class="is-mono">clarity-core</tspan>, checks every answer
+              </text>
+              <text class="a-rule-text" x={d.rule.x + 22} y={d.rule.y + 54}>
+                A message that asks for money, a code, a password, or urgency is never REAL.
+              </text>
+              <text class="a-rule-text" x={d.rule.x + 22} y={d.rule.y + 74}>
+                A model can only move an answer towards suspicion, never back towards REAL.
+              </text>
+            </>
+          ) : (
+            <>
+              <text class="a-rule-title" x={d.rule.x + 18} y={d.rule.y + 30}>The safety rule, in</text>
+              <text class="a-rule-title" x={d.rule.x + 18} y={d.rule.y + 50}>
+                <tspan class="is-mono">clarity-core</tspan>, checks every answer
+              </text>
+              <text class="a-rule-text" x={d.rule.x + 18} y={d.rule.y + 78}>A message that asks for money, a code,</text>
+              <text class="a-rule-text" x={d.rule.x + 18} y={d.rule.y + 98}>a password, or urgency is never REAL.</text>
+              <text class="a-rule-text" x={d.rule.x + 18} y={d.rule.y + 126}>A model can only move an answer</text>
+              <text class="a-rule-text" x={d.rule.x + 18} y={d.rule.y + 146}>towards suspicion, never towards REAL.</text>
+            </>
+          )}
+        </g>
+
+        {/* The three answers */}
+        {d.key === 'wide' && (
+          <text class="a-label" text-anchor="end" x={d.row[0].x - 12} y={d.vy.y + 24}>Your answer</text>
+        )}
+        {d.row.map((v) => (
+          <g class={`a-verdict is-${v.kind}`}>
+            <rect x={v.x} y={d.vy.y} width={v.w} height={d.vy.h} rx="19" />
+            <g transform={`translate(${v.x + 10} ${d.vy.y + 8}) scale(0.92)`}>
+              <path d={shield} />
+              <path d={inner[v.kind]} />
+            </g>
+            <text x={v.x + 38} y={d.vy.y + 24}>{v.word}</text>
+          </g>
+        ))}
+      </svg>
+    ))
+  }
+</figure>
+
+<style>
+  .arch {
+    margin: 1.6rem 0 2rem;
+    padding: clamp(0.5rem, 2vw, 1.25rem);
+    border: 1px solid var(--cl-border);
+    border-radius: 1.1rem;
+    background: var(--cl-bg-alt);
+  }
+  .arch-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--cl-font);
+  }
+  .arch-narrow {
+    display: none;
+    max-width: 26rem;
+    margin: 0 auto;
+  }
+  @media (max-width: 40rem) {
+    .arch-wide {
+      display: none;
+    }
+    .arch-narrow {
+      display: block;
+    }
+  }
+
+  .arch :global(.a-eyebrow) {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    fill: var(--cl-ink-soft);
+  }
+  .arch :global(.a-lines path) {
+    stroke: var(--cl-ink-soft);
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+  }
+  .arch :global(.a-lines path.a-return) {
+    stroke: var(--cl-brand);
+    stroke-width: 2;
+    stroke-dasharray: 6 5;
+  }
+  .arch :global(.a-head) {
+    fill: var(--cl-ink-soft);
+  }
+  .arch :global(.a-label) {
+    font-size: 13px;
+    fill: var(--cl-ink-soft);
+  }
+  .arch :global(.a-label-strong) {
+    fill: var(--cl-brand);
+    font-weight: 700;
+  }
+  .arch :global(.a-card-bg) {
+    fill: var(--cl-surface);
+    stroke: var(--cl-border-strong);
+    stroke-width: 1.25;
+  }
+  .arch :global(.a-card.is-plain .a-card-bg) {
+    fill: var(--cl-surface-raised);
+    stroke-dasharray: 5 4;
+  }
+  .arch :global(.a-chip) {
+    fill: var(--cl-accent-low);
+    stroke: var(--cl-band-line);
+  }
+  .arch :global(.a-card.is-cloud .a-chip) {
+    fill: var(--cl-bg-alt);
+    stroke: var(--cl-border-strong);
+  }
+  .arch :global(.a-chip-text) {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    fill: var(--cl-accent-high);
+  }
+  .arch :global(.a-card.is-cloud .a-chip-text) {
+    fill: var(--cl-ink-2);
+  }
+  .arch :global(.a-num) {
+    fill: var(--cl-brand-solid);
+  }
+  .arch :global(.a-num-text) {
+    font-size: 14px;
+    font-weight: 800;
+    fill: var(--cl-brand-ink);
+  }
+  .arch :global(.a-title) {
+    font-size: 16.5px;
+    font-weight: 700;
+    fill: var(--cl-ink);
+  }
+  .arch :global(.a-sub) {
+    font-size: 13.5px;
+    fill: var(--cl-ink-2);
+  }
+  .arch :global(.is-mono) {
+    font-family: var(--cl-font-mono);
+  }
+  .arch :global(.a-title.is-mono) {
+    font-size: 15px;
+  }
+  .arch :global(.a-sub.is-mono),
+  .arch :global(.a-sub .is-mono) {
+    font-size: 12.5px;
+  }
+  .arch :global(.a-metric) {
+    font-size: 13.5px;
+    font-weight: 700;
+    fill: var(--cl-brand);
+  }
+  .arch :global(.a-rule-bg) {
+    fill: var(--cl-brand-solid);
+  }
+  .arch :global(.a-rule-title) {
+    font-size: 16px;
+    font-weight: 700;
+    fill: var(--cl-brand-ink);
+  }
+  .arch :global(.a-rule-text) {
+    font-size: 14px;
+    fill: var(--cl-brand-ink);
+    opacity: 0.92;
+  }
+  .arch :global(.a-verdict rect) {
+    stroke-width: 1.5;
+  }
+  .arch :global(.a-verdict path) {
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .arch :global(.a-verdict text) {
+    font-size: 13.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+  }
+  .arch :global(.a-verdict.is-real rect) {
+    fill: var(--cl-real-tint);
+    stroke: var(--cl-real);
+  }
+  .arch :global(.a-verdict.is-real path) {
+    stroke: var(--cl-real);
+  }
+  .arch :global(.a-verdict.is-real text) {
+    fill: var(--cl-real);
+  }
+  .arch :global(.a-verdict.is-ask rect) {
+    fill: var(--cl-ask-tint);
+    stroke: var(--cl-ask);
+  }
+  .arch :global(.a-verdict.is-ask path) {
+    stroke: var(--cl-ask);
+  }
+  .arch :global(.a-verdict.is-ask text) {
+    fill: var(--cl-ask);
+  }
+  .arch :global(.a-verdict.is-fake rect) {
+    fill: var(--cl-fake-tint);
+    stroke: var(--cl-fake);
+  }
+  .arch :global(.a-verdict.is-fake path) {
+    stroke: var(--cl-fake);
+  }
+  .arch :global(.a-verdict.is-fake text) {
+    fill: var(--cl-fake);
+  }
+</style>

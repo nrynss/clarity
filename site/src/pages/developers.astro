@@ -1,0 +1,195 @@
+---
+import Base from '../layouts/Base.astro';
+import ArchDiagram from '../components/ArchDiagram.astro';
+
+const github = 'https://github.com/nrynss/clarity';
+const blob = `${github}/blob/main`;
+---
+
+<Base
+  title="For developers"
+  description="How Clarity works: a Rust engine on the phone, Gemini Nano, a cloud model through Firebase AI Logic, the safety rule, and the learning loop. With timings, cost, accuracy, and build steps."
+  current="developers"
+>
+  <div class="wrap">
+    <header class="page-head prose">
+      <p class="eyebrow">For developers</p>
+      <h1>How Clarity works</h1>
+      <p class="lead">
+        Clarity is an Android app in Kotlin around a deterministic engine in Rust, <code>clarity-core</code>.
+        The engine decides first. A model reads only what the engine cannot settle, and it can only move an
+        answer towards suspicion. The code is open source under Apache-2.0.
+      </p>
+    </header>
+  </div>
+
+  <div class="wrap">
+    <ArchDiagram />
+  </div>
+
+  <div class="wrap">
+    <article class="doc prose">
+      <h2 id="path">A message’s path</h2>
+      <p>Every message takes the cheapest path that can answer it.</p>
+      <ol>
+        <li>
+          <strong>The signature scan.</strong> <code>clarity-core</code> normalises the message and checks it
+          against the definitions (the scam families it knows), the risk signals, and your allowlist. A
+          <code>medium</code> or <code>high</code> family match settles the message as FAKE with no model.
+        </li>
+        <li>
+          <strong>Gemini Nano 4 Fast, on the phone.</strong> When the scan cannot settle it, the app asks
+          Gemini Nano 4 Fast through Firebase AI Logic (<code>PREVIEW_FAST</code>, <code>ONLY_ON_DEVICE</code>).
+          A rejected or failed answer gets one retry on the stable model (<code>STABLE</code>,
+          <code>PREFER_ON_DEVICE</code>): Gemini Nano 3 on the test phone.
+        </li>
+        <li>
+          <strong><code>gemini-4-hydrogen</code>, in the cloud.</strong> Only when the phone has no on-device
+          model, or its model fails, does the app call the cloud model through Firebase AI Logic (Vertex AI
+          backend, <code>global</code>), with a prompt built from the redacted message.
+        </li>
+      </ol>
+      <p>
+        Rust decides what to ask the model and whether to trust the answer; Kotlin makes the call. The model
+        must answer with one JSON object (<code>verdict</code>, <code>family</code>, <code>reason</code>,
+        <code>lang</code>), and the core rejects anything else.
+      </p>
+
+      <h3 id="timings">Timings and cost</h3>
+      <p>From the signed release build, in the last live run on the test phones.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Step</th><th>Where</th><th>Time</th><th>Cost</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Signature scan</td><td>phone, offline</td><td>0 s</td><td>free</td></tr>
+            <tr><td>Gemini Nano 4 Fast</td><td>phone</td><td>about 15 s</td><td>free</td></tr>
+            <tr>
+              <td>Nano 4 Fast, then the Nano 3 retry</td>
+              <td>phone</td>
+              <td>about 30 s for the whole message</td>
+              <td>free</td>
+            </tr>
+            <tr>
+              <td><code>gemini-4-hydrogen</code>, thinking <code>LOW</code></td>
+              <td>cloud</td>
+              <td>about 4.7 s for the whole message</td>
+              <td>US$0.004688 for the one measured call, at list price</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The phone times are from a Pixel 9 Pro, where Nano 4 Fast runs on the CPU; the 30 s includes a first
+        Nano 4 try that failed. The cloud time is from a Pixel 7 Pro, which has no on-device model, so the
+        message went straight to the cloud. Across 20 test messages, a debug build saw Nano 4 Fast accepted on
+        16 first tries (median 23.0 s, maximum 41.9 s), and Nano 3 accepted all 4 retries.
+      </p>
+
+      <h2 id="rule">The safety rule</h2>
+      <p>
+        A message that asks for money, an OTP, credentials, or urgency is never REAL, whatever a model says.
+        The rule is one tested function, <code>invariant::enforce</code> in <code>core/src/invariant.rs</code>.
+        The phone, the test tools, the scan in the browser, and the brain all use it. A model can move a
+        verdict from REAL to ASK or FAKE, or from ASK to FAKE, and never back.
+      </p>
+
+      <h2 id="learning">How it learns</h2>
+      <p>
+        A person who meets an unknown scam can send a report, with consent and with numbers and codes removed.
+        Reports wait in Cloud Firestore. The brain (<code>brain/</code>, a Cloud Run job that runs per batch,
+        never per message) sets aside what the definitions already catch, groups the rest with
+        <code>gemini-4-hydrogen</code>, and has <code>gemini-4-carbon</code> write new scam families. A gate
+        then runs the engine over the labelled test set: no REAL message may be called FAKE, and scam recall
+        may not drop. A version that passes goes to every phone through Firebase Remote Config, with the
+        previous version kept for rollback. Each run has a spending ceiling, checked before every model call.
+      </p>
+      <p>
+        In the live run, one phone’s report took the definitions from version 1 (34 families) to version 2 (36
+        families). The same scam went from a 35.5 s on-device model answer to a 50 ms scan answer, both FAKE.
+        The brain can add or change families; it cannot touch the risk signals or the safety rule.
+      </p>
+
+      <h2 id="accuracy">Accuracy</h2>
+      <p>
+        On a held-out slice of 60 invented English messages, scored once at the end with the final prompt on
+        <code>gemini-4-hydrogen</code>, Clarity kept 20 of 20 REAL messages REAL and caught 20 of 20 FAKE ones;
+        the 20 ASK messages came out 13 ASK, 5 FAKE, and 2 REAL. No REAL message was called FAKE. The on-device
+        models were not scored on this slice. The test set holds 392 labelled messages, in English, Hindi, and
+        Malayalam. See <a href={`${blob}/dev-diary/research/tuning.md`}>the tuning record</a>.
+      </p>
+
+      <h2 id="code">Where it is in the code</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Path</th><th>What it holds</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>core/</code></td><td>the engine: routing, the prompt, the answer check, the safety rule</td></tr>
+            <tr><td><code>ffi/</code></td><td>the core for Kotlin, through uniffi</td></tr>
+            <tr><td><code>android/</code></td><td>the app; the hybrid call is in <code>app/src/main/java/app/clarity/android/model/</code></td></tr>
+            <tr><td><code>brain/</code></td><td>the hosted job that writes new definitions</td></tr>
+            <tr><td><code>lab/</code></td><td>the test tools and the gate</td></tr>
+            <tr><td><code>wasm/</code></td><td>the core for the browser, used by the scan on the home page</td></tr>
+            <tr><td><code>definitions/</code>, <code>testset/</code></td><td>the scam families and the labelled test messages</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="build">Build from source</h2>
+      <p>Run every command from the repository root. Nothing here spends money, deploys, or calls a model.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Tool</th><th>Version</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Rust</td><td>pinned by <code>rust-toolchain.toml</code> (rustup installs it)</td></tr>
+            <tr><td>JDK</td><td>21, at <code>$JAVA_HOME</code></td></tr>
+            <tr><td>Android SDK</td><td><code>platforms/android-36</code> and build-tools, at <code>$ANDROID_HOME</code></td></tr>
+            <tr><td>Android NDK</td><td>r30 (<code>30.0.16248370</code>)</td></tr>
+            <tr><td>cargo-ndk</td><td>4.1.2, with the <code>aarch64-linux-android</code> Rust target</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The gate runs <code>cargo fmt --check</code>, clippy with <code>-D warnings</code>, the workspace tests,
+        the brain’s deploy dry run, the Android debug build with its unit tests, and a secret scan. It needs no
+        credential, and its last line is <code>GATE PASSED</code>.
+      </p>
+      <pre><code>export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk
+./tools/check.sh</code></pre>
+      <p>To build the app and install it on a device:</p>
+      <pre><code>tools/build-android-lib.sh       # the core as libclarity_ffi.so, for arm64-v8a
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk</code></pre>
+      <p>
+        Without a Firebase client config file, the app still builds and runs: the scan, the allowlist, and the
+        safety rule work, and no model is called. To add one, and for the release build and the brain, see
+        <a href={`${blob}/README.md#build-and-run`}>the README’s build section</a>,
+        <a href={`${blob}/android/README.md`}>the Android README</a>, and
+        <a href={`${blob}/docs/brain.md`}>the brain document</a>.
+      </p>
+
+      <h2 id="contracts">Read the contracts</h2>
+      <ul>
+        <li><a href={`${blob}/docs/verdict.md`}>The verdict contract</a>: the model’s answer, the prompt, and its token budget.</li>
+        <li><a href={`${blob}/docs/definitions.md`}>The definitions file</a>: the schema, the matching rules, and the gate.</li>
+        <li><a href={`${blob}/docs/brain.md`}>The brain</a>: the run, the spend guard, publishing, and rollback.</li>
+      </ul>
+
+      <h2 id="licence">Licence and credits</h2>
+      <p>
+        Clarity is open source under the <a href={`${blob}/LICENSE`}>Apache License, Version 2.0</a>. Its
+        dependencies are declared in the Cargo manifests and in <code>android/gradle/libs.versions.toml</code>,
+        each under its own licence. Google platforms used: Android, Firebase AI Logic, Gemini Nano, Firebase App
+        Check, Firebase Remote Config, Cloud Firestore, Firebase Authentication, Firebase Analytics, Cloud Run,
+        Vertex AI, and ML Kit. This site is built with Astro, in Atkinson Hyperlegible Next and Mono from Google
+        Fonts. Every test message is invented: no real numbers, names, or brands.
+      </p>
+    </article>
+  </div>
+</Base>
