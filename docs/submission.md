@@ -3,11 +3,9 @@
 The Devpost fields for #BuildHybridAI 2026, ready to paste. It says what the
 [README](../README.md) says; when one changes, change the other.
 
-Placeholders still to fill before submitting:
+Placeholder still to fill before submitting:
 
 - `{{VIDEO_URL}}`: the public demo video.
-- `{{APK_URL}}`: the release APK download.
-- `{{REPO_URL}}`: the public repository.
 
 ---
 
@@ -38,9 +36,10 @@ Android
 
 ## Links
 
-- Repository: {{REPO_URL}}
+- Repository: https://github.com/nrynss/clarity
+- Website: https://clarity.nryn.dev
 - Demo video: {{VIDEO_URL}}
-- Release APK: {{APK_URL}}
+- Release APK: https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk
 
 ## About the project
 
@@ -177,7 +176,7 @@ Vertex AI, uniffi, ML Kit
 
 ## Testing instructions
 
-1. Install the release APK ({{APK_URL}}) on an Android phone, Android 8.0 or
+1. Install the release APK (https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk) on an Android phone, Android 8.0 or
    later, `arm64-v8a`. No login is needed.
 2. Share a suspicious text message to Clarity from any messaging app, or open
    Clarity and paste one. Use invented messages; do not share real personal
