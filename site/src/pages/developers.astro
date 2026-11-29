@@ -40,7 +40,7 @@ const blob = `${github}/blob/main`;
         <li>
           <strong>Gemini Nano 4 Fast, on the phone.</strong> When the scan cannot settle it, the app asks
           Gemini Nano 4 Fast through Firebase AI Logic (<code>PREVIEW_FAST</code>, <code>ONLY_ON_DEVICE</code>).
-          A rejected or failed answer gets one retry on the stable model (<code>STABLE</code>,
+          A rejected or failed answer gets one retry on the stable model (<code>STABLE</code>,{' '}
           <code>PREFER_ON_DEVICE</code>): Gemini Nano 3 on the test phone.
         </li>
         <li>
@@ -51,7 +51,7 @@ const blob = `${github}/blob/main`;
       </ol>
       <p>
         Rust decides what to ask the model and whether to trust the answer; Kotlin makes the call. The model
-        must answer with one JSON object (<code>verdict</code>, <code>family</code>, <code>reason</code>,
+        must answer with one JSON object (<code>verdict</code>, <code>family</code>, <code>reason</code>,{' '}
         <code>lang</code>), and the core rejects anything else.
       </p>
 
@@ -99,7 +99,7 @@ const blob = `${github}/blob/main`;
       <p>
         A person who meets an unknown scam can send a report, with consent and with numbers and codes removed.
         Reports wait in Cloud Firestore. The brain (<code>brain/</code>, a Cloud Run job that runs per batch,
-        never per message) sets aside what the definitions already catch, groups the rest with
+        never per message) sets aside what the definitions already catch, groups the rest with{' '}
         <code>gemini-4-hydrogen</code>, and has <code>gemini-4-carbon</code> write new scam families. A gate
         then runs the engine over the labelled test set: no REAL message may be called FAKE, and scam recall
         may not drop. A version that passes goes to every phone through Firebase Remote Config, with the
@@ -113,7 +113,7 @@ const blob = `${github}/blob/main`;
 
       <h2 id="accuracy">Accuracy</h2>
       <p>
-        On a held-out slice of 60 invented English messages, scored once at the end with the final prompt on
+        On a held-out slice of 60 invented English messages, scored once at the end with the final prompt on{' '}
         <code>gemini-4-hydrogen</code>, Clarity kept 20 of 20 REAL messages REAL and caught 20 of 20 FAKE ones;
         the 20 ASK messages came out 13 ASK, 5 FAKE, and 2 REAL. No REAL message was called FAKE. The on-device
         models were not scored on this slice. The test set holds 392 labelled messages, in English, Hindi, and
@@ -168,9 +168,9 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk</code></pre>
       <p>
         Without a Firebase client config file, the app still builds and runs: the scan, the allowlist, and the
-        safety rule work, and no model is called. To add one, and for the release build and the brain, see
-        <a href={`${blob}/README.md#build-and-run`}>the README’s build section</a>,
-        <a href={`${blob}/android/README.md`}>the Android README</a>, and
+        safety rule work, and no model is called. To add one, and for the release build and the brain, see{' '}
+        <a href={`${blob}/README.md#build-and-run`}>the README’s build section</a>,{' '}
+        <a href={`${blob}/android/README.md`}>the Android README</a>, and{' '}
         <a href={`${blob}/docs/brain.md`}>the brain document</a>.
       </p>
 
