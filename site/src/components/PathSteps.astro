@@ -1,0 +1,152 @@
+---
+// A message's path, step by step, with each step's time and cost from the
+// README's table (T8.9's run after T5.11). `simple` drops the model names
+// for the people-first pages.
+import Mark from './Mark.astro';
+
+interface Props {
+  simple?: boolean;
+}
+const { simple = false } = Astro.props;
+
+const steps = [
+  {
+    kind: 'scan' as const,
+    title: 'Signature scan',
+    where: 'On your phone, no network',
+    detail: simple
+      ? 'Clarity compares the message with the scams it already knows.'
+      : 'clarity-core (Rust): the definitions, your allowlist, and the risk signals.',
+    time: '0 s',
+    cost: 'free',
+  },
+  {
+    kind: 'device' as const,
+    title: simple ? 'The model on your phone' : 'Gemini Nano 4 Fast',
+    where: 'On your phone',
+    detail: simple
+      ? 'If the scan cannot decide, Gemini Nano reads the message. Nothing leaves the phone.'
+      : 'Through Firebase AI Logic, ONLY_ON_DEVICE. A rejected or failed answer gets one retry on Nano 3, about 30 s for the whole message.',
+    time: 'about 15 s',
+    cost: 'free',
+  },
+  {
+    kind: 'cloud' as const,
+    title: simple ? 'The cloud model' : 'gemini-4-hydrogen',
+    where: 'In the cloud, only when the phone cannot answer',
+    detail: simple
+      ? 'Numbers and codes are removed from the message before it leaves the phone.'
+      : 'Through Firebase AI Logic (Vertex AI backend), with the redacted prompt. Timed on a phone with no on-device model.',
+    time: 'about 4.7 s',
+    cost: 'US$0.0047',
+  },
+];
+---
+
+<ol class="cl-path not-content">
+  {
+    steps.map((s, i) => (
+      <li class="cl-path-step">
+        <div class="cl-path-icon">
+          <Mark kind={s.kind} size={26} />
+        </div>
+        <div class="cl-path-body">
+          <p class="cl-path-num">Step {i + 1}</p>
+          <p class="cl-path-title">{s.title}</p>
+          <p class="cl-path-where">{s.where}</p>
+          <p class="cl-path-detail">{s.detail}</p>
+          <p class="cl-path-figures">
+            <span>{s.time}</span>
+            <span>{s.cost}</span>
+          </p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+<p class="cl-path-note not-content">
+  Every answer goes back to the engine on the phone, which checks it and applies the safety rule
+  before you see a verdict.
+</p>
+
+<style>
+  .cl-path {
+    list-style: none;
+    margin: 1.4rem 0 0.6rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+  .cl-path-step {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem;
+    border: 1px solid var(--cl-border);
+    border-radius: 1rem;
+    background: var(--cl-surface);
+    box-shadow: var(--cl-shadow-sm);
+  }
+  .cl-path-icon {
+    width: 2.6rem;
+    height: 2.6rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--cl-band);
+    border: 1px solid var(--cl-band-line);
+  }
+  .cl-path-body p {
+    margin: 0;
+  }
+  .cl-path-num {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--sl-color-gray-3);
+  }
+  .cl-path-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--sl-color-white);
+  }
+  .cl-path-where {
+    font-size: 0.88rem;
+    color: var(--cl-brand);
+    font-weight: 600;
+  }
+  .cl-path-body p.cl-path-detail {
+    margin-top: 0.45rem;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-2);
+  }
+  .cl-path-figures {
+    margin-top: 0.7rem !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .cl-path-figures span {
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-1);
+    border: 1px solid var(--cl-border);
+  }
+  .cl-path-note {
+    margin: 0 0 1.6rem;
+    font-size: 0.9rem;
+    color: var(--sl-color-gray-3);
+  }
+  @media (max-width: 50rem) {
+    .cl-path {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
