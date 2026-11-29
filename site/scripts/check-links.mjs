@@ -1,12 +1,12 @@
 // Checks every internal link and asset in the built site (dist/).
-// Every href, src and srcset under the site's base (/clarity/) must name a
+// Every href, src and srcset under the site's base (/) must name a
 // file in dist/, and every #fragment must name an id on the target page.
 // External links are listed by host but not fetched. Run after `npm run build`.
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = '/clarity/';
+const BASE = '/';
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 if (!existsSync(dist)) {
   console.error('dist/ is missing: run `npm run build` first');

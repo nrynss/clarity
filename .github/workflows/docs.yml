@@ -1,7 +1,7 @@
 name: Site
 
 # Builds the product site in site/ and deploys it to GitHub Pages at
-# https://nrynss.github.io/clarity. Pages must first be switched on in the
+# https://clarity.nryn.dev. Pages must first be switched on in the
 # repository settings (Source: GitHub Actions), which is the user's step once
 # the repository is public (T8.4). Pull requests build the site only.
 

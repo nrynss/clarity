@@ -1,7 +1,7 @@
 # Clarity product site
 
 The Clarity product site: a plain [Astro](https://astro.build) site. It
-deploys to GitHub Pages at `https://nrynss.github.io/clarity` through
+deploys to GitHub Pages at `https://clarity.nryn.dev` through
 `.github/workflows/docs.yml`, on pushes to `main` that touch `site/`. It is
 not part of `tools/check.sh`.
 
@@ -12,7 +12,7 @@ Use Node.js 24, as the workflow does, and npm.
 ```sh
 cd site
 npm install
-npm run dev        # http://localhost:4321/clarity/
+npm run dev        # http://localhost:4321/
 npm run build      # writes dist/ and checks every internal link
 npm run preview
 ```
