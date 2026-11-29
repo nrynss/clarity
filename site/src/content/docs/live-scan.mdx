@@ -1,11 +1,12 @@
 ---
-title: Try the scan in your browser
-description: Paste a message and run Clarity's scan on it in your browser. Nothing you type is sent anywhere.
+title: "Try the scan in your browser"
+description: "Paste a message and run Clarity's scan on it in your browser. Nothing you type leaves the page."
 ---
 
+import { Aside } from '@astrojs/starlight/components';
 import LiveScan from '../../components/LiveScan.astro';
 
-Paste a message in the box, or select one of the example messages. Then select **Check message**. The answer appears under the button.
+Paste a message and select Check message, or pick one of the examples. The scan runs here in your browser, with the same Rust engine and the same scam definitions (version 2) as the Android app.
 
 <LiveScan
   examples={[
@@ -31,27 +32,33 @@ Paste a message in the box, or select one of the example messages. Then select *
   ]}
 />
 
-## This page runs the scan only
+<Aside>
+This page runs the scan only. When the scan cannot settle a message, the Android app then asks Gemini Nano on the phone, or the cloud model. This page has no model, so it stops at the scan and tells you what the app would do next.
+</Aside>
 
-The scan is the first step Clarity takes with every message. This page uses the same Rust engine and the same scam definitions (version 2) as the Android app, compiled to WebAssembly so that it runs in your browser.
+## What the scan does
 
-When the scan matches a known scam, it settles the message as FAKE, and the app needs nothing else. When the scan cannot settle a message, the Android app then asks Gemini Nano on your phone, or the cloud model, to read it. This page has no model. It stops at the scan and tells you what the app does next.
+The scan is the first step Clarity takes with every message. It looks for requests for money, a code, a password, or a quick decision, and checks the text against the known scam families. Here it is compiled to WebAssembly so that it runs in the browser.
 
-## Nothing you type leaves your browser
+- A match with a known scam settles the message as FAKE. The app needs no model for it.
+- A weak match, a request for money or a code, or a link or number from an unknown sender gives ASK SOMEONE, and the app asks a model.
+- A message with nothing suspicious in it is not a verdict yet. If no model answers, the app shows ASK SOMEONE.
 
-The page loads the scan with its other files. After that, it makes no network requests. If you disconnect from the internet after the page loads, the scan still works.
+## What stays in your browser
 
-Spell checking is turned off in the message box, because some browsers send what you type to an online spell checker.
+The page loads the scan with its other files and makes no network request after that. Disconnect from the internet once the page has loaded and the scan still answers.
 
-## The safety rule applies here too
+Spell checking is off in the message box, because some browsers send what you type to an online spell checker.
 
-A message that asks for money, a one-time code, a password, or a quick decision is never REAL in Clarity. A model can make an answer more cautious, but never safer. This page shows the engine's own answer and does not work out a verdict by itself.
+## The safety rule
 
-## How this page differs from the app
+A message that asks for money, a one-time code, a password, or a quick decision is never REAL in Clarity. A model can make the answer more cautious, never safer. The page shows the engine's own answer and works nothing out by itself.
+
+## How the page differs from the app
 
 - The page has no list of trusted senders. In the app, a message from a sender you trust, with no warning signs in it, starts as REAL, and a model still checks it.
-- The page shows the scam explanations in English only.
+- The scam explanations are in English only.
 
 ## Where the examples come from
 
-The example messages come from Clarity's test set. Their names, numbers, and links are invented. The phone numbers start with 0 and cannot be dialed, and the links end in `.example`.
+The examples come from Clarity's test set. Their names, numbers, and links are invented: the phone numbers start with 0 and cannot be dialled, and the links end in `.example`.
