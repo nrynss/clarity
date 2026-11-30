@@ -11,7 +11,9 @@
 #   CLARITY_GITHUB_API        API base, default https://api.github.com (set for a local stub)
 #   CLARITY_GITHUB_TOKEN      token for a private repo; else GITHUB_TOKEN; else the keyring
 #                             entry `service github account clarity`. A token is sent in a
-#                             header and is never printed, logged or written to disk here.
+#                             header and is never printed, logged or written to disk here, and
+#                             never reaches curl's argument list: curl reads it from a --config
+#                             file on a pipe (the printf that writes it is a shell builtin).
 #   CLARITY_VISITS_SNAPSHOT   snapshot path, default $HOME/.local/share/clarity/visits-snapshot.json
 #                             (outside the repository: never commit it; if you move it inside
 #                             the tree, add it to .gitignore yourself).
@@ -21,10 +23,13 @@
 #
 # What it prints:
 #   * APK downloads: the sum of download_count over the .apk assets of the latest release.
-#   * Repository views and clones: count and uniques from the traffic API. GitHub keeps only
-#     14 days, so each run records that day's counts in the snapshot file, keyed by UTC date
-#     (a rerun on the same day replaces that day's record). The file holds integers and dates
-#     only. Nothing in it identifies a person or a device.
+#   * Repository views and clones: the per-day entries of the traffic API, filed in the
+#     snapshot under each entry's own UTC date (a later run overwrites a day with the newer
+#     figure), plus the 14-day window totals under clearly named fields on the run's own
+#     day. GitHub keeps only 14 days, so the snapshot is the durable history; daily counts
+#     cannot be recovered from a series of overlapping window totals, and uniques over
+#     overlapping windows cannot be combined at all. The file holds integers and dates only.
+#     Nothing in it identifies a person or a device.
 #
 # Video views are NOT fetched here: read them from YouTube Studio by hand. See docs/telemetry.md.
 
@@ -74,7 +79,8 @@ fi
 today=$(date -u +%F)
 
 # fetch <api path> <fixture file name> — prints the raw JSON to stdout. A token, when
-# needed, goes only into a curl header; it is never echoed, even on failure.
+# needed, goes into a curl --config file read from a pipe, so it is never in any
+# process's argument list and never echoed, even on failure.
 fetch() {
     local path=$1 file=$2
     if [ -n "$fixtures" ]; then
@@ -84,14 +90,31 @@ fetch() {
     fi
     local -a headers=(-H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28')
     if [ -n "$token" ]; then
-        headers+=(-H "Authorization: Bearer $token")
+        printf 'header = "Authorization: Bearer %s"\n' "$token" |
+            curl -fsS --max-time 20 "${headers[@]}" --config - "$api$path"
+    else
+        curl -fsS --max-time 20 "${headers[@]}" "$api$path"
     fi
-    curl -fsS --max-time 20 "${headers[@]}" "$api$path"
 }
 
 json_int() {
     printf '%s' "$2" | jq -er --arg field "$1" \
         'if type == "object" and (.[$field] | type == "number") then .[$field] else error("no numeric field " + $field) end'
+}
+
+# json_days <array field> <views field> <uniques field> <json> — the per-day
+# entries as [{date, <views>: count, <uniques>: uniques}], or a jq error. The
+# top-level count and uniques are window totals, not any day's figures.
+json_days() {
+    printf '%s' "$4" | jq -ec --arg array "$1" --arg views "$2" --arg uniques "$3" '
+        if type == "object" and (.[$array] | type == "array") then
+            [.[$array][] |
+             if (.timestamp | type) == "string" and
+                (.timestamp | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}")) and
+                (.count | type) == "number" and (.uniques | type) == "number"
+             then {date: (.timestamp[0:10]), ($views): .count, ($uniques): .uniques}
+             else error("a " + $array + " entry lacks timestamp/count/uniques") end]
+        else error("no " + $array + " array") end'
 }
 
 step "APK downloads (latest release)"
@@ -117,8 +140,13 @@ views=$(json_int count "$views_json") || fail "the views response had no count"
 views_uniques=$(json_int uniques "$views_json") || fail "the views response had no uniques"
 clones=$(json_int count "$clones_json") || fail "the clones response had no count"
 clones_uniques=$(json_int uniques "$clones_json") || fail "the clones response had no uniques"
-note "views: $views (uniques: $views_uniques)"
-note "clones: $clones (uniques: $clones_uniques)"
+views_days=$(json_days views views views_uniques "$views_json") ||
+    fail "the views response had no per-day array"
+clones_days=$(json_days clones clones clones_uniques "$clones_json") ||
+    fail "the clones response had no per-day array"
+note "views: $views (uniques: $views_uniques) over the 14-day window"
+note "clones: $clones (uniques: $clones_uniques) over the 14-day window"
+note "per-day entries: $(printf '%s' "$views_days" | jq 'length') views, $(printf '%s' "$clones_days" | jq 'length') clones"
 
 step "Snapshot"
 parent=$(dirname -- "$snapshot")
@@ -132,15 +160,32 @@ tmp=$(mktemp "$parent/.visits.XXXXXX")
 printf '%s' "$existing" | jq \
     --arg date "$today" \
     --argjson apk_downloads "$downloads" \
-    --argjson views "$views" \
-    --argjson views_uniques "$views_uniques" \
-    --argjson clones "$clones" \
-    --argjson clones_uniques "$clones_uniques" \
-    'map(select(.date != $date)) +
-     [{date: $date, apk_downloads: $apk_downloads, views: $views,
-       views_uniques: $views_uniques, clones: $clones, clones_uniques: $clones_uniques}] |
-     sort_by(.date)' >"$tmp"
+    --argjson views_14d "$views" \
+    --argjson views_14d_uniques "$views_uniques" \
+    --argjson clones_14d "$clones" \
+    --argjson clones_14d_uniques "$clones_uniques" \
+    --argjson views_days "$views_days" \
+    --argjson clones_days "$clones_days" \
+    '
+    # A record written before this fix holds the window totals under views and
+    # clones. Rename them to their true meaning; they are not daily counts.
+    map(if (has("views") and (has("views_14d") | not)) then
+            (.views_14d = .views | del(.views)
+             | .views_14d_uniques = .views_uniques | del(.views_uniques)
+             | .clones_14d = .clones | del(.clones)
+             | .clones_14d_uniques = .clones_uniques | del(.clones_uniques))
+        else . end)
+    | reduce (($views_days + $clones_days + [{date: $date,
+            apk_downloads: $apk_downloads,
+            views_14d: $views_14d, views_14d_uniques: $views_14d_uniques,
+            clones_14d: $clones_14d, clones_14d_uniques: $clones_14d_uniques}])[]) as $r (.;
+        if any(.[]; .date == $r.date) then
+            map(if .date == $r.date then . + $r else . end)
+        else
+            . + [$r]
+        end)
+    | sort_by(.date)' >"$tmp"
 mv -- "$tmp" "$snapshot"
 chmod 600 -- "$snapshot"
-note "recorded $today in $snapshot"
+note "recorded $today and the per-day entries in $snapshot"
 note "days kept: $(jq 'length' "$snapshot") (integers and dates only; never commit this file)"
