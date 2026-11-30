@@ -271,6 +271,11 @@ impl<'a> CloudStorageRecorder<'a> {
             .context("cannot read the service identity's token")?;
         let mut secrets = self.tokens.scrub_values();
         secrets.push(token.expose().to_string());
+        // The configured project id can be echoed by a Storage API error; add
+        // it here as publish.rs and submission.rs already do (lane 12 handoff).
+        if let Some(project) = env_lookup(crate::config::PROJECT).filter(|p| !p.trim().is_empty()) {
+            secrets.push(project);
+        }
         Ok((format!("Bearer {}", token.expose()), secrets))
     }
 

@@ -92,7 +92,7 @@ From a clean clone, from the repository root (the host build needs no NDK):
 cargo build --release -p clarity-ffi
 cargo run --release -p clarity-ffi --bin uniffi-bindgen -- \
     generate --library --language kotlin --no-format \
-    --out-dir ffi/kotlin target/release/libclarity_ffi.so
+    --out-dir ffi/kotlin target/release/libclarity_ffi.so   # .dylib on macOS
 ```
 
 The result (`ffi/kotlin/app/clarity/ffi/clarity_ffi.kt`, package set by

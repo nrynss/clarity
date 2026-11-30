@@ -40,8 +40,25 @@ JAVA="$JAVA_HOME/bin/java"
 
 cargo build --release -p clarity-ffi ||
     fail "cargo could not build clarity-ffi (is cargo on PATH with the pinned toolchain?)"
-SO="target/release/libclarity_ffi.so"
+case "$(uname -s)" in
+    Darwin) host_ext=dylib ;;
+    Linux | *BSD | DragonFly) host_ext=so ;;
+    *) fail "unsupported host '$(uname -s)': this script knows Linux, the BSDs and macOS" ;;
+esac
+SO="target/release/libclarity_ffi.$host_ext"
 [ -f "$SO" ] || fail "expected $SO to exist after the build"
+
+# --- sha256 -------------------------------------------------------------------
+
+# sha256sum is GNU; macOS ships shasum instead. Either may be absent on a
+# minimal host, so fail clearly rather than treating a missing tool as a pass.
+if command -v sha256sum >/dev/null 2>&1; then
+    sha_ok() { printf '%s  %s\n' "$1" "$2" | sha256sum -c --quiet >/dev/null 2>&1; }
+elif command -v shasum >/dev/null 2>&1; then
+    sha_ok() { printf '%s  %s\n' "$1" "$2" | shasum -a 256 -c --quiet >/dev/null 2>&1; }
+else
+    fail "neither sha256sum nor shasum is available to check the pinned jars"
+fi
 
 # --- JNA jar -------------------------------------------------------------------
 
@@ -52,12 +69,12 @@ JNA_JAR="$JNA_DIR/jna-$JNA_VERSION.jar"
 JNA_URL="https://repo1.maven.org/maven2/net/java/dev/jna/jna/$JNA_VERSION/jna-$JNA_VERSION.jar"
 
 mkdir -p "$JNA_DIR"
-if [ ! -f "$JNA_JAR" ] || ! printf '%s  %s\n' "$JNA_SHA256" "$JNA_JAR" | sha256sum -c --quiet >/dev/null 2>&1; then
+if [ ! -f "$JNA_JAR" ] || ! sha_ok "$JNA_SHA256" "$JNA_JAR"; then
     printf 'fetching %s from Maven Central…\n' "jna-$JNA_VERSION.jar"
     curl -fsSL -o "$JNA_JAR" "$JNA_URL" ||
         fail "could not fetch $JNA_URL (network needed the first time; or place the jar at $JNA_JAR yourself)"
 fi
-printf '%s  %s\n' "$JNA_SHA256" "$JNA_JAR" | sha256sum -c --quiet ||
+sha_ok "$JNA_SHA256" "$JNA_JAR" ||
     fail "sha256 mismatch on $JNA_JAR; delete it and re-run"
 
 # --- the committed Kotlin is current -----------------------------------------------
@@ -101,10 +118,10 @@ for entry in "${KOTLIN_JARS[@]}"; do
     name=${entry% *}
     want=${entry#* }
     dest="$KOTLINC_DIR/$name"
-    if ! printf '%s  %s\n' "$want" "$dest" | sha256sum -c --quiet >/dev/null 2>&1; then
+    if ! sha_ok "$want" "$dest"; then
         found=""
         while IFS= read -r candidate; do
-            if printf '%s  %s\n' "$want" "$candidate" | sha256sum -c --quiet >/dev/null 2>&1; then
+            if sha_ok "$want" "$candidate"; then
                 found="$candidate"
                 break
             fi
@@ -113,7 +130,7 @@ for entry in "${KOTLIN_JARS[@]}"; do
             fail "no $name with sha256 $want under $KOTLIN_SEARCH; set CLARITY_KOTLIN_JARS to a directory holding the pinned Kotlin $KOTLIN_VERSION jars"
         cp "$found" "$dest"
     fi
-    printf '%s  %s\n' "$want" "$dest" | sha256sum -c --quiet ||
+    sha_ok "$want" "$dest" ||
         fail "sha256 mismatch on $dest"
     kt_cp="$kt_cp:$dest"
     case "$name" in

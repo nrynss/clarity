@@ -15,11 +15,13 @@
 #   3. cargo test --workspace
 #   4. the generator's tests (tools/generate/test_generate.py; skipped, with a
 #      line saying why, when python3 is absent)
-#   5. the deploy dry run (brain/deploy/check.sh; offline, no gcloud, under a
+#   5. the shell suites (tools/test_env.sh and tools/test_visits.sh; each skips
+#      itself when its optional tool is absent)
+#   6. the deploy dry run (brain/deploy/check.sh; offline, no gcloud, under a
 #      second; a broken deploy plan fails the gate here)
-#   6. the Android debug build and unit tests (skipped, with a line saying why,
+#   7. the Android debug build and unit tests (skipped, with a line saying why,
 #      when the JDK, the SDK or the core library is not there; see android_section)
-#   7. secret scan over the working tree (tracked or not)
+#   8. secret scan over the working tree (tracked or not)
 #
 # The secret scan prints file names and a category only. It never prints the
 # contents or any value found in a file. It walks the working tree rather than
@@ -472,6 +474,17 @@ generator_section() {
         fail "the generator's tests failed (tools/generate/test_generate.py)"
 }
 
+# tools/test_env.sh and tools/test_visits.sh cover env.sh's account switch and
+# visits.sh's per-day snapshot and token handling (issues #12 and #16). Both are
+# offline; each skips itself when its optional tool is absent, and a failing
+# check always fails the gate.
+shell_suites_section() {
+    bash "$repo_root/tools/test_env.sh" ||
+        fail "the env.sh tests failed (tools/test_env.sh)"
+    bash "$repo_root/tools/test_visits.sh" ||
+        fail "the visits.sh tests failed (tools/test_visits.sh)"
+}
+
 # --- gate --------------------------------------------------------------------
 
 main() {
@@ -495,6 +508,9 @@ main() {
 
     step "generator tests (tools/generate/test_generate.py)"
     generator_section
+
+    step "shell suites (tools/test_env.sh, tools/test_visits.sh)"
+    shell_suites_section
 
     step "deploy dry run (brain/deploy/check.sh)"
     deploy_section

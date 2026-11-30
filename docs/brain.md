@@ -85,10 +85,11 @@ SubmissionStore.pending()      new documents, oldest first, up to the per-run ca
   never left (a failed token fetch) is charged nothing.
 - **Consuming submissions.** After the record is written, the run marks as
   consumed every document it settled: rejected documents, and the accepted
-  ones once a model call was sent (published, gate failed, answer unusable,
-  call failed after sending, or a deterministic distil render failure that
-  can never succeed on retry), so no batch is ever paid for twice and no
-  failure repeats forever. When the
+  ones once a model call was sent and the failure cannot succeed on retry
+  (published, gate failed, answer unusable, a non-retryable call failure, or a
+  deterministic distil render failure), so no batch is ever paid for twice and
+  no failure repeats forever. A sent call that got no answer, or a retryable
+  429/503, leaves the batch pending for the next run. When the
   guard stopped the run, or it failed before a request was sent, the accepted
   documents stay pending for the next run, and so do documents the per-run cap
   deferred. "Sent" means an HTTP send was attempted
@@ -132,7 +133,7 @@ fields and no others:
 | `lang` | `"en"`, `"hi"` or `"ml"` | The message's language. |
 | `channel` | `"sms"`, `"whatsapp"` or `"call"` | Where it came from (`clarity_core::testset::Channel`; `call` is a post-call debrief). |
 | `consent` | object | Exactly `accepted` and `screen`: `accepted` is `true` and `screen` is the consent screen's version (the brain accepts `1`). |
-| `created_at` | timestamp | Set by the server: the Firestore rules pin it to `request.time`. A Firestore store hands it to the brain as RFC 3339 UTC. It orders the queue. |
+| `created_at` | timestamp | Set by the server: the Firestore rules pin it to `request.time`. A Firestore store hands it to the brain as RFC 3339 UTC. The queue is ordered by the instant it names, with the id as a tie-break; a missing or unparseable value is placed first, explicitly, and still handed over. |
 
 **The rules enforce this table.** `firestore.rules` checks the document id
 shape, the nine required and only keys, `schema`, the 1 to 4,000 character
@@ -442,9 +443,9 @@ describe the deployment:
 | The trigger's cron line, time zone and identity (the `schedule` step only) | `CLARITY_BRAIN_DEPLOY_SCHEDULE`, `CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE`, `CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT` |
 
 The user's limits are configuration too: `CLARITY_BRAIN_MAX_USD_PER_RUN=2`
-(US$2 a live run; more is the orchestrator's call), and one model call per
-run. A second or repair call is not something the brain makes; by hand it
-needs its own approval.
+(US$2 a live run; more is the orchestrator's call), and two model calls per
+run (triage, then distil). A second or repair call is not something the brain
+makes; by hand it needs its own approval.
 
 **What the deployment is.**
 
@@ -663,8 +664,9 @@ budget. Record the spend in the handoff log, bring the record home, then
 3. **Billing.** The project is on the Blaze plan with a budget alert scoped
    to it. Both, and the amount, are the user's: `deploy.sh` never touches
    billing or budgets. A budget alert notifies; it does not stop spending.
-   What bounds the brain's spend is the per-run ceiling, one call a run, no
-   retries, and how often the trigger fires.
+   What bounds the brain's spend is the per-run ceiling, two calls a run
+   (triage, then distil), no retries within a run, and how often the trigger
+   fires.
 4. **Deploy and prove it**, exactly as in Deploying, with
    `CLARITY_BRAIN_MAX_USD_PER_RUN=2`. Choose the two Remote Config parameters
    deliberately (step 1 of "Prove one live run"): the app's own parameters

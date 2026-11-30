@@ -71,9 +71,12 @@ Environment:
 | `CLARITY_VISITS_SNAPSHOT` | snapshot path, default `$HOME/.local/share/clarity/visits-snapshot.json` (outside the repository) |
 | `CLARITY_VISITS_FIXTURES` | directory holding `releases.json`, `views.json`, `clones.json`; when set, the script makes **no network call** and reads those files |
 
-The script prints `apk_downloads`, `views` / `views_uniques` and `clones` / `clones_uniques`,
-then merges that day's counts into the snapshot as one JSON record keyed by UTC date, sorted
-by date. A second run on the same day replaces that day's record instead of duplicating it.
+The script prints `apk_downloads` and the 14-day `views` / `views_uniques` and `clones` /
+`clones_uniques` totals. It files each day of the window under its own UTC date (`views`,
+`views_uniques`, `clones`, `clones_uniques`), with quiet days at zero, and records the window
+totals as `views_14d`, `views_14d_uniques`, `clones_14d` and `clones_14d_uniques` on the
+run's own day; the snapshot stays sorted by date. A later run overwrites repeated days and
+refreshes the window totals instead of duplicating them.
 GitHub keeps traffic for only 14 days, so the snapshot is the durable history. It is created
 with mode 600 and must never be committed: the default path is outside the tree; if you move
 it inside, add that path to `.gitignore` yourself.

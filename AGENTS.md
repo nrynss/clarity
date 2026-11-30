@@ -11,10 +11,15 @@ version you must not break.
 `./tools/check.sh` is the only gate. It runs, in order, and stops at the first
 failure:
 
-1. `cargo fmt --check`
-2. `cargo clippy --workspace --all-targets -- -D warnings`
-3. `cargo test --workspace`
-4. a secret scan of the working tree, which prints file names only
+1. its own self-checks: a planted secret is caught, only genuine build output is
+   pruned, and the build scripts use no host-specific construct
+2. `cargo fmt --check`
+3. `cargo clippy --workspace --all-targets -- -D warnings`
+4. `cargo test --workspace`
+5. the generator's tests (`tools/generate/test_generate.py`)
+6. the deploy dry run (`brain/deploy/check.sh`)
+7. the Android debug build and unit tests
+8. a secret scan of the working tree, which prints file names only
 
 Run it from the repository root before every commit, and again before you
 report. It works from any worktree and from a fresh clone, with no network and
