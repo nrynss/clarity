@@ -28,9 +28,12 @@ trap 'rm -rf "$tmp"' EXIT
 
 fails=0
 checks=0
+# checks counts every check attempted, pass or fail, so a failing run reports
+# "N of M" with M the real total and not just the passes.
 fail() {
     printf 'FAIL: %s\n' "$1" >&2
     fails=$((fails + 1))
+    checks=$((checks + 1))
 }
 ok() { checks=$((checks + 1)); }
 expect_jq() { # name filter file
