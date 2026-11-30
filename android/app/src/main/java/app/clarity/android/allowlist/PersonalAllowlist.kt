@@ -21,6 +21,13 @@ data class AllowlistedContact(val name: String, val number: String)
 data class TrustedContact(val name: String, val number: String)
 
 /**
+ * What one add attempt did. [FULL] is distinct from [INVALID] so the screen can say the list
+ * has reached its synced size rather than call a valid entry malformed. [ALREADY_PRESENT] is a
+ * successful no-op for the existing entry.
+ */
+enum class AllowlistAddResult { ADDED, ALREADY_PRESENT, INVALID, FULL }
+
+/**
  * The personal allowlist document as stored: the sender headers typed by the user, the
  * allowlisted contacts with their display names, and the trusted contact. The shape the
  * core's `Allowlist` reads is derived from it: names are not identities, so only the
@@ -145,12 +152,25 @@ class AllowlistRepository(private val store: AllowlistStore) {
 
     /** Adds a sender header. Blank entries and entries with no letter or digit are refused. */
     @Synchronized
-    fun addSender(header: String): Boolean {
+    fun addSender(header: String): Boolean =
+        when (addSenderResult(header)) {
+            AllowlistAddResult.ADDED, AllowlistAddResult.ALREADY_PRESENT -> true
+            AllowlistAddResult.INVALID, AllowlistAddResult.FULL -> false
+        }
+
+    /**
+     * Adds a sender header and says why it was refused. A blank or punctuation-only header is
+     * [AllowlistAddResult.INVALID]; the entry after [MAX_ENTRIES] is [AllowlistAddResult.FULL]
+     * and is not stored, so the synced document can never cross the rules' cap.
+     */
+    @Synchronized
+    fun addSenderResult(header: String): AllowlistAddResult {
         val cleaned = header.trim().uppercase()
-        if (cleaned.isEmpty() || cleaned.none { it.isLetterOrDigit() }) return false
-        if (cleaned in current.senders) return true
+        if (cleaned.isEmpty() || cleaned.none { it.isLetterOrDigit() }) return AllowlistAddResult.INVALID
+        if (cleaned in current.senders) return AllowlistAddResult.ALREADY_PRESENT
+        if (current.senders.size >= MAX_ENTRIES) return AllowlistAddResult.FULL
         update(current.copy(senders = current.senders + cleaned))
-        return true
+        return AllowlistAddResult.ADDED
     }
 
     /** Removes a sender header. */
@@ -163,12 +183,25 @@ class AllowlistRepository(private val store: AllowlistStore) {
 
     /** Adds a contact by number; an existing entry with the same number is kept as it is. */
     @Synchronized
-    fun addContact(name: String, number: String): Boolean {
-        if (numberKey(number).isEmpty()) return false
+    fun addContact(name: String, number: String): Boolean =
+        when (addContactResult(name, number)) {
+            AllowlistAddResult.ADDED, AllowlistAddResult.ALREADY_PRESENT -> true
+            AllowlistAddResult.INVALID, AllowlistAddResult.FULL -> false
+        }
+
+    /**
+     * Adds a contact and says why it was refused. A number with no digits is [INVALID]; the
+     * entry after [MAX_ENTRIES] is [FULL] and is not stored, so the synced document can never
+     * cross the rules' cap.
+     */
+    @Synchronized
+    fun addContactResult(name: String, number: String): AllowlistAddResult {
+        if (numberKey(number).isEmpty()) return AllowlistAddResult.INVALID
         val cleaned = AllowlistedContact(name = name.trim(), number = number.trim())
-        if (current.contacts.any { numberKey(it.number) == numberKey(cleaned.number) }) return true
+        if (current.contacts.any { numberKey(it.number) == numberKey(cleaned.number) }) return AllowlistAddResult.ALREADY_PRESENT
+        if (current.contacts.size >= MAX_ENTRIES) return AllowlistAddResult.FULL
         update(current.copy(contacts = current.contacts + cleaned))
-        return true
+        return AllowlistAddResult.ADDED
     }
 
     /** Removes the contact with this number, if allowlisted. */
@@ -205,6 +238,15 @@ class AllowlistRepository(private val store: AllowlistStore) {
     }
 
     companion object {
+        /**
+         * The most sender headers and the most contacts one document may hold. It is the same
+         * number as `validAllowlistDocument()` in `firestore.rules`: each sync writes the whole
+         * document, so a local list over the cap would make every later write fail. The
+         * repository refuses the entry that would cross it instead. Reading an older document
+         * over the cap keeps every entry; nothing is truncated.
+         */
+        const val MAX_ENTRIES = 200
+
         /**
          * The number key two stored numbers are compared on, mirroring the engine's phone
          * rule: the digits only, the last ten when there are at least ten, so `+91 …`,

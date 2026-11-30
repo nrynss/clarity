@@ -167,6 +167,83 @@ class AllowlistRepositoryTest {
     }
 
     @Test
+    fun theTwoHundredthEntryIsAcceptedAndTheTwoHundredAndFirstIsRefused() {
+        val store = MemoryStore()
+        val repository = AllowlistRepository(store)
+        repeat(AllowlistRepository.MAX_ENTRIES) { index ->
+            assertEquals(AllowlistAddResult.ADDED, repository.addSenderResult("SENDER-$index"))
+        }
+        assertEquals(AllowlistRepository.MAX_ENTRIES, repository.senders().size)
+        val fullSenders = repository.document()
+        assertEquals(AllowlistAddResult.FULL, repository.addSenderResult("SENDER-200"))
+        assertFalse(repository.addSender("SENDER-201"))
+        assertEquals(fullSenders, repository.document())
+        assertEquals(AllowlistRepository.MAX_ENTRIES, repository.senders().size)
+
+        repeat(AllowlistRepository.MAX_ENTRIES) { index ->
+            assertEquals(AllowlistAddResult.ADDED, repository.addContactResult("Person $index", "0%09d".format(index)))
+        }
+        assertEquals(AllowlistRepository.MAX_ENTRIES, repository.contacts().size)
+        val fullContacts = repository.document()
+        assertEquals(AllowlistAddResult.FULL, repository.addContactResult("Person 200", "0%09d".format(200)))
+        assertFalse(repository.addContact("Person 201", "0%09d".format(201)))
+        assertEquals(fullContacts, repository.document())
+        assertEquals(AllowlistRepository.MAX_ENTRIES, repository.contacts().size)
+    }
+
+    @Test
+    fun aFullListStillAcceptsAnEntryItAlreadyHolds() {
+        val repository = AllowlistRepository(MemoryStore())
+        repeat(AllowlistRepository.MAX_ENTRIES) { index ->
+            repository.addSender("SENDER-$index")
+            repository.addContact("Person $index", "0%09d".format(index))
+        }
+        assertEquals(AllowlistAddResult.ALREADY_PRESENT, repository.addSenderResult("SENDER-0"))
+        assertTrue(repository.addSender("SENDER-1"))
+        assertEquals(AllowlistAddResult.ALREADY_PRESENT, repository.addContactResult("Someone Else", "0000000000"))
+        assertTrue(repository.addContact("Someone Else", "0000000000"))
+        assertEquals(AllowlistRepository.MAX_ENTRIES, repository.senders().size)
+        assertEquals(AllowlistRepository.MAX_ENTRIES, repository.contacts().size)
+    }
+
+    @Test
+    fun aFullListStillReportsInvalidEntriesAsInvalidNotFull() {
+        val repository = AllowlistRepository(MemoryStore())
+        repeat(AllowlistRepository.MAX_ENTRIES) { index ->
+            repository.addSender("SENDER-$index")
+            repository.addContact("Person $index", "0%09d".format(index))
+        }
+        assertEquals(AllowlistAddResult.INVALID, repository.addSenderResult("   "))
+        assertEquals(AllowlistAddResult.INVALID, repository.addContactResult("No digits", "no-digits"))
+    }
+
+    @Test
+    fun aStoredDocumentOverTheCapIsNotTruncatedAndCannotGrow() {
+        // An older build could have stored more than the cap. Reading it must keep every
+        // entry (silent truncation would lose the user's data); only new entries are refused.
+        val over =
+            AllowlistDocument(
+                senders = (0..AllowlistRepository.MAX_ENTRIES).map { "SENDER-$it" },
+                contacts = (0..AllowlistRepository.MAX_ENTRIES).map {
+                    AllowlistedContact("Person $it", "0%09d".format(it))
+                },
+            )
+        val store = MemoryStore()
+        store.stored = over.toJson()
+        val repository = AllowlistRepository(store)
+        assertEquals(over.senders, repository.senders())
+        assertEquals(over.contacts, repository.contacts())
+        assertEquals(AllowlistAddResult.FULL, repository.addSenderResult("NEW-SENDER"))
+        assertEquals(AllowlistAddResult.FULL, repository.addContactResult("New Person", "0999999999"))
+        assertEquals(over, repository.document())
+    }
+
+    @Test
+    fun theCapIsTheCommittedTwoHundred() {
+        assertEquals(200, AllowlistRepository.MAX_ENTRIES)
+    }
+
+    @Test
     fun beforeInitialisationTheEngineSeesTheEmptyAllowlist() {
         // No test initialises the singleton (it needs a Context): the engine's fail-safe
         // is the same empty allowlist the intake shipped with before T5.5.
