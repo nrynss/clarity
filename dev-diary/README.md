@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation wave 3 claimed: gate, brain Firestore store and lab tune (orchestrator `hungerg`)
+
+Three more independent lanes are claimed while lane 8 finishes. Lane 13 (`hungerg-lane13@hungerg`, issues #8, #11, #21, #15, branch `hungerg/remediation-lane13`) owns the gate, `.gitignore` and the Android/WASM build scripts; it must not weaken any check. Lane 9 (`hungerg-lane9@hungerg`, issues #22, #36, branch `hungerg/remediation-lane9`) owns `brain/src/submission.rs` and its tests; #36 uses parsed timestamps with a deterministic id tie-break. Lane 12 (`hungerg-lane12@hungerg`, issues #10, #17, #18, #19, branch `hungerg/remediation-lane12`) owns `lab/src/tune.rs`, `request.rs`, `secret.rs` and their tests; #17 charges every sent attempt, #18 scrubs the configured project id, #19 validates endpoint parts. Each works only in its own worktree and listed ownership. No agent edits `Cargo.lock`, `core/src/lib.rs` or this file; no agent pushes, deploys, publishes, calls a model or marks an issue done.
+
 ### Remediation lane 1 landed after bounded review (orchestrator `hungerg`)
 
 Lane 1 (`hungerg/remediation-lane1`, issues #1, #3, #6) landed fast-forward at `ed6f3de`. The review was frozen after round 11 to block only new classes or safety holes: the final high-only commit closes the rhetorical-negation and exception-connector classes, while medium destination-compound false positives and accidental-adverb placement are accepted backlog, not blockers. The branch also adds line-safe and format/fullwidth signal readings, keeps canonical `normalize` unchanged, and covers the missing bare-domain TLDs; the invariant and its tests are untouched. The orchestrator reran the full gate in the worktree and on `main`; both passed, including the 392-message gate with zero REAL false FAKEs. Nothing pushed; issues #1, #3 and #6 remain open.
