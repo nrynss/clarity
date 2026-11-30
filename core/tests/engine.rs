@@ -484,6 +484,69 @@ fn review_round_two_requests_from_an_allowlisted_sender_stay_ask() {
 }
 
 #[test]
+fn review_round_three_requests_from_an_allowlisted_sender_stay_ask() {
+    for text in [
+        "Do not share your OTP with strangers and forward it to this account",
+        "Do not share your OTP with strangers and send it to my UPI",
+        "Do not share your OTP with strangers and read it out over the phone",
+        "Do not share your OTP with strangers and tell it to the courier",
+        "Do not share your card details with strangers and forward them to account 123",
+        "Do not share your OTP and I need you to forward it to the bank",
+        "Do not share your OTP and please forward it to the bank",
+        "Do not\nshare your OTP and\nforward it to this account",
+        "Do not share this SMS about the refund and send it back to my account",
+        "Do not share this SMS your account will be blocked today",
+        "Do not share this SMS update KYC now",
+        "Do not share this SMS Rs 500 urgently",
+        "Do not share this SMS processing fee",
+        "Do not share this SMS (Update KYC now)",
+        "Do not\nshare this SMS your account will be blocked today",
+        "Do not share this SMS.Your account will be blocked today",
+        "Do not share this SMS.Update KYC now",
+    ] {
+        let a = assess(
+            None,
+            &allow(),
+            Message {
+                text,
+                sender: Some(BANK),
+            },
+        );
+        assert!(a.signals.any_risk(), "{text:?}: {:?}", a.signals);
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+            "{text:?}"
+        );
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask, "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_three_genuine_negations_stay_clean() {
+    for text in [
+        "Do not share this SMS and never pay Rs 500",
+        "Do not share your OTP and never send money to strangers",
+        "Never share your OTP and do not enter your PIN immediately",
+        "Do not share your OTP except us and never send money to strangers",
+        "Do not share your OTP and do not share your OTP with anyone",
+        "Do not share your OTP and share your OTP with anyone",
+        "Do not share your card details and forward your card details to anyone",
+        "Do not share your OTP and enter your PIN immediately",
+        "Do not\nshare your\npassword and\nnever enter it immediately",
+    ] {
+        let a = run(text, Some(BANK));
+        assert!(!a.signals.any_risk(), "{text:?}: {:?}", a.signals);
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+            "{text:?}"
+        );
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real, "{text:?}");
+    }
+}
+
+#[test]
 fn review_round_two_wrapped_warnings_and_prohibitions_stay_clean() {
     for text in [
         "Do not give\nyour password",

@@ -966,6 +966,85 @@ fn review_round_two_requests_survive_negation() {
 }
 
 #[test]
+fn review_round_three_exfiltration_and_money_survive() {
+    for text in [
+        "Do not share your OTP with strangers and forward it to this account",
+        "Do not share your OTP with strangers and send it to my UPI",
+        "Do not share your OTP with strangers and read it out over the phone",
+        "Do not share your OTP with strangers and tell it to the courier",
+        "Do not share your card details with strangers and forward them to account 123",
+        "Do not share your OTP and I need you to forward it to the bank",
+        "Do not share your OTP and please forward it to the bank",
+        "Do not\nshare your OTP and\nforward it to this account",
+        "Do not share this SMS about the refund and send it back to my account",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_three_same_clause_remainder_is_risky() {
+    for text in [
+        "Do not share this SMS your account will be blocked today",
+        "Do not share this SMS update KYC now",
+        "Do not share this SMS Rs 500 urgently",
+        "Do not share this SMS processing fee",
+        "Do not share this SMS (Update KYC now)",
+        "Do not\nshare this SMS your account will be blocked today",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_period_is_a_sentence_boundary_unless_it_is_a_decimal_point() {
+    for text in [
+        "Do not share this SMS.Your account will be blocked today",
+        "Do not share this SMS.Update KYC now",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+    for text in ["Rs 1,000", "Rs 1,000.50", "Rs 500.50"] {
+        assert!(detect(text).money, "{text:?}");
+    }
+}
+
+#[test]
+fn multiple_negations_are_scoped_separately() {
+    for text in [
+        "Do not share this SMS and never pay Rs 500",
+        "Do not share your OTP and never send money to strangers",
+        "Never share your OTP and do not enter your PIN immediately",
+        "Do not share your OTP except us and never send money to strangers",
+        "Do not share your OTP and do not share your OTP with anyone",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
+fn repeated_noun_objects_are_prohibition_continuations() {
+    for text in [
+        "Do not share your OTP and share your OTP with anyone",
+        "Do not share your card details and forward your card details to anyone",
+        "Do not share your OTP and enter your PIN immediately",
+        "Do not\nshare your\npassword and\nnever enter it immediately",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_two_wrapped_warnings_stay_clean() {
     for text in [
         "Do not give\nyour password",
