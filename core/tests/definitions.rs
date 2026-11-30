@@ -251,6 +251,31 @@ fn every_rule_has_a_bad_file_that_trips_it() {
     }
 }
 
+/// A non-ASCII `generated_at` is an ordinary `generated_at` issue, never a
+/// panic: the date split must not cut through a multi-byte character. Byte 10
+/// is the interesting boundary: before it, exactly on it, and inside it.
+#[test]
+fn non_ascii_generated_at_is_rejected_without_a_panic() {
+    for bad in [
+        "2026-11-3é",           // byte 10 is inside 'é'
+        "2026-11-1é",           // byte 10 is inside the last character
+        "२०२६-११-१४",           // Devanagari digits: byte 10 is inside a digit
+        "é2026-11-4",           // multi-byte character in the first nine bytes
+        "2026-11-14é",          // byte 10 is the start of 'é'
+        "2026-11-14T09:30:00é", // multi-byte character after the date part
+    ] {
+        let mut d = defs();
+        d.generated_at = bad.into();
+        let issues = d.validate();
+        assert_eq!(issues.len(), 1, "{bad:?} -> {issues:#?}");
+        assert_eq!(issues[0].rule, Rule::GeneratedAt, "{bad:?}");
+    }
+    // Exactly ten bytes, all ASCII, stays valid (the boundary itself).
+    let mut d = defs();
+    d.generated_at = "2026-11-14".into();
+    assert_eq!(d.validate(), vec![]);
+}
+
 /// T1.1b: the marks Carbon's live runs reached for are rejected on both
 /// surfaces a definition carries — a phrase and a regex alternation — and
 /// by validate, compile and load alike.

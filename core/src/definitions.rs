@@ -571,6 +571,12 @@ fn is_kebab(id: &str) -> bool {
 
 /// `YYYY-MM-DD`, optionally followed by `T` and a time.
 fn is_iso_date(s: &str) -> bool {
+    // A date is ASCII. Any multi-byte character (at byte 10 or anywhere else)
+    // makes this not a date, and byte 10 may fall inside one: reject before
+    // the `split_at`, which would panic on that boundary.
+    if !s.is_ascii() {
+        return false;
+    }
     let (date, rest) = s.split_at(s.len().min(10));
     let parts: Vec<&str> = date.split('-').collect();
     let num = |p: &str, len: usize| p.len() == len && p.chars().all(|c| c.is_ascii_digit());
@@ -1150,6 +1156,25 @@ mod tests {
         ] {
             assert!(!is_iso_date(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn iso_dates_never_cut_a_multibyte_character() {
+        // Byte 10 is inside a character in each of these; none is a date, and
+        // none may panic.
+        for bad in [
+            "2026-11-3é",
+            "2026-11-1é",
+            "२०२६-११-१४",
+            "2026-11-14é",
+            "2026-11-14T09:30:00é",
+        ] {
+            assert!(!is_iso_date(bad), "{bad}");
+        }
+        // The boundary itself: shorter than ten bytes, exactly ten, longer.
+        assert!(!is_iso_date("2026-11-1"));
+        assert!(is_iso_date("2026-11-14"));
+        assert!(is_iso_date("2026-11-14T"));
     }
 
     #[test]
