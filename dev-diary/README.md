@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 19 claimed: definitions, reminders and model prep (orchestrator `hungerg`)
+
+Lane 19 (`hungerg-lane19@hungerg`, issues #39, #50 and #51, branch `hungerg/remediation-lane19`, worktree `.claude/worktrees/hungerg-remediation-lane19`) owns `android/app/src/main/java/app/clarity/android/definitions/DefinitionsProvider.kt`, the reminder job source under `android/app/src/main/java/app/clarity/android/`, the model preparation path in `OnDeviceCheck.kt`/`HybridVerdictModel.kt`, and their unit tests. #39 must keep fetched definitions across an offline start and refresh them while running; #50 must not post a late reminder at once and skip the morning slot; #51 must not skip on-device model preparation for the process after a background start. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
+
 ### Remediation lane 18 claimed: merge family cap (orchestrator `hungerg`)
 
 Lane 18 (`hungerg-lane18@hungerg`, issue #33, branch `hungerg/remediation-lane18`, worktree `.claude/worktrees/hungerg-remediation-lane18`) owns `brain/src/merge.rs` and its tests. The user decided the merge must not cap the family count; the prompt-token and per-family limits stay. The lane removes the family-count cap, proves a merged set over the old cap passes the core gate when it fits the budget, and proves the prompt-token and per-family limits still refuse. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
