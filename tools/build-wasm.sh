@@ -30,6 +30,19 @@ cd "$repo_root"
 out=site/public/wasm
 target_dir=target/wasm-build
 
+# SHA-256 of a file: GNU/Linux ships sha256sum, macOS ships shasum. A host with
+# neither is a plain failure, not a blank column.
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    else
+        printf 'build-wasm: neither sha256sum nor shasum is available\n' >&2
+        return 1
+    fi
+}
+
 have=$(wasm-bindgen --version 2>/dev/null | awk '{print $2}') || true
 if [ "$have" != "$want_bindgen" ]; then
     printf 'build-wasm: wasm-bindgen-cli %s is needed (found: %s).\n' "$want_bindgen" "${have:-none}" >&2
@@ -59,5 +72,17 @@ wasm-bindgen --target web --no-typescript --remove-name-section --remove-produce
     "$target_dir/wasm32-unknown-unknown/release/clarity_wasm.wasm"
 
 for f in "$out"/clarity_wasm.js "$out"/clarity_wasm_bg.wasm; do
-    printf '%s  %s bytes  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$(stat -c %s "$f")" "$f"
+    [ -f "$f" ] || {
+        printf 'build-wasm: wasm-bindgen did not write %s\n' "$f" >&2
+        exit 1
+    }
+    hash=$(sha256_of "$f") || exit 1
+    # wc -c on stdin is the portable size: BSD stat has no GNU-style flag.
+    size=$(wc -c <"$f") || exit 1
+    size=$(printf '%s' "$size" | tr -d '[:space:]') || exit 1
+    if [ -z "$hash" ] || [ -z "$size" ]; then
+        printf 'build-wasm: cannot read the hash and size of %s\n' "$f" >&2
+        exit 1
+    fi
+    printf '%s  %s bytes  %s\n' "$hash" "$size" "$f"
 done

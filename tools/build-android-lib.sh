@@ -21,6 +21,10 @@
 #     aarch64-linux-android`) with the repository's pinned toolchain.
 #   * cargo on PATH, for the host build that regenerates the bindings check.
 #
+# Host: Linux or macOS. The bindings check names the host cdylib by uname -s
+# (dylib on macOS, so on Linux and the BSDs) and any other host fails at once
+# with a clear unsupported-host message, before any toolchain is looked for.
+#
 # 16 KB pages: NDK r28+ aligns ELF segments by default; the link flag
 # -Wl,-z,max-page-size=16384 is passed anyway, and every LOAD segment is
 # verified with the NDK's llvm-readelf when that tool exists.
@@ -38,6 +42,21 @@ PREFERRED_NDK_REVISION=30.0.16248370   # NDK r30 LTS
 TARGET=aarch64-linux-android
 ABI=arm64-v8a
 DIST=ffi/dist/android
+
+# --- host cdylib name --------------------------------------------------------
+
+# The bindings check runs uniffi-bindgen against the host build of the crate.
+# cargo names a cdylib by host: libclarity_ffi.dylib on macOS, libclarity_ffi.so
+# on Linux and the BSDs. Pick the name here, before anything is built, and say
+# plainly that a host this script cannot name is unsupported rather than
+# pointing uniffi-bindgen at a path that cannot exist.
+host_os=$(uname -s)
+case "$host_os" in
+    Darwin) host_ext=dylib ;;
+    Linux | FreeBSD | NetBSD | OpenBSD | DragonFly) host_ext=so ;;
+    *) fail "unsupported host '$host_os': this script builds the Android library and checks its bindings against the host cdylib, which it knows how to name only on Linux and macOS. Run it on one of those." ;;
+esac
+host_cdylib="target/release/libclarity_ffi.$host_ext"
 
 # --- locate the NDK -------------------------------------------------------------
 
@@ -106,11 +125,13 @@ note "rust target: $TARGET"
 note "checking the committed Kotlin bindings are current"
 cargo build --release -p clarity-ffi ||
     fail "host build of clarity-ffi failed (the bindings check needs it)"
+[ -f "$host_cdylib" ] ||
+    fail "the host build did not produce $host_cdylib on $host_os; cannot regenerate the bindings (the host cases at the top of this script are wrong)"
 tmp_bindgen=$(mktemp -d)
 trap 'rm -rf "$tmp_bindgen"' EXIT
 cargo run --release -p clarity-ffi --bin uniffi-bindgen -- \
     generate --library --language kotlin --no-format \
-    --out-dir "$tmp_bindgen" target/release/libclarity_ffi.so >/dev/null ||
+    --out-dir "$tmp_bindgen" "$host_cdylib" >/dev/null ||
     fail "uniffi-bindgen failed to regenerate the Kotlin bindings"
 if ! diff -ru ffi/kotlin "$tmp_bindgen"; then
     fail "ffi/kotlin/ is stale: it differs from what this source generates. Regenerate (see ffi/README.md) and commit the result."
