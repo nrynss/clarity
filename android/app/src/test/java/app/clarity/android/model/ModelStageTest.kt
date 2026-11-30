@@ -15,6 +15,8 @@ import app.clarity.ffi.Rejection
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -192,6 +194,36 @@ class ModelStageTest {
             assertEquals(listOf<String?>(null), core.received)
         }
     }
+
+    @Test
+    fun aForeignCancellationIsNoAnswerAndKeepsTheFloor() {
+        val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+        val model = FakeModel { throw CancellationException("cancelled inside the SDK") }
+        val d = runBlocking { stage(model).decide(core) }
+        assertEquals(Verdict.ASK, d.verdict)
+        assertEquals(ModelOutcome.NO_ANSWER, d.record.outcome)
+        assertEquals("CancellationException", d.record.failure)
+        assertEquals("Cancelled", d.record.cause)
+        assertEquals(listOf<String?>(null), core.received)
+    }
+
+    @Test
+    fun aReallyCancelledJobStillPropagatesCancellation() =
+        runBlocking {
+            val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)
+            val entered = CompletableDeferred<Unit>()
+            val job =
+                launch {
+                    stage(FakeModel {
+                        entered.complete(Unit)
+                        awaitCancellation()
+                    }).decide(core)
+                }
+            entered.await()
+            job.cancelAndJoin()
+            assertTrue(job.isCancelled)
+            assertTrue("cancellation never reaches core as a no-answer verdict", core.received.isEmpty())
+        }
 
     @Test
     fun aBlockedFallbackIsNamedInTheLogWithoutAnySecretOrText() {
@@ -539,6 +571,13 @@ class ModelStageTest {
         } catch (e: ModelInterrupted) {
             e
         }
+
+    @Test
+    fun aModelInterruptionIsNeverConvertedToAFailedCall() {
+        val model = FakeModel { throw ModelInterrupted("background") }
+        val e = interrupted { stage(model).decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) }
+        assertEquals("background", e?.why)
+    }
 
     @Test
     fun noCallStartsWhileTheAppIsAway() {

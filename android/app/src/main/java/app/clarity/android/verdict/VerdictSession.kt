@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,7 +110,10 @@ class VerdictRunner(
                         interruptedBy(n, e.why)
                         return@launch
                     } catch (e: CancellationException) {
-                        throw e
+                        // Real cancellation of this launch still propagates. A foreign
+                        // cancellation must publish a final Problem, never leave Checking.
+                        currentCoroutineContext().ensureActive()
+                        IntakeOutcome.Failed(e.javaClass.simpleName)
                     } catch (e: Exception) {
                         IntakeOutcome.Failed(e.javaClass.simpleName)
                     }
@@ -128,8 +133,12 @@ class VerdictRunner(
         away = false
         if (interrupted) {
             interrupted = false
-            log("VERDICT run=$run rerun reason=returned")
-            launch(run)
+            val current = mutable.value
+            val waiting = current is VerdictState.Reading || current is VerdictState.Checking
+            if (waiting && runOf(current) == run) {
+                log("VERDICT run=$run rerun reason=returned")
+                launch(run)
+            }
         }
     }
 
@@ -187,9 +196,21 @@ class VerdictRunner(
     @Synchronized
     fun wasReported(id: Long): Boolean = id in reported
 
+    private fun runOf(state: VerdictState): Long =
+        when (state) {
+            VerdictState.Idle -> 0
+            is VerdictState.Reading -> state.run
+            is VerdictState.Checking -> state.run
+            is VerdictState.Done -> state.run
+            is VerdictState.Problem -> state.run
+        }
+
     @Synchronized
     private fun publish(id: Long, n: Long, next: VerdictState) {
-        if (id == run && n == launch) mutable.value = next
+        if (id == run && n == launch) {
+            mutable.value = next
+            if (next is VerdictState.Done || next is VerdictState.Problem) interrupted = false
+        }
     }
 }
 

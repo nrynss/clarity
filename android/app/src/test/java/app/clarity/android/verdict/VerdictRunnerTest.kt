@@ -7,6 +7,7 @@ import app.clarity.android.intake.Provisional
 import app.clarity.ffi.Reason
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,19 @@ class VerdictRunnerTest {
             val run = r.start(IntakeSource.PASTE) { throw IllegalStateException("boom") }
             r.join()
             assertEquals(VerdictState.Problem(run, IntakeOutcome.Failed("IllegalStateException")), r.state.value)
+        }
+
+    @Test
+    fun aForeignCancellationPublishesAProblemInsteadOfLeavingChecking() =
+        runBlocking {
+            val r = runner()
+            val run =
+                r.start(IntakeSource.PASTE) { onFloor ->
+                    onFloor(floor)
+                    throw CancellationException("cancelled inside the work")
+                }
+            r.join()
+            assertEquals(VerdictState.Problem(run, IntakeOutcome.Failed("CancellationException")), r.state.value)
         }
 
     @Test

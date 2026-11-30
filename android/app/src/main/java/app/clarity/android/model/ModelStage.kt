@@ -6,6 +6,7 @@ import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -205,8 +206,16 @@ class ModelStage(
                         cause = "Timeout"
                     }
                 }
-            } catch (e: CancellationException) {
+            } catch (e: ModelInterrupted) {
                 throw e
+            } catch (e: CancellationException) {
+                // A real cancellation of this check still propagates. An SDK-internal or nested
+                // cancellation while the job is active is only a failed call: core keeps the floor.
+                currentCoroutineContext().ensureActive()
+                if (guard.wasAway(leaves)) throw ModelInterrupted("cancellation-while-away")
+                failure = e.javaClass.simpleName
+                cause = "Cancelled"
+                null
             } catch (e: Exception) {
                 // A blocked network or AICore's background refusal is the app being away.
                 if (guard.wasAway(leaves)) throw ModelInterrupted("failure-while-away")
@@ -228,8 +237,11 @@ class ModelStage(
     private suspend fun <T> within(budget: Long, block: suspend () -> T): T? =
         try {
             withTimeoutOrNull(budget) { block() }
-        } catch (e: CancellationException) {
+        } catch (e: ModelInterrupted) {
             throw e
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
         } catch (e: Exception) {
             null
         }

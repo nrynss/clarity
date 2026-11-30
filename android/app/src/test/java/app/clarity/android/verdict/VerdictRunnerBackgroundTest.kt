@@ -17,6 +17,8 @@ import app.clarity.ffi.ModelVerdict
 import app.clarity.ffi.Reason
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -234,6 +236,40 @@ class VerdictRunnerBackgroundTest {
             assertEquals(done, r.state.value)
             assertEquals(run, (done as VerdictState.Done).run)
             assertEquals(1, model.calls.get())
+        }
+
+    @Test
+    fun aCheckThatFinishesAsItIsHiddenRunsOnlyOnceOnReturn() =
+        runBlocking {
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val works = AtomicInteger()
+            val r = runner()
+            val judged = IntakeResult(IntakeSource.PASTE, "a message", Verdict.ASK, Verdict.FAKE, Stage.NEEDS_MODEL, Reason.RISK_SIGNALS, emptyList())
+            val run =
+                r.start(IntakeSource.PASTE) { onFloor ->
+                    works.incrementAndGet()
+                    onFloor(floor)
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    IntakeOutcome.Judged(judged)
+                }
+            try {
+                r.shown()
+                assertTrue(entered.await(5, TimeUnit.SECONDS))
+                assertTrue(r.state.value is VerdictState.Checking)
+                r.hidden()
+                release.countDown()
+                r.join()
+                assertEquals(VerdictState.Done(run, judged), r.state.value)
+                r.shown()
+                r.join()
+                delay(100)
+                assertEquals(VerdictState.Done(run, judged), r.state.value)
+                assertEquals("the completed work must not run again", 1, works.get())
+            } finally {
+                release.countDown()
+            }
         }
 
     @Test
