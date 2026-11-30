@@ -3,6 +3,7 @@ package app.clarity.android.allowlist
 import android.util.Log
 import app.clarity.android.submit.awaitFirestoreWrite
 import com.google.firebase.firestore.FirebaseFirestore
+import java.util.concurrent.TimeoutException
 
 private const val TAG = "ClarityAllowlist"
 
@@ -19,12 +20,15 @@ class FirestoreAllowlistStore(private val writer: (String, Map<String, Any>) -> 
         awaitFirestoreWrite(firestore.collection(ALLOWLISTS_COLLECTION).document(uid).set(document))
     })
 
-    override fun write(uid: String, document: Map<String, Any>): Boolean =
+    override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult =
         try {
             writer(uid, document)
-            true
+            AllowlistWriteResult.SYNCED
+        } catch (e: TimeoutException) {
+            Log.w(TAG, "firestore sync: write timed out; still queued")
+            AllowlistWriteResult.QUEUED
         } catch (e: Exception) {
             Log.w(TAG, "firestore sync: write failed (${e.javaClass.simpleName})")
-            false
+            AllowlistWriteResult.FAILED
         }
 }

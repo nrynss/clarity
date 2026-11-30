@@ -26,6 +26,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The visible result of one sync attempt; queued is not a failed sync. */
+internal fun syncFeedback(result: SyncResult): Int =
+    when (result) {
+        SyncResult.Synced -> R.string.auth_sync_status_synced
+        SyncResult.Queued -> R.string.auth_sync_status_queued
+        SyncResult.Failed -> R.string.auth_sync_status_failed
+        SyncResult.SkippedSignedOut -> R.string.auth_sync_status_signed_out
+        SyncResult.SkippedUnavailable -> R.string.auth_sync_status_unconfigured
+    }
+
 /**
  * The personal allowlist screen (T5.5): sender headers typed in, contacts picked from the
  * device, the person to ask about an ASK SOMEONE message chosen. All of it goes through
@@ -220,16 +230,7 @@ class AllowlistActivity : ComponentActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { PersonalAllowlist.syncNow() }
             // Booleans and a string-resource label only: no account or allowlist data in the UI log.
-            note(
-                getString(
-                    when (result) {
-                        SyncResult.Synced -> R.string.auth_sync_status_synced
-                        SyncResult.Failed -> R.string.auth_sync_status_failed
-                        SyncResult.SkippedSignedOut -> R.string.auth_sync_status_signed_out
-                        SyncResult.SkippedUnavailable -> R.string.auth_sync_status_unconfigured
-                    },
-                ),
-            )
+            note(getString(syncFeedback(result)))
             refreshSyncStatus()
         }
     }

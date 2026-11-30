@@ -15,6 +15,7 @@
     <string name="auth_sync_status_signed_in">Signed in. Your allowlist is synced to your account.</string>
     <string name="auth_sync_status_unconfigured">Google Sign-In is not set up in this build. Your allowlist stays on this phone.</string>
     <string name="auth_sync_status_synced">Allowlist synced.</string>
+    <string name="auth_sync_status_queued">Not synced yet. Your changes are queued and will sync when the phone is online.</string>
     <string name="auth_sync_status_failed">Sync failed; your allowlist is still saved on this phone.</string>
     <string name="auth_sign_in_unavailable">Google Sign-In is not set up in this build; nothing was sent.</string>
 </resources>

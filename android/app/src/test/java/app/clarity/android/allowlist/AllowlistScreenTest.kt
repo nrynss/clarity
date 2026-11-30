@@ -1,5 +1,6 @@
 package app.clarity.android.allowlist
 
+import app.clarity.android.R
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,23 @@ class AllowlistScreenTest {
 
     private fun activity(): String =
         File(appDir(), "src/main/java/app/clarity/android/allowlist/AllowlistActivity.kt").readText()
+
+    private fun authString(name: String): String {
+        val xml = File(appDir(), "src/main/res/values/auth_strings.xml").readText()
+        return Regex("""<string name="$name">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+            .find(xml)
+            ?.groupValues
+            ?.get(1)
+            ?: throw AssertionError("string $name not found")
+    }
+
+    @Test
+    fun aQueuedAllowlistWriteSaysNotYetSynced() {
+        assertEquals("Not synced yet. Your changes are queued and will sync when the phone is online.", authString("auth_sync_status_queued"))
+        assertEquals(R.string.auth_sync_status_queued, syncFeedback(SyncResult.Queued))
+        assertEquals(R.string.auth_sync_status_synced, syncFeedback(SyncResult.Synced))
+        assertEquals(R.string.auth_sync_status_failed, syncFeedback(SyncResult.Failed))
+    }
 
     @Test
     fun theTwoSectionHeadingsAreTheApprovedWords() {

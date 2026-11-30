@@ -61,9 +61,29 @@ import kotlinx.coroutines.withContext
 internal fun submissionFeedback(result: SubmissionResult): Int =
     when (result) {
         SubmissionResult.SENT -> R.string.submit_done
+        SubmissionResult.ALREADY_SENT -> R.string.submit_already_sent
         SubmissionResult.QUEUED -> R.string.submit_queued
         SubmissionResult.FAILED -> R.string.submit_failed
     }
+
+/** Performs at most one write for a run; a later repeat reports ALREADY_SENT without writing. */
+internal suspend fun submitOnceForRun(
+    runner: VerdictRunner,
+    run: Long,
+    content: ConsentContent,
+    sink: SubmissionResultSink,
+): SubmissionResult? {
+    if (!runner.tryBeginSubmission(run)) {
+        return if (runner.submissionWasSent(run)) SubmissionResult.ALREADY_SENT else null
+    }
+    var result: SubmissionResult? = null
+    return try {
+        result = withContext(Dispatchers.IO) { Submission.sendResult(content, Consent.Accepted, sink) }
+        result
+    } finally {
+        runner.finishSubmission(run, result)
+    }
+}
 
 /** Visible feedback instead of a silent return when redaction leaves nothing sendable. */
 internal fun submissionTextFeedback(problem: SubmissionTextProblem): Int =
@@ -621,16 +641,16 @@ class VerdictActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.submit_consent_title)
             .setView(view)
-            .setPositiveButton(R.string.submit_accept) { _, _ -> submit(content, sink) }
+            .setPositiveButton(R.string.submit_accept) { _, _ -> submit(done, content, sink) }
             .setNegativeButton(R.string.submit_cancel, null)
             .show()
         Log.i(TAG, "SUBMIT consent shown text_len=${content.displayedText.length}")
     }
 
     /** The only write path, called from the accept button with accepted consent. */
-    private fun submit(content: ConsentContent, sink: SubmissionResultSink) {
+    private fun submit(done: VerdictState.Done, content: ConsentContent, sink: SubmissionResultSink) {
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { Submission.sendResult(content, Consent.Accepted, sink) }
+            val result = submitOnceForRun(runner, done.run, content, sink) ?: return@launch
             Toast.makeText(this@VerdictActivity, submissionFeedback(result), Toast.LENGTH_LONG).show()
             Log.i(TAG, "SUBMIT ${result.name.lowercase()} text_len=${content.displayedText.length}")
         }

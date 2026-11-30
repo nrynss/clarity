@@ -2,6 +2,7 @@ package app.clarity.android.auth
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,36 @@ class SignInActivityTest {
                 scope.cancel()
             }
         }
+
+    @Test
+    fun aThrowingInitialSyncNeverReachesTheDefaultUncaughtHandler() =
+        kotlinx.coroutines.runBlocking {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            val uncaught = AtomicReference<Throwable?>()
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught.set(error) }
+            try {
+                val job =
+                    finishSignInAndStartSync(
+                        scope,
+                        SignedInAccount("opaque-uid"),
+                        sync = { throw IllegalStateException("sync failed") },
+                        onFinished = {},
+                    )
+                withTimeout(5_000) { requireNotNull(job).join() }
+                assertNull("a background sync failure must be contained", uncaught.get())
+            } finally {
+                scope.cancel()
+                Thread.setDefaultUncaughtExceptionHandler(previous)
+            }
+        }
+
+    @Test
+    fun anInitialSyncFailureLogsOnlyItsExceptionClass() {
+        var logged: String? = null
+        runInitialSyncSafely({ throw IllegalStateException("private sync detail") }) { logged = it }
+        assertEquals("IllegalStateException", logged)
+    }
 
     @Test
     fun signedOutSignInStartsNoSync() {

@@ -11,6 +11,7 @@ import app.clarity.android.intake.Provisional
 import app.clarity.android.model.CallGuard
 import app.clarity.android.model.ModelInterrupted
 import app.clarity.android.report.ReportRecord
+import app.clarity.android.submit.SubmissionResult
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,8 @@ sealed interface VerdictState {
     data class Problem(val run: Long, val outcome: IntakeOutcome) : VerdictState
 }
 
+private enum class SubmissionRunState { IDLE, SENDING, SENT }
+
 /**
  * Runs one check at a time outside any activity, so a check survives the screen being rotated,
  * covered or reopened, and publishes its [state]: [VerdictState.Reading], then
@@ -68,6 +71,7 @@ class VerdictRunner(
     private var launch = 0L
     private var job: Job? = null
     private var submissionDocumentId: String? = null
+    private var submissionState = SubmissionRunState.IDLE
     private var source: IntakeSource = IntakeSource.PASTE
     private var work: (suspend ((Provisional) -> Unit) -> IntakeOutcome)? = null
     private val reported = mutableSetOf<Long>()
@@ -92,6 +96,7 @@ class VerdictRunner(
         this.source = source
         this.work = work
         submissionDocumentId = null
+        submissionState = SubmissionRunState.IDLE
         // A check is started from a screen in the foreground.
         away = false
         interrupted = false
@@ -204,6 +209,24 @@ class VerdictRunner(
     fun submissionId(id: Long): String? {
         if (id != run) return null
         return submissionDocumentId ?: ReportRecord.newId().also { submissionDocumentId = it }
+    }
+
+    /** Claims the current run's one write slot; concurrent repeats cannot start another write. */
+    @Synchronized
+    fun tryBeginSubmission(id: Long): Boolean {
+        if (id != run || submissionState != SubmissionRunState.IDLE) return false
+        submissionState = SubmissionRunState.SENDING
+        return true
+    }
+
+    @Synchronized
+    fun submissionWasSent(id: Long): Boolean = id == run && submissionState == SubmissionRunState.SENT
+
+    /** A successful write is remembered for this run; failure or cancellation releases the slot. */
+    @Synchronized
+    fun finishSubmission(id: Long, result: SubmissionResult?) {
+        if (id != run) return
+        submissionState = if (result == SubmissionResult.SENT) SubmissionRunState.SENT else SubmissionRunState.IDLE
     }
 
     private fun runOf(state: VerdictState): Long =

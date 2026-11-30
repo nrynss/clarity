@@ -3,6 +3,7 @@ package app.clarity.android.auth
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,12 +11,24 @@ import androidx.lifecycle.lifecycleScope
 import app.clarity.android.R
 import app.clarity.android.allowlist.PersonalAllowlist
 import com.google.firebase.FirebaseApp
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val TAG = "ClarityAuth"
+
+/** Contains a synchronous background-sync failure and logs only its class name. */
+internal fun runInitialSyncSafely(sync: () -> Unit, log: (String) -> Unit = {}) {
+    try {
+        sync()
+    } catch (e: Exception) {
+        log(e.javaClass.simpleName)
+    }
+}
 
 /** Finishes sign-in first, then starts the optional first sync without holding the screen open. */
 internal fun finishSignInAndStartSync(
@@ -25,7 +38,9 @@ internal fun finishSignInAndStartSync(
     onFinished: (Boolean) -> Unit,
 ): Job? {
     onFinished(account != null)
-    return if (account == null) null else scope.launch(Dispatchers.IO) { sync() }
+    return if (account == null) null else scope.launch(Dispatchers.IO) {
+        runInitialSyncSafely(sync) { Log.w(TAG, "initial sync failed ($it)") }
+    }
 }
 
 /**
@@ -78,6 +93,11 @@ class SignInActivity : ComponentActivity() {
     }
 
     private companion object {
-        val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val syncScope =
+            CoroutineScope(
+                SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
+                    Log.w(TAG, "initial sync escaped (${error.javaClass.simpleName})")
+                },
+            )
     }
 }

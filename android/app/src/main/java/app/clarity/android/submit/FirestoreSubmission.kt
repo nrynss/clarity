@@ -24,7 +24,7 @@ internal fun <T> awaitFirestoreWrite(
 ): T = awaiter(task, timeoutSeconds, TimeUnit.SECONDS)
 
 /** Whether a consented write was acknowledged, is still queued, or failed. */
-enum class SubmissionResult { SENT, QUEUED, FAILED }
+enum class SubmissionResult { SENT, ALREADY_SENT, QUEUED, FAILED }
 
 /** The result-preserving sink used by the consent screen; tests supply an in-memory fake. */
 fun interface SubmissionResultSink {

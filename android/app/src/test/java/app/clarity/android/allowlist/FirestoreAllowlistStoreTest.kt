@@ -10,15 +10,21 @@ import org.junit.Test
 
 class FirestoreAllowlistStoreTest {
     @Test
-    fun aWriteTimeoutIsOneFailedSyncAttemptWithoutARetry() {
+    fun aWriteTimeoutIsQueuedWithoutARetry() {
         val calls = AtomicInteger()
         val store =
             FirestoreAllowlistStore { _, _ ->
                 calls.incrementAndGet()
                 throw TimeoutException("offline")
             }
-        assertFalse(store.write("opaque-uid", mapOf("senders" to emptyList<String>())))
+        assertEquals(AllowlistWriteResult.QUEUED, store.write("opaque-uid", mapOf("senders" to emptyList<String>())))
         assertEquals(1, calls.get())
+    }
+
+    @Test
+    fun aWriteFailureIsNotReportedAsQueued() {
+        val store = FirestoreAllowlistStore { _, _ -> throw IllegalStateException("denied") }
+        assertEquals(AllowlistWriteResult.FAILED, store.write("opaque-uid", emptyMap()))
     }
 
     @Test

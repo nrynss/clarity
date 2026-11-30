@@ -2,6 +2,7 @@ package app.clarity.android.allowlist
 
 import app.clarity.android.auth.AuthGateway
 import app.clarity.android.auth.SignedInAccount
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -29,14 +30,14 @@ class AllowlistSyncTest {
         override fun isConfigured(): Boolean = configured
     }
 
-    private class FakeRemote(var ok: Boolean = true) : RemoteAllowlistStore {
+    private class FakeRemote(var result: AllowlistWriteResult = AllowlistWriteResult.SYNCED) : RemoteAllowlistStore {
         data class Write(val uid: String, val document: Map<String, Any>)
 
         val writes = mutableListOf<Write>()
 
-        override fun write(uid: String, document: Map<String, Any>): Boolean {
+        override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
             writes += Write(uid, document)
-            return ok
+            return result
         }
     }
 
@@ -80,9 +81,17 @@ class AllowlistSyncTest {
 
     @Test
     fun aFailedWriteIsReportedAndStillWritesOnlyOnce() {
-        val remote = FakeRemote(ok = false)
+        val remote = FakeRemote(result = AllowlistWriteResult.FAILED)
         val sync = AllowlistSync(FakeAuth(SignedInAccount("opaque-uid-2")), populated(), remote)
         assertEquals(SyncResult.Failed, sync.sync())
+        assertEquals(1, remote.writes.size)
+    }
+
+    @Test
+    fun aQueuedRemoteWriteIsReportedAsQueued() {
+        val remote = FakeRemote(result = AllowlistWriteResult.QUEUED)
+        val sync = AllowlistSync(FakeAuth(SignedInAccount("opaque-uid-queued")), populated(), remote)
+        assertEquals(SyncResult.Queued, sync.sync())
         assertEquals(1, remote.writes.size)
     }
 
@@ -90,29 +99,79 @@ class AllowlistSyncTest {
     fun aPendingRemoteWriteDoesNotHoldTheSyncMonitor() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val calls = AtomicInteger()
+        val writes = CopyOnWriteArrayList<Map<String, Any>>()
         val remote =
             object : RemoteAllowlistStore {
-                override fun write(uid: String, document: Map<String, Any>): Boolean {
-                    if (calls.incrementAndGet() == 1) {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += document
+                    if (writes.size == 1) {
                         entered.countDown()
                         check(release.await(5, TimeUnit.SECONDS))
                     }
-                    return true
+                    return AllowlistWriteResult.SYNCED
                 }
             }
-        val sync = AllowlistSync(FakeAuth(SignedInAccount("opaque-uid-busy")), populated(), remote)
+        val repository = populated()
+        val sync = AllowlistSync(FakeAuth(SignedInAccount("opaque-uid-busy")), repository, remote)
         val pool = Executors.newFixedThreadPool(2)
         try {
             val first = pool.submit<SyncResult> { sync.sync() }
             assertTrue("the first write reached the fake remote", entered.await(5, TimeUnit.SECONDS))
+            repository.addSender("KVRGAS")
             val second = pool.submit<SyncResult> { sync.sync() }
-            assertEquals("a second sync is not blocked by the pending remote call", SyncResult.Synced, second.get(1, TimeUnit.SECONDS))
-            assertEquals(2, calls.get())
+            assertEquals("a later edit queues without waiting for remote I/O", SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
             release.countDown()
             assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            assertEquals(2, writes.size)
+            assertEquals(listOf("VM-ZEPHBK-S", "KVRGAS"), writes.last()["senders"])
         } finally {
             release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun anOlderSnapshotNeverLandsLastWhenANewerSyncFinishesFirst() {
+        val repository = populated()
+        val oldCaptured = CountDownLatch(1)
+        val resumeOld = CountDownLatch(1)
+        val snapshots = AtomicInteger()
+        val writes = CopyOnWriteArrayList<Map<String, Any>>()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += document
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val sync =
+            AllowlistSync(
+                FakeAuth(SignedInAccount("opaque-uid-order")),
+                repository,
+                remote,
+                snapshot = {
+                    val document = repository.document().toMap()
+                    if (snapshots.incrementAndGet() == 1) {
+                        oldCaptured.countDown()
+                        check(resumeOld.await(5, TimeUnit.SECONDS))
+                    }
+                    document
+                },
+            )
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue("sync A captured OLD", oldCaptured.await(5, TimeUnit.SECONDS))
+            repository.addSender("KVRGAS")
+            val second = pool.submit<SyncResult> { sync.sync() }
+            val secondResult = second.get(1, TimeUnit.SECONDS)
+            resumeOld.countDown()
+            assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            assertEquals("the final remote document must contain OLD and NEW", listOf("VM-ZEPHBK-S", "KVRGAS"), writes.last()["senders"])
+            assertEquals(SyncResult.Queued, secondResult)
+        } finally {
+            resumeOld.countDown()
             pool.shutdownNow()
             assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
         }
