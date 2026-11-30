@@ -181,10 +181,21 @@ for member in $members; do
 done
 
 # One run makes two model calls (triage, then distil), each on the lab's HTTP
-# client, so the task timeout must outlive both plus the gate. deploy.sh reads
-# HTTP_TIMEOUT from lab/src/http.rs and refuses less; the shipped example must
-# pass that same refusal, and job.yaml must take the value from deploy.sh.
+# client, so the task timeout must outlive both plus a margin for the gate and
+# the record. deploy.sh reads HTTP_TIMEOUT from lab/src/http.rs and refuses a
+# value that is not above the bound; the shipped example must pass that same
+# refusal, and job.yaml must take the value from deploy.sh.
 printf 'the task timeout\n'
+http_timeout=$(sed -n 's/^pub const HTTP_TIMEOUT: Duration = Duration::from_secs(\([0-9*+ ]*\)).*$/\1/p' "$repo_root/lab/src/http.rs" |
+    tr -d '[:space:]')
+case "$http_timeout" in
+    "" | *[!0-9*+]*) bad "lab/src/http.rs does not spell HTTP_TIMEOUT as Duration::from_secs(<numbers, * and + only>)"
+        http_timeout=0 ;;
+esac
+http_timeout=$((http_timeout))
+task_floor=$((2 * http_timeout + 300))
+above_floor=$((task_floor + 1))
+ok "the task timeout bound is $task_floor seconds (2 * $http_timeout + 300)"
 if [ -n "$example_timeout" ]; then
     ok "env.example sets the example task timeout"
 else
@@ -195,12 +206,43 @@ if grep -q 'timeoutSeconds: "@@TASK_TIMEOUT_SECONDS@@"' "$script_dir/job.yaml"; 
 else
     bad "job.yaml does not take the task timeout from deploy.sh"
 fi
+# The bound must come from the call timeout, not from a number that happens to
+# be large enough today: a revert to a magic number would ignore a longer
+# HTTP_TIMEOUT and let a run be stopped mid-call.
+if grep -q 'HTTP_TIMEOUT' "$script_dir/deploy.sh" &&
+    grep -q 'lab/src/http.rs' "$script_dir/deploy.sh"; then
+    ok "deploy.sh reads the call timeout from lab/src/http.rs"
+else
+    bad "deploy.sh does not read the call timeout from lab/src/http.rs"
+fi
+if grep -q -F 'task_floor=$((2 * call_timeout + 300))' "$script_dir/deploy.sh"; then
+    ok "deploy.sh derives the bound as 2 * call_timeout + 300"
+else
+    bad "deploy.sh does not derive the bound as 2 * call_timeout + 300"
+fi
 settings env CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=1 \
     "$script_dir/deploy.sh" >"$work/timeout" 2>&1
 if [ $? -ne 0 ] && grep -q 'CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS' "$work/timeout"; then
     ok "a task timeout below the two model calls is refused by name"
 else
     bad "a task timeout below the two model calls was not refused"
+fi
+# The boundary: the derived floor itself is refused, one second more accepted
+# and rendered, so the check fails if deploy.sh's bound is weaker than this
+# file's.
+settings env CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS="$task_floor" \
+    "$script_dir/deploy.sh" >"$work/timeout-floor" 2>&1
+if [ $? -ne 0 ] && grep -q 'CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS' "$work/timeout-floor"; then
+    ok "the bound itself ($task_floor s) is refused by name"
+else
+    bad "the bound itself ($task_floor s) was not refused by name"
+fi
+settings env CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS="$above_floor" \
+    "$script_dir/deploy.sh" job >"$work/timeout-above" 2>&1
+if [ $? -eq 0 ] && grep -q -F "timeoutSeconds: \"$above_floor\"" "$work/timeout-above"; then
+    ok "one second above the bound ($above_floor s) is accepted and rendered"
+else
+    bad "one second above the bound ($above_floor s) was not accepted"
 fi
 
 printf 'nothing hard-coded under brain/deploy (file names only)\n'
