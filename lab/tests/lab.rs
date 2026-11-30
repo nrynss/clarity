@@ -1492,8 +1492,13 @@ fn remote_text_is_scrubbed_of_values_and_project_numbers() {
 }
 
 #[test]
-fn every_echo_of_the_project_id_and_the_project_number_is_scrubbed() {
+fn the_ruling_scrubs_the_project_id_and_projects_digit_echoes_only() {
     use clarity_lab::secret::scrub_remote;
+    // User ruling on issue #18: scrub the configured project id and
+    // `projects/<digits>` echoes from remote text; never read or print the
+    // account e-mail. It does not widen to the other forms the issue body
+    // recalled (`project <digits>`, `?project=<digits>`), which this test
+    // pins as unchanged.
     // An invented id and an invented number: the configured project id is
     // scrubbed by value, and every `projects/<digits>` echo by its shape,
     // wherever it appears in the text.
@@ -1513,10 +1518,14 @@ fn every_echo_of_the_project_id_and_the_project_number_is_scrubbed() {
         "the projects/ path"
     );
     // A number that is not the configured id and not behind `projects/` is
-    // outside the ruled scope: it is not claimed to be redacted.
+    // outside the ruled scope: it is not redacted.
     assert_eq!(
         scrub_remote("project 098765432109", &[project]),
         "project 098765432109"
+    );
+    assert_eq!(
+        scrub_remote("https://console.example/?project=098765432109", &[project]),
+        "https://console.example/?project=098765432109"
     );
 }
 
