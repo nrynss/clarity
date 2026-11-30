@@ -295,6 +295,44 @@ fn comma_grouping(groups: &[&str], separators: &[&str]) -> bool {
 /// Comma grouping, a single decimal point, or comma-grouped thousands with a
 /// 1-2 digit decimal suffix are plausible amount grouping. Other separators
 /// can join independent secrets.
+/// Earliest suffix start (at least `min`) that is a valid comma grouping.
+/// Suffix validity is precomputed once, so the selection is linear.
+fn earliest_comma_grouping_start(
+    groups: &[&str],
+    separators: &[&str],
+    min: usize,
+) -> Option<usize> {
+    let len = groups.len();
+    if len < 2 {
+        return None;
+    }
+    let mut all_three = vec![true; len + 1];
+    for index in (0..len).rev() {
+        all_three[index] = groups[index].chars().count() == 3 && all_three[index + 1];
+    }
+    let mut comma_suffix = vec![true; len];
+    for index in (0..len - 1).rev() {
+        comma_suffix[index] = separators[index] == "," && comma_suffix[index + 1];
+    }
+    for start in min.max(1)..len {
+        if !comma_suffix[start] {
+            continue;
+        }
+        let first = groups[start].chars().count();
+        if first <= 3 && all_three[start + 1] {
+            return Some(start);
+        }
+        if (1..=2).contains(&first)
+            && start + 2 < len
+            && groups[start + 1].chars().count() == 2
+            && all_three[start + 2]
+        {
+            return Some(start);
+        }
+    }
+    None
+}
+
 fn groups_amount_grouping(groups: &[&str], separators: &[&str]) -> bool {
     if groups.len() <= 1 {
         return true;
@@ -376,16 +414,15 @@ impl<'a> NumericSequence<'a> {
 
     fn trailing_amount_start(&self) -> Option<usize> {
         let len = self.groups.len();
-        for start in 1..len {
-            if len - start >= 2 {
-                if groups_amount_grouping(&self.groups[start..], &self.separators[start..]) {
-                    return Some(start);
-                }
-            } else if self.groups[len - 1].chars().count() <= 4 {
-                return Some(start);
-            }
+        let last = self.groups[len - 1].chars().count();
+        if self.separators.last() == Some(&".") && (1..=2).contains(&last) {
+            let integer_groups = &self.groups[..len - 1];
+            let integer_separators = &self.separators[..len - 2];
+            return earliest_comma_grouping_start(integer_groups, integer_separators, 1)
+                .or(Some(len - 2));
         }
-        None
+        earliest_comma_grouping_start(&self.groups, &self.separators, 1)
+            .or_else(|| (last <= 4).then_some(len - 1))
     }
 
     fn render_span(&self, start: usize) -> String {
@@ -1033,6 +1070,14 @@ mod tests {
         ] {
             assert_redacts_to(input, want);
         }
+    }
+
+    #[test]
+    fn long_comma_grouped_trailing_amount_is_processed_once() {
+        let input = format!("Rs {}12 Rs", "123,".repeat(15_000));
+        let once = redact(&input);
+        assert_eq!(once, "Rs 123,[NUMBER],12 Rs");
+        assert_eq!(redact(&once), once);
     }
 
     #[test]
