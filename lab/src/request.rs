@@ -59,10 +59,14 @@ pub fn endpoint_for(project: &str, location: &str, model: &str) -> String {
 }
 
 /// Whether `s` is safe to put in the endpoint path: letters, digits, `.`, `_`
-/// and `-` only. A project, location or model that is not is refused, never
-/// sent.
+/// and `-` only, and not the two dot-only values. A value that is not is
+/// refused, never sent. `.` and `..` pass the character test but a URL parser
+/// resolves them as a path step, which would change which path the request
+/// goes to.
 pub fn is_path_segment(s: &str) -> bool {
     !s.is_empty()
+        && s != "."
+        && s != ".."
         && s.chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }

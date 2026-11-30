@@ -2515,6 +2515,13 @@ fn endpoint_for_takes_the_model_and_location_and_endpoint_keeps_the_lab_default(
     assert!(!request::is_path_segment("a/b"));
     assert!(!request::is_path_segment("a?b"));
     assert!(!request::is_path_segment(""));
+    // A URL parser resolves these as path steps, so they are not segments.
+    assert!(!request::is_path_segment("."));
+    assert!(!request::is_path_segment(".."));
+    // Only the two dot-only values are path steps; a dotted name is fine.
+    assert!(request::is_path_segment("a.b"));
+    assert!(request::is_path_segment(".hidden"));
+    assert!(request::is_path_segment("..hidden"));
 }
 
 #[test]

@@ -53,7 +53,7 @@ use serde_json::{Value, json};
 
 use crate::auth::TokenSource;
 use crate::http::{Http, HttpRequest};
-use crate::request::sha256_hex;
+use crate::request::{is_path_segment, sha256_hex};
 use crate::secret::scrub_remote;
 
 /// The cloud model of the app's Firebase AI Logic hybrid path (Gemini
@@ -767,6 +767,20 @@ pub fn run(
     http: &(dyn Http + Sync),
     tokens: &dyn TokenSource,
 ) -> Result<RunSummary> {
+    // The same check `distill`, `repair` and `send` apply: a project that is
+    // not a plain path segment is refused before a token is fetched or
+    // anything is sent.
+    for (what, value) in [
+        ("project", opts.project.as_str()),
+        ("location", LOCATION),
+        ("model", MODEL),
+    ] {
+        if !is_path_segment(value) {
+            bail!(
+                "refusing to send: the {what} is empty or has characters an endpoint path cannot hold"
+            );
+        }
+    }
     if opts.run_id.is_empty()
         || !opts
             .run_id

@@ -514,6 +514,28 @@ fn the_guard_refuses_before_any_token_or_call() {
 }
 
 #[test]
+fn a_project_that_is_not_a_path_segment_is_refused_before_a_token_or_call() {
+    // `.` and `..` are path steps a URL parser resolves, and `/` or `?`
+    // can move or end the path. The same check distill and send apply.
+    for project in [".", "..", "a/b", "a?b", ""] {
+        let dir = tempfile::tempdir().unwrap();
+        let http = FakeHttp::new(|_, _| panic!("nothing may be sent"));
+        let t = tokens();
+        let mut o = opts(dir.path(), "p", Slice::Tune);
+        o.project = project.to_string();
+        let err = tune::run(&o, &http, &t).unwrap_err().to_string();
+        assert!(err.contains("project"), "{project:?}: {err}");
+        assert_eq!(http.calls(), 0, "{project:?}: something was sent");
+        assert_eq!(
+            t.0.load(Ordering::SeqCst),
+            0,
+            "{project:?}: a token was fetched"
+        );
+        assert!(!tune::tune_dir(dir.path()).join("p").exists());
+    }
+}
+
+#[test]
 fn the_run_stops_sending_at_the_budget() {
     let dir = tempfile::tempdir().unwrap();
     let prior = tune::tune_dir(dir.path()).join("earlier");
