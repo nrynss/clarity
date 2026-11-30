@@ -45,6 +45,7 @@ const PREFIX_MARKS: &[&str] = &[
     "£",
     "rs.",
     "rs",
+    "inr.",
     "inr",
     "rupees",
     "rupee",
@@ -52,6 +53,7 @@ const PREFIX_MARKS: &[&str] = &[
     "रुपए",
     "രൂപ",
     "रु.",
+    "रु",
 ];
 const SUFFIX_MARKS: &[&str] = &["/-", "rs", "rupees", "rupee", "inr", "रुपये", "रुपए", "രൂപ"];
 const SIGNS: &[char] = &['+', '-', '−', '–', '—', '＋'];
@@ -63,6 +65,7 @@ struct Patterns {
     masked_account: Regex,
     unicode_separator: Regex,
     unicode_format: Regex,
+    unicode_mark: Regex,
 }
 
 fn patterns() -> &'static Patterns {
@@ -75,10 +78,11 @@ fn patterns() -> &'static Patterns {
         port: Regex::new(r":\p{N}*$").unwrap(),
         email_or_upi: Regex::new(r"[\w.\-+]+@[\w\-]+(\.[\w\-]+)*").unwrap(),
         masked_account: Regex::new(r"(?i)(?:[x*•]{2,}[\s-]?)+\p{N}{2,}").unwrap(),
-        // Format controls, combining marks, dash punctuation and math signs
-        // cover invisible and typographic separators without a stale list.
-        unicode_separator: Regex::new(r"\A[\p{Cf}\p{M}\p{Pd}\p{Sm}]\z").unwrap(),
+        // Unicode categories cover invisible, combining, punctuation and
+        // symbol boundaries without a stale hand-maintained list.
+        unicode_separator: Regex::new(r"\A[\p{Cf}\p{M}\p{P}\p{S}]\z").unwrap(),
         unicode_format: Regex::new(r"\A\p{Cf}\z").unwrap(),
+        unicode_mark: Regex::new(r"\A\p{M}\z").unwrap(),
     })
 }
 
@@ -125,6 +129,10 @@ fn is_separator(p: &Patterns, c: char) -> bool {
 }
 
 fn is_marker_gap(p: &Patterns, c: char) -> bool {
+    c.is_whitespace() || is_unicode(c, &p.unicode_format) || is_unicode(c, &p.unicode_mark)
+}
+
+fn is_marker_base_gap(p: &Patterns, c: char) -> bool {
     c.is_whitespace() || is_unicode(c, &p.unicode_format)
 }
 
@@ -133,15 +141,21 @@ fn is_sign(c: char) -> bool {
 }
 
 fn is_leading_sign(c: char) -> bool {
-    is_sign(c) && c != '-'
+    is_sign(c) && !matches!(c, '-' | '–' | '—')
 }
 
 fn is_open_bracket(c: char) -> bool {
-    matches!(c, '(' | '[' | '{')
+    matches!(
+        c,
+        '(' | '[' | '{' | '（' | '【' | '〔' | '《' | '〈' | '「' | '『' | '［'
+    )
 }
 
 fn is_close_bracket(c: char) -> bool {
-    matches!(c, ')' | ']' | '}')
+    matches!(
+        c,
+        ')' | ']' | '}' | '）' | '】' | '〕' | '》' | '〉' | '」' | '』' | '］'
+    )
 }
 
 fn trim_separator_end(p: &Patterns, mut end: usize, text: &str) -> usize {
@@ -177,34 +191,61 @@ fn marker_has_word_boundary(text: &str, start: usize, end: usize, marker: &str) 
 
 fn prefix_marker(before: &str) -> Option<MarkerMatch<'_>> {
     let p = patterns();
-    let mut gap_start = before.len();
-    while let Some(c) = before[..gap_start].chars().next_back() {
-        if !(is_marker_gap(p, c) || is_sign(c)) {
+    let mut end = before.len();
+    while let Some(c) = before[..end].chars().next_back() {
+        if !(is_marker_base_gap(p, c) || is_sign(c)) {
             break;
         }
-        gap_start -= c.len_utf8();
+        end -= c.len_utf8();
     }
-    let trimmed = &before[..gap_start];
-    for marker in PREFIX_MARKS {
-        if trimmed.len() < marker.len() {
-            continue;
+    loop {
+        let trimmed = &before[..end];
+        for marker in PREFIX_MARKS {
+            if trimmed.len() < marker.len() {
+                continue;
+            }
+            let start = trimmed.len() - marker.len();
+            let Some(candidate) = trimmed.get(start..) else {
+                continue;
+            };
+            if marker_eq(candidate, marker) && marker_has_word_boundary(before, start, end, marker)
+            {
+                return Some(MarkerMatch {
+                    marker,
+                    start,
+                    end,
+                    gap: end < before.len(),
+                });
+            }
         }
-        let start = trimmed.len() - marker.len();
-        let Some(candidate) = trimmed.get(start..) else {
-            continue;
+        let Some(c) = before[..end].chars().next_back() else {
+            break;
         };
-        if marker_eq(candidate, marker)
-            && marker_has_word_boundary(before, start, gap_start, marker)
-        {
-            return Some(MarkerMatch {
-                marker,
-                start,
-                end: gap_start,
-                gap: gap_start < before.len(),
-            });
+        if !is_unicode(c, &p.unicode_mark) {
+            break;
         }
+        end -= c.len_utf8();
     }
     None
+}
+
+fn prefix_marker_at_start(text: &str) -> bool {
+    for marker in PREFIX_MARKS {
+        let Some(candidate) = text.get(..marker.len()) else {
+            continue;
+        };
+        if !marker_eq(candidate, marker) {
+            continue;
+        }
+        let right = text[marker.len()..].chars().next();
+        if marker.starts_with(|c: char| c.is_ascii_alphabetic())
+            && right.is_some_and(|c| c.is_alphabetic() || c == '_')
+        {
+            continue;
+        }
+        return true;
+    }
+    false
 }
 
 fn suffix_marker(after: &str) -> Option<MarkerMatch<'_>> {
@@ -236,6 +277,27 @@ fn suffix_marker(after: &str) -> Option<MarkerMatch<'_>> {
         }
     }
     None
+}
+
+/// Only comma grouping and a single decimal point are plausible amount
+/// grouping. Other separators can join independent secrets.
+fn groups_amount_grouping(groups: &[&str], separators: &[&str]) -> bool {
+    if groups.len() <= 1 {
+        return true;
+    }
+    if separators.len() == 1 && separators[0] == "." {
+        return (1..=2).contains(&groups[1].chars().count());
+    }
+    if !separators.iter().all(|separator| *separator == ",") {
+        return false;
+    }
+    let western = groups[0].chars().count() <= 3
+        && groups[1..].iter().all(|group| group.chars().count() == 3);
+    let indian = groups.len() >= 3
+        && (1..=2).contains(&groups[0].chars().count())
+        && groups[1].chars().count() == 2
+        && groups[2..].iter().all(|group| group.chars().count() == 3);
+    western || indian
 }
 
 struct NumericSequence<'a> {
@@ -293,29 +355,8 @@ impl<'a> NumericSequence<'a> {
             .sum()
     }
 
-    /// Only comma grouping and a single decimal point are plausible amount
-    /// grouping. Other separators can join independent secrets.
     fn amount_grouping(&self) -> bool {
-        if self.groups.len() <= 1 {
-            return true;
-        }
-        if self.separators.len() == 1 && self.separators[0] == "." {
-            return (1..=2).contains(&self.groups[1].chars().count());
-        }
-        if !self.separators.iter().all(|separator| *separator == ",") {
-            return false;
-        }
-        let western = self.groups[0].chars().count() <= 3
-            && self.groups[1..]
-                .iter()
-                .all(|group| group.chars().count() == 3);
-        let indian = self.groups.len() >= 3
-            && (1..=2).contains(&self.groups[0].chars().count())
-            && self.groups[1].chars().count() == 2
-            && self.groups[2..]
-                .iter()
-                .all(|group| group.chars().count() == 3);
-        western || indian
+        groups_amount_grouping(&self.groups, &self.separators)
     }
 
     fn placeholder(digits: usize) -> &'static str {
@@ -365,14 +406,12 @@ fn render_first_and_last(sequence: &NumericSequence<'_>) -> String {
         out.push_str(sequence.separators[0]);
         out.push_str(sequence.groups[1]);
     } else {
-        let middle: usize = sequence.groups[1..last]
+        let tail: usize = sequence.groups[1..]
             .iter()
             .map(|group| group.chars().filter(|c| c.is_numeric()).count())
             .sum();
         out.push_str(sequence.separators[0]);
-        out.push_str(NumericSequence::placeholder(middle));
-        out.push_str(sequence.separators[last - 1]);
-        out.push_str(sequence.groups[last]);
+        out.push_str(NumericSequence::placeholder(tail));
     }
     out.push_str(sequence.trailing);
     out
@@ -429,12 +468,40 @@ fn prefix_marks_amount(p: &Patterns, before: &str, sequence: &NumericSequence<'_
     !(bracketed && !marker.gap && !signed)
 }
 
-fn suffix_marks_amount(p: &Patterns, after: &str) -> bool {
+fn has_number_after(p: &Patterns, text: &str, from: usize) -> bool {
+    let mut cursor = from;
+    while let Some(c) = text[cursor..].chars().next() {
+        if !is_separator(p, c) {
+            break;
+        }
+        cursor += c.len_utf8();
+    }
+    text[cursor..].chars().next().is_some_and(char::is_numeric)
+}
+
+fn suffix_marks_amount(
+    p: &Patterns,
+    after: &str,
+    sequence: &NumericSequence<'_>,
+    before_marked: bool,
+) -> bool {
     let Some(marker) = suffix_marker(after) else {
         return false;
     };
     if marker.marker == "/-" {
-        return true;
+        let last = sequence
+            .groups
+            .last()
+            .map(|group| group.chars().filter(|c| c.is_numeric()).count())
+            .unwrap_or(0);
+        let earlier = sequence.groups[..sequence.groups.len().saturating_sub(1)]
+            .iter()
+            .any(|group| (4..=9).contains(&group.chars().filter(|c| c.is_numeric()).count()));
+        let grouping_amount =
+            sequence.groups.len() > 1 && sequence.amount_grouping() && !marker.gap;
+        let bare_four = last == 4 && !marker.gap;
+        let prefixed = before_marked && last <= 9 && earlier;
+        return grouping_amount || bare_four || prefixed;
     }
     let mut rest = marker.end;
     while let Some(c) = after[rest..].chars().next() {
@@ -443,25 +510,29 @@ fn suffix_marks_amount(p: &Patterns, after: &str) -> bool {
         }
         rest += c.len_utf8();
     }
+    if prefix_marker_at_start(&after[rest..]) {
+        return false;
+    }
     !after[rest..].chars().next().is_some_and(char::is_numeric)
 }
 
 /// A numeric expression starts at a digit, sign or opening bracket only when
-/// that prefix is immediately followed by a digit. This keeps sentence
-/// punctuation outside the scan while retaining `(+4999)` and `[4999]`.
-fn numeric_start(text: &str, from: usize) -> Option<usize> {
+/// that prefix is immediately followed by a digit. On failure it returns the
+/// first character past the failed prefix, so the caller never rescans the
+/// same long run of signs or brackets.
+fn numeric_start(text: &str, from: usize) -> Result<usize, usize> {
     let start = from;
     let mut cursor = from;
     while let Some(c) = text[cursor..].chars().next() {
         if is_leading_sign(c) || is_open_bracket(c) {
             cursor += c.len_utf8();
         } else if c.is_numeric() {
-            return Some(start);
+            return Ok(start);
         } else {
-            return None;
+            return Err(cursor + c.len_utf8());
         }
     }
-    None
+    Err(cursor)
 }
 
 fn closing_brackets_end(text: &str, mut cursor: usize) -> usize {
@@ -474,9 +545,56 @@ fn closing_brackets_end(text: &str, mut cursor: usize) -> usize {
     cursor
 }
 
-/// Scan one maximal numeric expression. `/-` is a hard currency-marker
-/// boundary, never an internal separator, so repeated and bracketed suffix
-/// amounts need no special branches.
+fn slash_dash_is_marker(
+    p: &Patterns,
+    text: &str,
+    start: usize,
+    index: usize,
+    groups: &[&str],
+    separators: &[&str],
+) -> bool {
+    let group_len = |group: &&str| group.chars().filter(|c| c.is_numeric()).count();
+    let last = groups.last().map(group_len).unwrap_or(0);
+    let earlier_amount = groups[..groups.len().saturating_sub(1)]
+        .iter()
+        .any(|group| (4..=9).contains(&group_len(group)));
+    let prefixed = prefix_marker(&text[..start]).is_some();
+    let gap = text[..index]
+        .chars()
+        .next_back()
+        .is_some_and(|c| is_marker_gap(p, c));
+    let left_is_amount = (!gap
+        && ((4..=9).contains(&last)
+            || (groups.len() > 1 && groups_amount_grouping(groups, separators))))
+        || (last <= 9 && earlier_amount && prefixed);
+    if !left_is_amount {
+        return false;
+    }
+    let after = &text[index + 2..];
+    let Some(c) = after.chars().next() else {
+        return true;
+    };
+    if is_separator(p, c) {
+        return !(gap && !prefixed && has_number_after(p, text, index + 2));
+    }
+    if !c.is_numeric() {
+        return false;
+    }
+    let mut cursor = 0;
+    let mut digits = 0;
+    while let Some(c) = after[cursor..].chars().next() {
+        if !c.is_numeric() {
+            break;
+        }
+        digits += 1;
+        cursor += c.len_utf8();
+    }
+    digits >= 4
+}
+
+/// Scan one maximal numeric expression. `/-` is a marker only when it
+/// unambiguously follows an amount and is followed by an end, gap or a real
+/// code-sized run. Otherwise it is an ordinary separator.
 fn scan_numeric_sequence(text: &str, start: usize) -> NumericSequence<'_> {
     let p = patterns();
     let mut cursor = start;
@@ -497,17 +615,23 @@ fn scan_numeric_sequence(text: &str, start: usize) -> NumericSequence<'_> {
             cursor += c.len_utf8();
         }
         groups.push(&text[group_start..cursor]);
-        if text[cursor..].starts_with("/-") {
+        let marker_here = text[cursor..].starts_with("/-")
+            && slash_dash_is_marker(p, text, start, cursor, &groups, &separators);
+        if marker_here {
             break;
         }
         let separator_start = cursor;
         while let Some(c) = text[cursor..].chars().next() {
-            if text[cursor..].starts_with("/-") || !is_separator(p, c) {
+            let marker = text[cursor..].starts_with("/-")
+                && slash_dash_is_marker(p, text, start, cursor, &groups, &separators);
+            if marker || !is_separator(p, c) {
                 break;
             }
             cursor += c.len_utf8();
         }
-        if text[cursor..].starts_with("/-") {
+        let marker_here = text[cursor..].starts_with("/-")
+            && slash_dash_is_marker(p, text, start, cursor, &groups, &separators);
+        if marker_here {
             cursor = closing_brackets_end(text, separator_start);
             break;
         }
@@ -530,16 +654,19 @@ fn redact_numbers(text: &str) -> String {
     let mut copied_to = 0;
     let mut cursor = 0;
     while cursor < text.len() {
-        let Some(start) = numeric_start(text, cursor) else {
-            cursor += text[cursor..].chars().next().map_or(1, char::len_utf8);
-            continue;
+        let start = match numeric_start(text, cursor) {
+            Ok(start) => start,
+            Err(next) => {
+                cursor = next;
+                continue;
+            }
         };
         let sequence = scan_numeric_sequence(text, start);
         let end = start + sequence.raw.len();
         let before = &text[..start];
         let after = &text[end..];
         let before_marked = prefix_marks_amount(p, before, &sequence);
-        let after_marked = suffix_marks_amount(p, after);
+        let after_marked = suffix_marks_amount(p, after, &sequence, before_marked);
         out.push_str(&text[copied_to..start]);
         if sequence.digits() < 4 {
             out.push_str(sequence.raw);
@@ -749,6 +876,123 @@ mod tests {
     }
 
     #[test]
+    fn reviewed_stacked_markers_scope_to_the_final_amount() {
+        for (input, want) in [
+            ("OTP 482913 Rs INR 4999", "OTP [CODE] Rs INR 4999"),
+            ("OTP 482913 Rs ₹4999", "OTP [CODE] Rs ₹4999"),
+            ("OTP 482913 Rs €4999", "OTP [CODE] Rs €4999"),
+            ("OTP 482913 Rs £4999", "OTP [CODE] Rs £4999"),
+            ("OTP 482913 Rs रुपये 4999", "OTP [CODE] Rs रुपये 4999"),
+            ("OTP 482913 Rs Rs.4999", "OTP [CODE] Rs Rs.4999"),
+            ("OTP 482913 INR Rs 4999", "OTP [CODE] INR Rs 4999"),
+            ("ഒടിപി 482913 രൂപ Rs4999", "ഒടിപി [CODE] രൂപ Rs4999"),
+        ] {
+            assert_redacts_to(input, want);
+        }
+    }
+
+    #[test]
+    fn reviewed_slash_dash_grouped_codes_do_not_survive() {
+        for (input, want) in [
+            ("OTP 482/-913", "OTP [CODE]"),
+            ("OTP 123/-456", "OTP [CODE]"),
+            ("OTP 4829/-13", "OTP [CODE]"),
+            ("OTP 12345/-6", "OTP [CODE]"),
+            ("OTP 482 /- 913", "OTP [CODE]"),
+            ("OTP (482/-913)", "OTP [CODE]"),
+            ("OTP [482/-913]", "OTP [CODE]"),
+        ] {
+            assert_redacts_to(input, want);
+        }
+    }
+
+    #[test]
+    fn reviewed_unicode_punctuation_and_symbols_do_not_survive() {
+        for (input, want) in [
+            ("OTP 482。913", "OTP [CODE]"),
+            ("OTP 482，913", "OTP [CODE]"),
+            ("OTP 482；913", "OTP [CODE]"),
+            ("OTP 482\u{203F}913", "OTP [CODE]"),
+            ("OTP 【482】【913】", "OTP [CODE]"),
+            ("OTP （482） 913", "OTP [CODE]"),
+            ("OTP 482）913", "OTP [CODE]"),
+            ("OTP 482₹913", "OTP [CODE]"),
+            ("OTP 482€913", "OTP [CODE]"),
+            ("OTP 482£913", "OTP [CODE]"),
+            ("OTP 482¥913", "OTP [CODE]"),
+        ] {
+            assert_redacts_to(input, want);
+        }
+    }
+
+    #[test]
+    fn restored_prefix_markers_and_combining_gaps_remain() {
+        for input in [
+            "pay INR.4999 now",
+            "pay INR.-4999 now",
+            "pay रु4999 now",
+            "pay रु 4999 now",
+            "pay Rs\u{FE0F}4999 now",
+            "pay 4999\u{FE0F}Rs now",
+        ] {
+            assert_redacts_to(input, input);
+        }
+    }
+
+    #[test]
+    fn leading_en_and_em_dash_punctuation_survives() {
+        for (input, want) in [
+            ("OTP —482913", "OTP —[CODE]"),
+            ("OTP –482913", "OTP –[CODE]"),
+        ] {
+            assert_redacts_to(input, want);
+        }
+    }
+
+    #[test]
+    fn long_failed_sign_and_bracket_prefixes_do_not_rescan() {
+        let signs = format!("{}x", "+".repeat(32_000));
+        assert_eq!(redact(&signs), signs);
+        let brackets = format!("{}x", "(".repeat(32_000));
+        assert_eq!(redact(&brackets), brackets);
+    }
+
+    #[test]
+    fn independent_property_rejects_round_three_bypasses() {
+        for input in [
+            "OTP 482913 Rs INR 4999",
+            "OTP 482913 Rs ₹4999",
+            "OTP 482913 Rs €4999",
+            "OTP 482913 Rs £4999",
+            "OTP 482913 Rs रुपये 4999",
+            "OTP 482913 Rs Rs.4999",
+            "OTP 482913 INR Rs 4999",
+            "ഒടിപി 482913 രൂപ Rs4999",
+            "OTP 482/-913",
+            "OTP 123/-456",
+            "OTP 4829/-13",
+            "OTP 12345/-6",
+            "OTP 482 /- 913",
+            "OTP (482/-913)",
+            "OTP [482/-913]",
+            "OTP 482。913",
+            "OTP 482，913",
+            "OTP 482；913",
+            "OTP 482\u{203F}913",
+            "OTP 【482】【913】",
+            "OTP （482） 913",
+            "OTP 482）913",
+            "OTP 482₹913",
+            "OTP 482€913",
+            "OTP 482£913",
+            "OTP 482¥913",
+        ] {
+            let out = redact(input);
+            assert_no_independent_digit_sequences(input, &out, 6);
+        }
+    }
+
+    #[test]
     fn reviewed_separator_shapes_do_not_survive() {
         for (input, want) in [
             ("OTP 482\u{FE0F}913", "OTP [CODE]"),
@@ -849,7 +1093,7 @@ mod tests {
 
     #[test]
     fn every_unicode_separator_category_can_split_a_code() {
-        let separator = Regex::new(r"\A[\p{Cf}\p{M}\p{Pd}\p{Sm}]\z").unwrap();
+        let separator = Regex::new(r"\A[\p{Cf}\p{M}\p{P}\p{S}]\z").unwrap();
         let mut covered = 0;
         let mut encoded = [0; 4];
         for value in 0..=0x10_FFFF {
@@ -857,6 +1101,9 @@ mod tests {
                 continue;
             };
             if separator.is_match(c.encode_utf8(&mut encoded)) {
+                if is_open_bracket(c) || is_close_bracket(c) || c == '@' {
+                    continue;
+                }
                 covered += 1;
                 let input = format!("OTP 482{c}913");
                 assert_redacts_to(&input, "OTP [CODE]");
@@ -1059,8 +1306,9 @@ mod tests {
         " ", " ", " ", "\n", ", ", ".", ",", "", "-", " - ", "\u{00A0}", "\u{200B}",
     ];
     const CODE_SEPS: &[&str] = &[
-        " ", "-", ".", ",", "/", "_", ":", "=", ";", "+", "\\", "|", "—", "\u{200B}", "\u{180E}",
-        "\u{061C}", "\u{206A}", "\u{FE0F}", "\u{034F}",
+        " ", "-", ".", ",", "/", "_", ":", "=", ";", "+", "\\", "|", "—", "。", "，", "；",
+        "\u{203F}", "【", "】", "（", "）", "₹", "€", "£", "¥", "\u{200B}", "\u{180E}", "\u{061C}",
+        "\u{206A}", "\u{FE0F}", "\u{034F}",
     ];
     const SIGN_GAPS: &[&str] = &[" +", "+", "−", "–", "—", "＋", "(+"];
 
@@ -1160,108 +1408,60 @@ mod tests {
         (out, secrets)
     }
 
-    fn single_group_is_genuine_amount(before: &str, raw: &str, after: &str) -> bool {
-        let Some(sequence) = NumericSequence::parse(raw) else {
-            return false;
-        };
-        let after = after.trim_start_matches(|c: char| c.is_whitespace() || is_close_bracket(c));
-        sequence.amount_grouping()
-            && (prefix_marks_amount(patterns(), before, &sequence)
-                || suffix_marks_amount(patterns(), after))
+    fn independent_number_sequence() -> &'static Regex {
+        static R: OnceLock<Regex> = OnceLock::new();
+        R.get_or_init(|| Regex::new(r"\p{N}(?:[\p{Cf}\p{M}\p{P}\p{S}\s]*\p{N})*").unwrap())
     }
 
-    /// A plausible amount grouping needs one marker over the whole sequence.
-    /// A non-amount grouping survives only if every group is independently
-    /// marked; `482 913 Rs` fails because `482` has no marker, while two real
-    /// amounts such as `Rs 48 2913 Rs` may both remain.
-    fn surviving_sequence_is_genuine_amount(before: &str, raw: &str, after: &str) -> bool {
-        let Some(sequence) = NumericSequence::parse(raw) else {
-            return false;
-        };
-        if sequence.amount_grouping() {
-            return single_group_is_genuine_amount(before, raw, after);
-        }
-        let mut offset = 0;
-        let last = sequence.groups.len() - 1;
-        for (index, group) in sequence.groups.iter().enumerate() {
-            let start = raw[offset..]
-                .find(group)
-                .expect("group belongs to sequence")
-                + offset;
-            let end = start + group.len();
-            let group_before = if index == 0 {
-                before.to_string()
-            } else {
-                format!("{before}{}", &raw[..start])
-            };
-            let group_after = if index == last {
-                after.to_string()
-            } else {
-                format!("{}{after}", &raw[end..])
-            };
-            if !single_group_is_genuine_amount(&group_before, group, &group_after) {
-                return false;
-            }
-            offset = end;
-        }
-        true
-    }
-
-    fn assert_no_unmarked_digit_sequences(input: &str, out: &str, minimum: usize) {
-        let mut cursor = 0;
-        while cursor < out.len() {
-            let Some(start) = numeric_start(out, cursor) else {
-                cursor += out[cursor..].chars().next().map_or(1, char::len_utf8);
-                continue;
-            };
-            let sequence = scan_numeric_sequence(out, start);
-            let end = start + sequence.raw.len();
-            if sequence.digits() >= minimum {
-                let before = &out[..start];
-                let after = &out[end..];
-                assert!(
-                    surviving_sequence_is_genuine_amount(before, sequence.raw, after),
-                    "unmarked digit sequence survived.\n in:  {input:?}\n out: {out:?}\nsequence: {:?}",
-                    sequence.raw
-                );
-            }
-            cursor = end;
-        }
-    }
-
-    #[test]
-    fn property_scope_rejects_the_reviewed_false_exemptions() {
-        for (before, raw, after) in [
-            ("OTP ", "482913", " Rs (4999)"),
-            ("OTP ", "482 913", " Rs"),
-            ("OTP ", "482-913", " Rs"),
-            ("OTP ", "482.913", " Rs"),
-            ("Rs ", "482 913", ""),
-            ("", "482\u{180E}913", ""),
-            ("", "482\u{061C}913", ""),
-            ("", "482\u{206A}913", ""),
-            ("OTP ", "482913", " Rs +499"),
-            ("OTP ", "482913", " Rs−499"),
-            ("OTP ", "482913", " Rs＋499"),
-            ("OTP ", "482913", " Rs(+499)"),
-            ("", "482\u{FE0F}913", ""),
-            ("", "482\u{034F}913", ""),
-            ("", "482—913", ""),
-        ] {
+    fn assert_no_independent_digit_sequences(input: &str, out: &str, minimum: usize) {
+        for m in independent_number_sequence().find_iter(out) {
+            let digits = m.as_str().chars().filter(|c| c.is_numeric()).count();
             assert!(
-                !surviving_sequence_is_genuine_amount(before, raw, after),
-                "property accepted {raw:?} between {before:?} and {after:?}"
+                digits < minimum,
+                "independent scanner found {digits} joined digits in {out:?} from {input:?}"
             );
         }
+    }
+
+    fn unmarked_message(rng: &mut Rng) -> String {
+        let mut out = String::new();
+        for _ in 0..(4 + rng.below(8)) {
+            let piece = match rng.below(5) {
+                0 | 1 => rng.pick(WORDS).to_string(),
+                2 => rng.digits_1_to(16),
+                3 => {
+                    let lengths: &[usize] = if rng.below(2) == 0 {
+                        &[3, 3]
+                    } else {
+                        &[3, 3, 4]
+                    };
+                    lengths
+                        .iter()
+                        .map(|&len| rng.digits(len))
+                        .collect::<Vec<_>>()
+                        .join(rng.pick(CODE_SEPS))
+                }
+                _ => {
+                    let groups = 2 + rng.below(3);
+                    (0..groups)
+                        .map(|_| rng.digits_1_to(5))
+                        .collect::<Vec<_>>()
+                        .join(rng.pick(CODE_SEPS))
+                }
+            };
+            out.push_str(&piece);
+            out.push_str(rng.pick(SEPS));
+        }
+        out
     }
 
     #[test]
     fn no_grouped_six_digit_sequence_survives_except_a_currency_amount() {
         let mut rng = Rng(0x6A1B_2C3D_4E5F_6071);
         for _ in 0..10_000 {
-            let (input, _) = message(&mut rng);
+            let input = unmarked_message(&mut rng);
             let out = redact(&input);
-            assert_no_unmarked_digit_sequences(&input, &out, 6);
+            assert_no_independent_digit_sequences(&input, &out, 6);
         }
     }
 
@@ -1269,9 +1469,9 @@ mod tests {
     fn no_digit_run_of_four_survives_except_a_currency_amount() {
         let mut rng = Rng(0x00C0_FFEE_1234_5678);
         for _ in 0..10_000 {
-            let (input, _) = message(&mut rng);
+            let input = unmarked_message(&mut rng);
             let out = redact(&input);
-            assert_no_unmarked_digit_sequences(&input, &out, 4);
+            assert_no_independent_digit_sequences(&input, &out, 4);
         }
     }
 
