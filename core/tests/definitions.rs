@@ -85,19 +85,10 @@ fn examples(rule: Rule) -> Vec<Edit> {
             Box::new(|d| d.generated_at = "2026-11-14 09:00".into()),
         ],
         Rule::NoFamilies => vec![Box::new(|d| d.families.clear())],
-        Rule::TooManyFamilies => vec![Box::new(|d| {
-            let f = d.families[0].clone();
-            d.families = (0..=limits::MAX_FAMILIES)
-                .map(|i| {
-                    let mut g = f.clone();
-                    g.id = format!("family-{i}");
-                    g
-                })
-                .collect();
-        })],
         Rule::PromptBudget => vec![Box::new(|d| {
-            // 48 families (the cap) with full-length English text: legal
-            // one by one, over budget together.
+            // 48 families with full-length English text: legal one by one,
+            // over budget together. The count is only the fixture's size:
+            // there is no family-count cap.
             let explanation: String = "Genuine offices never ask for this over a message. "
                 .repeat(5)
                 .chars()
@@ -109,7 +100,7 @@ fn examples(rule: Rule) -> Vec<Edit> {
                 .take(limits::MAX_NAME_CHARS)
                 .collect();
             let f = d.families[3].clone();
-            d.families = (0..limits::MAX_FAMILIES)
+            d.families = (0..48)
                 .map(|i| {
                     let mut g = f.clone();
                     g.id = format!("budget-family-{i}");
@@ -249,6 +240,28 @@ fn every_rule_has_a_bad_file_that_trips_it() {
             assert_trips(edit.as_ref(), rule);
         }
     }
+}
+
+/// The family-count cap is gone (issue #33). A file above the old 48 is
+/// accepted when it fits the prompt token budget and the per-family limits;
+/// [`Rule::PromptBudget`] and those limits are the bounds that remain.
+#[test]
+fn a_file_above_the_old_family_cap_is_accepted_when_within_the_budget() {
+    let mut d = defs();
+    let f = d.families[3].clone();
+    d.families = (0..49)
+        .map(|i| {
+            let mut g = f.clone();
+            g.id = format!("above-cap-{i}");
+            g.name = Localized::en("An invented family name");
+            g.impersonates = "courier".into();
+            g.explanation = Localized::en("An invented explanation for the test.");
+            g
+        })
+        .collect();
+    let issues = d.validate();
+    assert!(issues.is_empty(), "{issues:#?}");
+    assert!(d.compile().is_ok());
 }
 
 /// A non-ASCII `generated_at` is an ordinary `generated_at` issue, never a

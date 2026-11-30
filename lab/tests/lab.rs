@@ -2624,8 +2624,8 @@ fn real_allowlist() -> PathBuf {
 
 #[test]
 fn an_answer_missing_a_required_id_fails_the_gate() {
-    // The core enforces 1 to 48 families, not the prompt's required ids; the
-    // lab's gate step does. v1 without `pension` — a required family that
+    // The core enforces the schema and the prompt token budget, not the
+    // prompt's required ids; the lab's gate step does. v1 without `pension` — a required family that
     // fires nowhere on the test set — fails on exactly that, so the repair
     // call gets the missing ids back with the rest of the failures.
     let families: Vec<Value> = v1_families()

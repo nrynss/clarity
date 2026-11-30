@@ -210,7 +210,8 @@ pub fn not_gated(why: String) -> GateResult {
 /// not an error.
 ///
 /// Around the core's gate, two lab checks over the family ids (T2.1e; the
-/// core enforces only 1 to 48 families, not what the prompt demands):
+/// core enforces the schema, the prompt token budget and the per-family
+/// limits, not what the prompt demands):
 ///
 /// * every id in `rules.required` is present — a variant id that starts with
 ///   a required id covers it, per the prompt's variant rule;

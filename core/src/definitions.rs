@@ -44,9 +44,10 @@ pub fn required_langs(schema: u32) -> &'static [Lang] {
     }
 }
 
-/// Hard limits. The family budget in product.md is ~40; the cap leaves room.
+/// Hard limits. product.md budgets about 40 families; there is no
+/// family-count cap, so the prompt token budget and the per-family limits
+/// are what bound a file.
 pub mod limits {
-    pub const MAX_FAMILIES: usize = 48;
     pub const MAX_PHRASES: usize = 24;
     pub const MAX_REGEX: usize = 6;
     pub const MAX_SENDER_PATTERNS: usize = 6;
@@ -224,8 +225,6 @@ pub enum Rule {
     GeneratedAt,
     /// `families` is empty.
     NoFamilies,
-    /// More than [`limits::MAX_FAMILIES`] families.
-    TooManyFamilies,
     /// A prompt projection is over [`limits::PROMPT_TOKEN_BUDGET`].
     PromptBudget,
     /// `id` is not kebab-case or is too long.
@@ -284,13 +283,12 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in declaration order.
-    pub const ALL: [Rule; 32] = [
+    pub const ALL: [Rule; 31] = [
         Rule::Schema,
         Rule::Version,
         Rule::GeneratedBy,
         Rule::GeneratedAt,
         Rule::NoFamilies,
-        Rule::TooManyFamilies,
         Rule::PromptBudget,
         Rule::Id,
         Rule::DuplicateId,
@@ -730,16 +728,6 @@ impl Definitions {
         if self.families.is_empty() {
             issues.push(top(Rule::NoFamilies, "no families".into()));
         }
-        if self.families.len() > limits::MAX_FAMILIES {
-            issues.push(top(
-                Rule::TooManyFamilies,
-                format!(
-                    "{} families (max {})",
-                    self.families.len(),
-                    limits::MAX_FAMILIES
-                ),
-            ));
-        }
 
         let required = required_langs(self.schema);
         let mut seen = HashSet::new();
@@ -1100,33 +1088,32 @@ mod tests {
                 Rule::GeneratedBy => 2,
                 Rule::GeneratedAt => 3,
                 Rule::NoFamilies => 4,
-                Rule::TooManyFamilies => 5,
-                Rule::PromptBudget => 6,
-                Rule::Id => 7,
-                Rule::DuplicateId => 8,
-                Rule::NoPatterns => 9,
-                Rule::TooManyPhrases => 10,
-                Rule::TooManyRegex => 11,
-                Rule::TooManySenderPatterns => 12,
-                Rule::MinHits => 13,
-                Rule::AsksFor => 14,
-                Rule::Impersonates => 15,
-                Rule::PhraseLength => 16,
-                Rule::DuplicatePhrase => 17,
-                Rule::RegexInvalid => 18,
-                Rule::RegexTooLong => 19,
-                Rule::RegexMatchesEmpty => 20,
-                Rule::RegexTooBroad => 21,
-                Rule::WeakPatterns => 22,
-                Rule::TextMissing => 23,
-                Rule::TextTooLong => 24,
-                Rule::Script => 25,
-                Rule::ControlChar => 26,
-                Rule::ProjectionDelimiter => 27,
-                Rule::Brand => 28,
-                Rule::LongNumber => 29,
-                Rule::Email => 30,
-                Rule::Url => 31,
+                Rule::PromptBudget => 5,
+                Rule::Id => 6,
+                Rule::DuplicateId => 7,
+                Rule::NoPatterns => 8,
+                Rule::TooManyPhrases => 9,
+                Rule::TooManyRegex => 10,
+                Rule::TooManySenderPatterns => 11,
+                Rule::MinHits => 12,
+                Rule::AsksFor => 13,
+                Rule::Impersonates => 14,
+                Rule::PhraseLength => 15,
+                Rule::DuplicatePhrase => 16,
+                Rule::RegexInvalid => 17,
+                Rule::RegexTooLong => 18,
+                Rule::RegexMatchesEmpty => 19,
+                Rule::RegexTooBroad => 20,
+                Rule::WeakPatterns => 21,
+                Rule::TextMissing => 22,
+                Rule::TextTooLong => 23,
+                Rule::Script => 24,
+                Rule::ControlChar => 25,
+                Rule::ProjectionDelimiter => 26,
+                Rule::Brand => 27,
+                Rule::LongNumber => 28,
+                Rule::Email => 29,
+                Rule::Url => 30,
             }
         }
         for (i, r) in Rule::ALL.iter().enumerate() {

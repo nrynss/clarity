@@ -1133,7 +1133,7 @@ fn the_message_share_holds_for_any_gated_definitions() {
         phone_number: true,
     };
     worst.reason = Reason::WeakDefinitionMatch;
-    worst.hits = (0..limits::MAX_FAMILIES)
+    worst.hits = (0..48)
         .map(|i| clarity_core::definitions::Hit {
             family: format!("{i:02}-{}", "x".repeat(limits::MAX_ID_CHARS - 3)),
             severity: Severity::Low,

@@ -451,8 +451,8 @@ fn the_schema_limits_sit_inside_the_core_limits() {
     // 400; T2.1d put back `minItems` 1, which p1 proved accepted). What
     // bounds the answer's size is the prompt's prose demand and the streamed
     // output cap, pinned by `the_families_array_is_at_least_one_with_no_upper_bound`.
-    // Offline, the core only rejects an empty file or more than
-    // `limits::MAX_FAMILIES` (48); it does not check the 36-to-42 demand or
+    // Offline, the core only rejects an empty file or a prompt projection
+    // over the token budget; it does not check the 36-to-42 demand or
     // the 22 required ids.
     assert!(n(&p["id"]["maxLength"]) <= limits::MAX_ID_CHARS);
     assert!(n(&p["name"]["properties"]["en"]["maxLength"]) <= limits::MAX_NAME_CHARS);
@@ -486,7 +486,8 @@ fn the_families_array_is_at_least_one_with_no_upper_bound() {
     // carries `minItems` 1, which p1 proved accepted, so Carbon cannot close
     // with `[]`, and still no `maxItems`. The count beyond one rests on the
     // prompt's prose demand and the streamed output cap; offline, the core
-    // rejects only an empty file or more than 48 families. The item's own
+    // rejects only an empty file or a prompt projection over the token
+    // budget. The item's own
     // `asks_for` bounds stay: accepted p1 carried them.
     let s = schema();
     let fams = &s["properties"]["families"];
@@ -626,7 +627,6 @@ fn the_prompt_names_every_family_rule_code() {
         Rule::GeneratedBy,
         Rule::GeneratedAt,
         Rule::NoFamilies,
-        Rule::TooManyFamilies,
     ];
     for rule in Rule::ALL.iter().filter(|r| !lab_owned.contains(r)) {
         let code = serde_json::to_value(rule).unwrap();

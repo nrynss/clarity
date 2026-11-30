@@ -1,7 +1,8 @@
 //! The two id checks the lab's gate step adds around the core's (T2.1e).
 //!
-//! The core enforces 1 to 48 families and scores the test set. The prompt
-//! demands more of an answer, and the lab's gate step enforces it:
+//! The core enforces the schema, the prompt token budget and the per-family
+//! limits, and scores the test set. The prompt demands more of an answer, and
+//! the lab's gate step enforces it:
 //!
 //! * every required id of the distill prompt is present. The ids are read
 //!   from `lab/prompts/distill.md` (T2.2's file) at gate time, so the gate

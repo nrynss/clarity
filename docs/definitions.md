@@ -49,7 +49,7 @@ misspelt field is an error, never silently ignored.
 | `version` | integer | The definitions version, 1 and up (`version`). The lab raises it for every release; the gate compares recall against the previous version. |
 | `generated_by` | string | The model or process that wrote the families, e.g. `gemini-4-carbon`. 1 to 64 characters (`generated_by`). |
 | `generated_at` | string | When the lab produced the version: `YYYY-MM-DD`, optionally followed by an RFC 3339 time, e.g. `2026-11-14T09:30:00Z` (`generated_at`). |
-| `families` | array of families | At least one (`no_families`), at most **48** (`too_many_families`). product.md budgets about 40. |
+| `families` | array of families | At least one (`no_families`); no upper bound on the count. The prompt token budget and the per-family limits bound a file; product.md budgets about 40 families. |
 
 ## A family
 
@@ -270,7 +270,6 @@ that `validate`, `compile` and `load` all reject it.
 | `generated_by` | `generated_by` blank or over 64 characters |
 | `generated_at` | `generated_at` not `YYYY-MM-DD[T…]` |
 | `no_families` | an empty `families` |
-| `too_many_families` | more than 48 families |
 | `prompt_budget` | a projection over 2000 estimated tokens |
 | `id` | an id that is not kebab-case or is over 48 characters |
 | `duplicate_id` | two families with one id |
