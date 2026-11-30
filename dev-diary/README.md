@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 18 claimed: merge family cap (orchestrator `hungerg`)
+
+Lane 18 (`hungerg-lane18@hungerg`, issue #33, branch `hungerg/remediation-lane18`, worktree `.claude/worktrees/hungerg-remediation-lane18`) owns `brain/src/merge.rs` and its tests. The user decided the merge must not cap the family count; the prompt-token and per-family limits stay. The lane removes the family-count cap, proves a merged set over the old cap passes the core gate when it fits the budget, and proves the prompt-token and per-family limits still refuse. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
+
 ### Remediation lane 17 claimed: compare, recorder retry and dry-run routing (orchestrator `hungerg`)
 
 Lane 17 (`hungerg-lane17@hungerg`, issues #27, #28 and #37, branch `hungerg/remediation-lane17`, worktree `.claude/worktrees/hungerg-remediation-lane17`) owns `brain/src/compare.rs`, `brain/src/record.rs`, `brain/src/dry.rs`, `brain/src/main.rs`, `brain/src/run.rs` and their tests. #27 must check every model before spending more and keep earlier paid rows on error; #28 must make the cloud recorder's lost-answer retry branch reachable or remove the dead branch honestly; #37 must stop a dry run with one model for both stages from serving the triage answer to the distiller. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
