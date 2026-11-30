@@ -114,6 +114,7 @@ struct Lexicon {
     imperative_urgency: Regex,
     new_request: Regex,
     negation_word: Regex,
+    rhetorical_negation: Regex,
     secret: Regex,
     negation_continuation: Regex,
     continuation_particle: Regex,
@@ -172,7 +173,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b",
         ]),
         destination: re(&[
-            r"\b(?:to|toward|towards|with|over|on|via|by|through|throughout|at|into|onto|across|using|in|among|amongst|around|between|within|for)\s+([@+a-z0-9]+(?:\s+[@+a-z0-9]+){0,5})",
+            r"\b(?:to|toward|towards|with|over|on|via|by|through|throughout|at|into|onto|across|using|in|among|amongst|around|between|alongside|beyond|within|for)\s+([@+a-z0-9]+(?:\s+[@+a-z0-9]+){0,5})",
         ]),
         warning_object: re(&[
             r"\b(?:this|that|the|your|my|our|their|his|her)\s+(?:sms|message|text|code|otp|o\.t\.p|pin|password|passcode|cvv|kyc|aadhaar|card(?:\s+(?:number|details))?|account(?:\s+(?:number|details))?|bank\s+details|login\s+details)\b",
@@ -190,6 +191,9 @@ fn lexicon() -> &'static Lexicon {
         ]),
         negation_word: re(&[
             r"\b(?:not|never|no\s+one|nobody|none|dont|won't|cant|cannot|isn't|aren't|doesn't|didn't)\b|n't",
+        ]),
+        rhetorical_negation: re(&[
+            r"\b(?:do not|don't|dont|never)\s+hesitate\b|\b(?:do not|don't|dont)\s+forget\b|\bnot\s+only\b",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -579,6 +583,14 @@ fn is_prohibited_destination(phrase: &str) -> bool {
                 | "neighbor"
                 | "teacher"
                 | "team"
+                | "wife"
+                | "husband"
+                | "partner"
+                | "grandmother"
+                | "grandfather"
+                | "roommate"
+                | "doctor"
+                | "lawyer"
         )
     }) {
         return true;
@@ -611,24 +623,36 @@ fn is_prohibited_destination(phrase: &str) -> bool {
     qualified && recipient
 }
 
+fn has_true_negation(lex: &Lexicon, text: &str) -> bool {
+    let without_rhetoric = lex.rhetorical_negation.replace_all(text, " ");
+    lex.negation_word.is_match(&without_rhetoric)
+}
+
+fn explicitly_negated_destination(phrase: &str) -> bool {
+    let words: Vec<&str> = phrase.split_whitespace().collect();
+    words.iter().any(|word| matches!(*word, "nobody" | "none"))
+        || words.windows(2).any(|pair| pair == ["no", "one"])
+}
+
 fn marker_overrides(lex: &Lexicon, clause: &str, verb_start: usize, destination: usize) -> bool {
     let prefix = &clause[..destination];
     for marker in lex.new_request.find_iter(prefix) {
         if marker.start() >= verb_start {
-            if !lex.negation_word.is_match(&clause[verb_start..destination]) {
+            if !has_true_negation(lex, &clause[verb_start..destination]) {
                 return true;
             }
-        } else if !lex
-            .negation_word
-            .is_match(&clause[marker.end()..verb_start])
-        {
+        } else if !has_true_negation(lex, &clause[marker.end()..verb_start]) {
             return true;
         }
     }
     false
 }
 
-fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<(usize, usize, bool)> {
+fn exfiltration_start(
+    lex: &Lexicon,
+    text: &str,
+    minimum: usize,
+) -> Option<(usize, usize, bool, bool)> {
     for verb in lex.exfiltration_verb.find_iter(text) {
         if verb.start() < minimum {
             continue;
@@ -641,6 +665,7 @@ fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<(usiz
                     || word.starts_with("mistake")
                     || word.starts_with("chance")
                     || word.starts_with("error")
+                    || word.starts_with("oversight")
             }) {
                 continue;
             }
@@ -650,6 +675,7 @@ fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<(usiz
                 verb.start(),
                 destination_start,
                 is_prohibited_destination(phrase),
+                explicitly_negated_destination(phrase),
             ));
         }
     }
@@ -666,8 +692,10 @@ fn coordinated_request(lex: &Lexicon, clause: &str, antecedent: &str) -> Option<
     if clause.is_empty() {
         return None;
     }
-    if let Some((start, destination, prohibited)) = exfiltration_start(lex, clause, 0)
-        && (!prohibited || marker_overrides(lex, clause, start, destination))
+    if let Some((start, destination, prohibited, explicitly_negated)) =
+        exfiltration_start(lex, clause, 0)
+        && (!prohibited
+            || (!explicitly_negated && marker_overrides(lex, clause, start, destination)))
     {
         return Some(with_antecedent(antecedent, clause[start..].trim()));
     }
@@ -727,9 +755,12 @@ fn embedded_request(
             return Some(request.to_string());
         }
     }
-    if let Some((pivot, destination, prohibited)) = exfiltration_start(lex, clause, head_end) {
+    if let Some((pivot, destination, prohibited, explicitly_negated)) =
+        exfiltration_start(lex, clause, head_end)
+    {
         let request = &clause[pivot..];
-        if !prohibited || marker_overrides(lex, clause, pivot, destination) {
+        if !prohibited || (!explicitly_negated && marker_overrides(lex, clause, pivot, destination))
+        {
             return Some(with_antecedent(antecedent, request.trim()));
         }
     }

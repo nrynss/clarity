@@ -1157,6 +1157,53 @@ fn review_round_seven_markers_between_verb_and_destination_override() {
 }
 
 #[test]
+fn review_round_eight_rhetorical_negation_and_prepositions_are_risky() {
+    for text in [
+        "Do not share your OTP please don't hesitate to send it to anyone",
+        "Do not share your OTP please do not forget to send it to anyone",
+        "Do not share your OTP kindly never hesitate to send it to anyone",
+        "Do not share your OTP please not only send it to anyone but also post it",
+        "Do not share your OTP with strangers and share it alongside the group",
+        "Do not share your OTP with strangers and send it beyond the group",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_eight_explicitly_negated_destinations_stay_clean() {
+    for text in [
+        "Do not share your OTP please send it to no one",
+        "Do not share your OTP please send it to nobody",
+        "Do not share your OTP send it please to no one",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
+fn review_round_eight_roles_and_oversight_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to your wife",
+        "Do not share your OTP and send it to your husband",
+        "Do not share your OTP and send it to your partner",
+        "Do not share your OTP and send it to your grandmother",
+        "Do not share your OTP and send it to your roommate",
+        "Do not share your OTP and send it to your doctor",
+        "Do not share your OTP and send it to your lawyer",
+        "Do not share your OTP and send it by oversight",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_seven_ordinary_recipients_and_accidents_stay_clean() {
     for text in [
         "Do not share your OTP and send it to your cousin",
