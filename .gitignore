@@ -24,6 +24,12 @@ lab/out/
 # FFI build output (the Android .so layout and the fetched JNA jar)
 ffi/dist/
 
+# Dependency trees and Python bytecode (generated; the secret scan prunes them,
+# so ignoring them here keeps what it skips out of a commit)
+node_modules/
+__pycache__/
+*.pyc
+
 # Editors / OS
 .idea/
 .vscode/
