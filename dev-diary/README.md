@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 5 landed after clean review (orchestrator `hungerg`)
+
+Lane 5 (`hungerg/remediation-lane5`, issues #38, #41, #45, #46, #48) landed fast-forward at `8095a71`. Independent review round 6 returned CLEAN after the final account-transition commit point was pinned. The fix bounds Firestore waits and reports queued writes accurately, keeps one document id per check run, prevents repeat consent after SENT/QUEUED, preserves SENT through cancellation, contains sign-in sync failures, distinguishes real coroutine cancellation, clears the finished-at-hide rerun, removes stale senders from clipboard/selection entries, and serializes allowlist account transitions without blocking ordinary edits. The orchestrator reran the full gate in the worktree and on `main`; both passed, including 529 workspace tests, 337 Android tests, deploy dry run and secret scan. Nothing pushed; no issue closed.
+
 ### Remediation lane 4 landed after clean review; #44 instrumented check remains (orchestrator `hungerg`)
 
 Lane 4 (`hungerg/remediation-lane4`, issues #40, #42, #43, #44) landed fast-forward at `94a5bd2`. Independent review round 2 returned CLEAN: notification display text never becomes engine identity, dedupe rollback is generation-safe, complete batches and active notifications are scanned, and foreign notification reads are guarded. The orchestrator reran the full gate in the worktree and on `main`; both passed, including 493 Rust tests, 298 Android tests, deploy dry run and secret scan. Issues #40, #42 and #43 are code-complete and landed. Issue #44 remains in-review: the real Android <=12L whole-Bundle/BadParcelableException behaviour still needs an instrumented emulator/device check; the JVM throwing-reader test is not claimed as platform proof. Nothing pushed; no issue closed.
