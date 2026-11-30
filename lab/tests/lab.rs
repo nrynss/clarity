@@ -1652,6 +1652,99 @@ fn rerun_approved_with_the_right_hash_archives_the_earlier_attempt_and_sends() {
     assert!(definitions_path(root.path(), 1).exists());
 }
 
+#[test]
+fn a_rerun_refused_by_the_cost_guard_keeps_the_earlier_attempt_and_its_lock() {
+    // Issue #7: the pre-send checks run before the rerun lock archives
+    // anything. A guard refusal leaves the run directory exactly as it was,
+    // so the next run still needs the approval.
+    let root = tempfile::tempdir().unwrap();
+    let (dir, old_request) = rejected_attempt(root.path());
+    let rendered = render_request(&opts(root.path()).spec).unwrap();
+    let mut o = opts(root.path());
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&rendered));
+    o.max_usd = 0.10; // the 65,536-token output cap alone is about $1.31
+    let http = FakeHttp::with(vec![(200, fixture_text("ok_response.json"))]);
+    let tokens = FixedToken::new();
+    let err = distill::distill(&o, &http, &tokens).unwrap_err();
+    assert!(format!("{err}").contains("refusing to send"), "{err}");
+    assert_eq!(http.requests(), 0);
+    assert_eq!(tokens.calls.get(), 0, "no token was even fetched");
+
+    // Nothing was archived and the earlier attempt is still at the top.
+    assert!(!dir.join("attempt-1").exists(), "a refusal archived it");
+    assert_eq!(
+        std::fs::read(dir.join("request.json")).unwrap(),
+        old_request,
+        "a refusal moved the earlier attempt"
+    );
+    assert!(dir.join("request.sha256").exists());
+    assert!(dir.join("error.json").exists());
+
+    // The rerun lock still sees the earlier attempt: no approval, no send.
+    let mut again = opts(root.path());
+    again.max_usd = 5.0;
+    let err = distill::distill(&again, &http, &tokens).unwrap_err();
+    assert!(
+        format!("{err}").contains("one distill call per version"),
+        "{err}"
+    );
+    assert_eq!(http.requests(), 0);
+}
+
+#[test]
+fn a_repair_rerun_refused_by_the_cost_guard_keeps_the_earlier_repair_and_its_lock() {
+    // Issue #7, the repair half: the guard refusal must not archive the
+    // earlier repair, and a following repair must still need the approval.
+    let root = tempfile::tempdir().unwrap();
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, recorded_raw("d_response_json_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    assert!(
+        !distill::distill(&opts(root.path()), &http, &tokens)
+            .unwrap()
+            .passed
+    );
+    let repair_body = {
+        assert!(
+            !distill::repair(&opts(root.path()), &http, &tokens)
+                .unwrap()
+                .passed
+        );
+        http.last_body()
+    };
+    let dir = run_dir(root.path(), 1);
+    assert!(dir.join("repair.request.json").exists());
+
+    let mut o = opts(root.path());
+    o.rerun_approved = Some(clarity_lab::request::sha256_hex(&repair_body));
+    o.max_usd = 0.10;
+    let err = distill::repair(&o, &http, &tokens).unwrap_err();
+    assert!(format!("{err}").contains("refusing to send"), "{err}");
+    assert_eq!(http.requests(), 2);
+    assert_eq!(tokens.calls.get(), 2, "no token for the refused repair");
+
+    assert!(!dir.join("attempt-1").exists(), "a refusal archived it");
+    assert_eq!(
+        std::fs::read(dir.join("repair.request.json")).unwrap(),
+        repair_body,
+        "a refusal moved the earlier repair"
+    );
+    assert!(dir.join("repair.response.json").exists());
+
+    // The repair lock still applies: no approval, no send.
+    let mut again = opts(root.path());
+    again.max_usd = 5.0;
+    let err = distill::repair(&again, &http, &tokens).unwrap_err();
+    assert!(
+        format!("{err}").contains("one repair call per version"),
+        "{err}"
+    );
+    assert_eq!(http.requests(), 2);
+}
+
 // --- T2.1c: the rerun hash binds on a first run too ------------------------------
 
 #[test]

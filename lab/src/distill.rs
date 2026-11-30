@@ -34,7 +34,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::auth::TokenSource;
-use crate::cost::{Estimate, Usage, check_budget, estimate_with, guard, prices_for};
+use crate::cost::{Estimate, Prices, Usage, check_budget, estimate_with, guard, prices_for};
 use crate::http::{Http, HttpRequest};
 use crate::ids::{dropped_unrecorded, missing_required, removed_ids, required_ids};
 use crate::request::{
@@ -628,20 +628,7 @@ struct Outgoing<'a> {
 /// [`call_model`]) and is an error.
 fn transmit(out: &Outgoing<'_>, sink: &mut dyn Sink, prefix: &str) -> Result<Transmitted> {
     let Outgoing { target, body, .. } = out;
-    for (what, value) in [
-        ("project", target.project),
-        ("location", target.location),
-        ("model", target.model),
-    ] {
-        if !is_path_segment(value) {
-            bail!(
-                "refusing to send: the {what} is empty or has characters an endpoint path cannot hold"
-            );
-        }
-    }
-    let prices = prices_for(target.model)?;
-    let est = estimate_with(&prices, body.len(), max_output_tokens_of(body)?);
-    (out.budget)(&est, out.max_usd)?;
+    let (est, prices) = precheck(target, body, out.max_usd, out.budget)?;
     let sha = sha256_hex(body);
     sink.put(&format!("{prefix}request.json"), body)?;
     sink.put(
@@ -682,11 +669,7 @@ fn run_call(
 ) -> Result<Outcome> {
     let (est, sha, response, usage) = transmit(
         &Outgoing {
-            target: Target {
-                project: &opts.project,
-                location: LOCATION,
-                model: MODEL,
-            },
+            target: target_for(opts),
             max_usd: opts.max_usd,
             budget: guard,
             http,
@@ -719,6 +702,43 @@ fn max_output_tokens_of(body: &[u8]) -> Result<u32> {
         .context("the request has no maxOutputTokens")
 }
 
+/// Everything a call settles before it records or sends anything: the path
+/// segments, the model's prices, the worst-case estimate and the budget. A
+/// refusal here leaves the filesystem alone — in particular, a rerun's
+/// earlier attempt is not archived and still locks the version (issue #7).
+fn precheck(
+    target: &Target<'_>,
+    body: &[u8],
+    max_usd: f64,
+    budget: fn(&Estimate, f64) -> Result<()>,
+) -> Result<(Estimate, Prices)> {
+    for (what, value) in [
+        ("project", target.project),
+        ("location", target.location),
+        ("model", target.model),
+    ] {
+        if !is_path_segment(value) {
+            bail!(
+                "refusing to send: the {what} is empty or has characters an endpoint path cannot hold"
+            );
+        }
+    }
+    let prices = prices_for(target.model)?;
+    let est = estimate_with(&prices, body.len(), max_output_tokens_of(body)?);
+    budget(&est, max_usd)?;
+    Ok((est, prices))
+}
+
+/// Where a distill or repair call goes: [`MODEL`] at [`LOCATION`] for the
+/// configured project.
+fn target_for(opts: &RunOptions) -> Target<'_> {
+    Target {
+        project: &opts.project,
+        location: LOCATION,
+        model: MODEL,
+    }
+}
+
 /// The `distill` command: one call, the gate, and `definitions/vN.json` only
 /// on a pass. A second call needs `--rerun-approved <sha256>` (the rerun
 /// lock) and archives the earlier attempt first; whenever the flag is given,
@@ -726,6 +746,9 @@ fn max_output_tokens_of(body: &[u8]) -> Result<u32> {
 pub fn distill(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight(opts)?;
     let body = render_request(&opts.spec)?;
+    // The pre-send checks run before the lock, so a refusal does not archive
+    // the earlier attempt and the next run still needs its approval (#7).
+    precheck(&target_for(opts), &body, opts.max_usd, guard)?;
     lock_rerun(&dir, "", &body, opts.rerun_approved.as_deref(), "distill")?;
     run_call(opts, http, tokens, &body, &dir, "")
 }
@@ -752,6 +775,7 @@ pub fn repair(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> R
         })
         .unwrap_or_default();
     let body = render_repair_body(&original, &output, &failures)?;
+    precheck(&target_for(opts), &body, opts.max_usd, guard)?;
     lock_rerun(
         &dir,
         "repair.",
