@@ -8,6 +8,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -204,9 +205,11 @@ class AllowlistSyncTest {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             auth.account = SignedInAccount("uid-b")
             val second = pool.submit<SyncResult> { sync.sync() }
-            assertEquals(SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
+            assertFalse("an account transition waits for the write already started", second.isDone)
             release.countDown()
             assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            val secondResult = second.get(5, TimeUnit.SECONDS)
+            assertTrue(secondResult == SyncResult.Synced || secondResult == SyncResult.Queued)
             assertEquals(listOf("uid-a", "uid-b"), writes.map { it.first })
         } finally {
             release.countDown()
@@ -256,6 +259,97 @@ class AllowlistSyncTest {
             assertEquals("the stale uid-a request must not start a write", listOf("uid-b"), writes)
         } finally {
             release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun signOutAfterTheLastRefreshStillStopsTheOldWrite() {
+        runTransitionAfterSnapshot(
+            expectedUids = listOf("uid-a"),
+            transition = { auth, sync ->
+                auth.account = null
+                assertEquals(SyncResult.SkippedSignedOut, sync.sync())
+            },
+        )
+    }
+
+    @Test
+    fun accountChangeAfterTheLastRefreshReplacesTheOldWrite() {
+        runTransitionAfterSnapshot(
+            expectedUids = listOf("uid-a", "uid-b"),
+            transition = { auth, sync ->
+                auth.account = SignedInAccount("uid-b")
+                assertEquals(SyncResult.Queued, sync.sync())
+            },
+        )
+    }
+
+    @Test
+    fun twoAccountChangesAfterTheLastRefreshKeepOnlyTheLatestWrite() {
+        runTransitionAfterSnapshot(
+            expectedUids = listOf("uid-a", "uid-c"),
+            transition = { auth, sync ->
+                auth.account = SignedInAccount("uid-b")
+                assertEquals(SyncResult.Queued, sync.sync())
+                auth.account = SignedInAccount("uid-c")
+                assertEquals(SyncResult.Queued, sync.sync())
+            },
+        )
+    }
+
+    private fun runTransitionAfterSnapshot(
+        expectedUids: List<String>,
+        transition: (FakeAuth, AllowlistSync) -> Unit,
+    ) {
+        val auth = FakeAuth(SignedInAccount("uid-a"))
+        val firstWriteEntered = CountDownLatch(1)
+        val releaseFirstWrite = CountDownLatch(1)
+        val hookEntered = CountDownLatch(1)
+        val releaseHook = CountDownLatch(1)
+        val hooks = AtomicInteger()
+        val writes = CopyOnWriteArrayList<String>()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += uid
+                    if (writes.size == 1) {
+                        firstWriteEntered.countDown()
+                        check(releaseFirstWrite.await(5, TimeUnit.SECONDS))
+                    }
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val repository = populated()
+        val sync =
+            AllowlistSync(
+                auth,
+                repository,
+                remote,
+                afterSnapshot = {
+                    if (hooks.incrementAndGet() == 2) {
+                        hookEntered.countDown()
+                        check(releaseHook.await(5, TimeUnit.SECONDS))
+                    }
+                },
+            )
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val owner = pool.submit<SyncResult> { sync.sync() }
+            assertTrue(firstWriteEntered.await(5, TimeUnit.SECONDS))
+            repository.addSender("KVRGAS")
+            val queued = pool.submit<SyncResult> { sync.sync() }
+            assertEquals(SyncResult.Queued, queued.get(1, TimeUnit.SECONDS))
+            releaseFirstWrite.countDown()
+            assertTrue("the owner reached its last snapshot", hookEntered.await(5, TimeUnit.SECONDS))
+            transition(auth, sync)
+            releaseHook.countDown()
+            owner.get(5, TimeUnit.SECONDS)
+            assertEquals(expectedUids, writes)
+        } finally {
+            releaseFirstWrite.countDown()
+            releaseHook.countDown()
             pool.shutdownNow()
             assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
         }
