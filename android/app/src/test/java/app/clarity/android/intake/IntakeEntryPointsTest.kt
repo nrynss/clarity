@@ -4,6 +4,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -55,6 +56,35 @@ class IntakeEntryPointsTest {
             IntakeInput.Rejected(Rejection.UNSUPPORTED),
             IntakeParser.parse(req(IntakeParser.ACTION_CHECK_CLIPBOARD, "text/plain", "x")),
         )
+    }
+
+    @Test
+    fun clipboardAndSelectionEntriesNeverReuseATypedSender() {
+        val from = "  AX-ZEPHBK-S  "
+        assertNull(SenderEntry.CLIPBOARD.sender(from))
+        assertNull(SenderEntry.TEXT_SELECTION.sender(from))
+        assertEquals("AX-ZEPHBK-S", SenderEntry.CHECK.sender(from))
+        assertEquals("AX-ZEPHBK-S", SenderEntry.DEBRIEF.sender(from))
+        assertNull(SenderEntry.CHECK.sender("   "))
+    }
+
+    @Test
+    fun clipboardAndSelectionClearTheSenderWhenTheyReplaceTheMessage() {
+        var dir = File("").absoluteFile
+        var source: File? = null
+        while (dir != null) {
+            source = File(dir, "android/app/src/main/java/app/clarity/android/intake/IntakeActivity.kt").takeIf { it.isFile }
+            if (source != null) break
+            dir = dir.parentFile ?: break
+        }
+        val code = requireNotNull(source).readText()
+        for ((name, next) in listOf("private fun checkClipboard()" to "override fun onDestroy()", "private fun processText(" to "private fun prefill(")) {
+            val body = code.substringAfter(name).substringBefore(next)
+            val clear = body.indexOf("fromField.setText(\"\")")
+            val check = body.indexOf("typed(")
+            assertTrue("$name clears From", clear >= 0)
+            assertTrue("$name clears From before checking", clear < check)
+        }
     }
 
     @Test

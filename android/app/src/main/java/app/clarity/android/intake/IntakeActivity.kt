@@ -18,13 +18,23 @@ import androidx.core.content.IntentCompat
 import app.clarity.android.R
 import app.clarity.android.verdict.Ui
 
+/** How text reached the check screen; only a person's own check may reuse the typed From. */
+internal enum class SenderEntry { CLIPBOARD, TEXT_SELECTION, CHECK, DEBRIEF }
+
+/** Clipboard and selection entries carry no sender; the Check and debrief buttons use cleaned From. */
+internal fun SenderEntry.sender(typedFrom: String?): String? =
+    when (this) {
+        SenderEntry.CHECK, SenderEntry.DEBRIEF -> cleanSender(typedFrom)
+        SenderEntry.CLIPBOARD, SenderEntry.TEXT_SELECTION -> null
+    }
+
 /**
  * The check screen: the four ways a message gets in. A text or image share (the manifest makes
  * this the share target) is checked at once, with no sender, since the share sheet carries
- * none. Paste and the post-call debrief are checked with the optional From the user typed (a
- * phone number or an SMS sender header), which the engine reads as a hint. Every path hands
- * its check to [IntakeSeam] (the verdict screen). The message text and the sender are never
- * logged, only the source, the length and the verdict.
+ * none. Paste, Check and the post-call debrief use the optional From the user typed (a phone
+ * number or an SMS sender header), which the engine reads as a hint. Every path hands its check
+ * to [IntakeSeam] (the verdict screen). The message text and the sender are never logged, only
+ * the source, the length and the verdict.
  */
 class IntakeActivity : ComponentActivity() {
     private lateinit var reader: MlKitTextReader
@@ -67,8 +77,9 @@ class IntakeActivity : ComponentActivity() {
             Log.i(TAG, "INTAKE source=${IntakeSource.PASTE.label} outcome=clipboard-empty")
             return
         }
+        fromField.setText("")
         messageField.setText(text)
-        typed(IntakeSource.PASTE, text)
+        typed(IntakeSource.PASTE, text, SenderEntry.CLIPBOARD)
     }
 
     override fun onDestroy() {
@@ -92,7 +103,10 @@ class IntakeActivity : ComponentActivity() {
         if (action != IntakeParser.ACTION_SEND && action != IntakeParser.ACTION_SEND_MULTIPLE) return
         val input = IntakeParser.parse(toRequest(incoming))
         // A shared text also lands in the field, so "add the sender and check again" has it.
-        if (input is IntakeInput.Text) messageField.setText(input.text)
+        if (input is IntakeInput.Text) {
+            fromField.setText("")
+            messageField.setText(input.text)
+        }
         val source = if (input is IntakeInput.Images) IntakeSource.SHARED_IMAGE else IntakeSource.SHARED_TEXT
         setStatus("")
         IntakeSeam.presenter.present(this, source) { onFloor -> logged(source, pipeline.run(input, onFloor)) }
@@ -112,8 +126,9 @@ class IntakeActivity : ComponentActivity() {
             Log.i(TAG, "INTAKE source=${IntakeSource.PASTE.label} outcome=no-text")
             return
         }
+        fromField.setText("")
         messageField.setText(input.text)
-        typed(IntakeSource.PASTE, input.text)
+        typed(IntakeSource.PASTE, input.text, SenderEntry.TEXT_SELECTION)
         finish()
     }
 
@@ -152,13 +167,13 @@ class IntakeActivity : ComponentActivity() {
         return IntakeRequest(incoming.action, incoming.type, incoming.getCharSequenceExtra(Intent.EXTRA_TEXT), streams)
     }
 
-    private fun typed(source: IntakeSource, raw: String) {
+    private fun typed(source: IntakeSource, raw: String, entry: SenderEntry = SenderEntry.CHECK) {
         if (TextNormaliser.normalise(raw).isEmpty()) {
             setStatus(getString(R.string.intake_no_text))
             Log.i(TAG, "INTAKE source=${source.label} outcome=no-text")
             return
         }
-        val sender = cleanSender(fromField.text.toString())
+        val sender = entry.sender(fromField.text.toString())
         setStatus("")
         IntakeSeam.presenter.present(this, source) { onFloor -> logged(source, pipeline.typed(source, raw, sender, onFloor)) }
     }
@@ -270,7 +285,7 @@ class IntakeActivity : ComponentActivity() {
         column.addView(debriefField)
         column.addView(
             Ui.secondary(ctx, Ui.color(ctx, R.color.clarity_brand), getString(R.string.intake_debrief_button_label)) {
-                typed(IntakeSource.DEBRIEF, debriefField.text.toString())
+                typed(IntakeSource.DEBRIEF, debriefField.text.toString(), SenderEntry.DEBRIEF)
             }.apply {
                 id = R.id.intake_debrief_button
                 layoutParams = Ui.matchWidth(Ui.dp(ctx, 12))
