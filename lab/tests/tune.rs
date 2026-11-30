@@ -92,6 +92,45 @@ impl Http for FakeHttp {
     }
 }
 
+/// Answers with a fixed good answer, but loses the response of chosen
+/// attempts (1-based), the way a dropped connection does after the request
+/// was sent. Every attempt's body is recorded.
+struct DroppingHttp {
+    drop: HashSet<usize>,
+    calls: AtomicUsize,
+    seen: Mutex<Vec<Vec<u8>>>,
+}
+
+impl DroppingHttp {
+    fn new(drop: impl IntoIterator<Item = usize>) -> Self {
+        DroppingHttp {
+            drop: drop.into_iter().collect(),
+            calls: AtomicUsize::new(0),
+            seen: Mutex::new(Vec::new()),
+        }
+    }
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+}
+
+impl Http for DroppingHttp {
+    fn post(&self, req: &HttpRequest) -> Result<HttpResponse> {
+        let n = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
+        self.seen.lock().unwrap().push(req.body.clone());
+        if self.drop.contains(&n) {
+            return Err(anyhow::anyhow!(
+                "the connection dropped after the request was sent"
+            ));
+        }
+        let (status, body) = ok(&verdict("ASK"));
+        Ok(HttpResponse {
+            status,
+            body: body.into_bytes(),
+        })
+    }
+}
+
 /// A `generateContent` answer carrying `text`, with usage.
 fn ok(text: &str) -> (u16, String) {
     (
@@ -707,6 +746,136 @@ fn a_rate_limit_is_retried() {
     let s = tune::run(&o, &http, &tokens()).unwrap();
     assert_eq!(http.calls(), s.to_send + 1);
     assert_eq!(s.reports.overall.no_answer, 0);
+    // The 429 attempt may have been billed, so it is charged its worst case
+    // and the answered retry is charged its usage.
+    let first_body = expected(Part::Tune)
+        .iter()
+        .find_map(|e| e.3.clone())
+        .unwrap();
+    assert!((s.unaccounted_usd - worst_case_usd(first_body.len())).abs() < 1e-9);
+    let first = case_lines(dir.path(), "r")
+        .into_iter()
+        .find(|l| l["request_sha256"].is_string())
+        .unwrap();
+    assert_eq!(first["attempts"], 2);
+}
+
+/// The cost of the fake's answer: 2,000 prompt and 40 output tokens.
+fn answered_cost() -> f64 {
+    2000.0 * tune::INPUT_USD_PER_MTOK / 1e6 + 40.0 * tune::OUTPUT_USD_PER_MTOK / 1e6
+}
+
+#[test]
+fn a_lost_response_is_charged_at_its_worst_case_and_the_retry_too() {
+    let dir = tempfile::tempdir().unwrap();
+    // The first attempt's response is lost after the request was sent; the
+    // retry answers.
+    let http = DroppingHttp::new([1]);
+    let mut o = opts(dir.path(), "lost", Slice::Tune);
+    o.concurrency = 1;
+    o.max_retries = 1;
+    let s = tune::run(&o, &http, &tokens()).unwrap();
+    assert_eq!(http.calls(), s.to_send + 1);
+    let first_body = expected(Part::Tune)
+        .iter()
+        .find_map(|e| e.3.clone())
+        .unwrap();
+    let lost = worst_case_usd(first_body.len());
+    // Every answered call is charged its usage; the lost attempt is charged
+    // its worst case, because it may have been generated and billed.
+    assert!(
+        (s.cost_usd - (answered_cost() * s.sent as f64 + lost)).abs() < 1e-9,
+        "charged ${} for {} answers plus a lost attempt",
+        s.cost_usd,
+        s.sent
+    );
+    // One ledger line per attempt, not per case.
+    let ledger =
+        std::fs::read_to_string(tune::tune_dir(dir.path()).join("lost/spend.jsonl")).unwrap();
+    assert_eq!(ledger.lines().count(), s.sent + 1);
+    assert!((ledger_cost(dir.path(), "lost") - s.cost_usd).abs() < 1e-12);
+    assert!((s.unaccounted_usd - lost).abs() < 1e-9);
+    // The case record shows the extra attempt.
+    let retried: Vec<Value> = case_lines(dir.path(), "lost")
+        .into_iter()
+        .filter(|l| l["attempts"] == 2)
+        .collect();
+    assert_eq!(retried.len(), 1);
+    assert_eq!(retried[0]["sent"], true);
+    assert!((retried[0]["charged_usd"].as_f64().unwrap() - (lost + answered_cost())).abs() < 1e-9);
+    assert!(s.total_spend_usd <= o.budget_usd);
+}
+
+#[test]
+fn an_answer_with_no_usage_is_charged_its_worst_case() {
+    let dir = tempfile::tempdir().unwrap();
+    let http = FakeHttp::new(|_, _| {
+        (
+            200,
+            json!({
+                "candidates": [{"content": {"role": "model", "parts": [{"text": verdict("ASK")}]}, "finishReason": "STOP"}],
+            })
+            .to_string(),
+        )
+    });
+    let mut o = opts(dir.path(), "no-usage", Slice::Tune);
+    o.concurrency = 1;
+    let s = tune::run(&o, &http, &tokens()).unwrap();
+    assert_eq!(s.sent, s.to_send);
+    let worst: f64 = expected(Part::Tune)
+        .iter()
+        .filter_map(|e| e.3.as_ref())
+        .map(|b| worst_case_usd(b.len()))
+        .sum();
+    assert!(
+        (s.cost_usd - worst).abs() < 1e-9,
+        "charged ${}, worst case ${worst}",
+        s.cost_usd
+    );
+    assert!((s.total_spend_usd - worst).abs() < 1e-9);
+    assert!((s.unaccounted_usd - worst).abs() < 1e-9);
+    for l in case_lines(dir.path(), "no-usage")
+        .iter()
+        .filter(|l| l["request_sha256"].is_string())
+    {
+        assert_eq!(l["attempts"], 1);
+        assert!(l["charged_usd"].as_f64().unwrap() > 0.0);
+    }
+}
+
+#[test]
+fn retries_stop_at_the_budget_and_every_attempt_is_charged() {
+    let dir = tempfile::tempdir().unwrap();
+    let http = FakeHttp::new(|_, _| {
+        (
+            429,
+            json!({"error": {"code": 429, "message": "slow down"}}).to_string(),
+        )
+    });
+    let first_body = expected(Part::Tune)
+        .iter()
+        .find_map(|e| e.3.clone())
+        .unwrap();
+    let worst = worst_case_usd(first_body.len());
+    let mut o = opts(dir.path(), "retry-budget", Slice::Tune);
+    o.concurrency = 1;
+    o.max_retries = 10;
+    // Room for two attempts, and no more.
+    o.budget_usd = 2.5 * worst;
+    let s = tune::run(&o, &http, &tokens()).unwrap();
+    assert_eq!(http.calls(), 2, "the third attempt would pass the budget");
+    assert!(s.stopped_at_budget);
+    assert!((s.cost_usd - 2.0 * worst).abs() < 1e-9, "${}", s.cost_usd);
+    assert!(s.total_spend_usd <= o.budget_usd);
+    assert_eq!(ledger_cost(dir.path(), "retry-budget"), s.cost_usd);
+    assert!((s.unaccounted_usd - s.cost_usd).abs() < 1e-9);
+    let first = case_lines(dir.path(), "retry-budget")
+        .into_iter()
+        .find(|l| l["request_sha256"].is_string())
+        .unwrap();
+    assert_eq!(first["attempts"], 2);
+    assert_eq!(first["sent"], true);
+    assert_eq!(first["status"], Value::Null);
 }
 
 #[test]

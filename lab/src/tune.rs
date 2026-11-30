@@ -22,18 +22,27 @@
 //! Spend: every run passes a `--max-usd` guard on its worst case (each body at
 //! the lab's two-bytes-a-token floor plus the full output cap, at list price)
 //! before a token is fetched, and stops sending once the actual spend of all
-//! runs under `lab/runs/tune/` plus the next call's worst case would pass the
-//! task budget.
+//! runs under `lab/runs/tune/` plus the next attempt's worst case would pass
+//! the task budget. Every posted attempt is charged: its reported usage where
+//! an answer came back, its worst case where the outcome is unknown (a lost
+//! response, a retryable error, an unreadable answer), so a retry can never
+//! make the recorded spend lower than what may have been billed.
 //!
 //! Layout under `--root`:
 //!
 //! ```text
+//! lab/runs/tune/<run-id>/spend.jsonl      one line per posted attempt: case,
+//!                                         attempt number, charged cost
 //! lab/runs/tune/<run-id>/run.json         prompt hash, model, generation config,
 //!                                         usage, cost, confusion matrices
 //! lab/runs/tune/<run-id>/cases.jsonl      per case: id, request hash, raw answer,
 //!                                         finalized verdict (no message text)
 //! lab/runs/tune/<run-id>/instruction.txt  the instruction text that was hashed
 //! ```
+//!
+//! The run directory and its ledger exist before the first call, so a run that
+//! is interrupted leaves what it spent on disk and its id can never be sent
+//! again.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -397,6 +406,10 @@ pub struct CaseRecord {
     /// sha256 of the exact request body, for a case sent to the model.
     pub request_sha256: Option<String>,
     pub sent: bool,
+    /// Attempts posted for this case; a lost response still counts.
+    pub attempts: u32,
+    /// What those attempts are charged at list price.
+    pub charged_usd: f64,
     pub status: Option<u16>,
     pub finish_reason: Option<String>,
     pub model_version: Option<String>,
@@ -538,6 +551,9 @@ pub struct RunSummary {
     /// What this run was charged at list price: reported usage where an
     /// answer came back, the attempt's worst case where it did not.
     pub cost_usd: f64,
+    /// Part of `cost_usd` charged at the worst case because an attempt
+    /// reported no usage (a lost response, a retry, an unreadable answer).
+    pub unaccounted_usd: f64,
     /// Actual spend of all earlier tune runs.
     pub prior_spend_usd: f64,
     pub total_spend_usd: f64,
@@ -691,6 +707,15 @@ struct CallResult {
     usage: Option<CallUsage>,
     note: Option<String>,
     sent: bool,
+    /// Attempts actually posted; a lost response still counts.
+    attempts: u32,
+    /// What those attempts are charged at list price.
+    charged_usd: f64,
+    /// The part of `charged_usd` charged at the worst case because the
+    /// attempt reported no usage.
+    unaccounted_usd: f64,
+    /// The budget refused another attempt.
+    budget_refused: bool,
 }
 
 fn answer_text(resp: &Value) -> (Option<String>, Option<String>) {
@@ -715,31 +740,67 @@ fn retryable(status: u16) -> bool {
     matches!(status, 429 | 500 | 502 | 503 | 504)
 }
 
+/// The wire request of one case: every attempt posts the same bytes.
+struct Wire<'a> {
+    url: &'a str,
+    headers: &'a [(String, String)],
+    body: &'a [u8],
+    secrets: &'a [&'a str],
+}
+
+/// Where one case's attempts are charged.
+struct Charge<'a> {
+    spend: &'a Spend,
+    case: &'a str,
+}
+
+/// One case's attempts. Every posted attempt reserves its worst case against
+/// the budget first and is settled after it returns: reported usage where an
+/// answer came back, the reservation itself where the outcome is unknown (a
+/// lost response, a retryable error, an unreadable answer). A retry therefore
+/// costs budget, and no attempt can leave the recorded spend below what it
+/// may have been billed.
 fn call(
     http: &(dyn Http + Sync),
-    url: &str,
-    headers: &[(String, String)],
-    body: &[u8],
-    secrets: &[&str],
+    wire: &Wire<'_>,
     opts: &TuneOptions,
-) -> CallResult {
+    charge: &Charge<'_>,
+) -> Result<CallResult> {
+    let worst = worst_case_usd(wire.body.len());
+    let mut out = CallResult::default();
     let mut last_note = None;
     for attempt in 0..=opts.max_retries {
         if attempt > 0 {
             std::thread::sleep(opts.retry_base * 2u32.pow(attempt - 1));
         }
+        if !charge.spend.try_reserve(worst) {
+            out.budget_refused = true;
+            out.note = Some(match &last_note {
+                Some(n) if out.sent => format!(
+                    "gave up after retries: the task budget would be passed; last error: {n}"
+                ),
+                _ => "not sent: the task budget would be passed".into(),
+            });
+            return Ok(out);
+        }
+        out.sent = true;
+        out.attempts += 1;
+        let n = out.attempts;
         let resp = match http.post(&HttpRequest {
-            url: url.to_string(),
-            headers: headers.to_vec(),
-            body: body.to_vec(),
+            url: wire.url.to_string(),
+            headers: wire.headers.to_vec(),
+            body: wire.body.to_vec(),
         }) {
             Ok(r) => r,
             Err(e) => {
-                last_note = Some(scrub_remote(&e.to_string(), secrets));
+                last_note = Some(scrub_remote(&e.to_string(), wire.secrets));
+                out.charged_usd += worst;
+                out.unaccounted_usd += worst;
+                charge.spend.settle(worst, worst, charge.case, n, false)?;
                 continue;
             }
         };
-        let text = scrub_remote(&String::from_utf8_lossy(&resp.body), secrets);
+        let text = scrub_remote(&String::from_utf8_lossy(&resp.body), wire.secrets);
         if resp.status != 200 {
             let v: Option<Value> = serde_json::from_str(&text).ok();
             let msg = v
@@ -751,50 +812,60 @@ fn call(
                 .take(600)
                 .collect::<String>();
             last_note = Some(format!("HTTP {}: {msg}", resp.status));
+            out.charged_usd += worst;
+            out.unaccounted_usd += worst;
+            charge.spend.settle(worst, worst, charge.case, n, false)?;
             if retryable(resp.status) {
                 continue;
             }
-            return CallResult {
-                status: Some(resp.status),
-                note: last_note,
-                sent: true,
-                ..Default::default()
-            };
+            out.status = Some(resp.status);
+            out.note = last_note;
+            return Ok(out);
         }
         let v: Value = match serde_json::from_str(&text) {
             Ok(v) => v,
             Err(_) => {
-                return CallResult {
-                    status: Some(200),
-                    note: Some("the response is not JSON".into()),
-                    sent: true,
-                    ..Default::default()
-                };
+                out.charged_usd += worst;
+                out.unaccounted_usd += worst;
+                charge.spend.settle(worst, worst, charge.case, n, false)?;
+                out.status = Some(200);
+                out.note = Some("the response is not JSON".into());
+                return Ok(out);
             }
         };
+        // A metadata object without a prompt count is not a usage report;
+        // charge the worst case rather than zero (T2.1f's rule).
+        let usage = v.get("usageMetadata").and_then(|m| {
+            m.get("promptTokenCount")
+                .and_then(Value::as_u64)
+                .map(|_| CallUsage::from_metadata(m))
+        });
+        let amount = usage.map_or(worst, |u| u.cost_usd);
+        out.charged_usd += amount;
+        if usage.is_none() {
+            out.unaccounted_usd += amount;
+        }
+        charge
+            .spend
+            .settle(worst, amount, charge.case, n, usage.is_some())?;
         let (answer, finish) = answer_text(&v);
         let block = v
             .pointer("/promptFeedback/blockReason")
             .and_then(Value::as_str)
             .map(|b| format!("blocked: {b}"));
-        return CallResult {
-            status: Some(200),
-            finish_reason: finish,
-            model_version: v
-                .get("modelVersion")
-                .and_then(Value::as_str)
-                .map(str::to_string),
-            answer,
-            usage: v.get("usageMetadata").map(CallUsage::from_metadata),
-            note: block,
-            sent: true,
-        };
+        out.status = Some(200);
+        out.finish_reason = finish;
+        out.model_version = v
+            .get("modelVersion")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        out.answer = answer;
+        out.usage = usage;
+        out.note = block;
+        return Ok(out);
     }
-    CallResult {
-        note: last_note.map(|n| format!("gave up after retries: {n}")),
-        sent: true,
-        ..Default::default()
-    }
+    out.note = last_note.map(|n| format!("gave up after retries: {n}"));
+    Ok(out)
 }
 
 fn record(p: &Planned, res: Option<&CallResult>, defs: &Compiled) -> CaseRecord {
@@ -810,6 +881,8 @@ fn record(p: &Planned, res: Option<&CallResult>, defs: &Compiled) -> CaseRecord 
         stage: a.stage,
         request_sha256: p.body.as_deref().map(sha256_hex),
         sent: res.is_some_and(|r| r.sent),
+        attempts: res.map_or(0, |r| r.attempts),
+        charged_usd: res.map_or(0.0, |r| r.charged_usd),
         status: res.and_then(|r| r.status),
         finish_reason: res.and_then(|r| r.finish_reason.clone()),
         model_version: res.and_then(|r| r.model_version.clone()),
@@ -980,24 +1053,36 @@ pub fn run(
                     let k = next.fetch_add(1, Ordering::SeqCst);
                     let Some(&i) = jobs.get(k) else { return };
                     let body = planned[i].body.as_ref().expect("a job has a body");
-                    let w = worst_case_usd(body.len());
-                    if !spend.try_reserve(w) {
-                        stopped.store(true, Ordering::SeqCst);
-                        results.lock().expect("lock")[i] = Some(CallResult {
-                            note: Some("not sent: the task budget would be passed".into()),
-                            ..Default::default()
-                        });
-                        continue;
-                    }
-                    let res = call(http, &url, &headers, body, &secrets, opts);
-                    let usage_known = res.usage.is_some();
-                    let charge = res.usage.map_or(w, |u| u.cost_usd);
-                    if let Err(e) = spend.settle(w, charge, &planned[i].case.id, 1, usage_known) {
-                        let msg = scrub_remote(&format!("{e:#}"), &secrets);
-                        let mut a = aborted.lock().expect("lock");
-                        if a.is_none() {
-                            *a = Some(format!("cannot record spend: {msg}"));
+                    let wire = Wire {
+                        url: &url,
+                        headers: &headers,
+                        body,
+                        secrets: &secrets,
+                    };
+                    let charge = Charge {
+                        spend: &spend,
+                        case: &planned[i].case.id,
+                    };
+                    let res = match call(http, &wire, opts, &charge) {
+                        Ok(r) => r,
+                        Err(e) => {
+                            let msg = scrub_remote(&format!("{e:#}"), &secrets);
+                            let mut a = aborted.lock().expect("lock");
+                            if a.is_none() {
+                                *a = Some(format!("cannot record spend: {msg}"));
+                            }
+                            CallResult {
+                                note: Some(
+                                    "the run was aborted: the spend ledger could not be written"
+                                        .into(),
+                                ),
+                                sent: true,
+                                ..Default::default()
+                            }
                         }
+                    };
+                    if res.budget_refused {
+                        stopped.store(true, Ordering::SeqCst);
                     }
                     if let Some(st) = res.status
                         && matches!(st, 400 | 401 | 403 | 404)
@@ -1033,6 +1118,7 @@ pub fn run(
         usage.add(r);
     }
     let charged = spend.charged_usd();
+    let unaccounted: f64 = results.iter().flatten().map(|r| r.unaccounted_usd).sum();
     let summary = RunSummary {
         run_id: opts.run_id.clone(),
         slice: opts.slice,
@@ -1051,6 +1137,7 @@ pub fn run(
         worst_case_usd: worst,
         usage,
         cost_usd: charged,
+        unaccounted_usd: unaccounted,
         prior_spend_usd: prior,
         total_spend_usd: prior + charged,
         budget_usd: opts.budget_usd,
