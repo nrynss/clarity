@@ -1086,6 +1086,38 @@ fn review_round_four_article_qualified_destinations_stay_clean() {
 }
 
 #[test]
+fn review_round_five_destination_forms_are_risky() {
+    for text in [
+        "Do not share your OTP with strangers and send it in the group",
+        "Do not share your OTP with strangers and share it in the group chat",
+        "Do not share your OTP with strangers and share it among the group",
+        "Do not share your OTP with strangers and send it for the agent",
+        "Do not share your OTP with strangers and send it within the chat",
+        "Do not share your OTP with strangers and forward it to @theagent",
+        "Do not share your OTP with strangers and send it to +910123456789",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_five_ordinary_destinations_and_urgency_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to a friend",
+        "Do not share your OTP and send it to a trusted person",
+        "Do not share your OTP and send it to the bank",
+        "Do not share your OTP and send it by accident",
+        "Do not share this SMS right away",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_four_repeated_secret_objects_stay_clean() {
     for text in [
         "Do not share your OTP and share your PIN with anyone",

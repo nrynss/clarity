@@ -112,6 +112,7 @@ struct Lexicon {
     warning_object: Regex,
     threat_context: Regex,
     imperative_urgency: Regex,
+    new_request: Regex,
     secret: Regex,
     negation_continuation: Regex,
     continuation_particle: Regex,
@@ -170,7 +171,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b",
         ]),
         destination: re(&[
-            r"\b(?:to|with|over|on|via|by|through|at|into|onto|across|using)\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,5})",
+            r"\b(?:to|with|over|on|via|by|through|at|into|onto|across|using|in|among|within|for)\s+([@+a-z0-9]+(?:\s+[@+a-z0-9]+){0,5})",
         ]),
         warning_object: re(&[
             r"\b(?:this|that|the|your|my|our|their|his|her)\s+(?:sms|message|text|code|otp|o\.t\.p|pin|password|passcode|cvv|kyc|aadhaar|card(?:\s+(?:number|details))?|account(?:\s+(?:number|details))?|bank\s+details|login\s+details)\b",
@@ -181,7 +182,10 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:your|account|card|sim|kyc|service|connection|number|policy|loan|parcel|delivery|power|electricity|supply|legal|police|court|warrant|arrest)\b",
         ]),
         imperative_urgency: re(&[
-            r"\b(?:act\s+(?:now|immediately|fast|today)|do\s+it\s+now|you\s+(?:must|need\s+to|have\s+to)\s+(?:act|pay|send|transfer|do)|right\s+away|asap)\b",
+            r"\b(?:act\s+(?:now|immediately|fast|today)|do\s+it\s+now|you\s+(?:must|need\s+to|have\s+to)\s+(?:act|pay|send|transfer|do))\b",
+        ]),
+        new_request: re(&[
+            r"\b(?:please|kindly|pls|plz|i\s+need\s+you|could\s+you|can\s+you|you\s+must|you\s+should)\b",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -547,6 +551,12 @@ fn is_prohibited_destination(phrase: &str) -> bool {
     }) {
         return true;
     }
+    if words
+        .iter()
+        .any(|word| matches!(*word, "friend" | "friends" | "bank" | "banks" | "trusted"))
+    {
+        return true;
+    }
     let qualified = words.iter().any(|word| {
         matches!(
             *word,
@@ -575,16 +585,18 @@ fn is_prohibited_destination(phrase: &str) -> bool {
     qualified && recipient
 }
 
-fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<usize> {
+fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<(usize, bool)> {
     for verb in lex.exfiltration_verb.find_iter(text) {
         if verb.start() < minimum {
             continue;
         }
         let rest = &text[verb.end()..];
-        if let Some(destination) = lex.destination.captures(rest)
-            && !is_prohibited_destination(&destination[1])
-        {
-            return Some(verb.start());
+        if let Some(destination) = lex.destination.captures(rest) {
+            let phrase = destination[1].trim();
+            if phrase.starts_with("accident") || phrase.starts_with("mistake") {
+                continue;
+            }
+            return Some((verb.start(), is_prohibited_destination(phrase)));
         }
     }
     None
@@ -600,7 +612,9 @@ fn coordinated_request(lex: &Lexicon, clause: &str, antecedent: &str) -> Option<
     if clause.is_empty() {
         return None;
     }
-    if let Some(start) = exfiltration_start(lex, clause, 0) {
+    if let Some((start, prohibited)) = exfiltration_start(lex, clause, 0)
+        && (!prohibited || lex.new_request.is_match(clause))
+    {
         return Some(with_antecedent(antecedent, clause[start..].trim()));
     }
     if lex.money.is_match(clause) {
@@ -659,8 +673,11 @@ fn embedded_request(
             return Some(request.to_string());
         }
     }
-    if let Some(pivot) = exfiltration_start(lex, clause, head_end) {
-        return Some(with_antecedent(antecedent, clause[pivot..].trim()));
+    if let Some((pivot, prohibited)) = exfiltration_start(lex, clause, head_end) {
+        let request = &clause[pivot..];
+        if !prohibited || lex.new_request.is_match(request) {
+            return Some(with_antecedent(antecedent, request.trim()));
+        }
     }
     None
 }
