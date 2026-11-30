@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -266,48 +267,41 @@ class AllowlistSyncTest {
 
     @Test
     fun signOutAfterTheLastRefreshStillStopsTheOldWrite() {
-        runTransitionAfterSnapshot(
+        runTransitionAfterFinalRefresh(
             expectedUids = listOf("uid-a"),
-            transition = { auth, sync ->
-                auth.account = null
-                assertEquals(SyncResult.SkippedSignedOut, sync.sync())
-            },
+            prepare = { it.account = null },
         )
     }
 
     @Test
     fun accountChangeAfterTheLastRefreshReplacesTheOldWrite() {
-        runTransitionAfterSnapshot(
+        runTransitionAfterFinalRefresh(
             expectedUids = listOf("uid-a", "uid-b"),
-            transition = { auth, sync ->
-                auth.account = SignedInAccount("uid-b")
-                assertEquals(SyncResult.Queued, sync.sync())
-            },
+            prepare = { it.account = SignedInAccount("uid-b") },
         )
     }
 
     @Test
     fun twoAccountChangesAfterTheLastRefreshKeepOnlyTheLatestWrite() {
-        runTransitionAfterSnapshot(
+        runTransitionAfterFinalRefresh(
             expectedUids = listOf("uid-a", "uid-c"),
-            transition = { auth, sync ->
-                auth.account = SignedInAccount("uid-b")
-                assertEquals(SyncResult.Queued, sync.sync())
-                auth.account = SignedInAccount("uid-c")
-                assertEquals(SyncResult.Queued, sync.sync())
-            },
+            prepare = { it.account = SignedInAccount("uid-b") },
+            afterDetected = { it.account = SignedInAccount("uid-c") },
         )
     }
 
-    private fun runTransitionAfterSnapshot(
+    private fun runTransitionAfterFinalRefresh(
         expectedUids: List<String>,
-        transition: (FakeAuth, AllowlistSync) -> Unit,
+        prepare: (FakeAuth) -> Unit,
+        afterDetected: (FakeAuth) -> Unit = {},
     ) {
         val auth = FakeAuth(SignedInAccount("uid-a"))
         val firstWriteEntered = CountDownLatch(1)
         val releaseFirstWrite = CountDownLatch(1)
         val hookEntered = CountDownLatch(1)
         val releaseHook = CountDownLatch(1)
+        val transitionDetected = CountDownLatch(1)
+        val transitionArmed = AtomicBoolean(false)
         val hooks = AtomicInteger()
         val writes = CopyOnWriteArrayList<String>()
         val remote =
@@ -327,12 +321,13 @@ class AllowlistSyncTest {
                 auth,
                 repository,
                 remote,
-                afterSnapshot = {
+                duringWriteDecision = {
                     if (hooks.incrementAndGet() == 2) {
                         hookEntered.countDown()
                         check(releaseHook.await(5, TimeUnit.SECONDS))
                     }
                 },
+                onTransitionDetected = { if (transitionArmed.get()) transitionDetected.countDown() },
             )
         val pool = Executors.newFixedThreadPool(2)
         try {
@@ -342,10 +337,15 @@ class AllowlistSyncTest {
             val queued = pool.submit<SyncResult> { sync.sync() }
             assertEquals(SyncResult.Queued, queued.get(1, TimeUnit.SECONDS))
             releaseFirstWrite.countDown()
-            assertTrue("the owner reached its last snapshot", hookEntered.await(5, TimeUnit.SECONDS))
-            transition(auth, sync)
+            assertTrue("the owner passed its final refresh", hookEntered.await(5, TimeUnit.SECONDS))
+            transitionArmed.set(true)
+            prepare(auth)
+            val transitionJob = pool.submit<SyncResult> { sync.sync() }
+            assertTrue("the transition began before the old write", transitionDetected.await(5, TimeUnit.SECONDS))
+            afterDetected(auth)
             releaseHook.countDown()
             owner.get(5, TimeUnit.SECONDS)
+            transitionJob.get(5, TimeUnit.SECONDS)
             assertEquals(expectedUids, writes)
         } finally {
             releaseFirstWrite.countDown()

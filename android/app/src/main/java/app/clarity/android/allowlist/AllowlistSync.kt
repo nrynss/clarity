@@ -45,6 +45,8 @@ class AllowlistSync(
     private val remote: RemoteAllowlistStore,
     private val snapshot: () -> Map<String, Any> = { local.document().toMap() },
     private val afterSnapshot: () -> Unit = {},
+    private val duringWriteDecision: () -> Unit = {},
+    private val onTransitionDetected: () -> Unit = {},
 ) {
     private data class Request(val uid: String, val generation: Long)
 
@@ -78,6 +80,10 @@ class AllowlistSync(
 
     private val lock = Any()
     private val transitionLock = Any()
+
+    /** Raised before a transition waits for [transitionLock]; checked before starting a write. */
+    @Volatile
+    private var pendingTransitions = 0
     private var writing = false
     private var pending: Request? = null
     private var generation = 0L
@@ -104,19 +110,25 @@ class AllowlistSync(
             val nowConfigured = auth.isConfigured()
             val nowUid = if (nowConfigured) auth.currentAccount()?.uid else null
             if (nowConfigured == configured && nowUid == registeredUid) return registerLocked(nowConfigured, nowUid)
+            pendingTransitions++
         }
+        onTransitionDetected()
         // Account/sign-out transitions wait for a write that already passed its final check.
         synchronized(transitionLock) {
             synchronized(lock) {
                 val nowConfigured = auth.isConfigured()
                 val nowUid = if (nowConfigured) auth.currentAccount()?.uid else null
-                if (nowConfigured != configured || nowUid != registeredUid) {
-                    generation++
-                    configured = nowConfigured
-                    registeredUid = nowUid
-                    pending = null
+                try {
+                    if (nowConfigured != configured || nowUid != registeredUid) {
+                        generation++
+                        configured = nowConfigured
+                        registeredUid = nowUid
+                        pending = null
+                    }
+                    return registerLocked(nowConfigured, nowUid)
+                } finally {
+                    pendingTransitions--
                 }
-                return registerLocked(nowConfigured, nowUid)
             }
         }
     }
@@ -191,7 +203,11 @@ class AllowlistSync(
                 Step.Stop -> Attempt.Stop
                 is Step.Next -> Attempt.Next(step.request)
                 Step.Keep -> {
-                    if (lastWritten?.uid == request.uid && lastWritten.document == document) {
+                    duringWriteDecision()
+                    if (pendingTransitions > 0) {
+                        stopForTransition()
+                        Attempt.Stop
+                    } else if (lastWritten?.uid == request.uid && lastWritten.document == document) {
                         Attempt.Done(null)
                     } else {
                         Attempt.Done(write(request.uid, document))
@@ -199,6 +215,14 @@ class AllowlistSync(
                 }
             }
         }
+
+    /** Releases the write slot when a transition began after the final refresh. */
+    private fun stopForTransition() {
+        synchronized(lock) {
+            writing = false
+            pending = null
+        }
+    }
 
     /** Takes a newer pending request, or stops when this request's account generation is stale. */
     private fun refresh(request: Request): Step =
