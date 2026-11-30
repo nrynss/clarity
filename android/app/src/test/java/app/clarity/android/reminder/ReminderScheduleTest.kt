@@ -34,6 +34,29 @@ class ReminderScheduleTest {
     }
 
     @Test
+    fun aJobThatRunsJustAfterMidnightSkipsAndQueuesTheSameDaysMorning() {
+        // The 17:00 job of the day before came due after a power-off and ran at 00:20:
+        // posting then would be the night's reminder and would drop the morning one.
+        val fired = ReminderSchedule.onFire(at(3, 11, 0, 20), openedToday = false)
+        assertFalse(fired.notify)
+        assertEquals(at(3, 11, 9), fired.next)
+    }
+
+    @Test
+    fun aJobThatRunsAtTheLastMinuteBeforeTheMorningSlotStillSkips() {
+        val fired = ReminderSchedule.onFire(at(3, 11, 8, 59), openedToday = false)
+        assertFalse(fired.notify)
+        assertEquals(at(3, 11, 9), fired.next)
+    }
+
+    @Test
+    fun theMorningSlotItselfStillPostsAndQueuesTheSecond() {
+        val fired = ReminderSchedule.onFire(at(3, 11, 9), openedToday = false)
+        assertTrue(fired.notify)
+        assertEquals(at(3, 11, 17), fired.next)
+    }
+
+    @Test
     fun aFirstReminderThatRunsTooCloseToTheSecondSkipsIt() {
         assertEquals(at(3, 11, 9), ReminderSchedule.onFire(at(3, 10, 16, 45), false).next)
         assertEquals(at(3, 10, 17), ReminderSchedule.onFire(at(3, 10, 16, 30), false).next)

@@ -56,12 +56,17 @@ object ReminderSchedule {
     fun nextAfterOpen(now: ZonedDateTime): ZonedDateTime = tomorrowFirst(now)
 
     /**
-     * A reminder came due at [now]. It posts only when the app was not opened today; the next
-     * one is today's second slot when the first has just run and that slot is still at least
-     * [MIN_GAP] away, otherwise tomorrow's first.
+     * A reminder came due at [now]. A job that first runs before today's first slot (the
+     * phone was off, or the system held it past midnight) is stale: posting then would put
+     * the day's first reminder in the night and skip the morning one, so it posts nothing
+     * and queues this day's first slot. Otherwise it posts only when the app was not opened
+     * today; the next one is today's second slot when the first has just run and that slot
+     * is still at least [MIN_GAP] away, otherwise tomorrow's first.
      */
     fun onFire(now: ZonedDateTime, openedToday: Boolean): Fired {
         if (openedToday) return Fired(false, tomorrowFirst(now))
+        val first = now.toLocalDate().atTime(FIRST).atZone(now.zone)
+        if (now.isBefore(first)) return Fired(false, first)
         val second = now.toLocalDate().atTime(SECOND).atZone(now.zone)
         val next = if (!now.plus(MIN_GAP).isAfter(second)) second else tomorrowFirst(now)
         return Fired(true, next)
