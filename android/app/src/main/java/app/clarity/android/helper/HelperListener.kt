@@ -29,13 +29,15 @@ import kotlinx.coroutines.sync.withLock
  */
 class HelperListener : NotificationListenerService() {
     override fun onListenerConnected() {
-        if (!HelperSettings.of(this).enabled) {
+        val settings = HelperSettings.of(this)
+        if (!settings.enabled) {
             Log.i(TAG, "HELPER connected while off; unbinding")
             requestUnbind()
             return
         }
         live = this
         Log.i(TAG, "HELPER connected")
+        activeWhenEnabled(settings.enabled, { activeNotifications?.toList().orEmpty() }) { processStatus(settings, it) }
     }
 
     override fun onListenerDisconnected() {
@@ -44,26 +46,64 @@ class HelperListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        // Off means off: nothing about the notification is read, not even its app.
         val settings = HelperSettings.of(this)
+        // Off means off: nothing about the notification is read, not even its app.
+        whenEnabled(settings.enabled, { sbn }) { processStatus(settings, it) }
+    }
+
+    private fun processStatus(settings: HelperSettings, sbn: StatusBarNotification) {
         if (!settings.enabled) return
         val pkg = sbn.packageName
         if (pkg == packageName) return
-        val n = sbn.notification ?: return
-        val facts = factsOf(this, pkg, n)
-        if (facts.isGroupSummary || !HelperFilter.isMessaging(facts)) return
+        val notification = sbn.notification ?: return
+        processNotification(settings, pkg, notification)
+    }
+
+    private fun processNotification(settings: HelperSettings, pkg: String, notification: Notification) {
+        if (!settings.enabled) return
+        if (!mayRead(notification.category, (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0)) return
+        val facts = readSafely { factsOf(this, pkg, notification) } ?: return
+        if (!HelperFilter.isMessaging(facts)) return
         settings.sawApp(pkg)
         if (!HelperFilter.accepts(facts, packageName, settings::appOn)) return
-        val message = HelperFilter.newest(facts, smsApp = pkg in HelperSettings.smsApps(this)) ?: return
-        if (!HelperWork.dedupe.first(message)) {
-            Log.i(TAG, "HELPER repeat skipped")
-            return
+        val smsApp = pkg in HelperSettings.smsApps(this)
+        for (message in HelperFilter.incoming(facts, smsApp = smsApp)) {
+            if (!HelperWork.dedupe.first(message)) {
+                Log.i(TAG, "HELPER repeat skipped")
+                continue
+            }
+            HelperWork.submit(applicationContext, message)
         }
-        HelperWork.submit(applicationContext, message)
     }
 
     companion object {
         const val TAG = "ClarityHelper"
+
+        /** Off means off: the notification-reading lambda is never entered. */
+        internal inline fun <T> whenEnabled(enabled: Boolean, read: () -> T, onRead: (T) -> Unit) {
+            if (!enabled) return
+            onRead(read())
+        }
+
+        /** Reads the active shade only while enabled; one foreign read failure skips the batch. */
+        internal fun <T> activeWhenEnabled(enabled: Boolean, readActive: () -> List<T>, onActive: (T) -> Unit) {
+            if (!enabled) return
+            val active = readSafely(reader = readActive) ?: return
+            active.forEach(onActive)
+        }
+
+        /** Category and group flags are safe to read before a foreign notification's extras. */
+        internal fun mayRead(category: String?, groupSummary: Boolean): Boolean =
+            !groupSummary && (category == null || category == HelperFilter.CATEGORY_MESSAGE)
+
+        /** A foreign Bundle/Parcelable read can throw; skip it and log only the exception class. */
+        internal fun <T> readSafely(log: (String) -> Unit = { Log.w(TAG, it) }, reader: () -> T): T? =
+            try {
+                reader()
+            } catch (e: RuntimeException) {
+                log("HELPER notification unreadable: ${e.javaClass.simpleName}")
+                null
+            }
 
         @Volatile
         private var live: HelperListener? = null

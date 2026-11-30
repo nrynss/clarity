@@ -35,28 +35,42 @@ class HelperFilterTest {
     }
 
     @Test
-    fun theNewestMessageIsTakenWithItsOwnSender() {
-        val f = styled(msg("Older line", "Ravi Example", 100), msg("Your parcel is held, pay now", "Mira Example", 300), msg("Middle", "Ravi Example", 200))
-        assertEquals(Incoming(chat, null, "Your parcel is held, pay now", "Mira Example"), HelperFilter.newest(f))
+    fun everyIncomingMessageIsReturnedOldestFirstWithItsOwnDisplaySender() {
+        val f =
+            styled(
+                msg("Newest", "Mira Example", 300),
+                msg("Oldest", "Ravi Example", 100),
+                msg("Middle", "Mira Example", 200),
+                msg("My reply", null, 400, self = true),
+                msg("   ", "Mira Example", 50),
+            )
+        assertEquals(
+            listOf(
+                Incoming(chat, null, "Oldest", "Ravi Example"),
+                Incoming(chat, null, "Middle", "Mira Example"),
+                Incoming(chat, null, "Newest", "Mira Example"),
+            ),
+            HelperFilter.incoming(f),
+        )
     }
 
     @Test
-    fun onATimeTieTheLaterMessageInTheListWins() {
-        val f = styled(msg("first", "A Example", 100), msg("second", "B Example", 100))
-        assertEquals("second", HelperFilter.newest(f)?.text)
-    }
-
-    @Test
-    fun aMessageThePhonesUserWroteIsNotChecked() {
+    fun aNewestSelfMessageDoesNotHideEarlierIncomingMessages() {
         val f = styled(msg("Hello", "Mira Example", 100), msg("My reply", null, 200, self = true))
-        assertNull(HelperFilter.newest(f))
+        assertEquals(listOf(Incoming(chat, null, "Hello", "Mira Example")), HelperFilter.incoming(f))
+    }
+
+    @Test
+    fun onATimeTieTheNotificationsOrderIsPreserved() {
+        val f = styled(msg("first", "A Example", 100), msg("second", "B Example", 100))
+        assertEquals(listOf("first", "second"), HelperFilter.incoming(f).map { it.text })
     }
 
     @Test
     fun withNoSenderOnTheMessageAOneToOneConversationTitleIsTheDisplaySender() {
-        assertEquals("AX-ZEPHBK-S", HelperFilter.newest(styled(msg("Statement ready", null, 1), title = "AX-ZEPHBK-S"))?.displaySender)
-        assertNull(HelperFilter.newest(styled(msg("Statement ready", null, 1), title = "Family group", group = true))?.displaySender)
-        assertNull(HelperFilter.newest(styled(msg("Statement ready", "  ", 1)))?.displaySender)
+        assertEquals("AX-ZEPHBK-S", HelperFilter.incoming(styled(msg("Statement ready", null, 1), title = "AX-ZEPHBK-S")).single().displaySender)
+        assertNull(HelperFilter.incoming(styled(msg("Statement ready", null, 1), title = "Family group", group = true)).single().displaySender)
+        assertNull(HelperFilter.incoming(styled(msg("Statement ready", "  ", 1))).single().displaySender)
     }
 
     @Test
@@ -73,16 +87,26 @@ class HelperFilterTest {
 
     @Test
     fun anEmptyMessageOrAnEmptyConversationGivesNothing() {
-        assertNull(HelperFilter.newest(styled()))
-        assertNull(HelperFilter.newest(styled(msg("   ", "Mira Example", 1))))
-        assertNull(HelperFilter.newest(styled(msg(null, "Mira Example", 1))))
+        assertEquals(emptyList<Incoming>(), HelperFilter.incoming(styled()))
+        assertEquals(emptyList<Incoming>(), HelperFilter.incoming(styled(msg("   ", "Mira Example", 1))))
+        assertEquals(emptyList<Incoming>(), HelperFilter.incoming(styled(msg(null, "Mira Example", 1))))
     }
 
     @Test
     fun aPlainMessageNotificationGivesItsTextAndTitle() {
         val f = NotificationFacts(chat, "msg", false, messagingStyle = false, title = " 0123456789 ", text = " Pay the fee today ")
-        assertEquals(Incoming(chat, null, "Pay the fee today", "0123456789"), HelperFilter.newest(f))
-        assertNull(HelperFilter.newest(f.copy(text = null)))
-        assertNull(HelperFilter.newest(f.copy(category = null)))
+        assertEquals(listOf(Incoming(chat, null, "Pay the fee today", "0123456789")), HelperFilter.incoming(f))
+        assertEquals(emptyList<Incoming>(), HelperFilter.incoming(f.copy(text = null)))
+        assertEquals(emptyList<Incoming>(), HelperFilter.incoming(f.copy(category = null)))
+    }
+
+    @Test
+    fun dedupeLeavesOnlyTheNewMessageWhenAConversationIsReposted() {
+        val dedupe = Dedupe()
+        val first = styled(msg("Older line", "Ravi Example", 100), msg("Your parcel is held, pay now", "Mira Example", 300))
+        assertEquals(2, HelperFilter.incoming(first).filter(dedupe::first).size)
+
+        val updated = styled(msg("Older line", "Ravi Example", 100), msg("Your parcel is held, pay now", "Mira Example", 300), msg("Are you there?", "Mira Example", 400))
+        assertEquals(listOf("Are you there?"), HelperFilter.incoming(updated).filter(dedupe::first).map { it.text })
     }
 }

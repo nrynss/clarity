@@ -58,30 +58,29 @@ object HelperFilter {
         f.packageName != ownPackage && !f.isGroupSummary && isMessaging(f) && appOn(f.packageName)
 
     /**
-     * The newest message someone else sent, or null when there is none to check. In a
-     * `MessagingStyle` it is the latest message by time (the later one on a tie) that the
-     * phone's user did not write; its display sender is the message's own sender, else, in a
-     * one-to-one conversation, the conversation title. A plain `MESSAGE` notification gives its
-     * text and its title as the display sender. Only an SMS app's plausible raw header or number
-     * is also offered to the engine as an identity.
+     * Every incoming message in the post, oldest first (the notification's order on a time tie).
+     * The phone's own messages and blank texts are left out. Each display sender is the message's
+     * own sender, else, in a one-to-one conversation, the conversation title. A plain `MESSAGE`
+     * notification gives its text and its title as the display sender. Only an SMS app's plausible
+     * raw header or number is also offered to the engine as an identity.
      */
-    fun newest(f: NotificationFacts, smsApp: Boolean = false): Incoming? {
+    fun incoming(f: NotificationFacts, smsApp: Boolean = false): List<Incoming> {
         if (f.messagingStyle) {
-            val latest =
-                f.messages.withIndex()
-                    .maxWithOrNull(compareBy<IndexedValue<FactMessage>>({ it.value.time }, { it.index }))
-                    ?.value ?: return null
-            if (latest.fromSelf) return null
-            val text = latest.text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            val display =
-                latest.sender?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: f.conversationTitle?.trim()?.takeIf { it.isNotEmpty() && !f.isGroupConversation }
-            return Incoming(f.packageName, senderIdentity(display, smsApp), text, display)
+            return f.messages
+                .filter { !it.fromSelf && !it.text.isNullOrBlank() }
+                .sortedBy { it.time }
+                .map { message ->
+                    val text = requireNotNull(message.text).trim()
+                    val display =
+                        message.sender?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: f.conversationTitle?.trim()?.takeIf { it.isNotEmpty() && !f.isGroupConversation }
+                    Incoming(f.packageName, senderIdentity(display, smsApp), text, display)
+                }
         }
-        if (f.category != CATEGORY_MESSAGE) return null
-        val text = f.text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (f.category != CATEGORY_MESSAGE) return emptyList()
+        val text = f.text?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
         val display = f.title?.trim()?.takeIf { it.isNotEmpty() }
-        return Incoming(f.packageName, senderIdentity(display, smsApp), text, display)
+        return listOf(Incoming(f.packageName, senderIdentity(display, smsApp), text, display))
     }
 
     /**

@@ -59,7 +59,7 @@ class HelperCheckerTest {
                 messagingStyle = true,
                 messages = listOf(FactMessage(text, "ZEPHBK", fromSelf = false, time = 1)),
             )
-        val incoming = requireNotNull(HelperFilter.newest(facts, smsApp = false))
+        val incoming = HelperFilter.incoming(facts, smsApp = false).single()
         val engine = Engine(Stage.SETTLED, Verdict.ASK)
 
         HelperChecker(engine).scan(incoming, bubblesOn = true)
@@ -79,7 +79,7 @@ class HelperCheckerTest {
                 messagingStyle = true,
                 messages = listOf(FactMessage(text, "AX-ZEPHBK-S", fromSelf = false, time = 1)),
             )
-        val raw = requireNotNull(HelperFilter.newest(facts, smsApp = true))
+        val raw = HelperFilter.incoming(facts, smsApp = true).single()
         val engine = Engine(Stage.SETTLED, Verdict.ASK)
 
         HelperChecker(engine).scan(raw, bubblesOn = true)
@@ -87,7 +87,7 @@ class HelperCheckerTest {
         assertEquals("AX-ZEPHBK-S", raw.displaySender)
         assertEquals(listOf(text to "AX-ZEPHBK-S"), engine.seen)
 
-        val named = requireNotNull(HelperFilter.newest(facts.copy(messages = listOf(FactMessage(text, "Zeph Bk", false, 1))), smsApp = true))
+        val named = HelperFilter.incoming(facts.copy(messages = listOf(FactMessage(text, "Zeph Bk", false, 1))), smsApp = true).single()
         val namedEngine = Engine(Stage.SETTLED, Verdict.ASK)
         HelperChecker(namedEngine).scan(named, bubblesOn = true)
         assertEquals("Zeph Bk", named.displaySender)
