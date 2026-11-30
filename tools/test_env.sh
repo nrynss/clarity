@@ -175,7 +175,7 @@ export CLARITY_GCP=personal
 # An explicit selector that disagrees with a caller-set CLOUDSDK_CONFIG is
 # reported and changes nothing, instead of spending on the other account in
 # silence. The message names both sides and how to fix it.
-case_run "conflict is reported and changes nothing" bash '
+case_run "conflict is reported and leaves the credentials alone" bash '
 set -u
 env_sh=$1 home=$2 lab=$3 personal=$4 custom=$5 tmp=$6
 export HOME=$home
