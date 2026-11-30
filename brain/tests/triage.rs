@@ -565,6 +565,37 @@ fn a_cut_off_triage_answer_is_an_error() {
 }
 
 #[test]
+fn a_triage_parse_error_never_carries_the_model_text_into_run_json() {
+    // #34: serde's type-mismatch message quotes the offending string. Here
+    // the model puts the marker in `clusters` instead of a list, and the
+    // run's outcome must say where it went wrong without repeating it.
+    let s = Scratch::with_docs();
+    let cfg = config(5.0);
+    let marker = "ZEPHTRIAGEMARKER";
+    let violating = json!({"clusters": format!("{marker} is not a list"), "dropped": []});
+    let http = ReplayHttp::new(200, answer_sse(&violating));
+    let report = run(
+        &cfg,
+        &http,
+        &s,
+        &LabTriage::new(&cfg, &http, &NoCredential).unwrap(),
+        &NoCredential,
+        "run-triage-marker",
+    );
+    let Outcome::Failed { stage, .. } = &report.record.outcome else {
+        panic!("expected a triage failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "triage");
+    let run = String::from_utf8(s.file("run-triage-marker", "run.json")).unwrap();
+    assert!(!run.contains(marker), "{run}");
+    assert!(
+        run.contains("not the JSON the prompt fixes"),
+        "the failure still says what went wrong: {run}"
+    );
+    assert!(!run.contains("invalid type"), "{run}");
+}
+
+#[test]
 fn no_scam_and_already_caught_are_the_only_dropped_reasons() {
     // The record's words are fixed, not free-form strings.
     for (reason, word) in [
@@ -734,17 +765,19 @@ fn a_full_run_with_the_real_triage_publishes_from_exactly_the_two_new_clusters()
 }
 
 #[test]
-fn a_triage_error_fails_the_run_drops_its_calls_and_keeps_the_guard_charge() {
-    // review-p6, pinned honestly: a contract-violating answer was sent and
-    // billed, so the guard keeps its charge, but the failing triage's calls
-    // are absent from the record and the batch stays pending.
+fn a_sent_triage_error_keeps_its_evidence_settles_the_batch_and_keeps_the_charge() {
+    // #31, replacing the test that pinned the old behaviour: a sent answer
+    // that breaks the contract is billed, so its request and answer are kept
+    // for a diagnosis and the batch is settled instead of being sent to the
+    // same deterministic failure, and paid for, every run.
     let s = Scratch::with_docs();
     let cfg = config(5.0);
     let violating = json!({
         "clusters": [{"id": "c1", "submission_ids": ["sub-not-given"]}],
         "dropped": [],
     });
-    let http = ReplayHttp::new(200, answer_sse(&violating));
+    let answer = answer_sse(&violating);
+    let http = ReplayHttp::new(200, answer.clone());
     let report = run(
         &cfg,
         &http,
@@ -767,24 +800,70 @@ fn a_triage_error_fails_the_run_drops_its_calls_and_keeps_the_guard_charge() {
     let run = s.run_json("run-bad-triage");
     assert_eq!(run["outcome"]["kind"], "failed");
     assert_eq!(run["outcome"]["stage"], "triage");
-    // The guard was charged for the answered call...
+    // The guard was charged for the answered call, and the call is in the
+    // record with the same charge: the answer was paid for once.
     assert_eq!(run["spend"]["spent_usd"], hydrogen_usage().cost_usd_list);
-    // ...though its calls are dropped from the record.
-    assert_eq!(run["calls"].as_array().unwrap().len(), 0);
+    assert_eq!(run["calls"].as_array().unwrap().len(), 1);
+    assert_eq!(run["calls"][0]["label"], "triage");
+    assert_eq!(run["calls"][0]["sent"], true);
+    assert_eq!(
+        run["calls"][0]["charged_usd"],
+        hydrogen_usage().cost_usd_list
+    );
+    // The request and the answer are kept as evidence, the answer byte for
+    // byte as it arrived.
     assert!(
-        !s.records()
+        s.records()
             .join("run-bad-triage")
             .join("triage.request.json")
             .exists()
     );
-    assert!(
-        !s.records()
-            .join("run-bad-triage")
-            .join("request.json")
-            .exists()
+    assert_eq!(s.file("run-bad-triage", "triage.response.sse"), answer);
+    // Answered and unusable: the same batch is not sent again.
+    let mut all = batch_ids();
+    all.sort();
+    assert_eq!(s.consumed(), all);
+    assert!(s.pending().is_empty());
+}
+
+#[test]
+fn a_retryable_triage_outage_keeps_the_call_and_leaves_the_batch_pending() {
+    // #31: an HTTP 503 is not an answer, so the call (and its error) is kept
+    // for the record but the submissions stay pending for the next run.
+    let s = Scratch::with_docs();
+    let cfg = config(5.0);
+    let error =
+        br#"{"error":{"code":503,"message":"The service is overloaded.","status":"UNAVAILABLE"}}"#;
+    let http = ReplayHttp::by_model(vec![
+        (clarity_lab::tune::MODEL, 503, error.to_vec()),
+        (clarity_lab::request::MODEL, 200, distil_answer()),
+    ]);
+    let report = run(
+        &cfg,
+        &http,
+        &s,
+        &LabTriage::new(&cfg, &http, &NoCredential).unwrap(),
+        &NoCredential,
+        "run-triage-503",
     );
-    // Nothing was settled: the batch waits for a later run.
-    assert!(s.consumed().is_empty());
+    assert_eq!(http.calls(), 1, "only the triage call was made");
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a triage failure, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "triage");
+    assert!(reason.contains("503"), "{reason}");
+    let run = s.run_json("run-triage-503");
+    assert_eq!(run["calls"].as_array().unwrap().len(), 1);
+    assert_eq!(run["calls"][0]["label"], "triage");
+    assert_eq!(run["calls"][0]["sent"], true);
+    assert!(
+        s.records()
+            .join("run-triage-503")
+            .join("triage.error.json")
+            .exists(),
+        "the error is kept as evidence"
+    );
+    assert!(s.consumed().is_empty(), "nothing was settled");
     assert_eq!(s.pending(), batch_ids());
 }
 

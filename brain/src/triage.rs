@@ -14,7 +14,10 @@
 //!    with the configured triage model, charged what it used, and answered
 //!    under a strict contract. A violation of that contract is a triage
 //!    error: the run records `failed("triage")` and never repairs an
-//!    answer.
+//!    answer. A failure after the request left carries its [`CallRecord`] in
+//!    a [`TriageFailure`], so the run keeps the request and answer as
+//!    evidence and settles a paid, unusable answer instead of sending the
+//!    same batch to the same failure every run (issue #31).
 //!
 //! [`PassThroughTriage`] stays as the test stub that holds the triage stage
 //! still while other stages are pinned.
@@ -76,6 +79,26 @@ pub struct TriageOutcome {
     #[serde(skip)]
     pub calls: Vec<crate::distiller::CallRecord>,
 }
+
+/// A triage that failed, with the call it made (if any) and whether the same
+/// batch may be sent again (issue #31). The run keeps `calls` in its record
+/// either way, so a diagnosis reads the request and the answer instead of
+/// paying for them again; `retry` is true only when nothing was sent or the
+/// service refused with a retryable status (429, 503) or did not answer.
+#[derive(Debug)]
+pub struct TriageFailure {
+    pub why: String,
+    pub calls: Vec<CallRecord>,
+    pub retry: bool,
+}
+
+impl std::fmt::Display for TriageFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for TriageFailure {}
 
 pub trait Triage {
     /// What the record calls this triage.
@@ -235,8 +258,18 @@ struct AnswerCluster {
 /// in the record (`triage.response.sse`), scrubbed, so a diagnosis reads it
 /// there.
 fn parse_answer(text: &str, known: &[String]) -> Result<(Vec<Cluster>, Vec<String>)> {
-    let answer: Answer = serde_json::from_str(text)
-        .map_err(|e| anyhow::anyhow!("the triage answer is not the JSON the prompt fixes: {e}"))?;
+    // Never interpolate serde's message: a type mismatch quotes the offending
+    // value, which here is text the model wrote (issue #34). The category and
+    // position say where it failed without repeating it; the answer itself is
+    // kept in the record.
+    let answer: Answer = serde_json::from_str(text).map_err(|e| {
+        anyhow::anyhow!(
+            "the triage answer is not the JSON the prompt fixes ({:?} at line {}, column {})",
+            e.classify(),
+            e.line(),
+            e.column()
+        )
+    })?;
     let known: HashSet<&str> = known.iter().map(String::as_str).collect();
     let mut named: HashSet<&str> = HashSet::new();
     let mut clusters = Vec::with_capacity(answer.clusters.len());
@@ -329,7 +362,14 @@ impl Triage for LabTriage<'_> {
         // A guard stop is the run's failure at the triage stage, never an
         // over-budget outcome: nothing was sent, and the batch stays
         // pending for a later run.
-        guard.check(&est).map_err(|why| anyhow::anyhow!(why))?;
+        if let Err(why) = guard.check(&est) {
+            return Err(TriageFailure {
+                why,
+                calls: Vec::new(),
+                retry: true,
+            }
+            .into());
+        }
         let made = call_in_memory(
             &CallOptions {
                 body: &body,
@@ -346,12 +386,22 @@ impl Triage for LabTriage<'_> {
         let outcome = match made.result {
             Ok(o) => o,
             Err(e) => {
-                // The request may have left: the guard keeps its charge, and
-                // a failing triage's calls are not kept in the record.
+                // The request may have left: the guard keeps its charge. The
+                // call is kept so the run records what it paid for, and the
+                // batch is sent again only when the failure says that could
+                // succeed (nothing was sent, no answer, or a retryable 429 or
+                // 503).
                 if call.sent {
                     guard.charge_worst_case(&est);
                 }
-                return Err(anyhow::anyhow!("{e:#}"));
+                let why = format!("{e:#}");
+                let retry = !call.sent || clarity_lab::distill::retryable_call_failure(&why);
+                return Err(TriageFailure {
+                    why,
+                    calls: vec![call],
+                    retry,
+                }
+                .into());
             }
         };
         // A real answer always counts its prompt tokens; none reported means
@@ -367,10 +417,33 @@ impl Triage for LabTriage<'_> {
         }
         call.request_sha256 = Some(outcome.request_sha256);
 
-        let text = extract_output(&outcome.response)
-            .map_err(|e| anyhow::anyhow!("the triage answer is unusable: {e:#}"))?;
+        // Answered and billed: an unusable or contract-violating answer is
+        // kept as evidence and settles the batch, as the distiller's own
+        // unusable answer does. A retry would send the same batch and fail
+        // the same way.
+        let text = match extract_output(&outcome.response) {
+            Ok(text) => text,
+            Err(e) => {
+                return Err(TriageFailure {
+                    why: format!("the triage answer is unusable: {e:#}"),
+                    calls: vec![call],
+                    retry: false,
+                }
+                .into());
+            }
+        };
         let ids: Vec<String> = batch.iter().map(|s| s.id.clone()).collect();
-        let (clusters, no_scam) = parse_answer(&text, &ids)?;
+        let (clusters, no_scam) = match parse_answer(&text, &ids) {
+            Ok(answer) => answer,
+            Err(e) => {
+                return Err(TriageFailure {
+                    why: format!("{e:#}"),
+                    calls: vec![call],
+                    retry: false,
+                }
+                .into());
+            }
+        };
         for id in no_scam {
             dropped.push(Dropped {
                 id,

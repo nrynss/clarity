@@ -287,7 +287,7 @@ fn run_command(
         serde_json::to_string_pretty(&serde_json::json!({
             "run_id": report.record.run_id,
             "record": report.location,
-            "outcome": report.record.outcome,
+            "outcome": printed(&report.record.outcome),
             "spend": report.record.spend,
         }))?
     );
@@ -295,6 +295,23 @@ fn run_command(
         Outcome::Published { .. } | Outcome::NothingNew { .. } => ExitCode::SUCCESS,
         _ => ExitCode::FAILURE,
     })
+}
+
+/// What a run prints: the outcome's kind, and the version or stage, never its
+/// free-text reason. A reason can name a family id or quote text the model
+/// wrote; the record holds it, and the record's location is printed here so a
+/// diagnosis can read it there (issue #34).
+fn printed(outcome: &Outcome) -> serde_json::Value {
+    use serde_json::json;
+    match outcome {
+        Outcome::Published { version, target } => {
+            json!({"kind": "published", "version": version, "target": target})
+        }
+        Outcome::GateFailed { version, .. } => json!({"kind": "gate_failed", "version": version}),
+        Outcome::NothingNew { .. } => json!({"kind": "nothing_new"}),
+        Outcome::OverBudget { .. } => json!({"kind": "over_budget"}),
+        Outcome::Failed { stage, .. } => json!({"kind": "failed", "stage": stage}),
+    }
 }
 
 /// Who rolled back: a name or role, never an e-mail. A record is committed to

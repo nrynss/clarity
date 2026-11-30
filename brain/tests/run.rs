@@ -160,7 +160,7 @@ impl Scratch {
     pub fn run_publisher(
         &self,
         cfg: &Config,
-        http: &ReplayHttp,
+        http: &dyn clarity_lab::http::Http,
         publisher: &dyn Publisher,
         triage: &dyn Triage,
         run_id: &str,
@@ -431,6 +431,70 @@ fn a_gate_failure_publishes_nothing_and_records_why() {
     assert_eq!(consumed(&s).len(), ACCEPTED.len() + REJECTED.len());
 }
 
+/// A publisher whose live version is v2 while its previous slot holds v3: a
+/// rollback from v3 to v2. It records every version it is asked to publish.
+struct RolledBackPublisher {
+    base: Published,
+    dir: PathBuf,
+    published: std::cell::RefCell<Vec<u32>>,
+}
+
+impl Publisher for RolledBackPublisher {
+    fn current(&self) -> anyhow::Result<Option<Published>> {
+        Ok(Some(self.base.clone()))
+    }
+
+    fn highest_known(&self) -> anyhow::Result<Option<u32>> {
+        // v3 is kept for rollback; a new pack must not reuse its number.
+        Ok(Some(3))
+    }
+
+    fn publish(
+        &self,
+        base: Option<&Published>,
+        version: u32,
+        text: &str,
+    ) -> anyhow::Result<Receipt> {
+        assert_eq!(base.map(|b| b.version), Some(self.base.version));
+        std::fs::create_dir_all(&self.dir).unwrap();
+        std::fs::write(self.dir.join(format!("v{version}.json")), text).unwrap();
+        self.published.borrow_mut().push(version);
+        Ok(Receipt {
+            target: "directory".to_string(),
+            version,
+        })
+    }
+}
+
+#[test]
+fn after_a_rollback_the_next_run_does_not_reuse_the_rolled_back_number() {
+    // #25: current is v2, previous is the bad v3. The next candidate is v4,
+    // so a phone that already fetched v3 does not skip a different pack that
+    // carries the same number.
+    let s = Scratch::fixtures();
+    let base = Published {
+        version: 2,
+        text: std::fs::read_to_string(repo().join("definitions/v2.json")).unwrap(),
+    };
+    let publisher = RolledBackPublisher {
+        base,
+        dir: s.published(),
+        published: std::cell::RefCell::new(Vec::new()),
+    };
+    let http = ReplayHttp::new(200, v2_answer());
+    let report = s.run_publisher(&config(5.0), &http, &publisher, &PassThroughTriage, RUN_ID);
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+    assert_eq!(report.record.published_before, Some(2));
+    assert_eq!(report.record.candidate_version, Some(4));
+    assert_eq!(*publisher.published.borrow(), [4]);
+    assert!(s.published().join("v4.json").exists());
+    assert!(!s.published().join("v3.json").exists());
+}
+
 #[test]
 fn a_version_that_loses_recall_fails_the_gate() {
     // Ten of v1's families replaced under their own ids by a family that only
@@ -477,6 +541,33 @@ fn an_answer_that_is_not_families_publishes_nothing() {
             .as_str()
             .unwrap()
             .contains("does not match the definitions schema")
+    );
+}
+
+#[test]
+fn a_wrap_failure_does_not_carry_the_model_text_into_run_or_gate_json() {
+    // #34: serde quotes the offending value and the model-chosen family id.
+    // Neither may reach run.json or gate.json, which are described as free of
+    // submission and model text; the raw answer is kept in response.sse.
+    let s = Scratch::fixtures();
+    let marker = "ZEPHWRAP";
+    let mut family = water_family();
+    family["id"] = serde_json::json!("zephwrap-family");
+    family["name"] = serde_json::json!(format!("{marker} name"));
+    let (report, _) = s.run(&config(5.0), answer_with(&serde_json::json!([family])));
+    assert!(
+        matches!(report.record.outcome, Outcome::GateFailed { .. }),
+        "{:?}",
+        report.record.outcome
+    );
+    let run = String::from_utf8(s.file("run.json")).unwrap();
+    let gate = String::from_utf8(s.file("gate.json")).unwrap();
+    for text in [&run, &gate] {
+        assert!(!text.contains(marker), "{text}");
+    }
+    assert!(
+        run.contains("does not match the definitions schema"),
+        "the failure still says what went wrong: {run}"
     );
 }
 
@@ -954,6 +1045,108 @@ fn a_call_answered_with_an_error_is_failed_consumed_and_charged_its_worst_case()
 }
 
 #[test]
+fn a_retryable_distil_answer_keeps_the_batch_pending_and_charges_the_worst_case() {
+    // #32: a quota refusal or an overloaded service is not an answer, so the
+    // same batch may be tried again; the call is kept as evidence and the
+    // guard still keeps its conservative charge.
+    for status in [429u16, 503] {
+        let s = Scratch::fixtures();
+        let http = ReplayHttp::new(
+            status,
+            format!(
+                r#"{{"error":{{"code":{status},"message":"try later","status":"UNAVAILABLE"}}}}"#
+            ),
+        );
+        let report = s.run_http(&config(5.0), &http, &PassThroughTriage, RUN_ID);
+        assert_eq!(http.calls(), 1);
+        let Outcome::Failed { stage, reason } = &report.record.outcome else {
+            panic!("expected a failed call, got {:?}", report.record.outcome);
+        };
+        assert_eq!(stage, "distil call");
+        assert!(reason.contains(&status.to_string()), "{reason}");
+        let run = s.run_json();
+        assert_eq!(run["calls"].as_array().unwrap().len(), 1);
+        assert_eq!(run["calls"][0]["sent"], true);
+        assert!(s.record().join("error.json").exists(), "the error is kept");
+        let worst = run["calls"][0]["estimate"]["worst_case_usd"]
+            .as_f64()
+            .unwrap();
+        assert!(worst > 0.0);
+        assert_eq!(run["calls"][0]["charged_usd"].as_f64().unwrap(), worst);
+        assert_eq!(run["spend"]["spent_usd"].as_f64().unwrap(), worst);
+        // Nothing was answered, so nothing is settled but the rejected
+        // documents; the accepted batch waits for the next run.
+        let mut rejected: Vec<String> = REJECTED.iter().map(|s| s.to_string()).collect();
+        rejected.sort();
+        assert_eq!(consumed(&s), rejected);
+        let store = DirSubmissionStore::new(s.submissions());
+        let pending: Vec<String> = store.pending().unwrap().into_iter().map(|p| p.id).collect();
+        assert_eq!(pending, ACCEPTED);
+    }
+}
+
+/// An HTTP slot that never answers: the POST fails at the transport level.
+struct NoAnswerHttp {
+    posts: std::cell::Cell<usize>,
+}
+
+impl clarity_lab::http::Http for NoAnswerHttp {
+    fn post(
+        &self,
+        _req: &clarity_lab::http::HttpRequest,
+    ) -> anyhow::Result<clarity_lab::http::HttpResponse> {
+        self.posts.set(self.posts.get() + 1);
+        anyhow::bail!("connection reset by peer")
+    }
+}
+
+#[test]
+fn a_connection_failure_keeps_the_batch_pending() {
+    // #32: no response at all may equally succeed on the next run.
+    let s = Scratch::fixtures();
+    let http = NoAnswerHttp {
+        posts: std::cell::Cell::new(0),
+    };
+    let publisher = DirPublisher {
+        seed: Some(seed_v1(s.tmp.path())),
+        dir: s.published(),
+    };
+    let report = s.run_publisher(&config(5.0), &http, &publisher, &PassThroughTriage, RUN_ID);
+    assert_eq!(http.posts.get(), 1, "the request was attempted");
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a failed call, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "distil call");
+    assert!(reason.contains("connection reset"), "{reason}");
+    let run = s.run_json();
+    assert_eq!(run["calls"][0]["sent"], true);
+    let mut rejected: Vec<String> = REJECTED.iter().map(|s| s.to_string()).collect();
+    rejected.sort();
+    assert_eq!(consumed(&s), rejected);
+    let store = DirSubmissionStore::new(s.submissions());
+    let pending: Vec<String> = store.pending().unwrap().into_iter().map(|p| p.id).collect();
+    assert_eq!(pending, ACCEPTED);
+}
+
+#[test]
+fn a_200_answer_with_an_unusable_stream_is_settled_not_retried() {
+    // #32: the service answered (HTTP 200) but the stream is not usable. It
+    // was generated and may be billed, so the batch is settled; the raw
+    // stream is kept for diagnosis.
+    let s = Scratch::fixtures();
+    let stream = b"data: this is not the recorded event stream\n\n".to_vec();
+    let http = ReplayHttp::new(200, stream.clone());
+    let report = s.run_http(&config(5.0), &http, &PassThroughTriage, RUN_ID);
+    let Outcome::Failed { stage, reason } = &report.record.outcome else {
+        panic!("expected a failed call, got {:?}", report.record.outcome);
+    };
+    assert_eq!(stage, "distil call");
+    assert!(reason.contains("the stream is saved"), "{reason}");
+    assert_eq!(s.file("response.sse"), stream, "the answer is kept");
+    assert_eq!(consumed(&s), all_fixture_ids());
+}
+
+#[test]
 fn an_answer_cut_off_before_stop_is_failed_charged_and_consumed() {
     // Answered and billed, but not a clean STOP: the families are not used,
     // the actual usage is charged and the batch is not paid for again.
@@ -1078,7 +1271,16 @@ impl Publisher for FailingPublisher {
         Ok(self.current.clone())
     }
 
-    fn publish(&self, _version: u32, _text: &str) -> anyhow::Result<Receipt> {
+    fn highest_known(&self) -> anyhow::Result<Option<u32>> {
+        Ok(self.current.as_ref().map(|p| p.version))
+    }
+
+    fn publish(
+        &self,
+        _base: Option<&Published>,
+        _version: u32,
+        _text: &str,
+    ) -> anyhow::Result<Receipt> {
         anyhow::bail!("the Remote Config API answered HTTP 503")
     }
 }
@@ -1166,6 +1368,12 @@ fn a_failed_publish_keeps_the_candidate_and_leaves_the_batch_pending() {
 struct FailingRecorder;
 
 impl clarity_brain::record::RunRecorder for FailingRecorder {
+    fn preflight(&self, _run_id: &str) -> anyhow::Result<()> {
+        // The destination looks writable; the store fails only at the write,
+        // which is the failure this fake exists to exercise.
+        Ok(())
+    }
+
     fn record(
         &self,
         _run_id: &str,
@@ -1173,6 +1381,50 @@ impl clarity_brain::record::RunRecorder for FailingRecorder {
     ) -> anyhow::Result<String> {
         anyhow::bail!("the record store is unavailable")
     }
+}
+
+#[test]
+fn an_existing_record_destination_is_refused_before_any_call() {
+    // #26: the record destination is now checked before the model calls, so
+    // a run that cannot keep its record spends nothing and settles nothing.
+    let s = Scratch::fixtures();
+    let cfg = config(5.0);
+    std::fs::create_dir_all(s.records().join(RUN_ID)).unwrap();
+    let http = ReplayHttp::new(200, v2_answer());
+    let distiller = LabDistiller::new(&cfg, &http, &NoCredential).expect("the distiller builds");
+    let store = DirSubmissionStore::new(s.submissions());
+    let publisher = DirPublisher {
+        seed: Some(seed_v1(s.tmp.path())),
+        dir: s.published(),
+    };
+    let recorder = DirRecorder { root: s.records() };
+    let err = run_once(
+        &cfg,
+        &Services {
+            store: &store,
+            triage: &PassThroughTriage,
+            distiller: &distiller,
+            publisher: &publisher,
+            recorder: &recorder,
+        },
+        &RunSettings {
+            run_id: RUN_ID.to_string(),
+            started_at: STARTED_AT.to_string(),
+            dry_run: false,
+        },
+    )
+    .expect_err("the existing record is refused");
+    assert!(
+        format!("{err:#}").contains("already exists"),
+        "the existing record is named: {err:#}"
+    );
+    assert_eq!(http.calls(), 0, "nothing was sent");
+    assert!(
+        consumed(&s).is_empty(),
+        "nothing was settled: every submission waits"
+    );
+    assert_eq!(store.pending().unwrap().len(), 5);
+    assert!(!s.published().join("v2.json").exists());
 }
 
 #[test]
@@ -1536,5 +1788,73 @@ fn a_removed_id_the_published_version_holds_is_not_carried_back() {
         serde_json::json!([
             {"id": "insurance-bonus", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "published"}
         ])
+    );
+}
+
+#[test]
+fn a_published_variant_of_a_removed_id_is_blocked_and_excused_by_the_gate() {
+    // #29: the block drops a published variant as well as the removed id
+    // itself. The gate excuses only an id in the removal record exactly, so
+    // the variant it never saw had to be named to the gate as well, or every
+    // run failed after paying for the answer.
+    let s = Scratch::fixtures();
+    let seed = s.tmp.path().join("seed");
+    std::fs::create_dir_all(&seed).unwrap();
+    let mut published = v1();
+    for (id, phrase) in [
+        ("insurance-bonus", "policy bonus pending"),
+        ("insurance-bonus-lapse", "lapsed policy bonus fee"),
+    ] {
+        let mut family = water_family();
+        family["id"] = serde_json::json!(id);
+        family["phrases"] = serde_json::json!([phrase, format!("{phrase} notice")]);
+        published["families"].as_array_mut().unwrap().push(family);
+    }
+    std::fs::write(seed.join("v1.json"), published.to_string()).unwrap();
+
+    let removals = s.tmp.path().join("removals");
+    std::fs::create_dir_all(removals.join("v1")).unwrap();
+    std::fs::write(
+        removals.join("v1/removed.json"),
+        serde_json::json!({
+            "removed": [{"id": "insurance-bonus", "reason": "the user removed it"}],
+            "decided_by": "user",
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut cfg = config(5.0);
+    cfg.removals = removals;
+
+    let publisher = DirPublisher {
+        seed: Some(seed),
+        dir: s.published(),
+    };
+    let http = ReplayHttp::new(200, answer_with(&serde_json::json!([water_family()])));
+    let report = s.run_publisher(&cfg, &http, &publisher, &PassThroughTriage, RUN_ID);
+    assert!(
+        report.record.outcome.published(),
+        "{:?}",
+        report.record.outcome
+    );
+
+    // Both families were blocked from the published version, in its order.
+    assert_eq!(
+        s.run_json()["blocked"],
+        serde_json::json!([
+            {"id": "insurance-bonus", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "published"},
+            {"id": "insurance-bonus-lapse", "removed": "insurance-bonus", "record": "v1/removed.json", "from": "published"}
+        ])
+    );
+    // The gate excused both, so its report holds no dropped-id failure.
+    let gate: Value = serde_json::from_slice(&s.file("gate.json")).unwrap();
+    assert_eq!(gate["passed"], true);
+    assert_eq!(gate["failures"], serde_json::json!([]));
+    // Neither is in the published version.
+    let got = published_ids(&s);
+    assert!(!got.contains(&"insurance-bonus".to_string()), "{got:?}");
+    assert!(
+        !got.contains(&"insurance-bonus-lapse".to_string()),
+        "{got:?}"
     );
 }

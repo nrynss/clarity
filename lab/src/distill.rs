@@ -166,12 +166,17 @@ pub fn wrap(
 ) -> Result<String, String> {
     let mut parsed: Vec<Family> = Vec::with_capacity(families.len());
     for (i, f) in families.into_iter().enumerate() {
-        let id = f
-            .get("id")
-            .and_then(Value::as_str)
-            .map_or_else(|| format!("#{}", i + 1), str::to_string);
-        let fam: Family = serde_json::from_value(f)
-            .map_err(|e| format!("family {id} does not match the definitions schema: {e}"))?;
+        // Never interpolate the model-chosen id or serde's message: a type
+        // mismatch quotes the offending value, which is text the model wrote
+        // (issue #34). The position says which family failed; the answer
+        // itself is kept in the run's response files.
+        let fam: Family = serde_json::from_value(f).map_err(|e| {
+            format!(
+                "family #{} does not match the definitions schema ({:?})",
+                i + 1,
+                e.classify()
+            )
+        })?;
         parsed.push(fam);
     }
     let defs = Definitions {
@@ -813,6 +818,29 @@ pub fn send(opts: &SendOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Re
     })
 }
 
+/// The HTTP status a failed call's message reports, when the service answered
+/// with a non-200 status. [`call_model`] writes `<model> answered HTTP
+/// <status>` as the first line; a transport error has no such line.
+pub fn answered_status(error: &str) -> Option<u16> {
+    let rest = error.split(" answered HTTP ").nth(1)?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+/// Whether a failed call may succeed if the same body is sent again: nothing
+/// came back, the service is over quota (429), or it is overloaded (503).
+/// Every other answer is one a retry would repeat, so its batch is settled
+/// rather than paid for again (issue #32).
+pub fn retryable_call_failure(error: &str) -> bool {
+    // A 200 whose stream could not be merged was answered: it was generated
+    // (and may be billed), so it is settled, not sent again. `transmit`
+    // appends this phrase after saving the raw stream.
+    if error.contains("(the stream is saved as ") {
+        return false;
+    }
+    matches!(answered_status(error), None | Some(429 | 503))
+}
+
 /// One call for a caller that keeps no directory: the brain.
 #[derive(Debug, Clone, Copy)]
 pub struct CallOptions<'a> {
@@ -912,4 +940,35 @@ pub fn civil_date(days: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_failure_is_retryable_only_when_a_retry_could_succeed() {
+        // The exact first line `call_model` builds for a non-200 answer.
+        let answer = |status: u16| {
+            format!(
+                "some-model answered HTTP {status} (SOMETHING): a message\n(the answer is kept)"
+            )
+        };
+        assert_eq!(answered_status(&answer(429)), Some(429));
+        assert_eq!(answered_status(&answer(503)), Some(503));
+        assert!(retryable_call_failure(&answer(429)));
+        assert!(retryable_call_failure(&answer(503)));
+
+        // A deterministic refusal and a generated-but-unusable answer are
+        // not retried with the same body.
+        assert!(!retryable_call_failure(&answer(400)));
+        assert!(!retryable_call_failure(&answer(403)));
+        assert_eq!(answered_status("connection reset by peer"), None);
+        // Nothing came back: the batch may be sent again.
+        assert!(retryable_call_failure("connection reset by peer"));
+        // A 200 whose stream is unusable was answered: settle it.
+        assert!(!retryable_call_failure(
+            "a stream chunk is not JSON (the stream is saved as response.sse)"
+        ));
+    }
 }

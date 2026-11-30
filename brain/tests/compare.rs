@@ -255,6 +255,42 @@ fn the_comparison_runs_each_model_on_the_same_set_and_publishes_nothing() {
 }
 
 #[test]
+fn a_second_comparison_into_the_same_out_makes_no_call() {
+    // #26: the run id is fixed per model, so a repeated command used to pay
+    // for the first model's answer and only then find its record directory.
+    // The record destination is checked before the call now.
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let models = vec![CARBON.to_string()];
+    let published = seed_v1(tmp.path());
+    let submissions = set_dir();
+    let set = || CompareSet {
+        models: &models,
+        submissions: &submissions,
+        published: &published,
+        out: &out,
+        started_at: STARTED_AT,
+        dry_run: true,
+    };
+    let first_http = ReplayHttp::by_model(vec![(CARBON, 200, whole_set())]);
+    compare(&config(), &set(), &first_http, &NoCredential).expect("the first comparison runs");
+    assert_eq!(first_http.calls(), 1);
+
+    let second_http = ReplayHttp::by_model(vec![(CARBON, 200, whole_set())]);
+    let err = compare(&config(), &set(), &second_http, &NoCredential)
+        .expect_err("the existing record is refused");
+    assert!(
+        format!("{err:#}").contains("already exists"),
+        "the existing record is named: {err:#}"
+    );
+    assert_eq!(
+        second_http.calls(),
+        0,
+        "the existing record was found before the model was called"
+    );
+}
+
+#[test]
 fn a_bad_answer_is_a_failed_column_not_a_published_one() {
     // T6.5's second answer, replayed as Neon's: the run fails on relevance,
     // nothing is held, and the row says why.

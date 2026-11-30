@@ -690,6 +690,11 @@ fn a_failed_record_write_after_a_publish_consumes_the_batch() {
 struct FailingRecorder;
 
 impl RunRecorder for FailingRecorder {
+    fn preflight(&self, _run_id: &str) -> anyhow::Result<()> {
+        // The destination looks writable; the store fails only at the write.
+        Ok(())
+    }
+
     fn record(&self, _run_id: &str, _files: &[RecordFile]) -> anyhow::Result<String> {
         anyhow::bail!("the record store is unavailable")
     }

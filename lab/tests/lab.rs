@@ -2760,11 +2760,17 @@ fn wrap_is_shared_and_matches_what_the_lab_writes() {
     let families = parsed["families"].as_array().unwrap().clone();
     let text = distill::wrap(1, request::MODEL, "2000-01-02", families).unwrap();
     assert_eq!(text, written);
-    // A family the core's types do not accept is a reason, not a panic.
+    // A family the core's types do not accept is a reason, not a panic. The
+    // model-chosen id is not echoed: the reason names its position and the
+    // parser's category only (issue #34).
     let why = distill::wrap(1, "m", "2000-01-02", vec![json!({"id": "only-an-id"})]).unwrap_err();
     assert!(
-        why.contains("only-an-id") && why.contains("does not match"),
+        why.contains("family #1") && why.contains("does not match"),
         "{why}"
+    );
+    assert!(
+        !why.contains("only-an-id"),
+        "the model id is not echoed: {why}"
     );
 }
 

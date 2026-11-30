@@ -67,6 +67,15 @@ fn triage_answer() -> Vec<u8> {
     format!("data: {chunk}\n\n").into_bytes()
 }
 
+/// One clean SSE answer carrying `answer` as the model's text.
+fn answer_sse(answer: &serde_json::Value) -> Vec<u8> {
+    let chunk = serde_json::json!({
+        "candidates": [{"content": {"role": "model", "parts": [{"text": answer.to_string()}]}, "finishReason": "STOP"}],
+        "usageMetadata": {"promptTokenCount": 500, "candidatesTokenCount": 100, "totalTokenCount": 600},
+    });
+    format!("data: {chunk}\n\n").into_bytes()
+}
+
 /// A dry run against the fixture queue with `distil` as the recorded distil
 /// answer. The tempdir is returned: it holds the recorded answer and
 /// everything the run wrote.
@@ -131,6 +140,43 @@ fn dry_run_writes_only_under_out() {
             .join("brain/tests/fixtures/submissions/consumed.jsonl")
             .exists()
     );
+}
+
+#[test]
+fn a_model_echoed_parse_error_is_not_printed_or_recorded() {
+    // #34: the run's summary used to print the outcome's free-text reason,
+    // and the triage parser's serde message can quote the model's own text.
+    // The marker must be absent from stdout and run.json; the answer itself
+    // stays in the record's triage.response.sse, where a diagnosis reads it.
+    let repo = repo();
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let marker = "ZEPHSTDOUTMARKER";
+    let triage = tmp.path().join("triage-answer.sse");
+    let answer = serde_json::json!({"clusters": format!("{marker} is not a list"), "dropped": []});
+    std::fs::write(&triage, answer_sse(&answer)).unwrap();
+    let run = brain_command(&repo)
+        .args(["run", "--dry-run", "--submissions"])
+        .arg(repo.join("brain/tests/fixtures/submissions"))
+        .arg("--published")
+        .arg(seed_v1(tmp.path()))
+        .arg("--triage-response")
+        .arg(&triage)
+        .arg("--response")
+        .arg(repo.join("brain/tests/fixtures/answer-v2.sse"))
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .expect("the binary runs");
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert_eq!(run.status.code(), Some(1), "{stdout}");
+    assert!(!stdout.contains(marker), "{stdout}");
+    let summary: serde_json::Value = serde_json::from_str(&stdout).expect("a JSON summary");
+    assert_eq!(summary["outcome"]["kind"], "failed");
+    assert_eq!(summary["outcome"]["stage"], "triage");
+    let record = PathBuf::from(summary["record"].as_str().unwrap());
+    let run_json = std::fs::read_to_string(record.join("run.json")).unwrap();
+    assert!(!run_json.contains(marker), "{run_json}");
 }
 
 #[test]

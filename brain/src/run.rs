@@ -4,12 +4,14 @@
 //!
 //! Submissions are marked consumed only after the record is written, and only
 //! when the run reached a decision that spent or settled them: a publish, a
-//! gate failure, an unusable answer, a call that was sent and failed (it may
-//! be billed, so the batch is never paid for twice), a deterministic
-//! distil-call render failure (a retry cannot fix it, so the batch is
-//! settled, not repeated), nothing new, or a rejected document. A run the
-//! guard stopped, or one that failed before a request left, leaves its
-//! accepted submissions pending for the next run.
+//! gate failure, an unusable answer, a call the service answered with a
+//! non-retryable status (it may be billed, so the batch is never paid for
+//! twice), a deterministic distil-call render failure (a retry cannot fix it,
+//! so the batch is settled, not repeated), nothing new, or a rejected
+//! document. A run the guard stopped, one that failed before a request left,
+//! or one whose call got no answer or a retryable 429/503 leaves its accepted
+//! submissions pending for the next run (issues #31 and #32). A failing call
+//! that was sent is still kept in the record, whatever the settlement.
 
 use anyhow::{Context, Result};
 use clarity_core::Definitions;
@@ -31,7 +33,7 @@ use crate::record::{
 use crate::removed::{block, load_removals, removed_id_list};
 use crate::spend::SpendGuard;
 use crate::submission::{SubmissionStore, accept, safe_id};
-use crate::triage::Triage;
+use crate::triage::{Triage, TriageFailure};
 
 /// The outside world of one run, every part behind a trait.
 pub struct Services<'a> {
@@ -72,6 +74,12 @@ struct Run<'a> {
 /// store could not mark what the run consumed); every other failure is an
 /// outcome in the record.
 pub fn run_once(cfg: &Config, svc: &Services<'_>, settings: &RunSettings) -> Result<RunReport> {
+    // The record destination first, beside the gate's inputs: a run whose
+    // record cannot be written must not spend (issue #26). A failure here is
+    // an error, not an outcome, because no record can hold it.
+    svc.recorder
+        .preflight(&settings.run_id)
+        .context("the run record cannot be written")?;
     let mut run = Run {
         cfg,
         svc,
@@ -183,7 +191,14 @@ impl Run<'_> {
                 );
             }
         };
-        let version = published.as_ref().map_or(1, |p| p.version + 1);
+        // Above every number the publisher knows of, not only the current
+        // one: after a rollback the previous slot still holds the number the
+        // new pack must not reuse (issue #25).
+        let highest = match self.svc.publisher.highest_known() {
+            Ok(v) => v,
+            Err(e) => return failed("published version", format!("{e:#}")),
+        };
+        let version = highest.map_or(1, |v| v.saturating_add(1));
 
         // Submissions: the oldest up to the cap, each checked against the
         // contract and redacted again.
@@ -231,7 +246,21 @@ impl Run<'_> {
                 .triage(&accepted, current_compiled.as_ref(), &mut self.guard)
             {
                 Ok(t) => t,
-                Err(e) => return failed("triage", format!("{e:#}")),
+                Err(e) => {
+                    // Keep whatever the triage paid for, so the record holds
+                    // the request and answer a diagnosis reads. A sent but
+                    // unanswered call, or a retryable 429/503, leaves the
+                    // batch pending; anything else settled it (issue #31).
+                    if let Some(f) = e.downcast_ref::<TriageFailure>() {
+                        for call in &f.calls {
+                            self.keep_call(call);
+                        }
+                        if !f.retry {
+                            self.consume.extend(accepted_ids);
+                        }
+                    }
+                    return failed("triage", format!("{e:#}"));
+                }
             };
         for call in &triaged.calls {
             self.keep_call(call);
@@ -272,8 +301,11 @@ impl Run<'_> {
                 return failed("distil render", why);
             }
             Err(DistilFailure::Call(why)) => {
-                if sent {
-                    // The request left: it may be billed, so it is not resent.
+                // A request that left and was answered with a non-retryable
+                // status may be billed, so it is not resent. With no answer
+                // at all, or a retryable 429/503, the same batch may succeed
+                // on the next run and stays pending (issue #32).
+                if sent && !clarity_lab::distill::retryable_call_failure(&why) {
                     self.consume.extend(accepted_ids);
                 }
                 return failed("distil call", why);
@@ -294,6 +326,13 @@ impl Run<'_> {
         let (families, mut blocked) = block(families, &removals, "answer");
         let (families, merge) = merge_over_published(published_json.as_ref(), families);
         let (families, carried_back) = block(families, &removals, "published");
+        // The gate excuses only an id its removal record names exactly. A
+        // published variant is dropped by the block above (issue #29) and was
+        // never named there, so name every id this block removed from the
+        // published version too: those are exactly the ids the user's records
+        // took out.
+        let mut excused = removed_ids.clone();
+        excused.extend(carried_back.iter().map(|b| b.id.clone()));
         blocked.extend(carried_back);
         self.rec.merge = Some(merge);
         self.rec.blocked = blocked;
@@ -305,7 +344,7 @@ impl Run<'_> {
                     &text,
                     published_defs.as_ref(),
                     &required,
-                    &removed_ids,
+                    &excused,
                     &allowlist,
                     &cases,
                 ),
@@ -349,7 +388,11 @@ impl Run<'_> {
         // batch pending so the next run retries it. The retry reads the batch
         // and calls the distiller again, at the model call's cost; the kept
         // bytes are evidence, and what a manual recovery would publish.
-        match self.svc.publisher.publish(version, &text) {
+        match self
+            .svc
+            .publisher
+            .publish(published.as_ref(), version, &text)
+        {
             Ok(receipt) => {
                 self.consume.extend(accepted_ids);
                 self.files.push(RecordFile {

@@ -63,8 +63,15 @@ pub struct Receipt {
 pub trait Publisher {
     /// The version phones are given now, if any.
     fn current(&self) -> Result<Option<Published>>;
-    /// Publish a gated version. Only ever called after the gate passed.
-    fn publish(&self, version: u32, text: &str) -> Result<Receipt>;
+    /// The highest version number this publisher knows of: the published
+    /// version or the one kept for rollback, whichever is higher. A rollback
+    /// must not free a number for a new, different pack (issue #25).
+    fn highest_known(&self) -> Result<Option<u32>>;
+    /// Publish a gated version over `base`, the version this run read and
+    /// merged over. The write is refused if the live version is no longer
+    /// that one, so a rollback during the run is not silently undone
+    /// (issue #23). Only ever called after the gate passed.
+    fn publish(&self, base: Option<&Published>, version: u32, text: &str) -> Result<Receipt>;
 }
 
 /// Versions as `vN.json` files. `current` is the highest version found in
@@ -115,8 +122,33 @@ impl Publisher for DirPublisher {
         }
     }
 
-    fn publish(&self, version: u32, text: &str) -> Result<Receipt> {
-        if let Some(cur) = self.current()?
+    fn highest_known(&self) -> Result<Option<u32>> {
+        // A directory publisher keeps no previous slot: the highest file it
+        // can see is both the current and the highest known version.
+        Ok(self.current()?.map(|p| p.version))
+    }
+
+    fn publish(&self, base: Option<&Published>, version: u32, text: &str) -> Result<Receipt> {
+        let current = self.current()?;
+        // The version this run merged over must still be the live one: a
+        // rollback or another publish in between is a refusal, never an
+        // overwrite (issue #23).
+        let unchanged = match (base, &current) {
+            (None, None) => true,
+            (Some(base), Some(cur)) => cur.version == base.version && cur.text == base.text,
+            _ => false,
+        };
+        if !unchanged {
+            let now = current.as_ref().map_or_else(
+                || "nothing".to_string(),
+                |c| format!("version {}", c.version),
+            );
+            bail!(
+                "the published version changed since this run read it (it is now {now}); \
+                 nothing was written"
+            );
+        }
+        if let Some(cur) = &current
             && version <= cur.version
         {
             bail!(
@@ -547,9 +579,38 @@ impl Publisher for RemoteConfigPublisher<'_> {
         self.current_of(&template.parameters)
     }
 
-    fn publish(&self, version: u32, text: &str) -> Result<Receipt> {
+    fn highest_known(&self) -> Result<Option<u32>> {
+        let (template, _head) = self.fetch()?;
+        let current = self.current_of(&template.parameters)?.map(|p| p.version);
+        let previous = self.previous_of(&template.parameters)?.map(|p| p.version);
+        // `None` sorts below every `Some`: one rollback slot covers a single
+        // rollback, and two rollbacks swap the same pair without lowering the
+        // highest number it has held.
+        Ok(current.max(previous))
+    }
+
+    fn publish(&self, base: Option<&Published>, version: u32, text: &str) -> Result<Receipt> {
         let (mut template, head) = self.fetch()?;
         let current = self.current_of(&template.parameters)?;
+        // The fresh read must still be the version the run merged over. The
+        // ETag below guards this read-to-write window only; this check covers
+        // the whole run, so a rollback while the model calls were in flight
+        // is not undone (issue #23).
+        let unchanged = match (base, &current) {
+            (None, None) => true,
+            (Some(base), Some(cur)) => cur.version == base.version && cur.text == base.text,
+            _ => false,
+        };
+        if !unchanged {
+            let now = current.as_ref().map_or_else(
+                || "nothing".to_string(),
+                |c| format!("version {}", c.version),
+            );
+            bail!(
+                "the published version changed since this run read it (it is now {now}); \
+                 nothing was written"
+            );
+        }
         if let Some(cur) = &current
             && version <= cur.version
         {
@@ -581,7 +642,22 @@ impl Publisher for RemoteConfigPublisher<'_> {
         let version_key = self.version_parameter().to_string();
         set_value(&mut template.parameters, &pack, text)?;
         set_value(&mut template.parameters, &version_key, &version.to_string())?;
-        self.put(&head, &template)?;
+        if let Err(e) = self.put(&head, &template) {
+            // The write may have landed before its answer was lost. Read the
+            // template once more: if it holds exactly what was sent, it did,
+            // and the run records a publish rather than a failure (issue #35).
+            return match self.current() {
+                Ok(Some(cur)) if cur.version == version && cur.text == text => Ok(Receipt {
+                    target: REMOTE_CONFIG_TARGET.to_string(),
+                    version,
+                }),
+                Ok(_) => Err(e),
+                Err(reread) => Err(e.context(format!(
+                    "the template could not be re-read after the publish failed ({reread:#}); \
+                     the write may have been applied"
+                ))),
+            };
+        }
         Ok(Receipt {
             target: REMOTE_CONFIG_TARGET.to_string(),
             version,

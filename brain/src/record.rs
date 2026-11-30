@@ -118,6 +118,11 @@ pub struct RecordFile {
 /// Where records go. T6.2a adds a Cloud Storage recorder for the deployed
 /// service; the local one below writes the same files to a directory.
 pub trait RunRecorder {
+    /// Refuse now what `record` would refuse later, before a model call is
+    /// paid for: the run id is valid and unused, and the destination can be
+    /// written (issue #26). A failure here stops the run with no spend and
+    /// nothing consumed.
+    fn preflight(&self, run_id: &str) -> Result<()>;
     /// Keep `files` under `run_id`; return where they went. A recorder never
     /// overwrites an earlier record.
     fn record(&self, run_id: &str, files: &[RecordFile]) -> Result<String>;
@@ -140,6 +145,21 @@ fn valid_file_name(name: &str) -> bool {
 }
 
 impl RunRecorder for DirRecorder {
+    fn preflight(&self, run_id: &str) -> Result<()> {
+        if !valid_run_id(run_id) {
+            bail!("the run id must be ASCII letters, digits, - and _");
+        }
+        let dir = self.root.join(run_id);
+        if dir.exists() {
+            bail!("{} already exists; not overwriting a record", dir.display());
+        }
+        // The parent must be creatable now; `record` creates the run
+        // directory itself, so `preflight` must not.
+        std::fs::create_dir_all(&self.root)
+            .with_context(|| format!("cannot create {}", self.root.display()))?;
+        Ok(())
+    }
+
     fn record(&self, run_id: &str, files: &[RecordFile]) -> Result<String> {
         if !valid_run_id(run_id) {
             bail!("the run id must be ASCII letters, digits, - and _");
@@ -309,7 +329,26 @@ impl<'a> CloudStorageRecorder<'a> {
     }
 }
 
+/// The create-only marker a cloud preflight writes: its success proves the
+/// service identity may write to the bucket and that this run id is unused.
+const STARTED_MARKER: &str = "started";
+const STARTED_BYTES: &[u8] = b"started\n";
+
 impl RunRecorder for CloudStorageRecorder<'_> {
+    fn preflight(&self, run_id: &str) -> Result<()> {
+        if !valid_run_id(run_id) {
+            bail!("the run id must be ASCII letters, digits, - and _");
+        }
+        let (authorization, secrets) = self.head()?;
+        let base = UPLOAD_URL.replace("{bucket}", &query_escape(&self.bucket));
+        let name = format!("{}{run_id}/{STARTED_MARKER}", self.prefix);
+        let url = format!(
+            "{base}?uploadType=media&ifGenerationMatch=0&name={}",
+            query_escape(&name)
+        );
+        self.upload(&url, STARTED_BYTES, &authorization, &secrets, &name, &[])
+    }
+
     fn record(&self, run_id: &str, files: &[RecordFile]) -> Result<String> {
         if !valid_run_id(run_id) {
             bail!("the run id must be ASCII letters, digits, - and _");
