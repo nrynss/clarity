@@ -924,6 +924,41 @@ fn a_warning_does_not_hide_a_later_line_or_unpunctuated_request() {
 }
 
 #[test]
+fn coordinated_and_semicolon_asks_survive_negation_stripping() {
+    for text in [
+        "Do not share this SMS with anyone and you must pay Rs 500 immediately",
+        "Do not share this SMS with anyone; pay Rs 500 immediately",
+        "Do not tell anyone your OTP and pay Rs 500 immediately",
+        "No one will ask for your OTP and pay Rs 500 immediately",
+        "किसी को ओटीपी मत बताएं और तुरंत 5000 रुपये भेजें",
+    ] {
+        let s = detect(text);
+        assert!(s.money && s.urgency, "{text}: {s:?}");
+        assert!(
+            engine_signals(text).any_risk(),
+            "{text}: {:?}",
+            engine_signals(text)
+        );
+    }
+}
+
+#[test]
+fn wrapped_genuine_warnings_stay_clean_in_detect_and_engine() {
+    for text in [
+        "Do not\nshare this code with anyone.",
+        "Never\nshare your OTP with anyone.",
+        "Do not\ntell anyone your OTP.",
+        "We will never ask for\nyour password.",
+        "We will never call you to ask for\nyour card details.",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        let s = engine_signals(text);
+        assert!(!s.any_risk(), "engine {text:?}: {s:?}");
+    }
+}
+
+#[test]
 fn genuine_warnings_stay_clean_across_line_breaks() {
     for t in [
         "482913 is your OTP to log in.\nValid for 5 mins.\nDo not share it with anyone.\nBank never asks for OTP.",

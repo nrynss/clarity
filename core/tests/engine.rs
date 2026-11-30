@@ -437,6 +437,46 @@ fn a_warning_cannot_hide_a_request_from_an_allowlisted_sender_or_the_model() {
 }
 
 #[test]
+fn coordinated_asks_from_an_allowlisted_sender_cannot_finalize_real() {
+    for text in [
+        "Do not share this SMS with anyone and you must pay Rs 500 immediately",
+        "Do not share this SMS with anyone; pay Rs 500 immediately",
+        "Do not tell anyone your OTP and pay Rs 500 immediately",
+        "No one will ask for your OTP and pay Rs 500 immediately",
+        "किसी को ओटीपी मत बताएं और तुरंत 5000 रुपये भेजें",
+    ] {
+        let a = run(text, Some(BANK));
+        assert!(a.signals.any_risk(), "{text}: {:?}", a.signals);
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+            "{text}"
+        );
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask, "{text}");
+    }
+}
+
+#[test]
+fn wrapped_genuine_warnings_from_an_allowlisted_sender_stay_clean() {
+    for text in [
+        "Do not\nshare this code with anyone.",
+        "Never\nshare your OTP with anyone.",
+        "Do not\ntell anyone your OTP.",
+        "We will never ask for\nyour password.",
+        "We will never call you to ask for\nyour card details.",
+    ] {
+        let a = run(text, Some(BANK));
+        assert!(!a.signals.any_risk(), "{text}: {:?}", a.signals);
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+            "{text}"
+        );
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real, "{text}");
+    }
+}
+
+#[test]
 fn a_genuine_multiline_warning_from_an_allowlisted_sender_stays_clean() {
     let a = run(
         "482913 is your OTP to log in.\nDo not share it with anyone.\nWe will never ask for your PIN.",
