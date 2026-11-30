@@ -124,7 +124,7 @@ confusion matrix, is in
 ## Try it
 
 - **Demo video:** https://www.youtube.com/watch?v=2hPpMazed9M
-- **Release APK:** https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk (v0.1.0)
+- **Release APK:** https://github.com/nrynss/clarity/releases/latest/download/clarity-release.apk (the latest release)
 - **Website:** https://clarity.nryn.dev
 
 Install the APK on an Android phone (Android 8.0 or later; the native library

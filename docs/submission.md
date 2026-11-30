@@ -35,7 +35,7 @@ Android
 - Repository: https://github.com/nrynss/clarity
 - Website: https://clarity.nryn.dev
 - Demo video: https://www.youtube.com/watch?v=2hPpMazed9M
-- Release APK: https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk
+- Release APK: https://github.com/nrynss/clarity/releases/latest/download/clarity-release.apk
 
 ## About the project
 
@@ -172,7 +172,7 @@ Vertex AI, uniffi, ML Kit
 
 ## Testing instructions
 
-1. Install the release APK (https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk) on an Android phone, Android 8.0 or
+1. Install the release APK (https://github.com/nrynss/clarity/releases/latest/download/clarity-release.apk) on an Android phone, Android 8.0 or
    later, `arm64-v8a`. No login is needed.
 2. Share a suspicious text message to Clarity from any messaging app, or open
    Clarity and paste one. Use invented messages; do not share real personal
