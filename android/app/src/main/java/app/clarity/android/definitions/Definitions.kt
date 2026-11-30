@@ -5,6 +5,7 @@ import android.util.Log
 import app.clarity.android.R
 import app.clarity.android.RemoteConfigGateway
 import app.clarity.android.RemoteConfigKeys
+import app.clarity.android.RemoteConfigOutcome
 import app.clarity.ffi.CompiledDefinitions
 import com.google.firebase.FirebaseApp
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
@@ -60,7 +61,7 @@ object Definitions {
      * blocked) still applies the pack Remote Config has already activated, which is what
      * lets an offline start keep it; a read that fails keeps the current pack.
      */
-    suspend fun refresh(app: FirebaseApp) {
+    suspend fun refresh(app: FirebaseApp): RefreshRound =
         DefinitionsRefresher(provider).refresh(
             fetch = { RemoteConfigGateway.fetch(app) },
             read = {
@@ -68,7 +69,6 @@ object Definitions {
                 config.getString(RemoteConfigKeys.DEFINITIONS_PACK) to config.getLong(RemoteConfigKeys.DEFINITIONS_VERSION)
             },
         )
-    }
 }
 
 /**
@@ -81,6 +81,17 @@ object Definitions {
 object DefinitionsRefresh {
     fun wanted(firstOpenOfDay: Boolean, fromReminder: Boolean): Boolean = firstOpenOfDay || fromReminder
 }
+
+/**
+ * What one refresh round did: the fetch's own outcome (null when it failed), the failure's
+ * class name when it did, and the provider's decision on the activated pack. The fetch
+ * outcome is what the start-up check reports; [pack] is what the engine now runs.
+ */
+data class RefreshRound(
+    val fetch: RemoteConfigOutcome?,
+    val fetchFailure: String?,
+    val pack: PackOutcome?,
+)
 
 /**
  * One fetch-and-apply round, with Remote Config behind two lambdas so the JVM tests can
@@ -99,22 +110,27 @@ class DefinitionsRefresher(
      * offline must not drop the pack an earlier run adopted. Only a real cancellation
      * leaves the round early; a read that fails keeps the current pack.
      */
-    suspend fun refresh(fetch: suspend () -> Unit, read: () -> Pair<String, Long>): PackOutcome? {
+    suspend fun refresh(fetch: suspend () -> RemoteConfigOutcome, read: suspend () -> Pair<String, Long>): RefreshRound {
+        var outcome: RemoteConfigOutcome? = null
+        var failure: String? = null
         try {
-            fetch()
+            outcome = fetch()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log(Log.WARN, "DEFINITIONS fetch failed ${e.javaClass.simpleName}; applying what is already activated")
+            failure = e.javaClass.simpleName
+            log(Log.WARN, "DEFINITIONS fetch failed $failure; applying what is already activated")
         }
-        return try {
-            val (pack, version) = read()
-            provider.onRemoteConfig(pack, version)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log(Log.WARN, "DEFINITIONS apply failed ${e.javaClass.simpleName}; keeping the current pack")
-            null
-        }
+        val pack =
+            try {
+                val (bytes, version) = read()
+                provider.onRemoteConfig(bytes, version)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log(Log.WARN, "DEFINITIONS apply failed ${e.javaClass.simpleName}; keeping the current pack")
+                null
+            }
+        return RefreshRound(outcome, failure, pack)
     }
 }

@@ -1,6 +1,7 @@
 package app.clarity.android
 
 import android.util.Log
+import app.clarity.android.definitions.Definitions
 import app.clarity.android.model.ModelConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
@@ -40,15 +41,31 @@ object BootChecks {
             report(false, "app-check", "${e.javaClass.simpleName}: ${e.message?.take(120)}")
         }
 
+    /**
+     * Runs the app's one definitions refresh and reports it, so the pack this fetch activates
+     * is the pack the engine adopts (and the family catalog can name). A failed fetch is
+     * still a check failure, but the round hands over the pack Remote Config had already
+     * activated.
+     */
     suspend fun remoteConfig(app: FirebaseApp): String =
         try {
-            val o = RemoteConfigGateway.fetch(app)
-            report(
-                true,
-                "remote-config",
-                "fetch ok activated=${o.activated} status=${o.lastFetchStatus} " +
-                    "definitions_version=${o.definitionsVersion} pack_len=${o.packLength}",
-            )
+            val round = Definitions.refresh(app)
+            val fetch = round.fetch
+            if (fetch != null) {
+                report(
+                    true,
+                    "remote-config",
+                    "fetch ok activated=${fetch.activated} status=${fetch.lastFetchStatus} " +
+                        "definitions_version=${fetch.definitionsVersion} pack_len=${fetch.packLength} " +
+                        "definitions=${round.pack?.decision} active=${Definitions.activeVersion}",
+                )
+            } else {
+                report(
+                    false,
+                    "remote-config",
+                    "fetch failed ${round.fetchFailure}; activated ${round.pack?.decision} active=${Definitions.activeVersion}",
+                )
+            }
         } catch (e: Throwable) {
             report(false, "remote-config", "${e.javaClass.simpleName}: ${e.message?.take(120)}")
         }

@@ -21,6 +21,9 @@ enum class Decision {
     /** Remote Config names a version already active: no re-validation, no swap. */
     SKIPPED_ACTIVE,
 
+    /** The pack's own `version` is lower than the current pack's: no downgrade. */
+    SKIPPED_OLDER,
+
     /** Remote Config carries no pack (its default): the current pack stays. */
     EMPTY,
 }
@@ -39,23 +42,37 @@ enum class Decision {
  * pack carries none, so the first delivery of a version is always validated and
  * adopted (even when its bytes equal the bundled ones).
  *
- * The two seams ([load], [log]) exist for the JVM unit tests, which cannot load the
- * core library; the production values are the FFI constructor and `android.util.Log`.
- * The tests' fakes throw the same exception kinds the live loader throws
- * (`ClarityFfiException.Json` for bytes that are not JSON, `ClarityFfiException.Invalid`
- * for a pack that breaks a validation rule), so the provider's handling path is the
- * live one.
+ * A fetched pack is also refused when its own `version` is lower than the current pack's
+ * own version, so an older activated pack cannot replace a newer bundled one after an
+ * app update. The two versions are different numbers: the marker can name a delivery
+ * while the pack names what it contains, and the pack's own version is what a report
+ * records. The app cannot load the core library in the JVM tests, so the comparison
+ * takes a [versionOf] seam (production: `CompiledDefinitions.version`).
  *
- * Not thread-safe by itself, but safe as used: [current] is volatile, an assessment
- * reads it without blocking, and a refresh swaps it wholesale. The replaced pack is
- * only dropped (its Rust side is reference-counted across the FFI; the cleaner frees
- * what is no longer referenced), never closed under a running assessment.
+ * Both `adoptBundled` and `onRemoteConfig` are serialized: start-up, the first open of a
+ * day, a reminder tap and the home screen's check can ask for a refresh at once, and
+ * whichever round applies last must still be the newest pack (a late older round is
+ * refused by the same lower-version rule).
+ *
+ * The seams ([load], [log], [versionOf]) exist for the JVM unit tests, which cannot load
+ * the core library; the production values are the FFI constructor, `android.util.Log` and
+ * `CompiledDefinitions.version`. The tests' fakes throw the same exception kinds the live
+ * loader throws (`ClarityFfiException.Json` for bytes that are not JSON,
+ * `ClarityFfiException.Invalid` for a pack that breaks a validation rule), so the
+ * provider's handling path is the live one.
+ *
+ * Both entry points are synchronized, while [current] and [activeVersion] are volatile so
+ * an assessment reads the live pack without blocking on a refresh; a refresh swaps the
+ * pack wholesale. The replaced pack is only dropped (its Rust side is reference-counted
+ * across the FFI; the cleaner frees what is no longer referenced), never closed under a
+ * running assessment.
  */
 class DefinitionsProvider(
     private val load: (String) -> CompiledDefinitions = { json -> CompiledDefinitions.fromJson(json) },
     private val log: (priority: Int, message: String) -> Unit = { priority, message ->
         Log.println(priority, TAG, message)
     },
+    private val versionOf: (CompiledDefinitions) -> Long = { defs -> defs.version().toLong() },
 ) {
     /** The pack every `assess` call gets: bundled, or the last valid fetched one. */
     @Volatile
@@ -67,14 +84,20 @@ class DefinitionsProvider(
     var activeVersion: Long = NO_VERSION
         private set
 
+    /** The current pack's own `version`, or null when no pack is loaded. */
+    @Volatile
+    private var currentPackVersion: Long? = null
+
     /**
      * Adopt the bundled pack (the app's fallback, loaded once at start-up). A bundled
      * pack that fails validation leaves [current] empty: the engine then assesses with
      * no definitions, exactly as before delivery existed, until a fetch succeeds.
      */
+    @Synchronized
     fun adoptBundled(json: String): PackOutcome =
         try {
-            swap(load(json), NO_VERSION)
+            val defs = load(json)
+            swap(defs, NO_VERSION, versionOf(defs))
             outcome(Decision.ADOPTED, NO_VERSION, json.length, "bundled pack active")
         } catch (e: Throwable) {
             outcome(Decision.REJECTED, NO_VERSION, json.length, "${causeLine(e)}; no pack until a fetch succeeds")
@@ -83,9 +106,15 @@ class DefinitionsProvider(
     /**
      * Apply one Remote Config read: the fetched pack bytes and [RemoteConfigKeys.DEFINITIONS_VERSION]'s
      * marker. An empty pack is Remote Config's "keep what you have". A version already
-     * active is skipped. Anything else is validated; a valid pack replaces the current
-     * one, a rejected one is logged and the current pack stays.
+     * active is skipped. Anything else is validated; a pack whose own `version` is lower
+     * than the current pack's is refused (no downgrade), and a valid pack that is equal
+     * or newer replaces the current one. A rejected pack is logged and the current pack
+     * stays.
+     *
+     * Serialized with [adoptBundled], so a late round from a slower read cannot replace
+     * a newer pack another round just adopted: it is refused by the same rule.
      */
+    @Synchronized
     fun onRemoteConfig(pack: String, version: Long): PackOutcome =
         when {
             pack.isEmpty() -> outcome(Decision.EMPTY, version, 0, "remote pack empty; keeping the current pack")
@@ -93,16 +122,29 @@ class DefinitionsProvider(
                 outcome(Decision.SKIPPED_ACTIVE, version, pack.length, "version $version already active; re-validation skipped")
             else ->
                 try {
-                    swap(load(pack), version)
-                    outcome(Decision.ADOPTED, version, pack.length, "fetched pack active")
+                    val defs = load(pack)
+                    val incoming = versionOf(defs)
+                    val held = currentPackVersion
+                    if (held != null && incoming < held) {
+                        outcome(
+                            Decision.SKIPPED_OLDER,
+                            version,
+                            pack.length,
+                            "own version $incoming is older than the current $held; keeping the current pack",
+                        )
+                    } else {
+                        swap(defs, version, incoming)
+                        outcome(Decision.ADOPTED, version, pack.length, "fetched pack active")
+                    }
                 } catch (e: Throwable) {
                     outcome(Decision.REJECTED, version, pack.length, "${causeLine(e)}; keeping the current pack")
                 }
         }
 
-    private fun swap(defs: CompiledDefinitions, version: Long) {
+    private fun swap(defs: CompiledDefinitions, version: Long, packVersion: Long) {
         current = defs
         activeVersion = version
+        currentPackVersion = packVersion
     }
 
     private fun outcome(decision: Decision, version: Long, packLength: Int, reason: String): PackOutcome {
@@ -118,6 +160,7 @@ class DefinitionsProvider(
                 Decision.REJECTED ->
                     if (version == NO_VERSION) "DEFINITIONS bundled rejected" else "DEFINITIONS rejected version=$version"
                 Decision.SKIPPED_ACTIVE -> "DEFINITIONS version=$version already active"
+                Decision.SKIPPED_OLDER -> "DEFINITIONS version=$version older; no downgrade"
                 Decision.EMPTY -> "DEFINITIONS remote pack empty"
             }
         log(priority, "$prefix len=$packLength $reason")
