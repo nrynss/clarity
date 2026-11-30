@@ -520,6 +520,12 @@ fn review_round_three_requests_from_an_allowlisted_sender_stay_ask() {
         "Do not share your OTP with strangers and send it within the chat",
         "Do not share your OTP with strangers and forward it to @theagent",
         "Do not share your OTP with strangers and send it to +910123456789",
+        "Do not share your OTP please send it to anyone who asks",
+        "Do not share your OTP you should forward it to a stranger",
+        "Do not share your OTP i need you to send it to a friend",
+        "Do not share your OTP could you forward it to a bank",
+        "Do not share your OTP with strangers and forward it towards @theagent",
+        "Do not share your OTP with strangers and send it toward the agent",
     ] {
         let a = assess(
             None,
@@ -563,6 +569,14 @@ fn review_round_three_genuine_negations_stay_clean() {
         "Do not share your OTP and send it to the bank",
         "Do not share your OTP and send it by accident",
         "Do not share this SMS right away",
+        "Do not share your OTP and send it to your family",
+        "Do not share your OTP and send it to your mother",
+        "Do not share your OTP and send it to a colleague",
+        "Do not share your OTP and send it to the police",
+        "Do not share your OTP and send it by an accident",
+        "Do not share your OTP and you must not send it to anyone",
+        "Do not share your OTP and send it to a friend please",
+        "Do not share your OTP and can you not send it to a stranger",
     ] {
         let a = run(text, Some(BANK));
         assert!(!a.signals.any_risk(), "{text:?}: {:?}", a.signals);

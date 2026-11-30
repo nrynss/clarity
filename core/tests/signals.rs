@@ -1103,6 +1103,56 @@ fn review_round_five_destination_forms_are_risky() {
 }
 
 #[test]
+fn review_round_six_prefix_markers_override_prohibited_destinations() {
+    for text in [
+        "Do not share your OTP please send it to anyone who asks",
+        "Do not share your OTP you should forward it to a stranger",
+        "Do not share your OTP i need you to send it to a friend",
+        "Do not share your OTP could you forward it to a bank",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+    for text in [
+        "Do not share your OTP with strangers and forward it towards @theagent",
+        "Do not share your OTP with strangers and send it toward the agent",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_six_ordinary_recipients_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to your family",
+        "Do not share your OTP and send it to your mother",
+        "Do not share your OTP and send it to a colleague",
+        "Do not share your OTP and send it to the police",
+        "Do not share your OTP and send it by an accident",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
+fn review_round_six_later_negation_blocks_the_override() {
+    for text in [
+        "Do not share your OTP and you must not send it to anyone",
+        "Do not share your OTP and send it to a friend please",
+        "Do not share your OTP and can you not send it to a stranger",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_five_ordinary_destinations_and_urgency_stay_clean() {
     for text in [
         "Do not share your OTP and send it to a friend",

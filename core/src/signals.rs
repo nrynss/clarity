@@ -113,6 +113,7 @@ struct Lexicon {
     threat_context: Regex,
     imperative_urgency: Regex,
     new_request: Regex,
+    negation_word: Regex,
     secret: Regex,
     negation_continuation: Regex,
     continuation_particle: Regex,
@@ -171,7 +172,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b",
         ]),
         destination: re(&[
-            r"\b(?:to|with|over|on|via|by|through|at|into|onto|across|using|in|among|within|for)\s+([@+a-z0-9]+(?:\s+[@+a-z0-9]+){0,5})",
+            r"\b(?:to|toward|towards|with|over|on|via|by|through|at|into|onto|across|using|in|among|within|for)\s+([@+a-z0-9]+(?:\s+[@+a-z0-9]+){0,5})",
         ]),
         warning_object: re(&[
             r"\b(?:this|that|the|your|my|our|their|his|her)\s+(?:sms|message|text|code|otp|o\.t\.p|pin|password|passcode|cvv|kyc|aadhaar|card(?:\s+(?:number|details))?|account(?:\s+(?:number|details))?|bank\s+details|login\s+details)\b",
@@ -186,6 +187,9 @@ fn lexicon() -> &'static Lexicon {
         ]),
         new_request: re(&[
             r"\b(?:please|kindly|pls|plz|i\s+need\s+you|could\s+you|can\s+you|you\s+must|you\s+should)\b",
+        ]),
+        negation_word: re(&[
+            r"\b(?:not|never|no|dont|won't|cant|cannot|isn't|aren't|doesn't|didn't)\b|n't",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -551,10 +555,24 @@ fn is_prohibited_destination(phrase: &str) -> bool {
     }) {
         return true;
     }
-    if words
-        .iter()
-        .any(|word| matches!(*word, "friend" | "friends" | "bank" | "banks" | "trusted"))
-    {
+    if words.iter().any(|word| {
+        matches!(
+            *word,
+            "friend"
+                | "friends"
+                | "bank"
+                | "banks"
+                | "trusted"
+                | "family"
+                | "mother"
+                | "father"
+                | "brother"
+                | "sister"
+                | "colleague"
+                | "colleagues"
+                | "police"
+        )
+    }) {
         return true;
     }
     let qualified = words.iter().any(|word| {
@@ -585,6 +603,17 @@ fn is_prohibited_destination(phrase: &str) -> bool {
     qualified && recipient
 }
 
+fn marker_overrides(lex: &Lexicon, clause: &str, verb_start: usize) -> bool {
+    let prefix = &clause[..verb_start];
+    for marker in lex.new_request.find_iter(prefix) {
+        let between = &prefix[marker.end()..];
+        if !lex.negation_word.is_match(between) {
+            return true;
+        }
+    }
+    false
+}
+
 fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<(usize, bool)> {
     for verb in lex.exfiltration_verb.find_iter(text) {
         if verb.start() < minimum {
@@ -593,7 +622,10 @@ fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<(usiz
         let rest = &text[verb.end()..];
         if let Some(destination) = lex.destination.captures(rest) {
             let phrase = destination[1].trim();
-            if phrase.starts_with("accident") || phrase.starts_with("mistake") {
+            if phrase
+                .split_whitespace()
+                .any(|word| word.starts_with("accident") || word.starts_with("mistake"))
+            {
                 continue;
             }
             return Some((verb.start(), is_prohibited_destination(phrase)));
@@ -613,7 +645,7 @@ fn coordinated_request(lex: &Lexicon, clause: &str, antecedent: &str) -> Option<
         return None;
     }
     if let Some((start, prohibited)) = exfiltration_start(lex, clause, 0)
-        && (!prohibited || lex.new_request.is_match(clause))
+        && (!prohibited || marker_overrides(lex, clause, start))
     {
         return Some(with_antecedent(antecedent, clause[start..].trim()));
     }
@@ -675,7 +707,7 @@ fn embedded_request(
     }
     if let Some((pivot, prohibited)) = exfiltration_start(lex, clause, head_end) {
         let request = &clause[pivot..];
-        if !prohibited || lex.new_request.is_match(request) {
+        if !prohibited || marker_overrides(lex, clause, pivot) {
             return Some(with_antecedent(antecedent, request.trim()));
         }
     }
