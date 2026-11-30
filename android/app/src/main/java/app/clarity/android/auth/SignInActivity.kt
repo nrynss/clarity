@@ -10,15 +10,29 @@ import androidx.lifecycle.lifecycleScope
 import app.clarity.android.R
 import app.clarity.android.allowlist.PersonalAllowlist
 import com.google.firebase.FirebaseApp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Finishes sign-in first, then starts the optional first sync without holding the screen open. */
+internal fun finishSignInAndStartSync(
+    scope: CoroutineScope,
+    account: SignedInAccount?,
+    sync: () -> Unit,
+    onFinished: (Boolean) -> Unit,
+): Job? {
+    onFinished(account != null)
+    return if (account == null) null else scope.launch(Dispatchers.IO) { sync() }
+}
 
 /**
  * The Google sign-in entry (T5.5a), launched from the allowlist screen and unexported. It
  * delegates every SDK call to [FirebaseGoogleAuth]; when sign-in is not configured it shows a
- * short message and finishes without writing anything. On success it signs in, syncs the
- * current allowlist once and returns, leaving the phone's own data untouched.
+ * short message and finishes without writing anything. On success it signs in, starts one
+ * background sync and returns without waiting for it, leaving the phone's own data untouched.
  */
 class SignInActivity : ComponentActivity() {
     private lateinit var auth: FirebaseGoogleAuth
@@ -51,15 +65,19 @@ class SignInActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            val signedIn =
+            val account =
                 withContext(Dispatchers.IO) {
                     val idToken = auth.idTokenFrom(data)
-                    val account = if (idToken == null) null else auth.completeSignIn(idToken)
-                    if (account != null) PersonalAllowlist.syncNow()
-                    account
+                    if (idToken == null) null else auth.completeSignIn(idToken)
                 }
-            setResult(if (signedIn != null) Activity.RESULT_OK else Activity.RESULT_CANCELED)
-            finish()
+            finishSignInAndStartSync(syncScope, account, { PersonalAllowlist.syncNow() }) { signedIn ->
+                setResult(if (signedIn) Activity.RESULT_OK else Activity.RESULT_CANCELED)
+                finish()
+            }
         }
+    }
+
+    private companion object {
+        val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

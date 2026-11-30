@@ -25,15 +25,16 @@ enum class SyncResult {
  * out, unconfigured or unavailable; nothing is written in any of those cases and the local
  * allowlist keeps working exactly as it did before T5.5a. When signed in, exactly one write
  * sends the whole current document (the same shape the phone stores locally) to the account's
- * uid. This class has no Android or Firebase SDK dependency, so a JVM test can pin both sides
- * of the gate against fakes without a phone, credentials or a live project.
+ * uid. The remote write is deliberately not under a sync monitor: a pending write must not
+ * block later edits from starting their own bounded sync. This class has no Android or Firebase
+ * SDK dependency, so a JVM test can pin both sides of the gate against fakes without a phone,
+ * credentials or a live project.
  */
 class AllowlistSync(
     private val auth: AuthGateway,
     private val local: AllowlistRepository,
     private val remote: RemoteAllowlistStore,
 ) {
-    @Synchronized
     fun sync(): SyncResult {
         if (!auth.isConfigured()) {
             Log.i(TAG, "sync: sign-in unavailable; nothing written")

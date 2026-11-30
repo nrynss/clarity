@@ -2,6 +2,10 @@ package app.clarity.android.allowlist
 
 import app.clarity.android.auth.AuthGateway
 import app.clarity.android.auth.SignedInAccount
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,6 +84,38 @@ class AllowlistSyncTest {
         val sync = AllowlistSync(FakeAuth(SignedInAccount("opaque-uid-2")), populated(), remote)
         assertEquals(SyncResult.Failed, sync.sync())
         assertEquals(1, remote.writes.size)
+    }
+
+    @Test
+    fun aPendingRemoteWriteDoesNotHoldTheSyncMonitor() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): Boolean {
+                    if (calls.incrementAndGet() == 1) {
+                        entered.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                    }
+                    return true
+                }
+            }
+        val sync = AllowlistSync(FakeAuth(SignedInAccount("opaque-uid-busy")), populated(), remote)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue("the first write reached the fake remote", entered.await(5, TimeUnit.SECONDS))
+            val second = pool.submit<SyncResult> { sync.sync() }
+            assertEquals("a second sync is not blocked by the pending remote call", SyncResult.Synced, second.get(1, TimeUnit.SECONDS))
+            assertEquals(2, calls.get())
+            release.countDown()
+            assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
     }
 
     @Test
