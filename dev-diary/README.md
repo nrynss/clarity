@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 8 landed after review (orchestrator `hungerg`)
+
+Lane 8 (`hungerg/remediation-lane8`, issues #23, #25, #26, #29, #31, #32, #34 and #35) landed fast-forward at `64b446f`. Review found one medium: a sent triage call that failed recorded `charged_usd = 0.0` while the guard took the worst case, so `run.json`'s spend and its call disagreed. The same implementer set `call.charged_usd = est.worst_case_usd` in the sent-error branch, mirroring the distiller, and the strengthened outage test now asserts the call charge, the spend and the estimate agree; removing the four lines makes it fail at `0.0` against `0.493176`. Focused re-review returned CLEAN. The orchestrator reran the full gate in the worktree and on `main`; both passed. Handoffs recorded but not fixed here: `docs/brain.md` settlement drift, typed distiller status, lost cloud-marker handling, stdout `printed()` pin, `DirRecorder` preflight doc and compare-wide preflight. Nothing pushed; issues remain open.
+
 ### Remediation lane 7 landed after clean review (orchestrator `hungerg`)
 
 Lane 7 (`hungerg/remediation-lane7`, issues #49 and #9) landed fast-forward at `4849026`. Independent review round 2 returned CLEAN. The phone allowlist now refuses the 201st entry with a distinct FULL message, preserves legacy over-cap documents without truncation, bounds the trusted contact at the same 200/40 lengths the rules accept, and surfaces refusals before syncing. `firestore.rules` validates the submission version/language/consent shape and the allowlist document/trusted bounds while keeping create-only and owner-only semantics; `docs/brain.md` matches. The orchestrator reran the full gate in the worktree and on `main`; both passed. Nothing pushed; issues #49 and #9 remain open.
