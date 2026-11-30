@@ -4,6 +4,9 @@ import app.clarity.android.intake.IntakeOutcome
 import app.clarity.android.intake.IntakeResult
 import app.clarity.android.intake.IntakeSource
 import app.clarity.android.intake.Provisional
+import app.clarity.android.report.ReportChannel
+import app.clarity.android.report.ReportRecord
+import app.clarity.android.submit.ConsentContent
 import app.clarity.ffi.Reason
 import app.clarity.ffi.Stage
 import app.clarity.ffi.Verdict
@@ -16,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,6 +109,26 @@ class VerdictRunnerTest {
                 }
             r.join()
             assertEquals(VerdictState.Problem(run, IntakeOutcome.Failed("CancellationException")), r.state.value)
+        }
+
+    @Test
+    fun repeatedConsentForOneRunUsesTheSameDocumentId() =
+        runBlocking {
+            val r = runner()
+            val run = r.start(IntakeSource.PASTE) { IntakeOutcome.Judged(final) }
+            r.join()
+            fun consent(): ConsentContent {
+                val id = requireNotNull(r.submissionId(run))
+                val record = ReportRecord.create(final, ReportChannel.SMS, { it }, id = id)
+                return requireNotNull(ConsentContent.from(requireNotNull(record)))
+            }
+            val first = consent()
+            val second = consent()
+            assertEquals(first.documentId, second.documentId)
+            assertTrue(ReportRecord.validId(first.documentId))
+            val next = r.start(IntakeSource.PASTE) { IntakeOutcome.NoText }
+            r.join()
+            assertNotEquals(first.documentId, r.submissionId(next))
         }
 
     @Test

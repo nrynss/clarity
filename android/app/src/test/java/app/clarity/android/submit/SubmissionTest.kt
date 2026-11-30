@@ -70,6 +70,20 @@ class SubmissionTest {
     }
 
     @Test
+    fun theRichResultKeepsConsentGatingAndCarriesQueuedSeparately() {
+        val content = ConsentContent.from(record(Verdict.ASK))!!
+        val calls = mutableListOf<Pair<String, Map<String, Any>>>()
+        val sink = SubmissionResultSink { id, document ->
+            calls += id to document
+            SubmissionResult.QUEUED
+        }
+        assertEquals(SubmissionResult.FAILED, Submission.sendResult(content, Consent.NotGiven, sink))
+        assertTrue(calls.isEmpty())
+        assertEquals(SubmissionResult.QUEUED, Submission.sendResult(content, Consent.Accepted, sink))
+        assertEquals(listOf(id to content.document), calls)
+    }
+
+    @Test
     fun aRealVerdictHasNoConsentContent() {
         assertNull(ConsentContent.from(record(Verdict.REAL)))
     }

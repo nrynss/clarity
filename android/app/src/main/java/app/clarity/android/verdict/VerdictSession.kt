@@ -10,6 +10,7 @@ import app.clarity.android.intake.IntakeSource
 import app.clarity.android.intake.Provisional
 import app.clarity.android.model.CallGuard
 import app.clarity.android.model.ModelInterrupted
+import app.clarity.android.report.ReportRecord
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,7 @@ class VerdictRunner(
     /** Which launch of the current run is live: a re-run is the same run, a new launch. */
     private var launch = 0L
     private var job: Job? = null
+    private var submissionDocumentId: String? = null
     private var source: IntakeSource = IntakeSource.PASTE
     private var work: (suspend ((Provisional) -> Unit) -> IntakeOutcome)? = null
     private val reported = mutableSetOf<Long>()
@@ -89,6 +91,7 @@ class VerdictRunner(
         val id = ++run
         this.source = source
         this.work = work
+        submissionDocumentId = null
         // A check is started from a screen in the foreground.
         away = false
         interrupted = false
@@ -195,6 +198,13 @@ class VerdictRunner(
 
     @Synchronized
     fun wasReported(id: Long): Boolean = id in reported
+
+    /** One random document id for every consent opening of the current check, including re-runs. */
+    @Synchronized
+    fun submissionId(id: Long): String? {
+        if (id != run) return null
+        return submissionDocumentId ?: ReportRecord.newId().also { submissionDocumentId = it }
+    }
 
     private fun runOf(state: VerdictState): Long =
         when (state) {

@@ -11,6 +11,7 @@
     <string name="submit_accept">Send this report</string>
     <string name="submit_cancel">Not now</string>
     <string name="submit_done">Thank you. The report was sent.</string>
+    <string name="submit_queued">The report has not been sent yet. It is queued and will send when the phone is online.</string>
     <string name="submit_failed">The report could not be sent. Nothing was shared.</string>
     <string name="submit_unavailable">Reporting is not available in this build. Nothing was shared.</string>
 

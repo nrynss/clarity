@@ -1,7 +1,7 @@
 package app.clarity.android.allowlist
 
 import android.util.Log
-import com.google.android.gms.tasks.Tasks
+import app.clarity.android.submit.awaitFirestoreWrite
 import com.google.firebase.firestore.FirebaseFirestore
 
 private const val TAG = "ClarityAllowlist"
@@ -14,10 +14,14 @@ const val ALLOWLISTS_COLLECTION = "allowlists"
  * App Check-initialised [FirebaseFirestore] instance as the rest of the app so the SDK
  * attaches its token. The rules give only the owner write access and deny every read.
  */
-class FirestoreAllowlistStore(private val firestore: FirebaseFirestore) : RemoteAllowlistStore {
+class FirestoreAllowlistStore(private val writer: (String, Map<String, Any>) -> Unit) : RemoteAllowlistStore {
+    constructor(firestore: FirebaseFirestore) : this({ uid, document ->
+        awaitFirestoreWrite(firestore.collection(ALLOWLISTS_COLLECTION).document(uid).set(document))
+    })
+
     override fun write(uid: String, document: Map<String, Any>): Boolean =
         try {
-            Tasks.await(firestore.collection(ALLOWLISTS_COLLECTION).document(uid).set(document))
+            writer(uid, document)
             true
         } catch (e: Exception) {
             Log.w(TAG, "firestore sync: write failed (${e.javaClass.simpleName})")

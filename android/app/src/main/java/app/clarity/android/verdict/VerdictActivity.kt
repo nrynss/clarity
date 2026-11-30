@@ -46,13 +46,23 @@ import app.clarity.android.submit.Consent
 import app.clarity.android.submit.ConsentContent
 import app.clarity.android.submit.FirestoreSubmission
 import app.clarity.android.submit.Submission
-import app.clarity.android.submit.SubmissionSink
+import app.clarity.android.submit.SubmissionResult
+import app.clarity.android.submit.SubmissionResultSink
+import app.clarity.android.submit.sendResult
 import app.clarity.ffi.redact
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The visible result of a consented write; a timeout is still queued, not a failed send. */
+internal fun submissionFeedback(result: SubmissionResult): Int =
+    when (result) {
+        SubmissionResult.SENT -> R.string.submit_done
+        SubmissionResult.QUEUED -> R.string.submit_queued
+        SubmissionResult.FAILED -> R.string.submit_failed
+    }
 
 /**
  * The verdict screen: one giant word (REAL, FAKE, ASK SOMEONE), why in one line, where the
@@ -549,7 +559,8 @@ class VerdictActivity : ComponentActivity() {
     private fun showConsent(done: VerdictState.Done) {
         val result = done.result
         val channel = channel ?: ReportChannel.known(result.source) ?: ReportChannel.SMS
-        val record = ReportRecord.create(result, channel, ::redact) ?: return
+        val documentId = runner.submissionId(done.run) ?: return
+        val record = ReportRecord.create(result, channel, ::redact, id = documentId) ?: return
         val content = ConsentContent.from(record) ?: return
         val sink = FirestoreSubmission.sinkOrNull()
         if (sink == null) {
@@ -602,11 +613,11 @@ class VerdictActivity : ComponentActivity() {
     }
 
     /** The only write path, called from the accept button with accepted consent. */
-    private fun submit(content: ConsentContent, sink: SubmissionSink) {
+    private fun submit(content: ConsentContent, sink: SubmissionResultSink) {
         lifecycleScope.launch {
-            val sent = withContext(Dispatchers.IO) { Submission.send(content, Consent.Accepted, sink) }
-            Toast.makeText(this@VerdictActivity, if (sent) R.string.submit_done else R.string.submit_failed, Toast.LENGTH_LONG).show()
-            Log.i(TAG, "SUBMIT ${if (sent) "sent" else "failed"} text_len=${content.displayedText.length}")
+            val result = withContext(Dispatchers.IO) { Submission.sendResult(content, Consent.Accepted, sink) }
+            Toast.makeText(this@VerdictActivity, submissionFeedback(result), Toast.LENGTH_LONG).show()
+            Log.i(TAG, "SUBMIT ${result.name.lowercase()} text_len=${content.displayedText.length}")
         }
     }
 
