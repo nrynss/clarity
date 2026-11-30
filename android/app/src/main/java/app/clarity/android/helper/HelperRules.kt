@@ -36,9 +36,9 @@ data class NotificationFacts(
 )
 
 /**
- * One incoming message. [sender] is only an engine identity: a plausible raw SMS header or number,
- * never a chat-app display name. [displaySender] is the notification's display text, kept separately
- * for the warning's "From" line and for dedupe only.
+ * One incoming message. [sender] is only an engine identity. Notification extraction always leaves
+ * it null because a notification's display text has no raw-address provenance. [displaySender] is
+ * kept separately for the warning's "From" line and for dedupe only.
  */
 data class Incoming(val packageName: String, val sender: String?, val text: String, val displaySender: String? = sender)
 
@@ -61,10 +61,10 @@ object HelperFilter {
      * Every incoming message in the post, oldest first (the notification's order on a time tie).
      * The phone's own messages and blank texts are left out. Each display sender is the message's
      * own sender, else, in a one-to-one conversation, the conversation title. A plain `MESSAGE`
-     * notification gives its text and its title as the display sender. Only an SMS app's plausible
-     * raw header or number is also offered to the engine as an identity.
+     * notification gives its text and its title as the display sender. Display text is never an
+     * engine identity, even when it looks like a raw SMS header or number.
      */
-    fun incoming(f: NotificationFacts, smsApp: Boolean = false): List<Incoming> {
+    fun incoming(f: NotificationFacts): List<Incoming> {
         if (f.messagingStyle) {
             return f.messages
                 .filter { !it.fromSelf && !it.text.isNullOrBlank() }
@@ -74,31 +74,13 @@ object HelperFilter {
                     val display =
                         message.sender?.trim()?.takeIf { it.isNotEmpty() }
                             ?: f.conversationTitle?.trim()?.takeIf { it.isNotEmpty() && !f.isGroupConversation }
-                    Incoming(f.packageName, senderIdentity(display, smsApp), text, display)
+                    Incoming(f.packageName, null, text, display)
                 }
         }
         if (f.category != CATEGORY_MESSAGE) return emptyList()
         val text = f.text?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
         val display = f.title?.trim()?.takeIf { it.isNotEmpty() }
-        return listOf(Incoming(f.packageName, senderIdentity(display, smsApp), text, display))
-    }
-
-    /**
-     * A conservative SMS identity check: an E.164-style or punctuated number (including a short
-     * code), or an uppercase alphanumeric GSM header with optional hyphens. Spaces, lowercase
-     * display names and longer names are not identities. Chat apps never reach this path.
-     */
-    fun senderIdentity(display: String?, smsApp: Boolean): String? {
-        if (!smsApp) return null
-        val raw = display?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val digits = raw.count { it in '0'..'9' }
-        if (digits in 3..15 && raw.all { it in '0'..'9' || it in "+-(). " }) return raw
-        val header =
-            raw.length <= 11 &&
-                raw.any { it in 'A'..'Z' } &&
-                raw.all { it in 'A'..'Z' || it in '0'..'9' || it == '-' } &&
-                raw.split('-').all { it.isNotEmpty() }
-        return raw.takeIf { header }
+        return listOf(Incoming(f.packageName, null, text, display))
     }
 }
 
@@ -106,30 +88,47 @@ object HelperFilter {
  * One check per message: an app re-posts a conversation's notification for every new message,
  * update and group change, so a message is known by a hash of its app, display sender, engine
  * identity and text. It is held in memory only (the last [capacity] messages) for [keepMillis],
- * measured on a monotonic clock, and never written anywhere. A failed or cancelled scan calls
- * [forget] so the same notification can be scanned again.
+ * measured on a monotonic clock, and never written anywhere. A reservation carries its generation;
+ * a failed or cancelled scan may [forget] only that generation, never a newer reservation of the
+ * same message.
  */
 class Dedupe(
     private val capacity: Int = DEFAULT_CAPACITY,
     private val now: () -> Long = { System.nanoTime() / 1_000_000L },
     private val keepMillis: Long = DEFAULT_KEEP_MILLIS,
 ) {
-    private val seen = object : LinkedHashMap<String, Long>(capacity, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > capacity
-    }
+    /** The caller's ownership of one reservation; rollback must compare this generation. */
+    data class Reservation(val key: String, val generation: Long)
 
-    /** True the first time a message is offered, or once its previous entry has expired. */
+    private data class Entry(val time: Long, val generation: Long)
+
+    private val seen = object : LinkedHashMap<String, Entry>(capacity, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?): Boolean = size > capacity
+    }
+    private var nextGeneration = 0L
+
+    /** A token the first time a message is offered, or once its previous entry has expired. */
     @Synchronized
-    fun first(message: Incoming): Boolean {
+    fun reserve(message: Incoming): Reservation? {
+        val key = key(message)
         val time = now()
-        val previous = seen.put(key(message), time)
-        return previous == null || time - previous >= keepMillis
+        val previous = seen[key]
+        if (previous != null && time - previous.time < keepMillis) {
+            // Re-posts refresh the window but do not create a new owner: the original scan can
+            // still roll the entry back if it fails.
+            seen[key] = previous.copy(time = time)
+            return null
+        }
+        val generation = nextGeneration++
+        seen[key] = Entry(time, generation)
+        return Reservation(key, generation)
     }
 
-    /** The scan did not finish with a postable result: a re-post must be eligible again. */
+    /** Compare-and-remove: an old scan can never erase a newer reservation of the same key. */
     @Synchronized
-    fun forget(message: Incoming) {
-        seen.remove(key(message))
+    fun forget(reservation: Reservation) {
+        val current = seen[reservation.key] ?: return
+        if (current.generation == reservation.generation) seen.remove(reservation.key)
     }
 
     companion object {

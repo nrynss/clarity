@@ -66,13 +66,13 @@ class HelperListener : NotificationListenerService() {
         if (!HelperFilter.isMessaging(facts)) return
         settings.sawApp(pkg)
         if (!HelperFilter.accepts(facts, packageName, settings::appOn)) return
-        val smsApp = pkg in HelperSettings.smsApps(this)
-        for (message in HelperFilter.incoming(facts, smsApp = smsApp)) {
-            if (!HelperWork.dedupe.first(message)) {
+        for (message in HelperFilter.incoming(facts)) {
+            val reservation = HelperWork.dedupe.reserve(message)
+            if (reservation == null) {
                 Log.i(TAG, "HELPER repeat skipped")
                 continue
             }
-            HelperWork.submit(applicationContext, message)
+            HelperWork.submit(applicationContext, message, reservation)
         }
     }
 
@@ -181,24 +181,29 @@ object HelperWork {
 
     internal data class Completed(val decision: HelperDecision, val posted: Boolean, val bubbles: Boolean)
 
-    fun submit(context: Context, message: Incoming) {
-        submit(message, scope) { run(context, message) }
+    fun submit(context: Context, message: Incoming, reservation: Dedupe.Reservation) {
+        submit(scope, dedupe, reservation) { run(context, message, reservation) }
     }
 
-    /** The serialized work, with failure/cancellation rollback; tests supply their own scope and dedupe. */
-    internal fun submit(message: Incoming, scope: CoroutineScope, dedupe: Dedupe = this.dedupe, work: suspend () -> Unit): Job =
+    /** The serialized work, with generation-safe failure/cancellation rollback; tests supply their own scope and dedupe. */
+    internal fun submit(
+        scope: CoroutineScope,
+        dedupe: Dedupe,
+        reservation: Dedupe.Reservation,
+        work: suspend () -> Unit,
+    ): Job =
         scope.launch {
             try {
                 lock.withLock { work() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                dedupe.forget(message)
+                dedupe.forget(reservation)
                 Log.w(HelperListener.TAG, "HELPER check failed: ${e.javaClass.simpleName}")
             }
         }.also { job ->
             // A job cancelled before its coroutine starts never enters the catch above.
-            job.invokeOnCompletion { cause -> if (cause is CancellationException) dedupe.forget(message) }
+            job.invokeOnCompletion { cause -> if (cause is CancellationException) dedupe.forget(reservation) }
         }
 
     /** Cancels every check queued or in progress (the helper was turned off). */
@@ -206,13 +211,13 @@ object HelperWork {
         scope.coroutineContext[Job]?.children?.forEach { it.cancel() }
     }
 
-    private suspend fun run(context: Context, message: Incoming) {
+    private suspend fun run(context: Context, message: Incoming, reservation: Dedupe.Reservation) {
         val settings = HelperSettings.of(context)
         val t0 = SystemClock.elapsedRealtime()
         val done =
             perform(
-                message = message,
                 dedupe = dedupe,
+                reservation = reservation,
                 enabled = { settings.enabled },
                 bubblesOn = { HelperNotifier.bubblesOn(context) },
                 scan = { bubbles -> HelperChecker(CoreTextEngine).scan(message, bubbles) },
@@ -227,30 +232,30 @@ object HelperWork {
 
     /** A scan remembers its message only if it finished and every required notification was posted. */
     internal suspend fun perform(
-        message: Incoming,
         dedupe: Dedupe,
+        reservation: Dedupe.Reservation,
         enabled: () -> Boolean,
         bubblesOn: () -> Boolean,
         scan: suspend (Boolean) -> HelperDecision,
         post: (HelperDecision) -> Boolean,
     ): Completed? {
         if (!enabled()) {
-            dedupe.forget(message)
+            dedupe.forget(reservation)
             return null
         }
         val bubbles = bubblesOn()
         if (!enabled()) {
-            dedupe.forget(message)
+            dedupe.forget(reservation)
             return null
         }
         val decision = scan(bubbles)
         if (!enabled()) {
-            dedupe.forget(message)
+            dedupe.forget(reservation)
             return null
         }
         val needsPost = decision.warning != Warning.NONE
         val posted = needsPost && post(decision)
-        if (needsPost && !posted) dedupe.forget(message)
+        if (needsPost && !posted) dedupe.forget(reservation)
         return Completed(decision, posted, bubbles)
     }
 }

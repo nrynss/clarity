@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,12 +25,13 @@ class HelperWorkTest {
 
     private suspend fun perform(
         dedupe: Dedupe,
+        reservation: Dedupe.Reservation,
         enabled: () -> Boolean = { true },
         warning: Warning = Warning.FAKE,
         post: (HelperDecision) -> Boolean = { true },
     ) = HelperWork.perform(
-        message = message,
         dedupe = dedupe,
+        reservation = reservation,
         enabled = enabled,
         bubblesOn = { false },
         scan = { HelperDecision(warning, null, null) },
@@ -39,12 +41,12 @@ class HelperWorkTest {
     @Test
     fun aScanThatThrowsIsForgotten() = runBlocking {
         val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
+        val reservation = requireNotNull(dedupe.reserve(message))
         val scope = scope()
         try {
-            val job = HelperWork.submit(message, scope, dedupe) { throw IllegalStateException("scan failed") }
+            val job = HelperWork.submit(scope, dedupe, reservation) { throw IllegalStateException("scan failed") }
             job.join()
-            assertTrue(dedupe.first(message))
+            assertNotNull(dedupe.reserve(message))
         } finally {
             scope.cancel()
         }
@@ -53,18 +55,18 @@ class HelperWorkTest {
     @Test
     fun aRunningScanCancellationIsForgotten() = runBlocking {
         val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
+        val reservation = requireNotNull(dedupe.reserve(message))
         val scope = scope()
         try {
             val entered = CompletableDeferred<Unit>()
-            val job = HelperWork.submit(message, scope, dedupe) {
+            val job = HelperWork.submit(scope, dedupe, reservation) {
                 entered.complete(Unit)
                 awaitCancellation()
             }
             started(entered)
             job.cancel()
             job.join()
-            assertTrue(dedupe.first(message))
+            assertNotNull(dedupe.reserve(message))
         } finally {
             scope.cancel()
         }
@@ -74,20 +76,23 @@ class HelperWorkTest {
     fun aQueuedScanCancelledBeforeItStartsIsForgotten() = runBlocking {
         val scope = scope()
         val entered = CompletableDeferred<Unit>()
-        val blocker = HelperWork.submit(message.copy(text = "blocker"), scope, Dedupe()) {
+        val blockerMessage = message.copy(text = "blocker")
+        val blockerDedupe = Dedupe()
+        val blockerReservation = requireNotNull(blockerDedupe.reserve(blockerMessage))
+        val blocker = HelperWork.submit(scope, blockerDedupe, blockerReservation) {
             entered.complete(Unit)
             awaitCancellation()
         }
         try {
             started(entered)
             val dedupe = Dedupe()
-            assertTrue(dedupe.first(message))
+            val reservation = requireNotNull(dedupe.reserve(message))
             var ran = false
-            val queued = HelperWork.submit(message, scope, dedupe) { ran = true }
+            val queued = HelperWork.submit(scope, dedupe, reservation) { ran = true }
             queued.cancel()
             queued.join()
             assertFalse(ran)
-            assertTrue(dedupe.first(message))
+            assertNotNull(dedupe.reserve(message))
         } finally {
             blocker.cancel()
             scope.cancel()
@@ -95,16 +100,42 @@ class HelperWorkTest {
     }
 
     @Test
-    fun aPostThatThrowsIsForgotten() = runBlocking {
-        val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
+    fun anOldCancellationCannotForgetANewerReservation() = runBlocking {
+        var now = 0L
+        val dedupe = Dedupe(now = { now }, keepMillis = 100)
+        val old = requireNotNull(dedupe.reserve(message))
         val scope = scope()
         try {
-            val job = HelperWork.submit(message, scope, dedupe) {
-                perform(dedupe) { throw IllegalStateException("post failed") }
+            val entered = CompletableDeferred<Unit>()
+            val job = HelperWork.submit(scope, dedupe, old) {
+                entered.complete(Unit)
+                awaitCancellation()
+            }
+            started(entered)
+            now = 100
+            val current = requireNotNull(dedupe.reserve(message))
+
+            job.cancel()
+            job.join()
+
+            assertNull("the old cancellation must not remove the newer reservation", dedupe.reserve(message))
+            dedupe.forget(current)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun aPostThatThrowsIsForgotten() = runBlocking {
+        val dedupe = Dedupe()
+        val reservation = requireNotNull(dedupe.reserve(message))
+        val scope = scope()
+        try {
+            val job = HelperWork.submit(scope, dedupe, reservation) {
+                perform(dedupe, reservation) { throw IllegalStateException("post failed") }
             }
             job.join()
-            assertTrue(dedupe.first(message))
+            assertNotNull(dedupe.reserve(message))
         } finally {
             scope.cancel()
         }
@@ -113,37 +144,37 @@ class HelperWorkTest {
     @Test
     fun aRequiredPostThatReturnsFalseIsForgotten() = runBlocking {
         val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
-        val done = requireNotNull(perform(dedupe) { false })
+        val reservation = requireNotNull(dedupe.reserve(message))
+        val done = requireNotNull(perform(dedupe, reservation) { false })
         assertFalse(done.posted)
-        assertTrue(dedupe.first(message))
+        assertNotNull(dedupe.reserve(message))
     }
 
     @Test
     fun aCompletedScanWithoutWarningStaysSeen() = runBlocking {
         val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
+        val reservation = requireNotNull(dedupe.reserve(message))
         var posts = 0
-        val done = requireNotNull(perform(dedupe, warning = Warning.NONE) { posts++; false })
+        val done = requireNotNull(perform(dedupe, reservation, warning = Warning.NONE) { posts++; false })
         assertFalse(done.posted)
         assertEquals(0, posts)
-        assertFalse(dedupe.first(message))
+        assertNull(dedupe.reserve(message))
     }
 
     @Test
     fun aSuccessfulPostStaysSeen() = runBlocking {
         val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
-        val done = requireNotNull(perform(dedupe) { true })
+        val reservation = requireNotNull(dedupe.reserve(message))
+        val done = requireNotNull(perform(dedupe, reservation) { true })
         assertTrue(done.posted)
-        assertFalse(dedupe.first(message))
+        assertNull(dedupe.reserve(message))
     }
 
     @Test
     fun switchingOffBeforeTheScanForgetsTheMessage() = runBlocking {
         val dedupe = Dedupe()
-        assertTrue(dedupe.first(message))
-        assertNull(perform(dedupe, enabled = { false }))
-        assertTrue(dedupe.first(message))
+        val reservation = requireNotNull(dedupe.reserve(message))
+        assertNull(perform(dedupe, reservation, enabled = { false }))
+        assertNotNull(dedupe.reserve(message))
     }
 }

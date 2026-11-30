@@ -74,15 +74,14 @@ class HelperFilterTest {
     }
 
     @Test
-    fun onlyAnSmsAppCanOfferAPlausibleRawHeaderOrNumberAsIdentity() {
-        assertEquals("AX-ZEPHBK-S", HelperFilter.senderIdentity("AX-ZEPHBK-S", smsApp = true))
-        assertEquals("0123456789", HelperFilter.senderIdentity("0123456789", smsApp = true))
-        assertEquals("+91 01234 56789", HelperFilter.senderIdentity("+91 01234 56789", smsApp = true))
-        assertEquals("ZEPHBK", HelperFilter.senderIdentity("ZEPHBK", smsApp = true))
-        assertNull(HelperFilter.senderIdentity("ZEPHBK", smsApp = false))
-        assertNull(HelperFilter.senderIdentity("Zeph Bk", smsApp = true))
-        assertNull(HelperFilter.senderIdentity("Mira Example", smsApp = true))
-        assertNull(HelperFilter.senderIdentity("zephbk", smsApp = true))
+    fun smsAndChatDisplayTextNeverBecomesIdentity() {
+        for (pkg in listOf(chat, "app.example.sms")) {
+            for (display in listOf("ZEPHBK", "MOM", "AX-ZEPHBK-S", "0123456789")) {
+                val incoming = HelperFilter.incoming(styled(msg("Statement ready", display, 1), pkg = pkg)).single()
+                assertNull(incoming.sender)
+                assertEquals(display, incoming.displaySender)
+            }
+        }
     }
 
     @Test
@@ -104,9 +103,10 @@ class HelperFilterTest {
     fun dedupeLeavesOnlyTheNewMessageWhenAConversationIsReposted() {
         val dedupe = Dedupe()
         val first = styled(msg("Older line", "Ravi Example", 100), msg("Your parcel is held, pay now", "Mira Example", 300))
-        assertEquals(2, HelperFilter.incoming(first).filter(dedupe::first).size)
+        assertEquals(2, HelperFilter.incoming(first).mapNotNull(dedupe::reserve).size)
 
         val updated = styled(msg("Older line", "Ravi Example", 100), msg("Your parcel is held, pay now", "Mira Example", 300), msg("Are you there?", "Mira Example", 400))
-        assertEquals(listOf("Are you there?"), HelperFilter.incoming(updated).filter(dedupe::first).map { it.text })
+        val fresh = HelperFilter.incoming(updated).mapNotNull { message -> dedupe.reserve(message)?.let { message.text } }
+        assertEquals(listOf("Are you there?"), fresh)
     }
 }

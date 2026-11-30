@@ -59,7 +59,7 @@ class HelperCheckerTest {
                 messagingStyle = true,
                 messages = listOf(FactMessage(text, "ZEPHBK", fromSelf = false, time = 1)),
             )
-        val incoming = HelperFilter.incoming(facts, smsApp = false).single()
+        val incoming = HelperFilter.incoming(facts).single()
         val engine = Engine(Stage.SETTLED, Verdict.ASK)
 
         HelperChecker(engine).scan(incoming, bubblesOn = true)
@@ -69,29 +69,25 @@ class HelperCheckerTest {
     }
 
     @Test
-    fun anSmsRawHeaderReachesTheEngineButASavedContactNameDoesNot() = runBlocking {
+    fun smsDisplayTextNeverReachesTheEngineAsAnIdentity() = runBlocking {
         val text = "Your statement is ready: https://statement.example/s"
-        val facts =
-            NotificationFacts(
-                "app.example.sms",
-                null,
-                false,
-                messagingStyle = true,
-                messages = listOf(FactMessage(text, "AX-ZEPHBK-S", fromSelf = false, time = 1)),
-            )
-        val raw = HelperFilter.incoming(facts, smsApp = true).single()
-        val engine = Engine(Stage.SETTLED, Verdict.ASK)
+        for (display in listOf("AX-ZEPHBK-S", "ZEPHBK", "MOM", "0123456789")) {
+            val facts =
+                NotificationFacts(
+                    "app.example.sms",
+                    null,
+                    false,
+                    messagingStyle = true,
+                    messages = listOf(FactMessage(text, display, fromSelf = false, time = 1)),
+                )
+            val incoming = HelperFilter.incoming(facts).single()
+            val engine = Engine(Stage.SETTLED, Verdict.ASK)
 
-        HelperChecker(engine).scan(raw, bubblesOn = true)
+            HelperChecker(engine).scan(incoming, bubblesOn = true)
 
-        assertEquals("AX-ZEPHBK-S", raw.displaySender)
-        assertEquals(listOf(text to "AX-ZEPHBK-S"), engine.seen)
-
-        val named = HelperFilter.incoming(facts.copy(messages = listOf(FactMessage(text, "Zeph Bk", false, 1))), smsApp = true).single()
-        val namedEngine = Engine(Stage.SETTLED, Verdict.ASK)
-        HelperChecker(namedEngine).scan(named, bubblesOn = true)
-        assertEquals("Zeph Bk", named.displaySender)
-        assertEquals(listOf(text to null), namedEngine.seen)
+            assertEquals(display, incoming.displaySender)
+            assertEquals(listOf(text to null), engine.seen)
+        }
     }
 
     @Test

@@ -1,8 +1,9 @@
 package app.clarity.android.helper
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,47 +14,74 @@ class DedupeTest {
     @Test
     fun aMessageIsCheckedOnceAndItsRepeatsAreSkipped() {
         val d = Dedupe()
-        assertTrue(d.first(m))
-        assertFalse(d.first(m))
-        assertFalse(d.first(m.copy()))
+        assertNotNull(d.reserve(m))
+        assertNull(d.reserve(m))
+        assertNull(d.reserve(m.copy()))
     }
 
     @Test
     fun aRepeatInsideTheTimeWindowIsSkipped() {
         var now = 0L
         val d = Dedupe(now = { now }, keepMillis = 100)
-        assertTrue(d.first(m))
+        assertNotNull(d.reserve(m))
         now = 99
-        assertFalse(d.first(m))
+        assertNull(d.reserve(m))
     }
 
     @Test
     fun aRepeatAtTheEndOfTheTimeWindowIsFirstAgain() {
         var now = 0L
         val d = Dedupe(now = { now }, keepMillis = 100)
-        assertTrue(d.first(m))
+        assertNotNull(d.reserve(m))
         now = 100
-        assertTrue(d.first(m))
+        assertNotNull(d.reserve(m))
         now = 199
-        assertFalse(d.first(m))
+        assertNull(d.reserve(m))
     }
 
     @Test
     fun aForgottenMessageIsFirstAgain() {
         val d = Dedupe()
-        assertTrue(d.first(m))
-        d.forget(m)
-        assertTrue(d.first(m))
+        val reservation = requireNotNull(d.reserve(m))
+        d.forget(reservation)
+        assertNotNull(d.reserve(m))
+    }
+
+    @Test
+    fun anOldReservationCannotForgetANewerOneAfterExpiry() {
+        var now = 0L
+        val d = Dedupe(now = { now }, keepMillis = 100)
+        val old = requireNotNull(d.reserve(m))
+        now = 100
+        val current = requireNotNull(d.reserve(m))
+
+        d.forget(old)
+
+        assertNull("the newer reservation must survive the old rollback", d.reserve(m))
+        d.forget(current)
+        assertNotNull(d.reserve(m))
+    }
+
+    @Test
+    fun anOldReservationCannotForgetANewerOneAfterEviction() {
+        val d = Dedupe(capacity = 1)
+        val old = requireNotNull(d.reserve(m))
+        assertNotNull(d.reserve(m.copy(text = "another message")))
+        val current = requireNotNull(d.reserve(m))
+
+        d.forget(old)
+
+        assertNull("the newer reservation must survive the old rollback", d.reserve(m))
     }
 
     @Test
     fun anotherAppSenderOrTextIsAnotherMessage() {
         val d = Dedupe()
-        assertTrue(d.first(m))
-        assertTrue(d.first(m.copy(packageName = "app.example.sms")))
-        assertTrue(d.first(m.copy(sender = "AX-ZEPHBK-S")))
-        assertTrue(d.first(m.copy(displaySender = "Ravi Example")))
-        assertTrue(d.first(m.copy(text = "Your parcel is held, pay today")))
+        assertNotNull(d.reserve(m))
+        assertNotNull(d.reserve(m.copy(packageName = "app.example.sms")))
+        assertNotNull(d.reserve(m.copy(sender = "AX-ZEPHBK-S")))
+        assertNotNull(d.reserve(m.copy(displaySender = "Ravi Example")))
+        assertNotNull(d.reserve(m.copy(text = "Your parcel is held, pay today")))
     }
 
     @Test
@@ -74,10 +102,10 @@ class DedupeTest {
         val a = m.copy(text = "a")
         val b = m.copy(text = "b")
         val c = m.copy(text = "c")
-        assertTrue(d.first(a))
-        assertTrue(d.first(b))
-        assertTrue(d.first(c))
-        assertTrue(d.first(a))
-        assertFalse(d.first(c))
+        assertNotNull(d.reserve(a))
+        assertNotNull(d.reserve(b))
+        assertNotNull(d.reserve(c))
+        assertNotNull(d.reserve(a))
+        assertNull(d.reserve(c))
     }
 }
