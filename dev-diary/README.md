@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 7 landed after clean review (orchestrator `hungerg`)
+
+Lane 7 (`hungerg/remediation-lane7`, issues #49 and #9) landed fast-forward at `4849026`. Independent review round 2 returned CLEAN. The phone allowlist now refuses the 201st entry with a distinct FULL message, preserves legacy over-cap documents without truncation, bounds the trusted contact at the same 200/40 lengths the rules accept, and surfaces refusals before syncing. `firestore.rules` validates the submission version/language/consent shape and the allowlist document/trusted bounds while keeping create-only and owner-only semantics; `docs/brain.md` matches. The orchestrator reran the full gate in the worktree and on `main`; both passed. Nothing pushed; issues #49 and #9 remain open.
+
 ### Remediation wave 3 claimed: gate, brain Firestore store and lab tune (orchestrator `hungerg`)
 
 Three more independent lanes are claimed while lane 8 finishes. Lane 13 (`hungerg-lane13@hungerg`, issues #8, #11, #21, #15, branch `hungerg/remediation-lane13`) owns the gate, `.gitignore` and the Android/WASM build scripts; it must not weaken any check. Lane 9 (`hungerg-lane9@hungerg`, issues #22, #36, branch `hungerg/remediation-lane9`) owns `brain/src/submission.rs` and its tests; #36 uses parsed timestamps with a deterministic id tie-break. Lane 12 (`hungerg-lane12@hungerg`, issues #10, #17, #18, #19, branch `hungerg/remediation-lane12`) owns `lab/src/tune.rs`, `request.rs`, `secret.rs` and their tests; #17 charges every sent attempt, #18 scrubs the configured project id, #19 validates endpoint parts. Each works only in its own worktree and listed ownership. No agent edits `Cargo.lock`, `core/src/lib.rs` or this file; no agent pushes, deploys, publishes, calls a model or marks an issue done.
