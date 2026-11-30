@@ -8,14 +8,17 @@
 //!    query string and fragment are dropped; a path longer than `/` becomes
 //!    `/[PATH]`. The host stays because it is the scam's shape; the path and
 //!    query are where a per-victim id lives.
-//! 2. E-mail addresses and UPI ids, masked account numbers (`XX4521`), phone,
-//!    card and Aadhaar-like numbers (9 or more digits, in any grouping).
-//! 3. Digits spelled one at a time (`4 8 2 9 1 3`).
-//! 4. Every remaining run of four or more digits, in any script, becomes
-//!    `[CODE]`, **unless it is marked as a currency amount** (`₹`, `Rs`,
-//!    `INR`, `$`, `€`, `£`, `rupees` before it, or `/-`, `rs`, `rupees` after
-//!    it), in which case it stays: the amount is the scam's shape, not the
-//!    victim's identity.
+//! 2. E-mail addresses and UPI ids, and masked account numbers (`XX4521`).
+//! 3. Numeric sequences: four or more digits in any script, whether joined
+//!    directly or by spaces, dashes, dots, commas, slashes, brackets or
+//!    invisible characters, become `[CODE]`; nine or more become `[NUMBER]`.
+//!    This covers single digits (`4 8 2 9 1 3`), grouped codes (`482 913`),
+//!    dotted codes (`4.8.2.9.1.3`) and bracketed phone numbers
+//!    (`(012) 345 678`). A sequence **marked as a currency amount** (`₹`,
+//!    `Rs`, `INR`, `$`, `€`, `£`, `rupees` before it, or `/-`, `rs`, `rupees`
+//!    after it) stays: the amount is the scam's shape, not the victim's
+//!    identity. A trailing word such as `Rs` does not mark the number before
+//!    it when that word introduces the next amount (`482913 Rs.4999`).
 //!
 //! Trade-off, chosen on purpose: a bare number is never kept. A four-digit
 //! year, a bare amount and an OTP look identical to a pattern, and keeping
@@ -38,9 +41,9 @@ struct Patterns {
     port: Regex,
     email_or_upi: Regex,
     masked_account: Regex,
-    long_number: Regex,
-    spelled_digits: Regex,
-    code: Regex,
+    number: Regex,
+    currency_before: Regex,
+    currency_after: Regex,
 }
 
 fn patterns() -> &'static Patterns {
@@ -57,14 +60,21 @@ fn patterns() -> &'static Patterns {
         port: Regex::new(r":\p{N}*$").unwrap(),
         email_or_upi: Regex::new(r"[\w.\-+]+@[\w\-]+(\.[\w\-]+)*").unwrap(),
         masked_account: Regex::new(r"(?i)(?:[x*•]{2,}[\s-]?)+\p{N}{2,}").unwrap(),
-        // 9+ digits, optionally split by single spaces or dashes; optional +.
-        long_number: Regex::new(r"\+?\p{N}(?:[\s-]?\p{N}){8,}").unwrap(),
-        // Four or more single digits split by single spaces or dashes.
-        spelled_digits: Regex::new(r"\p{N}(?:[ \-]\p{N}){3,}").unwrap(),
-        // A run of 4 or more digits, with an optional currency marker before
-        // or after it that, when present, means "keep it".
-        code: Regex::new(
-            r"(?i)(₹[ 	]?|\$[ 	]?|€[ 	]?|£[ 	]?|\brs\.?[ 	]?|\binr[ 	]?|रु\.?[ 	]?|\brupees?[ 	]?)?\p{N}{4,}([ 	]?(?:/-|\brs\b|\brupees?\b|\binr\b|रुपये|रुपए|രൂപ))?",
+        // A maximal numeric sequence. Separators may include brackets and
+        // invisible characters, but a letter always ends the sequence. The
+        // named brackets let the replacement keep an unmatched sentence ')'.
+        number: Regex::new(
+            r"\+?(?P<open>[\(\[\{])?\p{N}(?:[\s.,/()\[\]{}\-\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}\x{00AD}]*\p{N})*(?P<close>[\)\]\}])?",
+        )
+        .unwrap(),
+        // Anchored at the end of the text before a number / start of the text
+        // after it, so matching never accepts a marker inside a word.
+        currency_before: Regex::new(
+            r"(?i)(?:₹[ \t]?|\$[ \t]?|€[ \t]?|£[ \t]?|\brs\.?[ \t]?|\binr[ \t]?|रु\.?[ \t]?|\brupees?[ \t]?)\z",
+        )
+        .unwrap(),
+        currency_after: Regex::new(
+            r"(?i)\A[ \t]?(?:/-|\brs\b|\brupees?\b|\binr\b|रुपये|रुपए|രൂപ)",
         )
         .unwrap(),
     })
@@ -102,6 +112,223 @@ fn redact_url(url: &str) -> String {
     format!("{scheme}{host}{path}{tail_punct}")
 }
 
+/// Whether a marker before this sequence really introduces it. In
+/// `194 rs(065,259,3079)`, `rs` belongs to `194`; it does not introduce the
+/// bracketed number glued immediately after it.
+fn prefix_marks_amount(p: &Patterns, before: &str, raw: &str) -> bool {
+    let Some(marker) = p.currency_before.find(before) else {
+        return false;
+    };
+    let prior = before[..marker.start()].trim_end_matches([' ', '\t']);
+    if prior.chars().next_back().is_some_and(char::is_numeric)
+        && (!is_amount_grouping(raw) || matches!(raw.chars().next(), Some('(' | '[' | '{')))
+    {
+        return false;
+    }
+    true
+}
+
+/// Whether a marker after this sequence really belongs to it. A marker that
+/// introduces another amount does not: `482913 Rs.4999` marks only `4999`.
+fn suffix_marks_amount(p: &Patterns, after: &str) -> bool {
+    let Some(marker) = p.currency_after.find(after) else {
+        return false;
+    };
+    let word = marker.as_str().trim_start_matches([' ', '\t']);
+    if word.eq_ignore_ascii_case("rs")
+        || word.eq_ignore_ascii_case("rupee")
+        || word.eq_ignore_ascii_case("rupees")
+        || word.eq_ignore_ascii_case("inr")
+    {
+        let rest = after[marker.end()..].trim_start_matches([' ', '\t']);
+        let rest = rest.strip_prefix('.').unwrap_or(rest);
+        let rest = rest.trim_start_matches([' ', '\t']);
+        if rest.chars().next().is_some_and(char::is_numeric) {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_number_separator(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(c, '-' | '.' | ',' | '/' | '(' | ')' | '[' | ']' | '{' | '}')
+        || matches!(
+            c,
+            '\u{200B}'..='\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{FEFF}'
+                | '\u{00AD}'
+        )
+}
+
+/// Whether a multi-group sequence has the shape of one amount. Commas are
+/// strong amount grouping; a single decimal point is too. Spaces, dashes and
+/// other separators can also join independent codes, so a currency marker
+/// scopes over only the adjacent group in those cases.
+fn is_amount_grouping(raw: &str) -> bool {
+    let mut groups = Vec::new();
+    let mut separators = Vec::new();
+    let mut group_start = None;
+    let mut separator_start = 0;
+    for (index, c) in raw.char_indices() {
+        if c.is_numeric() {
+            if group_start.is_none() {
+                if !groups.is_empty() {
+                    separators.push(&raw[separator_start..index]);
+                }
+                group_start = Some(index);
+            }
+        } else if let Some(start) = group_start.take() {
+            groups.push(&raw[start..index]);
+            separator_start = index;
+        }
+    }
+    if let Some(start) = group_start {
+        groups.push(&raw[start..]);
+    }
+    if groups.len() <= 1 {
+        return true;
+    }
+    if separators.len() == 1 && separators[0] == "." {
+        return (1..=2).contains(&groups[1].chars().count());
+    }
+    if !separators.iter().all(|separator| *separator == ",") {
+        return false;
+    }
+    let western = groups[0].chars().count() <= 3
+        && groups[1..].iter().all(|group| group.chars().count() == 3);
+    let indian = groups.len() >= 3
+        && (1..=2).contains(&groups[0].chars().count())
+        && groups[1].chars().count() == 2
+        && groups[2..].iter().all(|group| group.chars().count() == 3);
+    western || indian
+}
+
+fn first_numeric_run(raw: &str) -> Option<(usize, usize)> {
+    let start = raw.char_indices().find(|(_, c)| c.is_numeric())?.0;
+    let len: usize = raw[start..]
+        .chars()
+        .take_while(|c| c.is_numeric())
+        .map(char::len_utf8)
+        .sum();
+    Some((start, start + len))
+}
+
+fn last_numeric_run(raw: &str) -> Option<(usize, usize)> {
+    let (mut start, last) = raw.char_indices().rev().find(|(_, c)| c.is_numeric())?;
+    let end = start + last.len_utf8();
+    while let Some(previous) = raw[..start].chars().next_back() {
+        if !previous.is_numeric() {
+            break;
+        }
+        start -= previous.len_utf8();
+    }
+    Some((start, end))
+}
+
+/// Preserve the final group of an ambiguously joined suffix-marked amount and
+/// redact the code or phone number before it: `482913 4999 Rs` becomes
+/// `[CODE] 4999 Rs`.
+fn redact_before_suffix_amount(raw: &str) -> String {
+    let Some((last_start, _)) = last_numeric_run(raw) else {
+        return raw.to_string();
+    };
+    let prefix = &raw[..last_start];
+    let digits = prefix.chars().filter(|c| c.is_numeric()).count();
+    if digits < 4 {
+        return raw.to_string();
+    }
+    let separator_start = prefix.trim_end_matches(is_number_separator).len();
+    let separator = &prefix[separator_start..];
+    format!(
+        "{}{separator}{}",
+        if digits >= 9 { "[NUMBER]" } else { "[CODE]" },
+        &raw[last_start..]
+    )
+}
+
+/// The prefix-marked counterpart: `Rs 4999 482913` keeps `Rs 4999` and
+/// redacts the code joined after it. When both ends carry markers, the first
+/// and last groups are the two amounts and the middle is redacted.
+fn redact_after_prefix_amount(raw: &str, preserve_suffix_amount: bool) -> String {
+    let Some((first_start, first_end)) = first_numeric_run(raw) else {
+        return raw.to_string();
+    };
+    let leading = &raw[..first_start];
+    let first = &raw[first_start..first_end];
+    let tail = &raw[first_end..];
+    let trimmed = tail.trim_start_matches(is_number_separator);
+    let separator = &tail[..tail.len() - trimmed.len()];
+    let digits = trimmed.chars().filter(|c| c.is_numeric()).count();
+    if digits == 0 || (digits < 4 && !preserve_suffix_amount) {
+        return raw.to_string();
+    }
+    if preserve_suffix_amount {
+        return format!(
+            "{leading}{first}{separator}{}",
+            redact_before_suffix_amount(trimmed)
+        );
+    }
+    let close = if leading.chars().any(|c| matches!(c, '(' | '[' | '{'))
+        && trimmed.ends_with([')', ']', '}'])
+    {
+        trimmed.chars().next_back()
+    } else {
+        None
+    };
+    let mut out = format!(
+        "{leading}{first}{separator}{}",
+        if digits >= 9 { "[NUMBER]" } else { "[CODE]" }
+    );
+    if let Some(close) = close {
+        out.push(close);
+    }
+    out
+}
+
+/// Replace every unmarked numeric sequence, preserving punctuation and any
+/// genuinely marked amount. Counting the whole sequence is what makes grouped
+/// codes and dates follow the same fail-safe trade-off as a bare digit run.
+fn redact_numbers(text: &str) -> String {
+    let p = patterns();
+    let mut out = String::with_capacity(text.len());
+    let mut copied_to = 0;
+    for c in p.number.captures_iter(text) {
+        let m = c.get(0).expect("the whole match is always present");
+        let raw = m.as_str();
+        let digits = raw.chars().filter(|c| c.is_numeric()).count();
+        let before = &text[..m.start()];
+        let after = &text[m.end()..];
+        let before_marked = prefix_marks_amount(p, before, raw);
+        let after_marked = suffix_marks_amount(p, after);
+        let amount_grouping = is_amount_grouping(raw);
+        out.push_str(&text[copied_to..m.start()]);
+        if digits < 4 || (before_marked && amount_grouping) || (after_marked && amount_grouping) {
+            out.push_str(raw);
+        } else if before_marked {
+            out.push_str(&redact_after_prefix_amount(raw, after_marked));
+        } else if after_marked {
+            out.push_str(&redact_before_suffix_amount(raw));
+        } else {
+            out.push_str(if digits >= 9 { "[NUMBER]" } else { "[CODE]" });
+            // `482913)` is a code followed by sentence punctuation, not a
+            // bracketed code. Keep a closing bracket when no opening one was
+            // part of the match.
+            if c.name("open").is_none()
+                && let Some(close) = c.name("close")
+            {
+                out.push_str(close.as_str());
+            }
+        }
+        copied_to = m.end();
+    }
+    out.push_str(&text[copied_to..]);
+    out
+}
+
 /// Redact `text` for submission. Idempotent: `redact(&redact(t)) == redact(t)`.
 pub fn redact(text: &str) -> String {
     let p = patterns();
@@ -117,16 +344,7 @@ pub fn redact(text: &str) -> String {
         .to_string()
     });
     let s = p.masked_account.replace_all(&s, "[ACCOUNT]");
-    let s = p.long_number.replace_all(&s, "[NUMBER]");
-    let s = p.spelled_digits.replace_all(&s, "[CODE]");
-    let s = p.code.replace_all(&s, |c: &regex::Captures<'_>| {
-        if c.get(1).is_some() || c.get(2).is_some() {
-            c[0].to_string()
-        } else {
-            "[CODE]".to_string()
-        }
-    });
-    s.into_owned()
+    redact_numbers(&s)
 }
 
 #[cfg(test)]
@@ -183,6 +401,97 @@ mod tests {
         assert_eq!(redact("OTP 4-8-2-9 ok"), "OTP [CODE] ok");
         assert_eq!(redact("ref AB12345678"), "ref AB[CODE]");
         assert_eq!(redact("G-482913 is your code"), "G-[CODE] is your code");
+    }
+
+    fn assert_redacts_to(input: &str, want: &str) {
+        let once = redact(input);
+        assert_eq!(once, want, "redaction of {input:?}");
+        assert_eq!(
+            redact(&once),
+            once,
+            "redaction is not idempotent for {input:?}"
+        );
+    }
+
+    #[test]
+    fn grouped_dotted_and_bracketed_codes_do_not_survive() {
+        for (input, want) in [
+            ("Your chat app code: 123-456", "Your chat app code: [CODE]"),
+            (
+                "Use 482 913 to verify your account",
+                "Use [CODE] to verify your account",
+            ),
+            ("OTP 4.8.2.9.1.3", "OTP [CODE]"),
+            ("call (012) 345 678 now", "call [NUMBER] now"),
+            ("call 012.345.6789 now", "call [NUMBER] now"),
+            ("OTP [482] [913] ok", "OTP [CODE] ok"),
+            ("ref 48,2913 now", "ref [CODE] now"),
+            ("ref 48/2913 now", "ref [CODE] now"),
+            ("ref 48  2913 now", "ref [CODE] now"),
+            // A date is lost rather than risking a code, the documented trade-off.
+            ("date 12-11-2026", "date [CODE]"),
+        ] {
+            assert_redacts_to(input, want);
+        }
+    }
+
+    #[test]
+    fn invisible_splits_cannot_hide_a_code() {
+        for invisible in [
+            '\u{200B}', '\u{200C}', '\u{200D}', '\u{200E}', '\u{200F}', '\u{2060}', '\u{FEFF}',
+            '\u{00AD}',
+        ] {
+            let input = format!("OTP 48{invisible}2913");
+            assert_redacts_to(&input, "OTP [CODE]");
+        }
+    }
+
+    #[test]
+    fn a_trailing_currency_word_cannot_claim_the_preceding_otp() {
+        for (input, want) in [
+            (
+                "OTP is 482913 Rs.4999 will be debited",
+                "OTP is [CODE] Rs.4999 will be debited",
+            ),
+            (
+                "OTP is 482913 Rs 4999 will be debited",
+                "OTP is [CODE] Rs 4999 will be debited",
+            ),
+            (
+                "OTP is 482913 Rs4999 will be debited",
+                "OTP is [CODE] Rs4999 will be debited",
+            ),
+            (
+                "OTP is 482913 INR 4999 will be debited",
+                "OTP is [CODE] INR 4999 will be debited",
+            ),
+            (
+                "OTP is 482913 rupees 4999 will be debited",
+                "OTP is [CODE] rupees 4999 will be debited",
+            ),
+            (
+                "OTP is 482913 4999 Rs will be debited",
+                "OTP is [CODE] 4999 Rs will be debited",
+            ),
+            ("code 194 rs (065,259,3079)", "code 194 rs [NUMBER]"),
+            ("pay Rs 4999 482913", "pay Rs 4999 [CODE]"),
+        ] {
+            assert_redacts_to(input, want);
+        }
+    }
+
+    #[test]
+    fn genuinely_marked_amounts_remain_in_every_grouping() {
+        for input in [
+            "pay Rs 1,499 now",
+            "pay ₹1,50,000 now",
+            "pay 1,499 rupees now",
+            "pay 4999 Rs now",
+            "pay 4999 Rs. now",
+            "pay 4999/- now",
+        ] {
+            assert_redacts_to(input, input);
+        }
     }
 
     #[test]
@@ -319,7 +628,8 @@ mod tests {
     ];
     const MARKS_AFTER: &[&str] = &["/-", " rs", " rupees", " INR", " रुपये", " രൂപ"];
     const MASKS: &[&str] = &["XX", "xx", "****", "**", "••", "XXXX "];
-    const SEPS: &[&str] = &[" ", " ", " ", "\n", ", ", "", "-", " - "];
+    const SEPS: &[&str] = &[" ", " ", " ", "\n", ", ", ".", ",", "", "-", " - "];
+    const CODE_SEPS: &[&str] = &[" ", "-", ".", ",", "/", "\u{200B}"];
 
     /// One random message built from words, numbers in every shape, links,
     /// e-mail and UPI ids. Returns the message and the secret tokens that were
@@ -328,7 +638,7 @@ mod tests {
         let mut secrets = Vec::new();
         let mut out = String::new();
         for _ in 0..(3 + rng.below(9)) {
-            let piece = match rng.below(9) {
+            let piece = match rng.below(10) {
                 0 | 1 => rng.pick(WORDS).to_string(),
                 2 => rng.digits_1_to(16),
                 3 => format!("{}{}", rng.pick(MARKS_BEFORE), rng.digits_1_to(9)),
@@ -337,7 +647,7 @@ mod tests {
                 6 => {
                     // Grouped like a phone or card number.
                     let groups = 1 + rng.below(5);
-                    let sep = rng.pick(&[" ", "-", "  ", " - "]);
+                    let sep = rng.pick(&[" ", "-", ".", ",", "  ", " - "]);
                     (0..groups)
                         .map(|_| rng.digits_1_to(5))
                         .collect::<Vec<_>>()
@@ -358,10 +668,30 @@ mod tests {
                     secrets.extend([path, query]);
                     url
                 }
-                _ => {
+                8 => {
                     let local = format!("{}{}", rng.token("u"), rng.digits_0_to(7));
                     let domain = rng.pick(&["okdemo", "corp.example", "bank.example"]);
                     format!("{local}@{domain}")
+                }
+                _ => {
+                    // Standard 3-3 and 3-3-4 code layouts, including a
+                    // zero-width separator and an occasionally bracketed form.
+                    let lengths: &[usize] = if rng.below(2) == 0 {
+                        &[3, 3]
+                    } else {
+                        &[3, 3, 4]
+                    };
+                    let sep = rng.pick(CODE_SEPS);
+                    let grouped = lengths
+                        .iter()
+                        .map(|&len| rng.digits(len))
+                        .collect::<Vec<_>>()
+                        .join(sep);
+                    if rng.below(3) == 0 {
+                        format!("({grouped})")
+                    } else {
+                        grouped
+                    }
                 }
             };
             out.push_str(&piece);
@@ -371,18 +701,120 @@ mod tests {
     }
 
     fn is_marked_amount(before: &str, after: &str) -> bool {
-        let before = before.to_lowercase();
-        let before = before.strip_suffix([' ', '\t']).unwrap_or(&before);
-        let after = after.to_lowercase();
-        let after = after.strip_prefix([' ', '\t']).unwrap_or(&after);
-        [
+        let before = before
+            .trim_end_matches([' ', '\t', '(', '[', '{'])
+            .to_lowercase();
+        let before_marked = [
             "₹", "$", "€", "£", "rs", "rs.", "inr", "रु", "रु.", "rupee", "rupees",
         ]
         .iter()
-        .any(|m| before.ends_with(m))
-            || ["/-", "rs", "rupee", "inr", "रुपये", "रुपए", "രൂപ"]
-                .iter()
-                .any(|m| after.starts_with(m))
+        .any(|marker| {
+            if !before.ends_with(marker) {
+                return false;
+            }
+            let start = before.len() - marker.len();
+            !marker.starts_with(|c: char| c.is_ascii_alphabetic())
+                || before[..start]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+        });
+
+        let after = after
+            .trim_start_matches([' ', '\t', ')', ']', '}'])
+            .to_lowercase();
+        let after_marked = ["/-", "rs", "rupee", "rupees", "inr", "रुपये", "रुपए", "രൂപ"]
+            .iter()
+            .any(|marker| {
+                if !after.starts_with(marker) {
+                    return false;
+                }
+                let rest = &after[marker.len()..];
+                if marker.starts_with(|c: char| c.is_ascii_alphabetic())
+                    && rest
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_alphanumeric() || c == '_')
+                {
+                    return false;
+                }
+                if matches!(*marker, "rs" | "rupee" | "rupees" | "inr") {
+                    let rest = rest.trim_start_matches([' ', '\t']);
+                    let rest = rest.strip_prefix('.').unwrap_or(rest);
+                    let rest = rest.trim_start_matches([' ', '\t']);
+                    if rest.chars().next().is_some_and(char::is_numeric) {
+                        // `482913 Rs.4999`: Rs marks the amount after the OTP,
+                        // not the number before it.
+                        return false;
+                    }
+                }
+                true
+            });
+        before_marked || after_marked
+    }
+
+    fn is_number_separator(c: char) -> bool {
+        c.is_whitespace()
+            || matches!(c, '-' | '.' | ',' | '/' | '(' | ')' | '[' | ']' | '{' | '}')
+            || matches!(
+                c,
+                '\u{200B}'..='\u{200F}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2060}'..='\u{2064}'
+                    | '\u{2066}'..='\u{2069}'
+                    | '\u{FEFF}'
+                    | '\u{00AD}'
+            )
+    }
+
+    fn assert_no_unmarked_digit_sequences(input: &str, out: &str, minimum: usize) {
+        let chars: Vec<char> = out.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            if !chars[i].is_numeric() {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            let mut digits = 1;
+            i += 1;
+            loop {
+                if i < chars.len() && chars[i].is_numeric() {
+                    digits += 1;
+                    i += 1;
+                    continue;
+                }
+                let separator_start = i;
+                while i < chars.len() && is_number_separator(chars[i]) {
+                    i += 1;
+                }
+                if i > separator_start && i < chars.len() && chars[i].is_numeric() {
+                    digits += 1;
+                    i += 1;
+                } else {
+                    i = separator_start;
+                    break;
+                }
+            }
+            if digits >= minimum {
+                let before: String = chars[..start].iter().collect();
+                let after: String = chars[i..].iter().collect();
+                assert!(
+                    is_marked_amount(&before, &after),
+                    "unmarked digit sequence survived.\n in:  {input:?}\n out: {out:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_grouped_six_digit_sequence_survives_except_a_currency_amount() {
+        let mut rng = Rng(0x6A1B_2C3D_4E5F_6071);
+        for _ in 0..10_000 {
+            let (input, _) = message(&mut rng);
+            let out = redact(&input);
+            assert_no_unmarked_digit_sequences(&input, &out, 6);
+        }
     }
 
     #[test]
@@ -391,26 +823,7 @@ mod tests {
         for _ in 0..10_000 {
             let (input, _) = message(&mut rng);
             let out = redact(&input);
-            let chars: Vec<char> = out.chars().collect();
-            let mut i = 0;
-            while i < chars.len() {
-                if !chars[i].is_numeric() {
-                    i += 1;
-                    continue;
-                }
-                let start = i;
-                while i < chars.len() && chars[i].is_numeric() {
-                    i += 1;
-                }
-                if i - start >= 4 {
-                    let before: String = chars[..start].iter().collect();
-                    let after: String = chars[i..].iter().collect();
-                    assert!(
-                        is_marked_amount(&before, &after),
-                        "bare digit run survived.\n in:  {input:?}\n out: {out:?}"
-                    );
-                }
-            }
+            assert_no_unmarked_digit_sequences(&input, &out, 4);
         }
     }
 
