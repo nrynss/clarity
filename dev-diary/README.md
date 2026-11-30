@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 13 landed after review (orchestrator `hungerg`)
+
+Lane 13 (`hungerg/remediation-lane13`, issues #8, #11, #21 and #15) landed fast-forward at `930e015`. Independent review found three low items: the secret scan pruned by path without `-type d`, so a committable regular file named `target` or `android/app/build` was skipped; the `stat -c` guard used a GNU-only `\b`, so it was inert on the BSD grep it was written for; and both commit messages carried `Fixes #N`, which would auto-close issues on a push. The same implementer fixed all three: the prune is wrapped in a directory type test and a self-test plants markers in regular files named like build output, the guard uses a POSIX ERE boundary, and the commits were reworded. Re-review returned CLEAN. The orchestrator reran the full gate in the worktree and on `main`; both passed. Limits recorded: no bash 3.2 and no macOS host was available, so those paths rest on static guards and fake-host probes; `ffi/smoke/run-smoke.sh` still assumes Linux and is a handoff. Nothing pushed; issues remain open.
+
 ### Remediation lane 8 landed after review (orchestrator `hungerg`)
 
 Lane 8 (`hungerg/remediation-lane8`, issues #23, #25, #26, #29, #31, #32, #34 and #35) landed fast-forward at `64b446f`. Review found one medium: a sent triage call that failed recorded `charged_usd = 0.0` while the guard took the worst case, so `run.json`'s spend and its call disagreed. The same implementer set `call.charged_usd = est.worst_case_usd` in the sent-error branch, mirroring the distiller, and the strengthened outage test now asserts the call charge, the spend and the estimate agree; removing the four lines makes it fail at `0.0` against `0.493176`. Focused re-review returned CLEAN. The orchestrator reran the full gate in the worktree and on `main`; both passed. Handoffs recorded but not fixed here: `docs/brain.md` settlement drift, typed distiller status, lost cloud-marker handling, stdout `printed()` pin, `DirRecorder` preflight doc and compare-wide preflight. Nothing pushed; issues remain open.
