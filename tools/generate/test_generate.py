@@ -434,15 +434,23 @@ class CallErrorBodyTests(unittest.TestCase):
         self.key = "sk-test-0123456789abcdef"
 
     def _log_for(self, body: bytes) -> list[str]:
+        errors = []
+
         def urlopen(_req, timeout=None):
-            raise gen.urllib.error.HTTPError(
+            err = gen.urllib.error.HTTPError(
                 gen.API, 401, "Unauthorized", {}, io.BytesIO(body)
             )
+            errors.append(err)
+            raise err
 
         logs = []
         ledger = gen.Ledger(self.root / "ledger.json", 100, 10.0, 600.0)
-        with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
-            res = gen.call(self.recipe, 0, self.key, ledger, self.raw, logs.append)
+        try:
+            with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
+                res = gen.call(self.recipe, 0, self.key, ledger, self.raw, logs.append)
+        finally:
+            for err in errors:
+                err.close()
         self.assertEqual(res, {"error": "http 401"})
         return logs
 
