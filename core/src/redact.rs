@@ -279,16 +279,8 @@ fn suffix_marker(after: &str) -> Option<MarkerMatch<'_>> {
     None
 }
 
-/// Only comma grouping and a single decimal point are plausible amount
-/// grouping. Other separators can join independent secrets.
-fn groups_amount_grouping(groups: &[&str], separators: &[&str]) -> bool {
-    if groups.len() <= 1 {
-        return true;
-    }
-    if separators.len() == 1 && separators[0] == "." {
-        return (1..=2).contains(&groups[1].chars().count());
-    }
-    if !separators.iter().all(|separator| *separator == ",") {
+fn comma_grouping(groups: &[&str], separators: &[&str]) -> bool {
+    if groups.is_empty() || !separators.iter().all(|separator| *separator == ",") {
         return false;
     }
     let western = groups[0].chars().count() <= 3
@@ -298,6 +290,25 @@ fn groups_amount_grouping(groups: &[&str], separators: &[&str]) -> bool {
         && groups[1].chars().count() == 2
         && groups[2..].iter().all(|group| group.chars().count() == 3);
     western || indian
+}
+
+/// Comma grouping, a single decimal point, or comma-grouped thousands with a
+/// 1-2 digit decimal suffix are plausible amount grouping. Other separators
+/// can join independent secrets.
+fn groups_amount_grouping(groups: &[&str], separators: &[&str]) -> bool {
+    if groups.len() <= 1 {
+        return true;
+    }
+    if separators.last() == Some(&".")
+        && (1..=2).contains(&groups[groups.len() - 1].chars().count())
+    {
+        let integer_groups = &groups[..groups.len() - 1];
+        if integer_groups.len() == 1 {
+            return true;
+        }
+        return comma_grouping(integer_groups, &separators[..separators.len() - 1]);
+    }
+    comma_grouping(groups, separators)
 }
 
 struct NumericSequence<'a> {
@@ -365,22 +376,16 @@ impl<'a> NumericSequence<'a> {
 
     fn trailing_amount_start(&self) -> Option<usize> {
         let len = self.groups.len();
-        if len >= 2 && self.separators[len - 2] == "." && self.groups[len - 1].chars().count() <= 2
-        {
-            return Some(len - 2);
-        }
         for start in 1..len {
-            if len - start >= 2
-                && self.separators[start..]
-                    .iter()
-                    .all(|separator| *separator == ",")
-                && groups_amount_grouping(&self.groups[start..], &self.separators[start..])
-            {
+            if len - start >= 2 {
+                if groups_amount_grouping(&self.groups[start..], &self.separators[start..]) {
+                    return Some(start);
+                }
+            } else if self.groups[len - 1].chars().count() <= 4 {
                 return Some(start);
             }
         }
-        let last = self.groups[len - 1].chars().count();
-        (last <= 4).then_some(len - 1)
+        None
     }
 
     fn render_span(&self, start: usize) -> String {
@@ -1070,6 +1075,27 @@ mod tests {
         ] {
             let out = redact(input);
             assert_no_independent_digit_sequences(input, &out, 6);
+        }
+    }
+
+    #[test]
+    fn reviewed_comma_plus_decimal_amounts_are_atomic() {
+        for (input, want) in [
+            ("pay ₹1,234.56 now", "pay ₹1,234.56 now"),
+            ("pay Rs 1,234.56 now", "pay Rs 1,234.56 now"),
+            ("pay 1,234.56 Rs now", "pay 1,234.56 Rs now"),
+            ("pay 1,234.56 rupees now", "pay 1,234.56 rupees now"),
+            ("pay 1,234.56/- now", "pay 1,234.56/- now"),
+            ("pay ₹1,50,000.00 now", "pay ₹1,50,000.00 now"),
+            ("pay 1,50,000.00 Rs now", "pay 1,50,000.00 Rs now"),
+            ("₹52 4999 1,234.56/-", "₹52 [CODE] 1,234.56/-"),
+            ("₹52 4999 1,50,000.50/-", "₹52 [CODE] 1,50,000.50/-"),
+            ("Rs 4999 482 1,234.56 Rs", "Rs 4999 [CODE] 1,234.56 Rs"),
+            ("pay ₹१,२३४.५६ now", "pay ₹१,२३४.५६ now"),
+            ("pay ١,٢٣٤.٥٦ Rs now", "pay ١,٢٣٤.٥٦ Rs now"),
+            ("₹52 4999 १,२३४.५६/-", "₹52 [CODE] १,२३४.५६/-"),
+        ] {
+            assert_redacts_to(input, want);
         }
     }
 
