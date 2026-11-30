@@ -794,26 +794,39 @@ fn every_english_branch_fires_and_holds_back() {
 #[test]
 fn word_tld_link_branches() {
     let label = "q".repeat(64);
-    for (branch, yes, no) in [
-        (
-            "path",
-            format!("Update at {label}.in/kyc today."),
-            "Reached home.in 10 mins I'll call.",
-        ),
-        (
-            "hyphen or digit",
-            format!("Update at {label}-kyc.in today."),
-            "Ok.me and Ravi will come by 8.",
-        ),
-        (
-            "two labels",
-            format!("Update at kyc.{label}.in today."),
-            "Done.in the meeting now.",
-        ),
+    for tld in [
+        "in", "me", "co", "top", "link", "site", "online", "app", "club", "live", "shop", "us",
     ] {
-        assert!(detect(&yes).link, "{branch}: missed {yes}");
-        assert!(!detect(no).link, "{branch}: fired on {no}");
+        for (branch, yes) in [
+            ("path", format!("Update at {label}.{tld}/kyc today.")),
+            (
+                "hyphen or digit",
+                format!("Update at {label}-kyc.{tld} today."),
+            ),
+            ("two labels", format!("Update at kyc.{label}.{tld} today.")),
+        ] {
+            assert!(detect(&yes).link, "{branch} .{tld}: missed {yes}");
+        }
+        let no = format!("Reached home.{tld} 10 mins I'll call.");
+        assert!(!detect(&no).link, "word .{tld}: fired on {no}");
     }
+}
+
+#[test]
+fn added_tlds_are_links_without_weakening_word_tld_guards() {
+    let label = "q".repeat(64);
+    for tld in [
+        "biz", "cf", "cn", "cyou", "ga", "gq", "icu", "io", "ml", "pro", "ru", "sbs", "tk", "uk",
+    ] {
+        let text = format!("Visit {label}.{tld}");
+        let s = detect(&text);
+        assert!(s.link, ".{tld}: {s:?}");
+        assert!(!s.any_risk(), ".{tld}: {s:?}");
+    }
+    // `.us` is also an ordinary English word, so it keeps the same path,
+    // hyphen/digit and two-label guards as `.in`, `.me` and `.co`.
+    assert!(detect(&format!("Visit {label}.us/kyc")).link);
+    assert!(!detect("Reached home.us 10 mins I'll call.").link);
 }
 
 // --- negate, then ask -------------------------------------------------------

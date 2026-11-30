@@ -283,6 +283,35 @@ fn row_6_unknown_sender_with_a_link_or_phone_number_is_ask_and_needs_the_model()
 }
 
 #[test]
+fn added_bare_tlds_route_as_caution_not_as_invariant_risk() {
+    let label = "q".repeat(64);
+    for tld in ["ru", "icu", "io", "biz", "cn", "tk"] {
+        let text = format!("Visit {label}.{tld}");
+        let a = run(&text, None);
+        assert!(
+            a.signals.link && !a.signals.any_risk(),
+            "{text}: {:?}",
+            a.signals
+        );
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::Caution),
+            "{text}"
+        );
+        assert_eq!(a.finalize(None), Verdict::Ask, "{text}");
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask, "{text}");
+
+        let a = run(&text, Some(BANK));
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+            "{text}"
+        );
+        assert_eq!(a.finalize(None), Verdict::Real, "{text}");
+    }
+}
+
+#[test]
 fn row_7_unknown_sender_with_nothing_at_all_is_real_but_needs_the_model() {
     for sender in [
         None,

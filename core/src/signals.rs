@@ -262,13 +262,13 @@ fn lexicon() -> &'static Lexicon {
         link: re(&[
             r"https?://",
             r"\bwww\.",
-            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|xyz|info|ly|vip|cc|example|test)\b",
-            // TLDs that are also English words ("home.in", "ok.me"): a bare
-            // domain counts only with a path, a hyphen or digit in its name,
-            // or more than one label.
-            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(in|me|co|top|link|site|online|app|club|live|shop)/\S",
-            r"\b[a-z0-9]*[-0-9][a-z0-9-]*\.(in|me|co|top|link|site|online|app|club|live|shop)\b",
-            r"\b[a-z0-9-]+\.[a-z0-9-]+\.(in|me|co|top|link|site|online|app|club|live|shop)\b",
+            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|xyz|info|ly|vip|cc|example|test|biz|cf|cn|cyou|ga|gq|icu|io|ml|pro|ru|sbs|tk|uk)\b",
+            // TLDs that are also English words ("home.in", "ok.me", "us"):
+            // a bare domain counts only with a path, a hyphen or digit in its
+            // name, or more than one label.
+            r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(in|me|co|top|link|site|online|app|club|live|shop|us)/\S",
+            r"\b[a-z0-9]*[-0-9][a-z0-9-]*\.(in|me|co|top|link|site|online|app|club|live|shop|us)\b",
+            r"\b[a-z0-9-]+\.[a-z0-9-]+\.(in|me|co|top|link|site|online|app|club|live|shop|us)\b",
         ]),
         // Noun uses and confirmations that look like requests. Removed before
         // any risk pattern runs: "pay slip", "promo code", "PIN was changed
