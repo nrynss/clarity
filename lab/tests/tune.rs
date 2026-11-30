@@ -726,6 +726,60 @@ fn a_finished_run_is_counted_once_from_its_summary() {
     assert!((tune::prior_spend(dir.path()).unwrap() - 1.0).abs() < 1e-12);
 }
 
+#[test]
+fn a_torn_run_json_falls_back_to_the_ledger() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = tune::tune_dir(dir.path()).join("torn-summary");
+    std::fs::create_dir_all(&run).unwrap();
+    // An interrupt during the final run.json write leaves it unparsable (the
+    // atomic write makes this a stale previous file or a torn temporary in
+    // older runs, but recovery must not depend on that).
+    std::fs::write(run.join("run.json"), "{\"cost_usd\": 9.0, \"run_id\":").unwrap();
+    std::fs::write(
+        run.join("spend.jsonl"),
+        concat!(
+            "{\"case\":\"en-001\",\"attempt\":1,\"cost_usd\":0.25,\"usage_known\":true}\n",
+            "{\"case\":\"en-002\",\"attempt\":1,\"cost_usd\":0.5,\"usage_known\":true}\n",
+        ),
+    )
+    .unwrap();
+    assert!((tune::prior_spend(dir.path()).unwrap() - 0.75).abs() < 1e-12);
+    // A readable summary without a usable cost is treated the same way.
+    let run = tune::tune_dir(dir.path()).join("no-cost");
+    std::fs::create_dir_all(&run).unwrap();
+    std::fs::write(run.join("run.json"), "{}").unwrap();
+    std::fs::write(
+        run.join("spend.jsonl"),
+        "{\"case\":\"en-001\",\"attempt\":1,\"cost_usd\":0.25,\"usage_known\":true}\n",
+    )
+    .unwrap();
+    assert!((tune::prior_spend(dir.path()).unwrap() - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn a_torn_ledger_tail_keeps_the_complete_lines_before_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = tune::tune_dir(dir.path()).join("torn-ledger");
+    std::fs::create_dir_all(&run).unwrap();
+    // The last append was cut off mid-line: no trailing newline.
+    std::fs::write(
+        run.join("spend.jsonl"),
+        concat!(
+            "{\"case\":\"en-001\",\"attempt\":1,\"cost_usd\":0.25,\"usage_known\":true}\n",
+            "{\"case\":\"en-002\",\"attempt\":1,\"cost_usd\":0.5,\"usage_known\":true}\n",
+            "{\"case\":\"en-003\",\"attempt\":1,\"cost",
+        ),
+    )
+    .unwrap();
+    assert!((tune::prior_spend(dir.path()).unwrap() - 0.75).abs() < 1e-12);
+    // A broken line followed by a complete one is corruption, not a torn
+    // append, and is still refused.
+    let bad = tune::tune_dir(dir.path()).join("corrupt");
+    std::fs::create_dir_all(&bad).unwrap();
+    std::fs::write(bad.join("spend.jsonl"), "not json\n{\"cost_usd\":1.0}\n").unwrap();
+    assert!(tune::prior_spend(dir.path()).is_err());
+}
+
 // --- errors, retries, scrubbing ---------------------------------------------------
 
 #[test]
@@ -844,6 +898,38 @@ fn an_answer_with_no_usage_is_charged_its_worst_case() {
 }
 
 #[test]
+fn a_non_json_answer_is_charged_its_worst_case() {
+    let dir = tempfile::tempdir().unwrap();
+    let http = FakeHttp::new(|_, _| (200, "this is not JSON".to_string()));
+    let mut o = opts(dir.path(), "non-json", Slice::Tune);
+    o.concurrency = 1;
+    let s = tune::run(&o, &http, &tokens()).unwrap();
+    assert_eq!(s.sent, s.to_send);
+    let worst: f64 = expected(Part::Tune)
+        .iter()
+        .filter_map(|e| e.3.as_ref())
+        .map(|b| worst_case_usd(b.len()))
+        .sum();
+    // A 200 whose body cannot be read is an answered attempt with unknown
+    // usage: it is charged the worst case, not zero.
+    assert!(
+        (s.cost_usd - worst).abs() < 1e-9,
+        "charged ${}, worst case ${worst}",
+        s.cost_usd
+    );
+    assert!((s.unaccounted_usd - worst).abs() < 1e-9);
+    assert!((ledger_cost(dir.path(), "non-json") - s.cost_usd).abs() < 1e-12);
+    for l in case_lines(dir.path(), "non-json")
+        .iter()
+        .filter(|l| l["request_sha256"].is_string())
+    {
+        assert_eq!(l["attempts"], 1);
+        assert!(l["charged_usd"].as_f64().unwrap() > 0.0);
+        assert_eq!(l["note"], "the response is not JSON");
+    }
+}
+
+#[test]
 fn retries_stop_at_the_budget_and_every_attempt_is_charged() {
     let dir = tempfile::tempdir().unwrap();
     let http = FakeHttp::new(|_, _| {
@@ -898,6 +984,22 @@ fn a_client_error_aborts_the_run() {
         s.reports.overall.confusion,
         s.reports.overall.confusion_engine_only
     );
+    // The rejected call is still an attempt the client cannot prove was
+    // free, so it is charged its worst case and shown in the record.
+    let first_body = expected(Part::Tune)
+        .iter()
+        .find_map(|e| e.3.clone())
+        .unwrap();
+    let worst = worst_case_usd(first_body.len());
+    assert!((s.cost_usd - worst).abs() < 1e-9, "${}", s.cost_usd);
+    assert!((s.unaccounted_usd - worst).abs() < 1e-9);
+    let first = case_lines(dir.path(), "e")
+        .into_iter()
+        .find(|l| l["request_sha256"].is_string())
+        .unwrap();
+    assert_eq!(first["attempts"], 1);
+    assert!((first["charged_usd"].as_f64().unwrap() - worst).abs() < 1e-9);
+    assert_eq!(first["status"], 400);
 }
 
 #[test]

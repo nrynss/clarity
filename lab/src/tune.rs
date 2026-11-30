@@ -42,7 +42,11 @@
 //!
 //! The run directory and its ledger exist before the first call, so a run that
 //! is interrupted leaves what it spent on disk and its id can never be sent
-//! again.
+//! again. Each ledger line is flushed and synced to the device before the next
+//! call, so it survives a power loss as well as a stopped process. `run.json`
+//! is replaced through a temporary file and a rename; `prior_spend` uses a
+//! finished summary and otherwise, or when the summary is torn, sums the
+//! ledger.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -564,10 +568,11 @@ pub struct RunSummary {
 }
 
 /// The running spend of one run, durable as it goes: every settled charge is
-/// appended to `spend.jsonl` and flushed under the run's directory, so a run
-/// that stops before its summary is written still leaves what it spent on
-/// disk. `committed` is the reservation ledger: the prior spend plus every
-/// attempt's worst case, with finished attempts settled to what they cost.
+/// appended to `spend.jsonl`, flushed and synced to the device under the
+/// run's directory, so a run that stops before its summary is written (or the
+/// machine loses power) still leaves what it spent on disk. `committed` is the
+/// reservation ledger: the prior spend plus every attempt's worst case, with
+/// finished attempts settled to what they cost.
 struct Spend {
     state: Mutex<SpendState>,
     budget_usd: f64,
@@ -611,7 +616,8 @@ impl Spend {
 
     /// Replace a reservation with what the attempt is charged: its reported
     /// cost, or the reservation itself when the outcome is unknown. The line
-    /// is flushed before the lock is released.
+    /// is flushed and synced to the device before the lock is released, so it
+    /// survives a power loss as well as a stopped process.
     fn settle(
         &self,
         reserved: f64,
@@ -633,6 +639,9 @@ impl Spend {
         s.ledger
             .flush()
             .with_context(|| format!("cannot flush {}", self.ledger_path.display()))?;
+        s.ledger
+            .sync_data()
+            .with_context(|| format!("cannot sync {}", self.ledger_path.display()))?;
         Ok(())
     }
 
@@ -642,10 +651,53 @@ impl Spend {
     }
 }
 
+/// A finished run's `cost_usd` from `run.json`, when the summary parses and
+/// carries one. A torn or incomplete summary is treated as absent: the
+/// ledger is the recovery record.
+fn summary_cost(run: &Path) -> Option<f64> {
+    let text = std::fs::read_to_string(run.join("run.json")).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    v.get("cost_usd").and_then(Value::as_f64)
+}
+
+/// The sum of a run's spend ledger. Every complete line must parse; a torn
+/// final line (no trailing newline, so its append was cut off) is ignored so
+/// the complete charges before it are not lost.
+fn ledger_cost(ledger: &Path) -> Result<f64> {
+    let text = std::fs::read_to_string(ledger)
+        .with_context(|| format!("cannot read {}", ledger.display()))?;
+    let ends_with_newline = text.ends_with('\n');
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut total = 0.0;
+    for (i, line) in lines.iter().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        if i + 1 == lines.len() && !ends_with_newline {
+            // The last append was torn. Count it only if it still parses, and
+            // never let it take the complete lines before it with it.
+            if let Some(cost) = serde_json::from_str::<Value>(line)
+                .ok()
+                .and_then(|v| v.get("cost_usd").and_then(Value::as_f64))
+            {
+                total += cost;
+            }
+            continue;
+        }
+        let v: Value = serde_json::from_str(line)
+            .with_context(|| format!("{} line {} is not JSON", ledger.display(), i + 1))?;
+        total += v
+            .get("cost_usd")
+            .and_then(Value::as_f64)
+            .with_context(|| format!("{} line {} has no cost_usd", ledger.display(), i + 1))?;
+    }
+    Ok(total)
+}
+
 /// Actual spend recorded by every run under `lab/runs/tune/`: a finished
-/// run's `cost_usd` from `run.json`, or, for a run that never finished, the
-/// sum of its `spend.jsonl` ledger. A finished run's ledger describes the
-/// same money, so it is not counted twice.
+/// run's `cost_usd` from `run.json`, or, for a run that never finished (or
+/// whose summary is torn), the sum of its `spend.jsonl` ledger. A finished
+/// run's ledger describes the same money, so it is not counted twice.
 pub fn prior_spend(root: &Path) -> Result<f64> {
     let dir = tune_dir(root);
     let mut total = 0.0;
@@ -654,32 +706,13 @@ pub fn prior_spend(root: &Path) -> Result<f64> {
     };
     for e in entries {
         let run = e?.path();
-        let summary = run.join("run.json");
-        if summary.exists() {
-            let v: Value = serde_json::from_str(&std::fs::read_to_string(&summary)?)
-                .with_context(|| format!("{} is not JSON", summary.display()))?;
-            total += v
-                .get("cost_usd")
-                .and_then(Value::as_f64)
-                .with_context(|| format!("{} has no cost_usd", summary.display()))?;
+        if let Some(cost) = summary_cost(&run) {
+            total += cost;
             continue;
         }
         let ledger = run.join("spend.jsonl");
-        if !ledger.exists() {
-            continue;
-        }
-        let text = std::fs::read_to_string(&ledger)
-            .with_context(|| format!("cannot read {}", ledger.display()))?;
-        for (n, line) in text.lines().enumerate() {
-            if line.trim().is_empty() {
-                continue;
-            }
-            let v: Value = serde_json::from_str(line)
-                .with_context(|| format!("{} line {} is not JSON", ledger.display(), n + 1))?;
-            total += v
-                .get("cost_usd")
-                .and_then(Value::as_f64)
-                .with_context(|| format!("{} line {} has no cost_usd", ledger.display(), n + 1))?;
+        if ledger.exists() {
+            total += ledger_cost(&ledger)?;
         }
     }
     Ok(total)
@@ -935,6 +968,18 @@ fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
     std::fs::write(&p, bytes).with_context(|| format!("cannot write {}", p.display()))
 }
 
+/// Write `dir/name` through a temporary file in the same directory and a
+/// rename, so a reader sees the previous file or the whole new one, never a
+/// torn one. A process stopped mid-write leaves the temporary behind and
+/// `prior_spend` falls back to the synced spend ledger.
+fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
+    let path = dir.join(name);
+    let temp = dir.join(format!(".{name}.tmp"));
+    std::fs::write(&temp, bytes).with_context(|| format!("cannot write {}", temp.display()))?;
+    std::fs::rename(&temp, &path).with_context(|| format!("cannot replace {}", path.display()))?;
+    Ok(())
+}
+
 /// One tune run. Refuses a run id already on disk (never re-sends), a worst
 /// case over `max_usd`, and any run once the task budget is spent.
 pub fn run(
@@ -1156,6 +1201,6 @@ pub fn run(
     write(&dir, "instruction.txt", instruction.as_bytes())?;
     let mut s = serde_json::to_vec_pretty(&summary)?;
     s.push(b'\n');
-    write(&dir, "run.json", &scrub(&s))?;
+    write_atomic(&dir, "run.json", &scrub(&s))?;
     Ok(summary)
 }
