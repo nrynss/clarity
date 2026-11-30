@@ -18,14 +18,14 @@ use clarity_brain::record::{
 };
 use clarity_brain::run::{RunReport, RunSettings, Services, run_once};
 use clarity_brain::submission::{
-    CONSUMED_COLLECTION as CONSUMED_VAR, FIRESTORE_COLLECTION as SUBS_VAR,
+    CONSUMED_COLLECTION as CONSUMED_VAR, FIRESTORE_COLLECTION as SUBS_VAR, FIRESTORE_PAGE_SIZE,
     FirestoreSubmissionStore, SubmissionStore,
 };
 use clarity_brain::triage::PassThroughTriage;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use support::{BUCKET, CONSUMED, FakeCloud, FixedToken, PROJECT, SUBS, document, unescape};
+use support::{BUCKET, CONSUMED, FakeCloud, FixedToken, PROJECT, SUBS, document, query, unescape};
 
 const STARTED_AT: &str = "2026-11-15T09:00:00Z";
 
@@ -248,27 +248,85 @@ fn firestore_documents_and_directory_files_yield_the_same_pending_queue() {
 #[test]
 fn a_paged_firestore_list_yields_every_document_once() {
     let mut scenario = Scenario::new();
-    scenario.cloud.paginate = true;
+    // Five submissions over three pages; the empty marker collection needs one.
+    scenario.cloud.page_size = Some(2);
     let store =
         FirestoreSubmissionStore::new(PROJECT, SUBS, CONSUMED, &scenario.cloud, &scenario.tokens);
     let docs = store.pending().expect("the pages are followed");
-    assert_eq!(docs.len(), 5);
+    assert_eq!(docs.len(), 5, "every document is returned");
     let mut ids: Vec<&str> = docs.iter().map(|d| d.id.as_str()).collect();
     ids.sort();
     assert_eq!(
         ids,
         ["sub-0001", "sub-0002", "sub-0003", "sub-0004", "sub-0005"]
     );
-    // Two pages for submissions (five documents); the empty marker collection
-    // needs only one. The second page carries the token.
-    assert_eq!(scenario.cloud.calls("GET").len(), 3);
-    assert!(
-        scenario
-            .cloud
-            .calls("GET")
-            .iter()
-            .any(|g| g.url.contains("pageToken=page-2"))
+    assert_eq!(
+        ids.len(),
+        ids.iter().collect::<std::collections::HashSet<_>>().len(),
+        "no document is returned twice"
     );
+
+    let gets = scenario.cloud.calls("GET");
+    assert_eq!(
+        gets.len(),
+        4,
+        "one page of markers and three of submissions"
+    );
+    // Every list asks for an explicit page size, and a next page carries its
+    // token in the query string: the path still ends at the collection.
+    let size = FIRESTORE_PAGE_SIZE.to_string();
+    for get in &gets {
+        assert_eq!(
+            query(&get.url, "pageSize").as_deref(),
+            Some(size.as_str()),
+            "{url} names its page size in the query",
+            url = get.url
+        );
+        assert!(
+            get.url.split_once('?').is_some(),
+            "{url} is a query, not a path suffix",
+            url = get.url
+        );
+    }
+    let submission_pages: Vec<String> = gets
+        .iter()
+        .filter(|g| g.url.contains(SUBS))
+        .map(|g| query(&g.url, "pageToken").unwrap_or_default())
+        .collect();
+    assert_eq!(submission_pages, ["", "page-2", "page-3"]);
+}
+
+#[test]
+fn a_consumed_document_on_a_later_marker_page_is_not_pending() {
+    let mut scenario = Scenario::new();
+    scenario.cloud.page_size = Some(2);
+    let store =
+        FirestoreSubmissionStore::new(PROJECT, SUBS, CONSUMED, &scenario.cloud, &scenario.tokens);
+    store
+        .mark_consumed(
+            &[
+                "sub-0001".to_string(),
+                "sub-0003".to_string(),
+                "sub-0005".to_string(),
+            ],
+            "run-marks",
+        )
+        .expect("the markers are written");
+
+    let pending: Vec<String> = store.pending().unwrap().into_iter().map(|r| r.id).collect();
+    assert_eq!(
+        pending,
+        sorted(&["sub-0002", "sub-0004"]),
+        "a marker on page 2 hides its submission"
+    );
+    let gets = scenario.cloud.calls("GET");
+    assert_eq!(gets.len(), 5, "three submission pages and two marker pages");
+    let marker_pages: Vec<bool> = gets
+        .iter()
+        .filter(|g| g.url.contains(CONSUMED))
+        .map(|g| query(&g.url, "pageToken").as_deref() == Some("page-2"))
+        .collect();
+    assert_eq!(marker_pages, [false, true]);
 }
 
 #[test]

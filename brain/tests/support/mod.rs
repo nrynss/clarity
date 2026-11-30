@@ -128,8 +128,9 @@ pub struct FakeCloud {
     /// Number of uploads to answer with HTTP 503 before succeeding (the
     /// name predates T6.6, when uploads were wrongly sent as PUT).
     pub fail_puts: Cell<u32>,
-    /// Split each list into two pages to exercise page tokens.
-    pub paginate: bool,
+    /// Page size for every list, so page tokens are exercised over more than
+    /// one extra page. `None` answers the whole collection in one body.
+    pub page_size: Option<usize>,
 }
 
 impl FakeCloud {
@@ -140,7 +141,7 @@ impl FakeCloud {
             objects: RefCell::new(BTreeMap::new()),
             seen: RefCell::new(Vec::new()),
             fail_puts: Cell::new(0),
-            paginate: false,
+            page_size: None,
         }
     }
 
@@ -165,17 +166,26 @@ impl FakeCloud {
         self.seen.borrow().iter().all(|s| s.bearer)
     }
 
+    /// The collection a list URL names. The path must end exactly at a
+    /// collection this fake serves: a `&` or `=` in the path is not a query
+    /// string and names no collection (issue #22), so it panics like any
+    /// other unexpected URL instead of being read as a page token.
     fn collection_of(url: &str) -> &'static str {
-        if url.contains(&format!("/documents/{SUBS}")) {
+        let path = url.split_once('?').map_or(url, |(path, _)| path);
+        assert!(
+            !path.contains('&') && !path.contains('='),
+            "the fake was asked for an unexpected URL: {url}"
+        );
+        if path.ends_with(&format!("/documents/{SUBS}")) {
             SUBS
-        } else if url.contains(&format!("/documents/{CONSUMED}")) {
+        } else if path.ends_with(&format!("/documents/{CONSUMED}")) {
             CONSUMED
         } else {
             panic!("the fake was asked for an unexpected URL: {url}");
         }
     }
 
-    fn list(&self, collection: &str, page: bool) -> Value {
+    fn list(&self, collection: &str, token: Option<&str>) -> Value {
         let docs: Vec<Value> = if collection == SUBS {
             self.docs.borrow().clone()
         } else {
@@ -185,18 +195,44 @@ impl FakeCloud {
                 .map(|id| marker(id))
                 .collect()
         };
-        if self.paginate && docs.len() > 1 {
-            let split = docs.len() / 2;
-            if page {
-                return json!({"documents": docs.into_iter().skip(split).collect::<Vec<_>>()});
-            }
-            return json!({
-                "documents": docs.into_iter().take(split).collect::<Vec<_>>(),
-                "nextPageToken": "page-2",
-            });
+        let Some(size) = self.page_size else {
+            return json!({"documents": docs});
+        };
+        // The first request has no token; every next one names its page.
+        let page: usize = match token {
+            None => 1,
+            Some(token) => token
+                .strip_prefix("page-")
+                .and_then(|n| n.parse().ok())
+                .unwrap_or_else(|| {
+                    panic!("the fake was asked for an unexpected page token: {token}")
+                }),
+        };
+        let start = ((page - 1) * size).min(docs.len());
+        let end = (start + size).min(docs.len());
+        let mut body = json!({"documents": &docs[start..end]});
+        if end < docs.len() {
+            body["nextPageToken"] = json!(format!("page-{}", page + 1));
         }
-        json!({"documents": docs})
+        body
     }
+}
+
+/// One decoded query value from a URL, or `None` when it is absent. Panics
+/// when the path itself holds `&` or `=`: such a URL is malformed (issue #22).
+pub fn query(url: &str, key: &str) -> Option<String> {
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    assert!(
+        !path.contains('&') && !path.contains('='),
+        "the fake was asked for an unexpected URL: {url}"
+    );
+    query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .find_map(|pair| {
+            let (name, value) = pair.split_once('=')?;
+            (name == key).then(|| unescape(value))
+        })
 }
 
 /// Cloud Storage's media upload is `POST /upload/storage/v1/b/{bucket}/o`.
@@ -268,7 +304,8 @@ impl Http for FakeCloud {
             .borrow_mut()
             .push(Seen::of("GET", url, &[], headers));
         let collection = Self::collection_of(url);
-        let body = self.list(collection, url.contains("pageToken="));
+        let token = query(url, "pageToken");
+        let body = self.list(collection, token.as_deref());
         Ok(HttpResponse {
             status: 200,
             body: serde_json::to_vec(&body).expect("a Firestore list is JSON"),

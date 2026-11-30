@@ -306,6 +306,10 @@ pub const CONSUMED_COLLECTION: &str = "CLARITY_BRAIN_CONSUMED_COLLECTION";
 /// Firestore's global REST endpoint. There is no region to configure here.
 const FIRESTORE_URL: &str = "https://firestore.googleapis.com/v1";
 
+/// Documents asked for per list request, so paging does not depend on the
+/// API's default page size. Firestore's maximum is 1,000.
+pub const FIRESTORE_PAGE_SIZE: usize = 300;
+
 /// Escape one query-string value (a document id or a page token).
 fn query_escape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
@@ -478,7 +482,14 @@ impl<'a> FirestoreSubmissionStore<'a> {
         let mut page: Option<String> = None;
         let mut seen = HashSet::new();
         loop {
-            let mut url = self.documents_url(collection);
+            // The collection URL has no query string, so the first parameter
+            // opens it with `?`: appending `&pageToken` to the bare URL would
+            // make the token part of the path and read a different collection
+            // (issue #22).
+            let mut url = format!(
+                "{}?pageSize={FIRESTORE_PAGE_SIZE}",
+                self.documents_url(collection)
+            );
             if let Some(token) = &page {
                 url.push_str(&format!("&pageToken={}", query_escape(token)));
             }
