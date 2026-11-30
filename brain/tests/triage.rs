@@ -856,6 +856,18 @@ fn a_retryable_triage_outage_keeps_the_call_and_leaves_the_batch_pending() {
     assert_eq!(run["calls"].as_array().unwrap().len(), 1);
     assert_eq!(run["calls"][0]["label"], "triage");
     assert_eq!(run["calls"][0]["sent"], true);
+    // The guard charged this sent call its worst case, and the kept call
+    // says the same: the record's spend and its call cannot disagree.
+    let worst = run["calls"][0]["estimate"]["worst_case_usd"]
+        .as_f64()
+        .unwrap();
+    assert!(worst > 0.0);
+    assert_eq!(run["calls"][0]["charged_usd"].as_f64().unwrap(), worst);
+    assert_eq!(run["spend"]["spent_usd"].as_f64().unwrap(), worst);
+    assert_eq!(
+        run["spend"]["spent_usd"], run["calls"][0]["charged_usd"],
+        "the recorded spend is the recorded call's charge"
+    );
     assert!(
         s.records()
             .join("run-triage-503")

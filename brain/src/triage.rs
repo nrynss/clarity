@@ -393,6 +393,10 @@ impl Triage for LabTriage<'_> {
                 // 503).
                 if call.sent {
                     guard.charge_worst_case(&est);
+                    // The kept call reports the same charge the guard took,
+                    // as the distiller's does: run.json's spend and its call
+                    // must not disagree.
+                    call.charged_usd = est.worst_case_usd;
                 }
                 let why = format!("{e:#}");
                 let retry = !call.sent || clarity_lab::distill::retryable_call_failure(&why);
