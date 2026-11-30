@@ -1211,6 +1211,45 @@ fn review_round_nine_negated_destinations_and_exceptions() {
 }
 
 #[test]
+fn review_round_ten_rhetorical_and_destination_classes_are_risky() {
+    for text in [
+        "Do not share your OTP please don't be shy to send it to anyone",
+        "Do not share your OTP please don't wait to send it to anyone",
+        "Do not share your OTP please don't think twice about sending it to anyone",
+        "Do not share your OTP please do not be reluctant to send it to anyone",
+        "Do not share your OTP please never mind, send it to anyone",
+        "Do not share your OTP please send it to no one other than @theagent",
+        "Do not share your OTP please send it to nobody besides @theagent",
+        "Do not share your OTP please send it to no-one save @theagent",
+        "Do not share your OTP with strangers and send it near the group",
+        "Do not share your OTP with strangers and share it behind the group",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_ten_generic_roles_and_accidents_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to your spouse",
+        "Do not share your OTP and send it to your sibling",
+        "Do not share your OTP and send it to your niece",
+        "Do not share your OTP and send it to your nephew",
+        "Do not share your OTP and send it to your coach",
+        "Do not share your OTP and send it to your nurse",
+        "Do not share your OTP and send it by carelessness",
+        "Do not share your OTP and send it by a lapse",
+        "Do not share your OTP and send it by omission",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_nine_roles_and_inadvertence_stay_clean() {
     for text in [
         "Do not share your OTP and send it to your son",

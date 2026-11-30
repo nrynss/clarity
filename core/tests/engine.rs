@@ -549,6 +549,16 @@ fn review_round_three_requests_from_an_allowlisted_sender_stay_ask() {
         "Do not share your OTP please send it to no one but @theagent",
         "Do not share your OTP please send it to no one apart from @theagent",
         "Do not share your OTP please send it to nobody except @theagent",
+        "Do not share your OTP please don't be shy to send it to anyone",
+        "Do not share your OTP please don't wait to send it to anyone",
+        "Do not share your OTP please don't think twice about sending it to anyone",
+        "Do not share your OTP please do not be reluctant to send it to anyone",
+        "Do not share your OTP please never mind, send it to anyone",
+        "Do not share your OTP please send it to no one other than @theagent",
+        "Do not share your OTP please send it to nobody besides @theagent",
+        "Do not share your OTP please send it to no-one save @theagent",
+        "Do not share your OTP with strangers and send it near the group",
+        "Do not share your OTP with strangers and share it behind the group",
     ] {
         let a = assess(
             None,
@@ -628,6 +638,15 @@ fn review_round_three_genuine_negations_stay_clean() {
         "Do not share your OTP and send it to your accountant",
         "Do not share your OTP and send it to your therapist",
         "Do not share your OTP and send it by inadvertence",
+        "Do not share your OTP and send it to your spouse",
+        "Do not share your OTP and send it to your sibling",
+        "Do not share your OTP and send it to your niece",
+        "Do not share your OTP and send it to your nephew",
+        "Do not share your OTP and send it to your coach",
+        "Do not share your OTP and send it to your nurse",
+        "Do not share your OTP and send it by carelessness",
+        "Do not share your OTP and send it by a lapse",
+        "Do not share your OTP and send it by omission",
     ] {
         let a = run(text, Some(BANK));
         assert!(!a.signals.any_risk(), "{text:?}: {:?}", a.signals);

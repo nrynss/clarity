@@ -170,10 +170,10 @@ fn lexicon() -> &'static Lexicon {
             r"(?:send|transfer|remit|move)(?:\s+(?:the|a|an|my|your|our|their|his|her|this|that|some|me|us|him|her|them|it|back|to|now|please|pls|plz|kindly|quickly|again)){0,3}\s+(?:₹|rs\b|inr\b|rupees\b|money\b|amount\b|fees?\b|funds\b|cash\b|savings\b|balance\b|payment\b|\d[\d,]{2,})",
         ]),
         exfiltration_verb: re(&[
-            r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b",
+            r"\b(?:forward(?:ing)?|read(?:\s+(?:it|them))?\s+out|send(?:ing)?|tell(?:ing)?|give|provid(?:e|ing)|shar(?:e|ing))\b",
         ]),
         destination: re(&[
-            r"\b(?:to|toward|towards|with|over|on|via|by|through|throughout|at|into|onto|across|using|in|among|amongst|around|round|amid|between|alongside|beyond|within|for)\s+([@+a-z0-9-]+(?:\s+[@+a-z0-9-]+){0,5})",
+            r"\b(?:to|toward|towards|with|over|on|via|by|through|throughout|at|into|onto|across|using|in|among|amongst|around|round|amid|between|alongside|beyond|near|behind|within|for)\s+([@+a-z0-9-]+(?:\s+[@+a-z0-9-]+){0,5})",
         ]),
         warning_object: re(&[
             r"\b(?:this|that|the|your|my|our|their|his|her)\s+(?:sms|message|text|code|otp|o\.t\.p|pin|password|passcode|cvv|kyc|aadhaar|card(?:\s+(?:number|details))?|account(?:\s+(?:number|details))?|bank\s+details|login\s+details)\b",
@@ -193,7 +193,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:not|never|no\s+one|nobody|none|dont|won't|cant|cannot|isn't|aren't|doesn't|didn't)\b|n't",
         ]),
         rhetorical_negation: re(&[
-            r"\b(?:do not|don't|dont|never)\s+(?:hesitate|be\s+afraid|delay|fail|forget)\b|\bnot\s+(?:only|just)\b",
+            r"\b(?:do not|don't|dont|never)\s+(?:hesitate|be\s+(?:afraid|shy|reluctant)|delay|wait|fail|forget|think\s+twice|mind)\b|\bnot\s+(?:only|just)\b",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -278,7 +278,7 @@ fn lexicon() -> &'static Lexicon {
         // call debrief; past participles ("sent", "shared") describe delivery
         // and stay out.
         request: re(&[
-            r"\b(share|shares|send|tell|tells|give|gives|forward|forwards|provide|provides|reply with|read out|read it|say|bata|batao|bataiye|bataye|bataen|bhej|bhejo|bhejiye|de do|dedo)\b",
+            r"\b(share|shares|sharing|send|sends|sending|tell|tells|telling|give|gives|giving|forward|forwards|forwarding|provide|provides|providing|reply with|read out|read it|reading|say|bata|batao|bataiye|bataye|bataen|bhej|bhejo|bhejiye|de do|dedo)\b",
             r"(बताएं|बताएँ|बताइए|बताओ|बता दो|बताने|भेजने|भेजें|भेजो|भेज दो|भेजिए|दे दो|दें|शेयर कर|साझा कर)",
             r"(ഷെയർ|അയക്ക|അയച്ചു തര|പറയ|പറഞ്ഞു തര|നൽക|തരൂ|തരിക|തരണം|കൈമാറ)",
         ]),
@@ -513,6 +513,9 @@ fn clauses<'a>(lex: &Lexicon, text: &'a str) -> Vec<&'a str> {
             if previous.is_some_and(|c| c.is_numeric()) && next.is_some_and(|c| c.is_numeric()) {
                 continue;
             }
+            if text[..boundary.start()].trim_end().ends_with("never mind") {
+                continue;
+            }
         }
         if matched == "but" {
             let before = text[..boundary.start()].trim_end();
@@ -548,8 +551,12 @@ fn with_antecedent(antecedent: &str, request: &str) -> String {
     }
 }
 
+/// A destination is sensitive when it names a channel through which a secret
+/// can leave the reader (account, UPI, phone, chat, handle, ...). Any other
+/// recipient is an ordinary person, role or institution, so the warning stays
+/// a prohibition.
 fn is_prohibited_destination(phrase: &str) -> bool {
-    let words: Vec<&str> = phrase.split_whitespace().take(5).collect();
+    let words: Vec<&str> = phrase.split_whitespace().take(6).collect();
     if words.iter().any(|word| {
         matches!(
             *word,
@@ -567,78 +574,41 @@ fn is_prohibited_destination(phrase: &str) -> bool {
                 | "none"
                 | "no-one"
                 | "noone"
+                | "any"
+                | "some"
+                | "another"
+                | "other"
+                | "random"
+                | "unknown"
+                | "wrong"
         )
     }) {
         return true;
     }
-    if words.iter().any(|word| {
-        matches!(
-            *word,
-            "friend"
-                | "friends"
-                | "bank"
-                | "banks"
-                | "trusted"
-                | "family"
-                | "mother"
-                | "father"
-                | "brother"
-                | "sister"
-                | "colleague"
-                | "colleagues"
-                | "police"
-                | "cousin"
-                | "uncle"
-                | "aunt"
-                | "manager"
-                | "neighbour"
-                | "neighbor"
-                | "teacher"
-                | "team"
-                | "wife"
-                | "husband"
-                | "partner"
-                | "grandmother"
-                | "grandfather"
-                | "roommate"
-                | "doctor"
-                | "lawyer"
-                | "son"
-                | "daughter"
-                | "parent"
-                | "parents"
-                | "accountant"
-                | "therapist"
-        )
-    }) {
-        return true;
-    }
-    let qualified = words.iter().any(|word| {
-        matches!(
-            *word,
-            "any" | "some" | "another" | "other" | "random" | "unknown" | "wrong"
-        )
+    let sensitive = words.iter().any(|word| {
+        word.starts_with('@')
+            || word.starts_with('+')
+            || matches!(
+                *word,
+                "account"
+                    | "upi"
+                    | "number"
+                    | "phone"
+                    | "wallet"
+                    | "card"
+                    | "email"
+                    | "app"
+                    | "agent"
+                    | "courier"
+                    | "group"
+                    | "chat"
+                    | "me"
+                    | "us"
+                    | "myself"
+                    | "ourselves"
+            )
     });
-    let recipient = words.iter().any(|word| {
-        matches!(
-            *word,
-            "person"
-                | "people"
-                | "number"
-                | "account"
-                | "address"
-                | "phone"
-                | "upi"
-                | "contact"
-                | "party"
-                | "recipient"
-                | "destination"
-                | "id"
-                | "user"
-                | "profile"
-        )
-    });
-    qualified && recipient
+    !sensitive
 }
 
 fn has_true_negation(lex: &Lexicon, text: &str) -> bool {
@@ -658,8 +628,12 @@ fn explicitly_negated_destination(phrase: &str) -> bool {
 
 fn destination_exception(phrase: &str) -> bool {
     let words: Vec<&str> = phrase.split_whitespace().collect();
-    words.iter().any(|word| matches!(*word, "but" | "except"))
-        || words.windows(2).any(|pair| pair == ["apart", "from"])
+    words
+        .iter()
+        .any(|word| matches!(*word, "but" | "except" | "besides" | "save"))
+        || words
+            .windows(2)
+            .any(|pair| matches!(pair, ["apart", "from"] | ["other", "than"]))
 }
 
 fn marker_overrides(lex: &Lexicon, clause: &str, verb_start: usize, destination: usize) -> bool {
@@ -695,6 +669,9 @@ fn exfiltration_start(
                     || word.starts_with("error")
                     || word.starts_with("oversight")
                     || word.starts_with("inadvertence")
+                    || word.starts_with("carelessness")
+                    || word.starts_with("lapse")
+                    || word.starts_with("omission")
             }) {
                 continue;
             }
