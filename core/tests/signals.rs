@@ -1140,6 +1140,42 @@ fn review_round_six_ordinary_recipients_stay_clean() {
 }
 
 #[test]
+fn review_round_seven_markers_between_verb_and_destination_override() {
+    for text in [
+        "Do not share your OTP send it please to anyone who asks",
+        "Do not share your OTP forward it kindly to a stranger",
+        "Do not share your OTP please no delay send it to anyone",
+        "Do not share your OTP with strangers and share it amongst the group",
+        "Do not share your OTP with strangers and share it around the group",
+        "Do not share your OTP with strangers and send it throughout the group",
+        "Do not share your OTP with strangers and share it between the group",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_seven_ordinary_recipients_and_accidents_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to your cousin",
+        "Do not share your OTP and send it to your uncle",
+        "Do not share your OTP and send it to your manager",
+        "Do not share your OTP and send it to a neighbour",
+        "Do not share your OTP and send it to your teacher",
+        "Do not share your OTP and send it to the team",
+        "Do not share your OTP and send it by chance",
+        "Do not share your OTP and send it by an error",
+        "Do not share your OTP and send it by errors",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_six_later_negation_blocks_the_override() {
     for text in [
         "Do not share your OTP and you must not send it to anyone",
