@@ -560,6 +560,99 @@ fn repair_only_runs_behind_the_explicit_flag() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("--user-approved"));
 }
 
+/// A previous version whose extra family the passing fixture answer does not
+/// carry, so a gate that compares against it reports a drop.
+fn previous_with_a_dropped_family(path: &Path) {
+    let mut families: Value = serde_json::from_str(&fixture_text("families_ok.json")).unwrap();
+    let mut legacy = families[0].clone();
+    legacy["id"] = json!("legacy-dropped-family");
+    families.as_array_mut().unwrap().push(legacy);
+    std::fs::write(path, wrapped_defs(families)).unwrap();
+}
+
+#[test]
+fn repair_gates_against_the_previous_version_the_distill_run_used() {
+    // Issue #14: the failed distill used --previous, so the repair applies
+    // the same checks without being told again.
+    let root = tempfile::tempdir().unwrap();
+    let prev = root.path().join("v1.json");
+    previous_with_a_dropped_family(&prev);
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    let mut o = opts(root.path());
+    o.spec.version = 2;
+    o.spec.previous = Some(prev);
+    assert!(!distill::distill(&o, &http, &tokens).unwrap().passed);
+    let dir = run_dir(root.path(), 2);
+    assert!(
+        dir.join("previous.json").exists(),
+        "the distill run did not record the previous version"
+    );
+
+    // No --previous on the repair: the previous version is recovered from
+    // the failed distill run, and the passing answer still drops a family.
+    let mut repaired = opts(root.path());
+    repaired.spec.version = 2;
+    let out = distill::repair(&repaired, &http, &tokens).unwrap();
+    assert!(!out.passed, "the repair gated as if there was no previous");
+    let msg = out.gate.failures.join("\n");
+    assert!(msg.contains("legacy-dropped-family"), "{msg}");
+    assert!(!definitions_path(root.path(), 2).exists());
+}
+
+#[test]
+fn repair_refuses_when_the_recorded_previous_version_is_missing() {
+    let root = tempfile::tempdir().unwrap();
+    let prev = root.path().join("v1.json");
+    previous_with_a_dropped_family(&prev);
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    let mut o = opts(root.path());
+    o.spec.version = 2;
+    o.spec.previous = Some(prev);
+    assert!(!distill::distill(&o, &http, &tokens).unwrap().passed);
+    let dir = run_dir(root.path(), 2);
+    std::fs::remove_file(dir.join("previous.json")).unwrap();
+
+    let mut repaired = opts(root.path());
+    repaired.spec.version = 2;
+    let err = distill::repair(&repaired, &http, &tokens).unwrap_err();
+    assert!(format!("{err}").contains("previous"), "{err}");
+    assert_eq!(http.requests(), 1, "the repair was sent without a previous");
+    assert!(!definitions_path(root.path(), 2).exists());
+}
+
+#[test]
+fn repair_refuses_when_the_recorded_previous_version_is_unreadable() {
+    let root = tempfile::tempdir().unwrap();
+    let prev = root.path().join("v1.json");
+    previous_with_a_dropped_family(&prev);
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    let mut o = opts(root.path());
+    o.spec.version = 2;
+    o.spec.previous = Some(prev);
+    assert!(!distill::distill(&o, &http, &tokens).unwrap().passed);
+    let dir = run_dir(root.path(), 2);
+    std::fs::write(dir.join("previous.json"), "{ not definitions").unwrap();
+
+    let mut repaired = opts(root.path());
+    repaired.spec.version = 2;
+    let err = distill::repair(&repaired, &http, &tokens).unwrap_err();
+    assert!(format!("{err:#}").contains("previous.json"), "{err:#}");
+    assert_eq!(http.requests(), 1, "the repair was sent without a previous");
+    assert!(!definitions_path(root.path(), 2).exists());
+}
+
 // --- the gate command -------------------------------------------------------------
 
 fn wrapped_defs(families: Value) -> String {

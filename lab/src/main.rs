@@ -80,6 +80,9 @@ enum Command {
     Repair {
         #[arg(long)]
         version: u32,
+        /// An earlier definitions file to compare against. Optional: by
+        /// default the repair reuses the previous version its distill run
+        /// recorded, so the same checks run without repeating the flag.
         #[arg(long)]
         previous: Option<PathBuf>,
         #[arg(long)]

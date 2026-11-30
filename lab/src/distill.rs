@@ -7,6 +7,9 @@
 //! ```text
 //! lab/runs/vN/request.json        the exact body that was sent
 //! lab/runs/vN/request.sha256      its hash, for the user's approval record
+//! lab/runs/vN/previous.json       a copy of the previous definitions the
+//!                                 call was rendered against, so `repair`
+//!                                 gates the same way without --previous
 //! lab/runs/vN/error.json          a non-200 answer, scrubbed, kept in full
 //! lab/runs/vN/response.sse        the raw event stream (project id replaced),
 //!                                 saved before anything is parsed
@@ -441,9 +444,10 @@ fn error_value(text: &str) -> Option<Value> {
 
 /// The files one distill round can leave at the top of its run directory: the
 /// distill attempt's own record, and the one repair call that may follow it.
-const ROUND_FILES: [&str; 14] = [
+const ROUND_FILES: [&str; 15] = [
     "request.json",
     "request.sha256",
+    "previous.json",
     "error.json",
     "response.sse",
     "response.json",
@@ -739,6 +743,74 @@ fn target_for(opts: &RunOptions) -> Target<'_> {
     }
 }
 
+/// Keep the previous definitions the call was rendered against beside its
+/// request (issue #14), or remove a stale copy when this call used none.
+fn record_previous(dir: &Path, previous: Option<&[u8]>) -> Result<()> {
+    let path = dir.join("previous.json");
+    match previous {
+        Some(bytes) => write(dir, "previous.json", bytes),
+        None => match std::fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e).with_context(|| format!("cannot remove {}", path.display())),
+        },
+    }
+}
+
+/// The previous version a repair gates against: `given` when the flag is
+/// repeated, else the copy its distill recorded in `dir` (issue #14). The
+/// returned path is loaded here so a missing or unreadable previous version
+/// refuses before the repair is sent, never as a gate with no predecessor.
+fn resolve_previous(given: Option<&Path>, dir: &Path) -> Result<Option<PathBuf>> {
+    let recorded = dir.join("previous.json");
+    let path = match given {
+        Some(given) => {
+            if recorded.exists() {
+                let a = std::fs::read(given)
+                    .with_context(|| format!("cannot read {}", given.display()))?;
+                let b = std::fs::read(&recorded)
+                    .with_context(|| format!("cannot read {}", recorded.display()))?;
+                if sha256_hex(&a) != sha256_hex(&b) {
+                    bail!(
+                        "--previous {} is not the previous definitions this run was \
+                         distilled with ({}); repair gates against the recorded version",
+                        given.display(),
+                        recorded.display()
+                    );
+                }
+            }
+            given.to_path_buf()
+        }
+        None if recorded.exists() => recorded,
+        None => {
+            // The saved body says whether the failed distill appended a
+            // previous section (the heading `build_body` adds). If it did
+            // and the copy is gone, refusing is the only safe gate.
+            let saved = std::fs::read_to_string(dir.join("request.json"))
+                .with_context(|| format!("cannot read {}", dir.join("request.json").display()))?;
+            if saved.contains("## Previous definitions (version ") {
+                bail!(
+                    "the distill run in {} sent previous definitions, but {} is \
+                     missing: the same previous-version checks cannot run; pass \
+                     --previous or restore the record",
+                    dir.display(),
+                    recorded.display()
+                );
+            }
+            return Ok(None);
+        }
+    };
+    let text = std::fs::read_to_string(&path)
+        .with_context(|| format!("cannot read {}", path.display()))?;
+    Definitions::from_json(&text).map_err(|e| {
+        anyhow::anyhow!(
+            "the previous definitions {} do not load: {e}",
+            path.display()
+        )
+    })?;
+    Ok(Some(path))
+}
+
 /// The `distill` command: one call, the gate, and `definitions/vN.json` only
 /// on a pass. A second call needs `--rerun-approved <sha256>` (the rerun
 /// lock) and archives the earlier attempt first; whenever the flag is given,
@@ -746,17 +818,29 @@ fn target_for(opts: &RunOptions) -> Target<'_> {
 pub fn distill(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight(opts)?;
     let body = render_request(&opts.spec)?;
+    // Read the previous version before anything moves: a file that vanished
+    // is a refusal, not a lost archive.
+    let previous = match &opts.spec.previous {
+        Some(p) => Some(std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))?),
+        None => None,
+    };
     // The pre-send checks run before the lock, so a refusal does not archive
     // the earlier attempt and the next run still needs its approval (#7).
     precheck(&target_for(opts), &body, opts.max_usd, guard)?;
     lock_rerun(&dir, "", &body, opts.rerun_approved.as_deref(), "distill")?;
+    record_previous(&dir, previous.as_deref())?;
     run_call(opts, http, tokens, &body, &dir, "")
 }
 
 /// The `repair` command: at most one follow-up call per version, sending the
 /// gate's failures back with the previous output — with the same rerun lock.
+/// It gates against the same previous version its distill sent with, recovered
+/// from the run directory (issue #14) unless `--previous` repeats it.
 pub fn repair(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight_repair(opts)?;
+    let mut opts = opts.clone();
+    let previous = resolve_previous(opts.spec.previous.as_deref(), &dir)?;
+    opts.spec.previous = previous;
     let original = read_json(&dir.join("request.json"))?;
     let response = read_json(&dir.join("response.json"))?;
     let output = extract_output(&response)?;
@@ -775,7 +859,7 @@ pub fn repair(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> R
         })
         .unwrap_or_default();
     let body = render_repair_body(&original, &output, &failures)?;
-    precheck(&target_for(opts), &body, opts.max_usd, guard)?;
+    precheck(&target_for(&opts), &body, opts.max_usd, guard)?;
     lock_rerun(
         &dir,
         "repair.",
@@ -783,7 +867,7 @@ pub fn repair(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> R
         opts.rerun_approved.as_deref(),
         "repair",
     )?;
-    run_call(opts, http, tokens, &body, &dir, "repair.")
+    run_call(&opts, http, tokens, &body, &dir, "repair.")
 }
 
 fn preflight_repair(opts: &RunOptions) -> Result<(PathBuf, PathBuf)> {
