@@ -1,0 +1,145 @@
+---
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const github = 'https://github.com/nrynss/clarity';
+const blob = `${github}/blob/main`;
+const video = 'https://www.youtube.com/watch?v=2hPpMazed9M';
+const apk = `${github}/releases/latest/download/clarity-release.apk`;
+const android = `${blob}/android/app/src`;
+---
+
+<Base
+  title="#BuildHybridAI 2026"
+  description="Clarity's entry for #BuildHybridAI 2026: where Firebase AI Logic's hybrid inference and App Check are in the code, how to test it, and how the entry meets the rules."
+>
+  <div class="wrap">
+    <header class="page-head prose">
+      <p class="eyebrow">#BuildHybridAI 2026</p>
+      <h1>Clarity, for the hackathon</h1>
+      <p class="lead">
+        Clarity is an Android app that checks a suspicious message on the phone, using Firebase AI Logic’s
+        hybrid inference. This page collects what you need to check the entry: the demo, the test build, and
+        where each requirement is in the code.
+      </p>
+    </header>
+
+    <article class="doc prose">
+      <h2 id="links">Links</h2>
+      <ul>
+        <li><a href={video}>Demo video</a> (2:55, on YouTube)</li>
+        <li><a href={apk}>Android APK</a> (the latest signed release; Android 8.0 or later, arm64-v8a)</li>
+        <li>
+          <a href={`${base}/#try`}>The scan in your browser</a>: the same Rust engine’s first stage, the
+          signature scan, compiled to WebAssembly. No install and no model, so you can try it before installing
+          the app.
+        </li>
+        <li><a href={github}>Source code</a>, open source under <a href={`${blob}/LICENSE`}>Apache-2.0</a></li>
+      </ul>
+
+      <h2 id="hybrid">How Clarity uses hybrid inference</h2>
+      <ol>
+        <li>
+          <strong>Signature scan, on the phone, no model.</strong> A Rust engine checks the message against the
+          known scam families. A known scam is settled in 0 s, free and offline.
+        </li>
+        <li>
+          <strong>Gemini Nano 4 Fast, on the phone, through Firebase AI Logic.</strong> What the scan cannot
+          settle goes to Nano 4 Fast (<code>ONLY_ON_DEVICE</code>), with one retry on the stable Nano model. About
+          15 s on our Pixel 9 Pro, free, and the message never leaves the phone.
+        </li>
+        <li>
+          <strong><code>gemini-4-hydrogen</code>, in the cloud, through the same call.</strong> Only when the
+          phone has no on-device model, or its model fails, does <code>PREFER_ON_DEVICE</code> send the request
+          to the cloud, with numbers and codes removed first. About 4.7 s and US$0.0047 for the measured call on
+          a Pixel 7 Pro.
+        </li>
+      </ol>
+      <p>
+        Every answer goes back to the Rust core, which checks it and applies the safety rule: a message that
+        asks for money, a code, a password or urgent action is never marked REAL. More on the
+        <a href={`${base}/developers/`}>developers page</a>.
+      </p>
+
+      <h2 id="code">Where it is in the code</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>What</th><th>File</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>The hybrid call: <code>Firebase.ai(...).generativeModel(...)</code> with an <code>InferenceMode</code>, then <code>generateContent</code> at run time</td>
+              <td><a href={`${android}/main/java/app/clarity/android/model/HybridVerdictModel.kt`}><code>HybridVerdictModel.kt</code></a></td>
+            </tr>
+            <tr>
+              <td>Model names and location</td>
+              <td><a href={`${android}/main/java/app/clarity/android/model/ModelConfig.kt`}><code>ModelConfig.kt</code></a></td>
+            </tr>
+            <tr>
+              <td>On-device availability, download and warm-up</td>
+              <td><a href={`${android}/main/java/app/clarity/android/model/OnDeviceCheck.kt`}><code>OnDeviceCheck.kt</code></a></td>
+            </tr>
+            <tr>
+              <td>App Check, installed at start-up</td>
+              <td><a href={`${android}/main/java/app/clarity/android/ClarityApp.kt`}><code>ClarityApp.kt</code></a></td>
+            </tr>
+            <tr>
+              <td>App Check provider: Play Integrity (release build)</td>
+              <td><a href={`${android}/release/java/app/clarity/android/AppAttestation.kt`}><code>AppAttestation.kt</code> (release)</a></td>
+            </tr>
+            <tr>
+              <td>App Check provider: debug (debug build)</td>
+              <td><a href={`${android}/debug/java/app/clarity/android/AppAttestation.kt`}><code>AppAttestation.kt</code> (debug)</a></td>
+            </tr>
+            <tr>
+              <td>The SDKs: <code>firebase-ai</code>, <code>firebase-ai-ondevice</code>, App Check</td>
+              <td><a href={`${blob}/android/gradle/libs.versions.toml`}><code>libs.versions.toml</code></a></td>
+            </tr>
+            <tr>
+              <td>The safety rule</td>
+              <td><a href={`${blob}/core/src/invariant.rs`}><code>invariant.rs</code></a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="rules">The requirements</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Requirement</th><th>In Clarity</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Firebase AI Logic, called at run time</td><td>Every model answer, on the phone or in the cloud, comes from one Firebase AI Logic call (above).</td></tr>
+            <tr><td>App Check</td><td>Play Integrity in the release build, the debug provider in the debug build. Enforcement is relaxed for the judging window so a sideloaded APK can reach the cloud.</td></tr>
+            <tr><td>Platform</td><td>Android.</td></tr>
+            <tr><td>Public repository with an open-source licence</td><td><a href={github}>github.com/nrynss/clarity</a>, Apache-2.0.</td></tr>
+            <tr><td>Demo video, 3 minutes or less</td><td><a href={video}>2:55 on YouTube</a>.</td></tr>
+            <tr><td>Built during the event</td><td>The first commit (14 Nov 2026) holds the first drafts; the task diary in <a href={`${github}/tree/main/dev-diary`}><code>dev-diary/</code></a> records the rest, task by task.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="test">Test it in two minutes</h2>
+      <ol>
+        <li>Install the <a href={apk}>APK</a>. Android asks you to allow the install, because it doesn’t come from Google Play. No login is needed.</li>
+        <li>
+          Share a message to Clarity from any messaging app, or open Clarity and paste one. Try this invented
+          one: <em>“Your parcel could not be delivered due to incomplete address. Pay Rs 25 redelivery fee
+          within 12 hours: http://parcel-redeliver.example”</em>. It comes back FAKE at once, from the signature
+          scan.
+        </li>
+        <li>
+          A message the scan does not know goes to Gemini Nano on a phone that has it (Nano 4 needs the AICore
+          Developer Preview), or to the cloud model on any phone with a network connection.
+        </li>
+        <li>
+          To try the one-tap forward on an ASK SOMEONE answer, first open “Trusted senders and contacts” on the
+          home screen and tap “Choose who to ask”.
+        </li>
+      </ol>
+      <p>Use invented messages, not real personal data. To build from source, see the <a href={`${blob}/README.md#build-and-run`}>README</a>.</p>
+    </article>
+  </div>
+</Base>
