@@ -53,6 +53,7 @@ import app.clarity.android.submit.sendResult
 import app.clarity.ffi.redact
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,22 +67,26 @@ internal fun submissionFeedback(result: SubmissionResult): Int =
         SubmissionResult.FAILED -> R.string.submit_failed
     }
 
-/** Performs at most one write for a run; a later repeat reports ALREADY_SENT without writing. */
+/** Performs at most one write per run; repeated SENT/QUEUED results never reach the sink again. */
 internal suspend fun submitOnceForRun(
     runner: VerdictRunner,
     run: Long,
     content: ConsentContent,
     sink: SubmissionResultSink,
 ): SubmissionResult? {
-    if (!runner.tryBeginSubmission(run)) {
-        return if (runner.submissionWasSent(run)) SubmissionResult.ALREADY_SENT else null
-    }
-    var result: SubmissionResult? = null
+    if (!runner.tryBeginSubmission(run)) return runner.rememberedSubmissionResult(run)
+    var recorded = false
     return try {
-        result = withContext(Dispatchers.IO) { Submission.sendResult(content, Consent.Accepted, sink) }
-        result
+        withContext(NonCancellable + Dispatchers.IO) {
+            // Record inside the non-cancellable block: cancellation can discard withContext's
+            // return value, but it cannot undo a completed sink result already remembered.
+            val result = Submission.sendResult(content, Consent.Accepted, sink)
+            runner.finishSubmission(run, result)
+            recorded = true
+            result
+        }
     } finally {
-        runner.finishSubmission(run, result)
+        if (!recorded) runner.finishSubmission(run, null)
     }
 }
 

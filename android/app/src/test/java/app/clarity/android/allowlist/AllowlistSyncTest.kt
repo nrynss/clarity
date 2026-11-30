@@ -25,7 +25,10 @@ class AllowlistSyncTest {
         }
     }
 
-    private class FakeAuth(var account: SignedInAccount?, var configured: Boolean = true) : AuthGateway {
+    private class FakeAuth(
+        @Volatile var account: SignedInAccount?,
+        @Volatile var configured: Boolean = true,
+    ) : AuthGateway {
         override fun currentAccount(): SignedInAccount? = account
         override fun isConfigured(): Boolean = configured
     }
@@ -172,6 +175,213 @@ class AllowlistSyncTest {
             assertEquals(SyncResult.Queued, secondResult)
         } finally {
             resumeOld.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun anAccountChangeWritesTheSameDocumentToBothAccounts() {
+        val auth = FakeAuth(SignedInAccount("uid-a"))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val writes = CopyOnWriteArrayList<Pair<String, Map<String, Any>>>()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += uid to document
+                    if (writes.size == 1) {
+                        entered.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                    }
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val sync = AllowlistSync(auth, populated(), remote)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            auth.account = SignedInAccount("uid-b")
+            val second = pool.submit<SyncResult> { sync.sync() }
+            assertEquals(SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
+            release.countDown()
+            assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            assertEquals(listOf("uid-a", "uid-b"), writes.map { it.first })
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun aStaleAccountRequestCannotOverwriteANewerAccount() {
+        val auth = FakeAuth(SignedInAccount("uid-a"))
+        val captured = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val snapshots = AtomicInteger()
+        val writes = CopyOnWriteArrayList<String>()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += uid
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val repository = populated()
+        val sync =
+            AllowlistSync(
+                auth,
+                repository,
+                remote,
+                snapshot = {
+                    val document = repository.document().toMap()
+                    if (snapshots.incrementAndGet() == 1) {
+                        captured.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                    }
+                    document
+                },
+            )
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue(captured.await(5, TimeUnit.SECONDS))
+            auth.account = SignedInAccount("uid-b")
+            val second = pool.submit<SyncResult> { sync.sync() }
+            assertEquals(SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
+            release.countDown()
+            assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            assertEquals("the stale uid-a request must not start a write", listOf("uid-b"), writes)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun signingOutInvalidatesPendingOldAccountWork() {
+        val auth = FakeAuth(SignedInAccount("uid-a"))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val writes = CopyOnWriteArrayList<String>()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += uid
+                    if (writes.size == 1) {
+                        entered.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                    }
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val repository = populated()
+        val sync = AllowlistSync(auth, repository, remote)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            repository.addSender("KVRGAS")
+            val second = pool.submit<SyncResult> { sync.sync() }
+            assertEquals(SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
+            auth.account = null
+            assertEquals(SyncResult.SkippedSignedOut, sync.sync())
+            release.countDown()
+            first.get(5, TimeUnit.SECONDS)
+            assertEquals("no second uid-a write may start after sign-out", listOf("uid-a"), writes)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun aThrowingSnapshotHandsOffNewerPendingWork() {
+        val captured = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val snapshots = AtomicInteger()
+        val writes = CopyOnWriteArrayList<Map<String, Any>>()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    writes += document
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val repository = populated()
+        val sync =
+            AllowlistSync(
+                FakeAuth(SignedInAccount("uid-snapshot")),
+                repository,
+                remote,
+                snapshot = {
+                    if (snapshots.incrementAndGet() == 1) {
+                        captured.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                        throw IllegalStateException("snapshot failed")
+                    }
+                    repository.document().toMap()
+                },
+            )
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue(captured.await(5, TimeUnit.SECONDS))
+            val second = pool.submit<SyncResult> { sync.sync() }
+            assertEquals(SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
+            release.countDown()
+            assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            assertEquals(2, snapshots.get())
+            assertEquals(1, writes.size)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun aFailedRemoteWriteDoesNotSuppressAQueuedRetry() {
+        assertRemoteFailureRetries(throwFailure = false)
+    }
+
+    @Test
+    fun aThrowingRemoteWriteDoesNotSuppressAQueuedRetry() {
+        assertRemoteFailureRetries(throwFailure = true)
+    }
+
+    private fun assertRemoteFailureRetries(throwFailure: Boolean) {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val remote =
+            object : RemoteAllowlistStore {
+                override fun write(uid: String, document: Map<String, Any>): AllowlistWriteResult {
+                    if (calls.incrementAndGet() == 1) {
+                        entered.countDown()
+                        check(release.await(5, TimeUnit.SECONDS))
+                        if (throwFailure) throw IllegalStateException("write failed")
+                        return AllowlistWriteResult.FAILED
+                    }
+                    return AllowlistWriteResult.SYNCED
+                }
+            }
+        val sync = AllowlistSync(FakeAuth(SignedInAccount("uid-retry")), populated(), remote)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<SyncResult> { sync.sync() }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            val second = pool.submit<SyncResult> { sync.sync() }
+            assertEquals(SyncResult.Queued, second.get(1, TimeUnit.SECONDS))
+            release.countDown()
+            assertEquals(SyncResult.Synced, first.get(5, TimeUnit.SECONDS))
+            assertEquals("the queued same-document retry must reach the remote", 2, calls.get())
+        } finally {
+            release.countDown()
             pool.shutdownNow()
             assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS))
         }

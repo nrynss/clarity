@@ -41,7 +41,7 @@ sealed interface VerdictState {
     data class Problem(val run: Long, val outcome: IntakeOutcome) : VerdictState
 }
 
-private enum class SubmissionRunState { IDLE, SENDING, SENT }
+private enum class SubmissionRunState { IDLE, SENDING, SENT, QUEUED }
 
 /**
  * Runs one check at a time outside any activity, so a check survives the screen being rotated,
@@ -222,11 +222,29 @@ class VerdictRunner(
     @Synchronized
     fun submissionWasSent(id: Long): Boolean = id == run && submissionState == SubmissionRunState.SENT
 
-    /** A successful write is remembered for this run; failure or cancellation releases the slot. */
+    /** The terminal result remembered for this run; null when a write may be attempted. */
+    @Synchronized
+    fun rememberedSubmissionResult(id: Long): SubmissionResult? =
+        if (id != run) {
+            null
+        } else {
+            when (submissionState) {
+                SubmissionRunState.SENT -> SubmissionResult.ALREADY_SENT
+                SubmissionRunState.QUEUED -> SubmissionResult.QUEUED
+                SubmissionRunState.IDLE, SubmissionRunState.SENDING -> null
+            }
+        }
+
+    /** A sent or queued write is remembered for this run; failure releases the slot for retry. */
     @Synchronized
     fun finishSubmission(id: Long, result: SubmissionResult?) {
         if (id != run) return
-        submissionState = if (result == SubmissionResult.SENT) SubmissionRunState.SENT else SubmissionRunState.IDLE
+        submissionState =
+            when (result) {
+                SubmissionResult.SENT -> SubmissionRunState.SENT
+                SubmissionResult.QUEUED -> SubmissionRunState.QUEUED
+                else -> SubmissionRunState.IDLE
+            }
     }
 
     private fun runOf(state: VerdictState): Long =

@@ -28,11 +28,12 @@ enum class SyncResult {
  * The gate is the signed-in state. [AuthGateway.currentAccount] returning null means signed
  * out, unconfigured or unavailable; nothing is written in any of those cases and the local
  * allowlist keeps working exactly as it did before T5.5a. When signed in, writes send the whole
- * current document (the same shape the phone stores locally) to the account's uid. One caller
- * owns the remote writes at a time, but never holds the sync monitor across
- * I/O. Later edits mark a newer snapshot pending and return [SyncResult.Queued] immediately;
- * the owner writes that latest snapshot after its current write, so an older snapshot cannot
- * land last. This class has no Firebase SDK dependency, so JVM tests pin the ordering and gate
+ * current document (the same shape the phone stores locally) to the account's uid. Account
+ * state is read and registered under the ordering lock. One caller owns remote writes at a
+ * time, but never holds that lock across I/O. Later edits mark a newer request pending and
+ * return [SyncResult.Queued] immediately; the owner writes the latest request after its current
+ * write. Account changes invalidate older generations, and sign-out drops pending old-account
+ * work. This class has no Firebase SDK dependency, so JVM tests pin the ordering and gate
  * against fakes without a phone, credentials or a live project.
  */
 class AllowlistSync(
@@ -41,65 +42,142 @@ class AllowlistSync(
     private val remote: RemoteAllowlistStore,
     private val snapshot: () -> Map<String, Any> = { local.document().toMap() },
 ) {
-    private class Pending(val uid: String)
+    private data class Request(val uid: String, val generation: Long)
+
+    private data class Written(val uid: String, val document: Map<String, Any>)
+
+    private sealed interface Registration {
+        data class Owner(val request: Request) : Registration
+
+        data object Queued : Registration
+
+        data object SignedOut : Registration
+
+        data object Unavailable : Registration
+    }
+
+    private sealed interface Step {
+        data class Next(val request: Request) : Step
+
+        data object Keep : Step
+
+        data object Stop : Step
+    }
 
     private val lock = Any()
     private var writing = false
-    private var pending: Pending? = null
+    private var pending: Request? = null
+    private var generation = 0L
+    private var configured = false
+    private var registeredUid: String? = null
 
-    fun sync(): SyncResult {
-        if (!auth.isConfigured()) {
-            Log.i(TAG, "sync: sign-in unavailable; nothing written")
-            return SyncResult.SkippedUnavailable
-        }
-        val account = auth.currentAccount()
-        if (account == null) {
-            Log.i(TAG, "sync: signed out; nothing written")
-            return SyncResult.SkippedSignedOut
-        }
-        val owner =
-            synchronized(lock) {
-                if (writing) {
-                    pending = Pending(account.uid)
-                    false
-                } else {
-                    writing = true
-                    true
-                }
+    fun sync(): SyncResult =
+        when (val registration = register()) {
+            Registration.Unavailable -> {
+                Log.i(TAG, "sync: sign-in unavailable; nothing written")
+                SyncResult.SkippedUnavailable
             }
-        if (!owner) return SyncResult.Queued
+            Registration.SignedOut -> {
+                Log.i(TAG, "sync: signed out; nothing written")
+                SyncResult.SkippedSignedOut
+            }
+            Registration.Queued -> SyncResult.Queued
+            is Registration.Owner -> runOwner(registration.request)
+        }
 
-        var uid = account.uid
-        var lastDocument: Map<String, Any>? = null
-        var result: SyncResult = SyncResult.Failed
-        try {
-            while (true) {
-                // Snapshot outside the monitor. A concurrent edit can update the repository and
-                // queue another sync while this caller is paused here or blocked in remote I/O.
-                val document = snapshot()
-                if (document != lastDocument) {
-                    result = write(uid, document)
-                    lastDocument = document
-                }
-                val next =
-                    synchronized(lock) {
-                        pending?.also { pending = null } ?: run {
-                            writing = false
-                            null
-                        }
-                    }
-                if (next == null) return result
-                uid = next.uid
-            }
-        } catch (e: Exception) {
-            synchronized(lock) {
-                writing = false
+    /** Reads and registers the account while holding the ordering lock, invalidating old work. */
+    private fun register(): Registration =
+        synchronized(lock) {
+            val nowConfigured = auth.isConfigured()
+            val nowUid = if (nowConfigured) auth.currentAccount()?.uid else null
+            if (nowConfigured != configured || nowUid != registeredUid) {
+                generation++
+                configured = nowConfigured
+                registeredUid = nowUid
                 pending = null
             }
-            Log.w(TAG, "sync: snapshot failed (${e.javaClass.simpleName})")
-            return SyncResult.Failed
+            when {
+                !nowConfigured -> Registration.Unavailable
+                nowUid == null -> Registration.SignedOut
+                writing -> {
+                    pending = Request(nowUid, generation)
+                    Registration.Queued
+                }
+                else -> {
+                    writing = true
+                    Registration.Owner(Request(nowUid, generation))
+                }
+            }
+        }
+
+    private fun runOwner(first: Request): SyncResult {
+        var request = first
+        var lastWritten: Written? = null
+        var result: SyncResult = SyncResult.Failed
+        while (true) {
+            when (val step = refresh(request)) {
+                Step.Stop -> return result
+                Step.Keep -> Unit
+                is Step.Next -> {
+                    request = step.request
+                    continue
+                }
+            }
+            // Snapshot outside the lock. A concurrent edit can queue a newer request while this
+            // caller is paused here or blocked in remote I/O.
+            val document =
+                try {
+                    snapshot()
+                } catch (e: Exception) {
+                    Log.w(TAG, "sync: snapshot failed (${e.javaClass.simpleName})")
+                    result = SyncResult.Failed
+                    val next = finishTurn() ?: return result
+                    request = next
+                    continue
+                }
+            when (val step = refresh(request)) {
+                Step.Stop -> return result
+                Step.Keep -> Unit
+                is Step.Next -> {
+                    request = step.request
+                    continue
+                }
+            }
+            if (lastWritten?.uid != request.uid || lastWritten.document != document) {
+                result = write(request.uid, document)
+                // A failed attempt must not suppress a queued retry of the same document.
+                lastWritten = if (result == SyncResult.Failed) null else Written(request.uid, document)
+            }
+            val next = finishTurn() ?: return result
+            request = next
         }
     }
+
+    /** Takes a newer pending request, or stops when this request's account generation is stale. */
+    private fun refresh(request: Request): Step =
+        synchronized(lock) {
+            val queued = pending
+            if (queued != null) {
+                pending = null
+                if (queued.generation >= request.generation) return Step.Next(queued)
+            }
+            if (request.generation != generation) {
+                writing = false
+                pending = null
+                Step.Stop
+            } else {
+                Step.Keep
+            }
+        }
+
+    /** Hands the write slot to any pending request, or releases it when none is waiting. */
+    private fun finishTurn(): Request? =
+        synchronized(lock) {
+            pending?.also { pending = null } ?: run {
+                writing = false
+                null
+            }
+        }
 
     private fun write(uid: String, document: Map<String, Any>): SyncResult =
         try {
