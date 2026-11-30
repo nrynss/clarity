@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 9 landed after review (orchestrator `hungerg`)
+
+Lane 9 (`hungerg/remediation-lane9`, issues #22 and #36) landed fast-forward at `a3abeed`. The Firestore list URL now opens with `?pageSize=300` and appends `&pageToken=…`, so page 2 is actually read; the fakes parse path and query instead of substring-matching, and the tests assert the exact token sequence, every document once and a consumed marker on a later page. The pending queue sorts by `created_at` parsed as RFC 3339 (`Z` and `±HH:MM` offsets, one to nine fraction digits) with an id tie-break; missing or unparseable values are placed first explicitly and still handed over, while `accept` still rejects a missing `created_at`. Independent review returned CLEAN after differential-checking the parser against Python `datetime` over more than a thousand generated cases and mutation-testing both fixes. The orchestrator reran the full gate in the worktree and on `main`; both passed. Handoff: `docs/brain.md`'s `created_at` row could record the parsed ordering and the explicit first placement. Nothing pushed; issues remain open.
+
 ### Remediation wave 4 claimed: lab rerun and repair (orchestrator `hungerg`)
 
 Lane 14 (`hungerg-lane14@hungerg`, issues #7 and #14, branch `hungerg/remediation-lane14`, worktree `.claude/worktrees/hungerg-remediation-lane14`) owns `lab/src/distill.rs`, `lab/src/main.rs`, `lab/tests/lab.rs` and the repair request shape in `lab/src/request.rs`. #7 must make a cost-guard refusal leave the earlier attempt and the rerun lock intact; #14 must make `repair` apply the same previous-version checks as `distill` without requiring `--previous` again. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
