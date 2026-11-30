@@ -116,7 +116,16 @@ pub fn merge_over_published(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clarity_core::definitions::{Definitions, estimate_tokens, limits};
+    use clarity_core::gate::GateResult;
+    use clarity_core::{Allowlist, Lang};
+    use clarity_lab::distill::{IdRules, gate_defs, wrap};
     use serde_json::json;
+
+    /// The family-count cap `Definitions::validate` used to enforce. The
+    /// tests below name it so a cap that comes back is caught: a merged set
+    /// of one more than this must still pass the core gate.
+    const OLD_FAMILY_CAP: usize = 48;
 
     fn fam(id: &str, tag: &str) -> Value {
         json!({"id": id, "tag": tag})
@@ -124,6 +133,57 @@ mod tests {
 
     fn published() -> Value {
         json!({"version": 1, "families": [fam("a", "old"), fam("b", "old"), fam("c", "old")]})
+    }
+
+    /// One schema-valid family with short text: `OLD_FAMILY_CAP + 1` of
+    /// these fit the prompt token budget together.
+    fn valid_family(n: usize) -> Value {
+        json!({
+            "id": format!("family-{n:02}"),
+            "name": {"en": format!("Invented family {n:02}")},
+            "impersonates": "courier",
+            "severity": "low",
+            "asks_for": ["money"],
+            "phrases": [format!("zynthex variant {n:02}")],
+            "regex": [],
+            "sender_patterns": [],
+            "min_hits": 1,
+            "explanation": {"en": "An invented explanation for the merge test."},
+            "action": {"en": "Do not respond."}
+        })
+    }
+
+    fn definitions(version: u32, families: Vec<Value>) -> Value {
+        json!({
+            "schema": 1,
+            "version": version,
+            "generated_by": "hand-written test fixture",
+            "generated_at": "2026-11-14",
+            "families": families
+        })
+    }
+
+    /// Merge `answer` over `published` exactly as a run does, then wrap and
+    /// gate the merged set through the lab and core gate.
+    fn gate_merged(published: &Value, answer: Vec<Value>) -> (Definitions, GateResult) {
+        let (families, _) = merge_over_published(Some(published), answer);
+        let version = published["version"].as_u64().unwrap_or(1) as u32 + 1;
+        let text = wrap(version, "hand-written test fixture", "2026-11-14", families)
+            .expect("the merged families wrap");
+        let previous = Definitions::from_json(&serde_json::to_string(published).unwrap())
+            .expect("the published fixture parses");
+        let candidate = Definitions::from_json(&text).expect("the wrapped merged candidate parses");
+        let gate = gate_defs(
+            &text,
+            Some(&previous),
+            &IdRules {
+                required: &[],
+                removed: &[],
+            },
+            &Allowlist::default(),
+            &[],
+        );
+        (candidate, gate)
     }
 
     #[test]
@@ -193,5 +253,105 @@ mod tests {
         let (merged, s) = merge_over_published(None, answer.clone());
         assert_eq!(merged, answer);
         assert!(s.carried.is_empty() && s.replaced.is_empty());
+    }
+
+    #[test]
+    fn a_merged_set_above_the_old_family_cap_passes_the_core_gate() {
+        let published = definitions(1, (0..OLD_FAMILY_CAP).map(valid_family).collect());
+        let answer = vec![valid_family(OLD_FAMILY_CAP)];
+        let (merged, summary) = merge_over_published(Some(&published), answer.clone());
+        assert_eq!(merged.len(), OLD_FAMILY_CAP + 1);
+        assert_eq!(summary.added, ["family-48"]);
+
+        let (candidate, gate) = gate_merged(&published, answer);
+        assert_eq!(candidate.families.len(), OLD_FAMILY_CAP + 1);
+        assert_eq!(candidate.families[OLD_FAMILY_CAP].id, "family-48");
+        assert!(
+            estimate_tokens(&candidate.prompt_projection(Lang::En)) <= limits::PROMPT_TOKEN_BUDGET,
+            "the fixture must fit the prompt budget for this proof"
+        );
+        assert!(
+            gate.passed,
+            "the core gate refused a merged set of {} families: {:#?}",
+            candidate.families.len(),
+            gate.failures
+        );
+        assert!(gate.failures.is_empty());
+    }
+
+    #[test]
+    fn a_merged_set_over_the_prompt_token_budget_is_still_refused() {
+        let explanation: String = "Genuine offices never ask for this over a message. "
+            .repeat(5)
+            .chars()
+            .take(limits::MAX_EXPLANATION_CHARS)
+            .collect();
+        let name: String = "A long family name for the budget check "
+            .repeat(2)
+            .chars()
+            .take(limits::MAX_NAME_CHARS)
+            .collect();
+        let mut families = Vec::new();
+        for n in 0..OLD_FAMILY_CAP {
+            let mut family = valid_family(n);
+            family["name"]["en"] = json!(name);
+            family["explanation"]["en"] = json!(explanation);
+            families.push(family);
+        }
+        let published = definitions(1, families);
+
+        let (candidate, gate) = gate_merged(&published, vec![valid_family(OLD_FAMILY_CAP)]);
+        assert!(
+            estimate_tokens(&candidate.prompt_projection(Lang::En)) > limits::PROMPT_TOKEN_BUDGET,
+            "the fixture must exceed the prompt budget for this proof"
+        );
+        assert!(!gate.passed);
+        assert!(
+            gate.failures
+                .iter()
+                .any(|f| f.contains("prompt projection")),
+            "expected the prompt-token limit to refuse: {:#?}",
+            gate.failures
+        );
+    }
+
+    #[test]
+    fn the_per_family_limits_still_refuse_a_merged_set() {
+        let published = definitions(1, vec![valid_family(0), valid_family(1)]);
+
+        let mut too_many_phrases = valid_family(0);
+        too_many_phrases["phrases"] = json!(
+            (0..=limits::MAX_PHRASES)
+                .map(|i| format!("zynthex phrase {i:02}"))
+                .collect::<Vec<_>>()
+        );
+
+        let mut too_many_regex = valid_family(0);
+        too_many_regex["regex"] = json!(
+            (0..=limits::MAX_REGEX)
+                .map(|i| format!(r"zynthex\s+marker{i:02}"))
+                .collect::<Vec<_>>()
+        );
+
+        let mut too_many_sender_patterns = valid_family(0);
+        too_many_sender_patterns["sender_patterns"] = json!(
+            (0..=limits::MAX_SENDER_PATTERNS)
+                .map(|i| format!("^ZYNTX{i:02}$"))
+                .collect::<Vec<_>>()
+        );
+
+        for (answer, limit) in [
+            (too_many_phrases, "phrases (max"),
+            (too_many_regex, "regexes (max"),
+            (too_many_sender_patterns, "sender patterns (max"),
+        ] {
+            let (_, gate) = gate_merged(&published, vec![answer]);
+            assert!(!gate.passed);
+            assert!(
+                gate.failures.iter().any(|f| f.contains(limit)),
+                "expected the {limit} limit to refuse: {:#?}",
+                gate.failures
+            );
+        }
     }
 }
