@@ -286,14 +286,17 @@ class AllowlistSyncTest {
         runTransitionAfterFinalRefresh(
             expectedUids = listOf("uid-a", "uid-c"),
             prepare = { it.account = SignedInAccount("uid-b") },
-            afterDetected = { it.account = SignedInAccount("uid-c") },
+            afterDetected = { auth, sync ->
+                auth.account = SignedInAccount("uid-c")
+                sync.sync()
+            },
         )
     }
 
     private fun runTransitionAfterFinalRefresh(
         expectedUids: List<String>,
         prepare: (FakeAuth) -> Unit,
-        afterDetected: (FakeAuth) -> Unit = {},
+        afterDetected: (FakeAuth, AllowlistSync) -> Unit = { _, _ -> },
     ) {
         val auth = FakeAuth(SignedInAccount("uid-a"))
         val firstWriteEntered = CountDownLatch(1)
@@ -321,7 +324,7 @@ class AllowlistSyncTest {
                 auth,
                 repository,
                 remote,
-                duringWriteDecision = {
+                afterComparison = {
                     if (hooks.incrementAndGet() == 2) {
                         hookEntered.countDown()
                         check(releaseHook.await(5, TimeUnit.SECONDS))
@@ -342,7 +345,7 @@ class AllowlistSyncTest {
             prepare(auth)
             val transitionJob = pool.submit<SyncResult> { sync.sync() }
             assertTrue("the transition began before the old write", transitionDetected.await(5, TimeUnit.SECONDS))
-            afterDetected(auth)
+            afterDetected(auth, sync)
             releaseHook.countDown()
             owner.get(5, TimeUnit.SECONDS)
             transitionJob.get(5, TimeUnit.SECONDS)

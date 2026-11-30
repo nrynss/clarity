@@ -33,19 +33,19 @@ enum class SyncResult {
  * time, but never holds that lock across I/O. Later edits mark a newer request pending and
  * return [SyncResult.Queued] immediately; the owner writes the latest request after its current
  * write. Account changes invalidate older generations, and sign-out drops pending old-account
- * work. A dedicated transition lock covers the final generation check and the write start, so
- * a sign-out cannot slip into that gap; it may wait for a write that already started, while
- * ordinary same-account edits still queue without waiting on remote I/O. This class has no
- * Firebase SDK dependency, so JVM tests pin the ordering and gate against fakes without a
- * phone, credentials or a live project.
+ * work. The document comparison happens before the final locks. The linearization point is the
+ * final generation/pending check under the transition lock plus the state lock: a transition
+ * that starts during the comparison wins, while one that starts after that locked check loses
+ * to the committed write. Ordinary same-account edits still queue without waiting on remote
+ * I/O. This class has no Firebase SDK dependency, so JVM tests pin the ordering and gate
+ * against fakes without a phone, credentials or a live project.
  */
 class AllowlistSync(
     private val auth: AuthGateway,
     private val local: AllowlistRepository,
     private val remote: RemoteAllowlistStore,
     private val snapshot: () -> Map<String, Any> = { local.document().toMap() },
-    private val afterSnapshot: () -> Unit = {},
-    private val duringWriteDecision: () -> Unit = {},
+    private val afterComparison: () -> Unit = {},
     private val onTransitionDetected: () -> Unit = {},
 ) {
     private data class Request(val uid: String, val generation: Long)
@@ -173,7 +173,6 @@ class AllowlistSync(
                     request = next
                     continue
                 }
-            afterSnapshot()
             when (val attempt = writeIfCurrent(request, document, lastWritten)) {
                 Attempt.Stop -> return result
                 is Attempt.Next -> {
@@ -197,49 +196,57 @@ class AllowlistSync(
      * Holds the transition lock across the final generation check and this one write. Sign-out
      * and account changes take the same lock before invalidating, closing the check-to-write gap.
      */
-    private fun writeIfCurrent(request: Request, document: Map<String, Any>, lastWritten: Written?): Attempt =
-        synchronized(transitionLock) {
-            when (val step = refresh(request)) {
+    private fun writeIfCurrent(request: Request, document: Map<String, Any>, lastWritten: Written?): Attempt {
+        // Comparison is deliberately outside the final locks: a transition started during this
+        // comparison raises pendingTransitions and wins at the locked decision below.
+        val unchanged = lastWritten?.uid == request.uid && lastWritten.document == document
+        afterComparison()
+        return synchronized(transitionLock) {
+            val step =
+                synchronized(lock) {
+                    when (val current = refreshLocked(request)) {
+                        Step.Keep ->
+                            if (pendingTransitions > 0) {
+                                writing = false
+                                pending = null
+                                Step.Stop
+                            } else {
+                                current
+                            }
+                        else -> current
+                    }
+                }
+            when (step) {
                 Step.Stop -> Attempt.Stop
                 is Step.Next -> Attempt.Next(step.request)
-                Step.Keep -> {
-                    duringWriteDecision()
-                    if (pendingTransitions > 0) {
-                        stopForTransition()
-                        Attempt.Stop
-                    } else if (lastWritten?.uid == request.uid && lastWritten.document == document) {
+                Step.Keep ->
+                    if (unchanged) {
                         Attempt.Done(null)
                     } else {
                         Attempt.Done(write(request.uid, document))
                     }
-                }
             }
-        }
-
-    /** Releases the write slot when a transition began after the final refresh. */
-    private fun stopForTransition() {
-        synchronized(lock) {
-            writing = false
-            pending = null
         }
     }
 
     /** Takes a newer pending request, or stops when this request's account generation is stale. */
-    private fun refresh(request: Request): Step =
-        synchronized(lock) {
-            val queued = pending
-            if (queued != null) {
-                pending = null
-                if (queued.generation >= request.generation) return Step.Next(queued)
-            }
-            if (request.generation != generation) {
-                writing = false
-                pending = null
-                Step.Stop
-            } else {
-                Step.Keep
-            }
+    private fun refresh(request: Request): Step = synchronized(lock) { refreshLocked(request) }
+
+    /** [refresh] with [lock] already held. */
+    private fun refreshLocked(request: Request): Step {
+        val queued = pending
+        if (queued != null) {
+            pending = null
+            if (queued.generation >= request.generation) return Step.Next(queued)
         }
+        return if (request.generation != generation) {
+            writing = false
+            pending = null
+            Step.Stop
+        } else {
+            Step.Keep
+        }
+    }
 
     /** Hands the write slot to any pending request, or releases it when none is waiting. */
     private fun finishTurn(): Request? =
