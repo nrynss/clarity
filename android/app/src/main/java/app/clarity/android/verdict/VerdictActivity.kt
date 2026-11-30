@@ -42,6 +42,7 @@ import app.clarity.android.model.VerdictModels
 import app.clarity.android.report.ReportChannel
 import app.clarity.android.report.ReportRecord
 import app.clarity.android.report.Reports
+import app.clarity.android.report.SubmissionTextProblem
 import app.clarity.android.submit.Consent
 import app.clarity.android.submit.ConsentContent
 import app.clarity.android.submit.FirestoreSubmission
@@ -62,6 +63,13 @@ internal fun submissionFeedback(result: SubmissionResult): Int =
         SubmissionResult.SENT -> R.string.submit_done
         SubmissionResult.QUEUED -> R.string.submit_queued
         SubmissionResult.FAILED -> R.string.submit_failed
+    }
+
+/** Visible feedback instead of a silent return when redaction leaves nothing sendable. */
+internal fun submissionTextFeedback(problem: SubmissionTextProblem): Int =
+    when (problem) {
+        SubmissionTextProblem.BLANK -> R.string.submit_blank
+        SubmissionTextProblem.TOO_LONG -> R.string.submit_too_long
     }
 
 /**
@@ -559,8 +567,15 @@ class VerdictActivity : ComponentActivity() {
     private fun showConsent(done: VerdictState.Done) {
         val result = done.result
         val channel = channel ?: ReportChannel.known(result.source) ?: ReportChannel.SMS
+        val redactedText = redact(result.text)
+        val problem = ReportRecord.submissionTextProblem(redactedText)
+        if (problem != null) {
+            Toast.makeText(this, submissionTextFeedback(problem), Toast.LENGTH_LONG).show()
+            Log.i(TAG, "SUBMIT consent unavailable reason=${problem.name.lowercase()}")
+            return
+        }
         val documentId = runner.submissionId(done.run) ?: return
-        val record = ReportRecord.create(result, channel, ::redact, id = documentId) ?: return
+        val record = ReportRecord.create(result, channel, { redactedText }, id = documentId) ?: return
         val content = ConsentContent.from(record) ?: return
         val sink = FirestoreSubmission.sinkOrNull()
         if (sink == null) {

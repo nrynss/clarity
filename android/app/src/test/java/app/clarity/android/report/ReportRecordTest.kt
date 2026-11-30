@@ -224,6 +224,14 @@ class ReportRecordTest {
     }
 
     @Test
+    fun submissionTextProblemsDistinguishBlankFromTooLong() {
+        assertEquals(SubmissionTextProblem.BLANK, ReportRecord.submissionTextProblem(" \n\t"))
+        assertEquals(SubmissionTextProblem.TOO_LONG, ReportRecord.submissionTextProblem("x".repeat(ReportRecord.MAX_SUBMISSION_TEXT + 1)))
+        assertNull(ReportRecord.submissionTextProblem("x"))
+        assertNull(ReportRecord.submissionTextProblem("x".repeat(ReportRecord.MAX_SUBMISSION_TEXT)))
+    }
+
+    @Test
     fun aTextOutsideTheContractLengthIsNotSubmittable() {
         val r = record()
         assertNull(r.copy(text = "x".repeat(ReportRecord.MAX_SUBMISSION_TEXT + 1)).submission(1))

@@ -14,6 +14,8 @@
     <string name="submit_queued">The report has not been sent yet. It is queued and will send when the phone is online.</string>
     <string name="submit_failed">The report could not be sent. Nothing was shared.</string>
     <string name="submit_unavailable">Reporting is not available in this build. Nothing was shared.</string>
+    <string name="submit_blank">There is no message text left to send. Nothing was shared.</string>
+    <string name="submit_too_long">This message is too long to send. Nothing was shared.</string>
 
     <!-- T5.3f: the floor is kept because the check could not finish (no usable model answer).
          Shown only after the attempt has ended, never while the screen is still checking. -->

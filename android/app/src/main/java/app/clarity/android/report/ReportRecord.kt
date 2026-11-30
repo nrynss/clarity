@@ -52,6 +52,9 @@ enum class ReportState(val code: String) {
     }
 }
 
+/** Why already-redacted text cannot be shown on the consent screen and sent. */
+enum class SubmissionTextProblem { BLANK, TOO_LONG }
+
 /** The value T6.1 turns into the Firestore server timestamp: the rules pin `created_at` to `request.time`. */
 data object ServerTimestamp
 
@@ -144,6 +147,14 @@ data class ReportRecord(
         fun newId(): String = String(CharArray(ID_LENGTH) { ID_ALPHABET[random.nextInt(ID_ALPHABET.length)] })
 
         fun validId(id: String): Boolean = ID_PATTERN.matches(id)
+
+        /** Null when the redacted text can be shown and sent unchanged; otherwise the visible reason. */
+        fun submissionTextProblem(redactedText: String): SubmissionTextProblem? =
+            when {
+                redactedText.isBlank() -> SubmissionTextProblem.BLANK
+                redactedText.length > MAX_SUBMISSION_TEXT -> SubmissionTextProblem.TOO_LONG
+                else -> null
+            }
 
         fun stageCode(stage: Stage): String =
             when (stage) {
