@@ -26,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The visible result of one sync attempt; queued is not a failed sync. */
+/** The visible result of a sync attempt; queued is not a failed sync. */
 internal fun syncFeedback(result: SyncResult): Int =
     when (result) {
         SyncResult.Synced -> R.string.auth_sync_status_synced
@@ -34,6 +34,30 @@ internal fun syncFeedback(result: SyncResult): Int =
         SyncResult.Failed -> R.string.auth_sync_status_failed
         SyncResult.SkippedSignedOut -> R.string.auth_sync_status_signed_out
         SyncResult.SkippedUnavailable -> R.string.auth_sync_status_unconfigured
+    }
+
+/** The visible result of a sender add; null when it changed the list or already held it. */
+internal fun senderFeedback(result: AllowlistAddResult): Int? =
+    when (result) {
+        AllowlistAddResult.ADDED, AllowlistAddResult.ALREADY_PRESENT -> null
+        AllowlistAddResult.INVALID -> R.string.allowlist_sender_invalid
+        AllowlistAddResult.FULL -> R.string.allowlist_full
+    }
+
+/** The visible result of a contact add; null when it changed the list or already held it. */
+internal fun contactFeedback(result: AllowlistAddResult): Int? =
+    when (result) {
+        AllowlistAddResult.ADDED, AllowlistAddResult.ALREADY_PRESENT -> null
+        AllowlistAddResult.INVALID -> R.string.allowlist_pick_no_number
+        AllowlistAddResult.FULL -> R.string.allowlist_full
+    }
+
+/** The visible result of a trusted-contact attempt; null when it was stored. */
+internal fun trustedFeedback(result: TrustedContactResult): Int? =
+    when (result) {
+        TrustedContactResult.SET -> null
+        TrustedContactResult.INVALID -> R.string.allowlist_pick_no_number
+        TrustedContactResult.TOO_LONG -> R.string.allowlist_trusted_too_long
     }
 
 /**
@@ -136,9 +160,16 @@ class AllowlistActivity : ComponentActivity() {
         }
         val (name, number) = picked
         val repository = PersonalAllowlist.repositoryOrNull() ?: return
-        when (pendingPurpose) {
-            Purpose.ALLOWLISTED -> repository.addContact(name, number)
-            Purpose.TRUSTED -> repository.setTrusted(name, number)
+        val feedback =
+            when (pendingPurpose) {
+                Purpose.ALLOWLISTED -> contactFeedback(repository.addContactResult(name, number))
+                Purpose.TRUSTED -> trustedFeedback(repository.setTrustedResult(name, number))
+            }
+        if (feedback != null) {
+            // A full list or an over-long trusted contact is refused before any sync: the
+            // document did not change, so there is nothing to report as synced.
+            note(getString(feedback))
+            return
         }
         Log.i(TAG, "ALLOWLIST changed: contacts=${repository.contacts().size} senders=${repository.senders().size} trusted=${repository.trusted() != null}")
         refresh()
@@ -178,12 +209,14 @@ class AllowlistActivity : ComponentActivity() {
 
     private fun addTypedSender() {
         val repository = PersonalAllowlist.repositoryOrNull() ?: return
-        if (repository.addSender(senderInput.text.toString())) {
-            senderInput.setText("")
-            note("")
-        } else {
-            note(getString(R.string.allowlist_sender_invalid))
+        val feedback = senderFeedback(repository.addSenderResult(senderInput.text.toString()))
+        if (feedback != null) {
+            // Keep the typed text so it can be retried after an entry is removed.
+            note(getString(feedback))
+            return
         }
+        senderInput.setText("")
+        note("")
         refresh()
         syncInBackground()
     }

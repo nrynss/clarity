@@ -6,6 +6,7 @@
     <string name="allowlist_sender_add">Add sender</string>
     <string name="allowlist_senders_empty">No sender headers yet.</string>
     <string name="allowlist_sender_invalid">Type the letters or short code the messages come from.</string>
+    <string name="allowlist_full">This list is full. Remove an entry before adding another.</string>
     <string name="allowlist_contacts_label">Trust Contacts</string>
     <string name="allowlist_contacts_explanation">People whose messages you trust. Pick from your contacts to allowlist their numbers; a message from one of them is still checked by the model, and only the number is stored on this phone.</string>
     <string name="allowlist_contact_add">Add a contact</string>
@@ -18,4 +19,5 @@
     <string name="allowlist_remove">Remove</string>
     <string name="allowlist_needs_contacts">Clarity needs the contacts permission to pick from your contacts.</string>
     <string name="allowlist_pick_no_number">That contact has no phone number saved.</string>
+    <string name="allowlist_trusted_too_long">That contact cannot be used: the name or number is too long.</string>
 </resources>

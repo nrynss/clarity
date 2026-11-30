@@ -28,6 +28,12 @@ data class TrustedContact(val name: String, val number: String)
 enum class AllowlistAddResult { ADDED, ALREADY_PRESENT, INVALID, FULL }
 
 /**
+ * What one trusted-contact attempt did. [TOO_LONG] means the name or number exceeds the
+ * bounds `firestore.rules` accepts, so storing it would make every later sync fail.
+ */
+enum class TrustedContactResult { SET, INVALID, TOO_LONG }
+
+/**
  * The personal allowlist document as stored: the sender headers typed by the user, the
  * allowlisted contacts with their display names, and the trusted contact. The shape the
  * core's `Allowlist` reads is derived from it: names are not identities, so only the
@@ -215,10 +221,25 @@ class AllowlistRepository(private val store: AllowlistStore) {
 
     /** Chooses the trusted contact for T5.4's one-tap forward; replaces any previous one. */
     @Synchronized
-    fun setTrusted(name: String, number: String): Boolean {
-        if (numberKey(number).isEmpty()) return false
-        update(current.copy(trusted = TrustedContact(name = name.trim(), number = number.trim())))
-        return true
+    fun setTrusted(name: String, number: String): Boolean =
+        setTrustedResult(name, number) == TrustedContactResult.SET
+
+    /**
+     * Chooses the trusted contact and says why it was refused. A number with no digits is
+     * [TrustedContactResult.INVALID]; a name or number beyond the rules' bounds is
+     * [TrustedContactResult.TOO_LONG] and is not stored.
+     */
+    @Synchronized
+    fun setTrustedResult(name: String, number: String): TrustedContactResult {
+        if (numberKey(number).isEmpty()) return TrustedContactResult.INVALID
+        val cleaned = TrustedContact(name = name.trim(), number = number.trim())
+        if (cleaned.name.length > MAX_TRUSTED_NAME_LENGTH ||
+            cleaned.number.length > MAX_TRUSTED_NUMBER_LENGTH
+        ) {
+            return TrustedContactResult.TOO_LONG
+        }
+        update(current.copy(trusted = cleaned))
+        return TrustedContactResult.SET
     }
 
     /** Forgets the trusted contact. */
@@ -246,6 +267,12 @@ class AllowlistRepository(private val store: AllowlistStore) {
          * over the cap keeps every entry; nothing is truncated.
          */
         const val MAX_ENTRIES = 200
+
+        /** The longest trusted-contact name `firestore.rules` accepts, in characters. */
+        const val MAX_TRUSTED_NAME_LENGTH = 200
+
+        /** The longest trusted-contact number `firestore.rules` accepts, in characters. */
+        const val MAX_TRUSTED_NUMBER_LENGTH = 40
 
         /**
          * The number key two stored numbers are compared on, mirroring the engine's phone

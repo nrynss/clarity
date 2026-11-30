@@ -1,6 +1,7 @@
 package app.clarity.android.allowlist
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -24,6 +25,16 @@ class AllowlistRulesTest {
     }
 
     private val rules = loadRules()
+
+    private fun brainDoc(): String {
+        var dir = File(".").absoluteFile
+        for (i in 0..8) {
+            val file = File(dir, "docs/brain.md")
+            if (file.isFile) return file.readText()
+            dir = dir.parentFile ?: break
+        }
+        error("docs/brain.md not found from ${File(".").absolutePath}")
+    }
 
     /** The allowlist match block, up to the catch-all that closes every other collection. */
     private fun stanza(): String =
@@ -80,9 +91,24 @@ class AllowlistRulesTest {
         val valid = rules.substringAfter("function validAllowlistDocument()").substringBefore('}')
         assertTrue(valid.contains("request.resource.data.trusted.keys().hasOnly(['name', 'number'])"))
         assertTrue(valid.contains("request.resource.data.trusted.name is string"))
-        assertTrue(valid.contains("request.resource.data.trusted.name.size() <= 200"))
+        assertTrue(valid.contains("request.resource.data.trusted.name.size() <= ${AllowlistRepository.MAX_TRUSTED_NAME_LENGTH}"))
         assertTrue(valid.contains("request.resource.data.trusted.number is string"))
-        assertTrue(valid.contains("request.resource.data.trusted.number.size() <= 40"))
+        assertTrue(valid.contains("request.resource.data.trusted.number.size() <= ${AllowlistRepository.MAX_TRUSTED_NUMBER_LENGTH}"))
+    }
+
+    @Test
+    fun theTrustedBoundsAndTheRulesBoundsAreTheSameNumbers() {
+        assertEquals(200, AllowlistRepository.MAX_TRUSTED_NAME_LENGTH)
+        assertEquals(40, AllowlistRepository.MAX_TRUSTED_NUMBER_LENGTH)
+    }
+
+    @Test
+    fun theWriterTheRulesCanProveIsTheOnlyIntendedOne() {
+        assertTrue(rules.contains("the only intended writer"))
+        assertFalse("the rules cannot prove the stock phone binary wrote it", rules.contains("the phone is the only writer"))
+        val docs = brainDoc()
+        assertTrue(docs.contains("the only intended writer"))
+        assertTrue(docs.contains("not that the stock phone binary did"))
     }
 
     @Test

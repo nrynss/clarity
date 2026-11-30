@@ -77,9 +77,10 @@ service cloud.firestore {
   // The synced allowlist is exactly the phone's three fields. The two lists are capped at the
   // phone's own MAX_ENTRIES (200), and `trusted` is either empty or exactly `name` and `number`
   // strings of bounded length. Rules cannot iterate a list, so the entries of `senders` and
-  // `contacts` are not individually type- or length-checked; the phone is the only writer,
-  // under its own signed-in uid, and Firestore's document size limit still bounds the whole
-  // document.
+  // `contacts` are not individually type- or length-checked. The rules prove only that an
+  // authenticated client with this uid wrote the document, not that the stock phone binary
+  // did; the phone is the only intended writer. Firestore's document size limit still bounds
+  // the whole document.
   function validAllowlistDocument() {
     return request.resource.data.keys().hasAll(['senders', 'contacts', 'trusted'])
         && request.resource.data.keys().hasOnly(['senders', 'contacts', 'trusted'])

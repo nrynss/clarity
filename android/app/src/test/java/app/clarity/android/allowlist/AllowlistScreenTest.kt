@@ -5,6 +5,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +50,48 @@ class AllowlistScreenTest {
             ?.groupValues
             ?.get(1)
             ?: throw AssertionError("string $name not found")
+    }
+
+    @Test
+    fun aFullListHasItsOwnMessageNotTheInvalidEntryOne() {
+        val full = string("allowlist_full")
+        assertTrue(full.contains("full", ignoreCase = true))
+        assertNotEquals(string("allowlist_sender_invalid"), full)
+        assertEquals(R.string.allowlist_full, senderFeedback(AllowlistAddResult.FULL))
+        assertEquals(R.string.allowlist_sender_invalid, senderFeedback(AllowlistAddResult.INVALID))
+        assertNull(senderFeedback(AllowlistAddResult.ADDED))
+        assertNull(senderFeedback(AllowlistAddResult.ALREADY_PRESENT))
+        assertEquals(R.string.allowlist_full, contactFeedback(AllowlistAddResult.FULL))
+        assertEquals(R.string.allowlist_pick_no_number, contactFeedback(AllowlistAddResult.INVALID))
+        assertNull(contactFeedback(AllowlistAddResult.ADDED))
+        assertNull(contactFeedback(AllowlistAddResult.ALREADY_PRESENT))
+    }
+
+    @Test
+    fun aTrustedContactBeyondTheSyncedBoundsIsRefusedWithItsOwnMessage() {
+        assertNotEquals(string("allowlist_pick_no_number"), string("allowlist_trusted_too_long"))
+        assertEquals(R.string.allowlist_trusted_too_long, trustedFeedback(TrustedContactResult.TOO_LONG))
+        assertEquals(R.string.allowlist_pick_no_number, trustedFeedback(TrustedContactResult.INVALID))
+        assertNull(trustedFeedback(TrustedContactResult.SET))
+    }
+
+    @Test
+    fun theScreenUsesTheTypedResultsAndDoesNotSyncARefusedAdd() {
+        val code = activity()
+        assertTrue(code.contains("repository.addSenderResult("))
+        assertTrue(code.contains("repository.addContactResult("))
+        assertTrue(code.contains("repository.setTrustedResult("))
+        assertTrue(code.contains("senderFeedback(repository.addSenderResult("))
+        assertTrue(code.contains("contactFeedback(repository.addContactResult("))
+        assertTrue(code.contains("trustedFeedback(repository.setTrustedResult("))
+        assertFalse(code.contains("repository.addSender("))
+        assertFalse(code.contains("repository.addContact("))
+        assertFalse(code.contains("repository.setTrusted("))
+        // The refused path returns before any sync, so a full list never reports "synced".
+        val picked = code.substringAfter("private fun onPicked").substringBefore("private fun readPicked")
+        val refused = picked.indexOf("if (feedback != null)")
+        assertTrue("the picked-result path guards a refusal", refused >= 0)
+        assertTrue("no sync after a refusal", picked.indexOf("syncInBackground()") > refused)
     }
 
     @Test
@@ -98,10 +141,10 @@ class AllowlistScreenTest {
                 "button(R.string.allowlist_trusted_add, R.id.allowlist_trusted_add) { pickWithPermission(Purpose.TRUSTED) }",
             ),
         )
-        // setTrusted is reached once, only from the picker callback's TRUSTED branch: there
-        // is no typed path to setting the person to ask.
-        assertEquals(1, Regex("""setTrusted\(""").findAll(code).toList().size)
-        assertTrue(code.contains("Purpose.TRUSTED -> repository.setTrusted(name, number)"))
+        // setTrustedResult is reached once, only from the picker callback's TRUSTED branch:
+        // there is no typed path to setting the person to ask.
+        assertEquals(1, Regex("""setTrustedResult\(""").findAll(code).toList().size)
+        assertTrue(code.contains("Purpose.TRUSTED -> trustedFeedback(repository.setTrustedResult(name, number))"))
         // The picker and its in-context READ_CONTACTS permission flow are intact.
         assertTrue(code.contains("ActivityResultContracts.PickContact()"))
         assertTrue(code.contains("Manifest.permission.READ_CONTACTS"))

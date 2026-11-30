@@ -244,6 +244,38 @@ class AllowlistRepositoryTest {
     }
 
     @Test
+    fun theTrustedContactBoundsMatchTheSyncedContract() {
+        val store = MemoryStore()
+        val repository = AllowlistRepository(store)
+        val longestName = "N".repeat(AllowlistRepository.MAX_TRUSTED_NAME_LENGTH)
+        val longestNumber = "1".repeat(AllowlistRepository.MAX_TRUSTED_NUMBER_LENGTH)
+        assertEquals(TrustedContactResult.SET, repository.setTrustedResult(longestName, longestNumber))
+        assertEquals(TrustedContact(longestName, longestNumber), repository.trusted())
+
+        val saved = repository.document()
+        val tooLongName = longestName + "N"
+        val tooLongNumber = longestNumber + "1"
+        assertEquals(TrustedContactResult.TOO_LONG, repository.setTrustedResult(tooLongName, longestNumber))
+        assertEquals(TrustedContactResult.TOO_LONG, repository.setTrustedResult(longestName, tooLongNumber))
+        assertFalse(repository.setTrusted(tooLongName, longestNumber))
+        assertFalse(repository.setTrusted(longestName, tooLongNumber))
+        assertEquals(saved, repository.document())
+    }
+
+    @Test
+    fun anInvalidTrustedNumberIsInvalidBeforeTheLengthBound() {
+        val repository = AllowlistRepository(MemoryStore())
+        val tooLongName = "N".repeat(AllowlistRepository.MAX_TRUSTED_NAME_LENGTH + 1)
+        assertEquals(TrustedContactResult.INVALID, repository.setTrustedResult(tooLongName, ""))
+    }
+
+    @Test
+    fun theTrustedBoundsAreTheCommittedNumbers() {
+        assertEquals(200, AllowlistRepository.MAX_TRUSTED_NAME_LENGTH)
+        assertEquals(40, AllowlistRepository.MAX_TRUSTED_NUMBER_LENGTH)
+    }
+
+    @Test
     fun beforeInitialisationTheEngineSeesTheEmptyAllowlist() {
         // No test initialises the singleton (it needs a Context): the engine's fail-safe
         // is the same empty allowlist the intake shipped with before T5.5.

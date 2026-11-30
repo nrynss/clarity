@@ -147,8 +147,10 @@ never read or deleted from a client, and holds exactly the three fields
 `senders`, `contacts` and `trusted`, with each list at most 200 entries and
 `trusted` either empty or exactly `name` and `number` strings (at most 200
 and 40 characters). Rules cannot iterate a list, so the contents of `senders`
-and `contacts` are checked by the phone, not by the rules; the 200-entry cap
-and Firestore's document size limit still bound the document.
+and `contacts` are checked by the phone, the only intended writer, not by the
+rules; the rules prove only that an authenticated client with that uid wrote
+the document, not that the stock phone binary did. The 200-entry cap and
+Firestore's document size limit still bound the document.
 
 **Never in a document:** the sender, a phone number, a device or
 installation id, an account, an App Check token, an IP address, or any other
