@@ -3,10 +3,6 @@
 The Devpost fields for #BuildHybridAI 2026, ready to paste. It says what the
 [README](../README.md) says; when one changes, change the other.
 
-Placeholder still to fill before submitting:
-
-- `{{VIDEO_URL}}`: the public demo video.
-
 ---
 
 ## Images to upload
@@ -38,7 +34,7 @@ Android
 
 - Repository: https://github.com/nrynss/clarity
 - Website: https://clarity.nryn.dev
-- Demo video: {{VIDEO_URL}}
+- Demo video: https://www.youtube.com/watch?v=2hPpMazed9M
 - Release APK: https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk
 
 ## About the project

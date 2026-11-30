@@ -123,7 +123,7 @@ confusion matrix, is in
 
 ## Try it
 
-- **Demo video:** {{VIDEO_URL}}
+- **Demo video:** https://www.youtube.com/watch?v=2hPpMazed9M
 - **Release APK:** https://github.com/nrynss/clarity/releases/download/v0.1.0/clarity-release.apk (v0.1.0)
 - **Website:** https://clarity.nryn.dev
 
