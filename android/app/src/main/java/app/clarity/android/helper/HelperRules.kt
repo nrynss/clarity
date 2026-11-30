@@ -105,20 +105,39 @@ object HelperFilter {
 
 /**
  * One check per message: an app re-posts a conversation's notification for every new message,
- * update and group change, so a message is known by a hash of its app, sender and text, held in
- * memory only (the last [capacity] messages) and never written anywhere.
+ * update and group change, so a message is known by a hash of its app, display sender, engine
+ * identity and text. It is held in memory only (the last [capacity] messages) for [keepMillis],
+ * measured on a monotonic clock, and never written anywhere. A failed or cancelled scan calls
+ * [forget] so the same notification can be scanned again.
  */
-class Dedupe(private val capacity: Int = DEFAULT_CAPACITY) {
-    private val seen = object : LinkedHashMap<String, Unit>(capacity, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?): Boolean = size > capacity
+class Dedupe(
+    private val capacity: Int = DEFAULT_CAPACITY,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val keepMillis: Long = DEFAULT_KEEP_MILLIS,
+) {
+    private val seen = object : LinkedHashMap<String, Long>(capacity, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > capacity
     }
 
-    /** True the first time a message is offered, false for every repeat while it is remembered. */
+    /** True the first time a message is offered, or once its previous entry has expired. */
     @Synchronized
-    fun first(message: Incoming): Boolean = seen.put(key(message), Unit) == null
+    fun first(message: Incoming): Boolean {
+        val time = now()
+        val previous = seen.put(key(message), time)
+        return previous == null || time - previous >= keepMillis
+    }
+
+    /** The scan did not finish with a postable result: a re-post must be eligible again. */
+    @Synchronized
+    fun forget(message: Incoming) {
+        seen.remove(key(message))
+    }
 
     companion object {
         const val DEFAULT_CAPACITY = 256
+
+        /** Re-posts inside ten minutes are one message; an identical later send is checked again. */
+        const val DEFAULT_KEEP_MILLIS = 10 * 60 * 1000L
 
         /**
          * The message's key: SHA-256 over the app, display sender, engine identity and text, each

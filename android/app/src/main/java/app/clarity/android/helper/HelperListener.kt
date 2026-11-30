@@ -139,11 +139,27 @@ object HelperWork {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
 
+    internal data class Completed(val decision: HelperDecision, val posted: Boolean, val bubbles: Boolean)
+
     fun submit(context: Context, message: Incoming) {
-        scope.launch {
-            lock.withLock { run(context, message) }
-        }
+        submit(message, scope) { run(context, message) }
     }
+
+    /** The serialized work, with failure/cancellation rollback; tests supply their own scope and dedupe. */
+    internal fun submit(message: Incoming, scope: CoroutineScope, dedupe: Dedupe = this.dedupe, work: suspend () -> Unit): Job =
+        scope.launch {
+            try {
+                lock.withLock { work() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                dedupe.forget(message)
+                Log.w(HelperListener.TAG, "HELPER check failed: ${e.javaClass.simpleName}")
+            }
+        }.also { job ->
+            // A job cancelled before its coroutine starts never enters the catch above.
+            job.invokeOnCompletion { cause -> if (cause is CancellationException) dedupe.forget(message) }
+        }
 
     /** Cancels every check queued or in progress (the helper was turned off). */
     fun cancelAll() {
@@ -152,22 +168,49 @@ object HelperWork {
 
     private suspend fun run(context: Context, message: Incoming) {
         val settings = HelperSettings.of(context)
-        if (!settings.enabled) return
         val t0 = SystemClock.elapsedRealtime()
-        try {
-            val bubbles = HelperNotifier.bubblesOn(context)
-            val decision = HelperChecker(CoreTextEngine).scan(message, bubbles)
-            // Turned off meanwhile: nothing is posted.
-            val posted = settings.enabled && HelperNotifier.post(context, message, decision)
-            Log.i(
-                HelperListener.TAG,
-                "HELPER stage=${decision.stage ?: "-"} floor=${decision.floor ?: "-"} reason=${decision.reason ?: "-"} warning=${decision.warning} " +
-                    "posted=$posted bubbles=$bubbles bubble_pref=${HelperNotifier.bubblePreferenceName(context)} importance=${HelperListener.importance()} ms=${SystemClock.elapsedRealtime() - t0}",
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(HelperListener.TAG, "HELPER check failed: ${e.javaClass.simpleName}")
+        val done =
+            perform(
+                message = message,
+                dedupe = dedupe,
+                enabled = { settings.enabled },
+                bubblesOn = { HelperNotifier.bubblesOn(context) },
+                scan = { bubbles -> HelperChecker(CoreTextEngine).scan(message, bubbles) },
+                post = { decision -> HelperNotifier.post(context, message, decision) },
+            ) ?: return
+        Log.i(
+            HelperListener.TAG,
+            "HELPER stage=${done.decision.stage ?: "-"} floor=${done.decision.floor ?: "-"} reason=${done.decision.reason ?: "-"} warning=${done.decision.warning} " +
+                "posted=${done.posted} bubbles=${done.bubbles} bubble_pref=${HelperNotifier.bubblePreferenceName(context)} importance=${HelperListener.importance()} ms=${SystemClock.elapsedRealtime() - t0}",
+        )
+    }
+
+    /** A scan remembers its message only if it finished and every required notification was posted. */
+    internal suspend fun perform(
+        message: Incoming,
+        dedupe: Dedupe,
+        enabled: () -> Boolean,
+        bubblesOn: () -> Boolean,
+        scan: suspend (Boolean) -> HelperDecision,
+        post: (HelperDecision) -> Boolean,
+    ): Completed? {
+        if (!enabled()) {
+            dedupe.forget(message)
+            return null
         }
+        val bubbles = bubblesOn()
+        if (!enabled()) {
+            dedupe.forget(message)
+            return null
+        }
+        val decision = scan(bubbles)
+        if (!enabled()) {
+            dedupe.forget(message)
+            return null
+        }
+        val needsPost = decision.warning != Warning.NONE
+        val posted = needsPost && post(decision)
+        if (needsPost && !posted) dedupe.forget(message)
+        return Completed(decision, posted, bubbles)
     }
 }

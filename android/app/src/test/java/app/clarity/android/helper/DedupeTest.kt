@@ -19,6 +19,34 @@ class DedupeTest {
     }
 
     @Test
+    fun aRepeatInsideTheTimeWindowIsSkipped() {
+        var now = 0L
+        val d = Dedupe(now = { now }, keepMillis = 100)
+        assertTrue(d.first(m))
+        now = 99
+        assertFalse(d.first(m))
+    }
+
+    @Test
+    fun aRepeatAtTheEndOfTheTimeWindowIsFirstAgain() {
+        var now = 0L
+        val d = Dedupe(now = { now }, keepMillis = 100)
+        assertTrue(d.first(m))
+        now = 100
+        assertTrue(d.first(m))
+        now = 199
+        assertFalse(d.first(m))
+    }
+
+    @Test
+    fun aForgottenMessageIsFirstAgain() {
+        val d = Dedupe()
+        assertTrue(d.first(m))
+        d.forget(m)
+        assertTrue(d.first(m))
+    }
+
+    @Test
     fun anotherAppSenderOrTextIsAnotherMessage() {
         val d = Dedupe()
         assertTrue(d.first(m))
