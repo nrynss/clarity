@@ -220,8 +220,8 @@ object HelperNotifier {
     fun whereFrom(context: Context, m: Incoming): String? {
         val app = appLabel(context, m.packageName)
         return when {
-            m.sender != null && app != null -> context.getString(R.string.helper_from_in, m.sender, app)
-            m.sender != null -> context.getString(R.string.helper_from, m.sender)
+            m.displaySender != null && app != null -> context.getString(R.string.helper_from_in, m.displaySender, app)
+            m.displaySender != null -> context.getString(R.string.helper_from, m.displaySender)
             app != null -> context.getString(R.string.helper_in, app)
             else -> null
         }

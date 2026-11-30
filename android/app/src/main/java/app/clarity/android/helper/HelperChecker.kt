@@ -36,8 +36,8 @@ data class HelperDecision(
 
 /**
  * The helper's automatic check: the scan alone, on the same engine path as a shared message.
- * The message goes through [IntakePipeline.typed] (normalised, the sender cleaned as a typed
- * From) to [TextEngine.check], so the allowlist, the safety invariant and the verdict contract
+ * The message goes through [IntakePipeline.typed] (normalised, the engine identity cleaned as a
+ * typed From) to [TextEngine.check], so the allowlist, the safety invariant and the verdict contract
  * apply unchanged; the source is [IntakeSource.SHARED_TEXT], as for a share. The check stops at
  * the floor, before any model call: the helper never asks the model on its own. A message the
  * engine routes to the model is offered to the user ([WarningRule]), and the model runs only

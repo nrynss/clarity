@@ -35,8 +35,12 @@ data class NotificationFacts(
     val text: String? = null,
 )
 
-/** The newest incoming message of a notification: its text and who sent it (null when the notification does not say). */
-data class Incoming(val packageName: String, val sender: String?, val text: String)
+/**
+ * One incoming message. [sender] is only an engine identity: a plausible raw SMS header or number,
+ * never a chat-app display name. [displaySender] is the notification's display text, kept separately
+ * for the warning's "From" line and for dedupe only.
+ */
+data class Incoming(val packageName: String, val sender: String?, val text: String, val displaySender: String? = sender)
 
 object HelperFilter {
     /** `Notification.CATEGORY_MESSAGE`. */
@@ -56,11 +60,12 @@ object HelperFilter {
     /**
      * The newest message someone else sent, or null when there is none to check. In a
      * `MessagingStyle` it is the latest message by time (the later one on a tie) that the
-     * phone's user did not write; its sender is the message's own sender, else, in a one-to-one
-     * conversation, the conversation title. A plain `MESSAGE` notification gives its text and
-     * its title as the sender.
+     * phone's user did not write; its display sender is the message's own sender, else, in a
+     * one-to-one conversation, the conversation title. A plain `MESSAGE` notification gives its
+     * text and its title as the display sender. Only an SMS app's plausible raw header or number
+     * is also offered to the engine as an identity.
      */
-    fun newest(f: NotificationFacts): Incoming? {
+    fun newest(f: NotificationFacts, smsApp: Boolean = false): Incoming? {
         if (f.messagingStyle) {
             val latest =
                 f.messages.withIndex()
@@ -68,14 +73,33 @@ object HelperFilter {
                     ?.value ?: return null
             if (latest.fromSelf) return null
             val text = latest.text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            val sender =
+            val display =
                 latest.sender?.trim()?.takeIf { it.isNotEmpty() }
                     ?: f.conversationTitle?.trim()?.takeIf { it.isNotEmpty() && !f.isGroupConversation }
-            return Incoming(f.packageName, sender, text)
+            return Incoming(f.packageName, senderIdentity(display, smsApp), text, display)
         }
         if (f.category != CATEGORY_MESSAGE) return null
         val text = f.text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return Incoming(f.packageName, f.title?.trim()?.takeIf { it.isNotEmpty() }, text)
+        val display = f.title?.trim()?.takeIf { it.isNotEmpty() }
+        return Incoming(f.packageName, senderIdentity(display, smsApp), text, display)
+    }
+
+    /**
+     * A conservative SMS identity check: an E.164-style or punctuated number (including a short
+     * code), or an uppercase alphanumeric GSM header with optional hyphens. Spaces, lowercase
+     * display names and longer names are not identities. Chat apps never reach this path.
+     */
+    fun senderIdentity(display: String?, smsApp: Boolean): String? {
+        if (!smsApp) return null
+        val raw = display?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val digits = raw.count { it in '0'..'9' }
+        if (digits in 3..15 && raw.all { it in '0'..'9' || it in "+-(). " }) return raw
+        val header =
+            raw.length <= 11 &&
+                raw.any { it in 'A'..'Z' } &&
+                raw.all { it in 'A'..'Z' || it in '0'..'9' || it == '-' } &&
+                raw.split('-').all { it.isNotEmpty() }
+        return raw.takeIf { header }
     }
 }
 
@@ -96,10 +120,14 @@ class Dedupe(private val capacity: Int = DEFAULT_CAPACITY) {
     companion object {
         const val DEFAULT_CAPACITY = 256
 
-        /** The message's key: SHA-256 over the app, the sender and the text, each length-prefixed so no two messages share one. */
+        /**
+         * The message's key: SHA-256 over the app, display sender, engine identity and text, each
+         * length-prefixed so no two messages share one. Display text distinguishes two chat senders
+         * with identical text; it is hashed here and never offered to the engine.
+         */
         fun key(m: Incoming): String {
             val digest = MessageDigest.getInstance("SHA-256")
-            for (part in listOf(m.packageName, m.sender.orEmpty(), m.text)) {
+            for (part in listOf(m.packageName, m.displaySender.orEmpty(), m.sender.orEmpty(), m.text)) {
                 val bytes = part.toByteArray(Charsets.UTF_8)
                 digest.update("${bytes.size}:".toByteArray(Charsets.UTF_8))
                 digest.update(bytes)

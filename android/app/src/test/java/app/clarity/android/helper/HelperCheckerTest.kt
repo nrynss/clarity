@@ -16,8 +16,8 @@ import org.junit.Test
 
 /**
  * The helper's automatic scan on a fake engine (the JVM cannot load the core): the message goes
- * through the intake path with its sender, and the helper never asks the model on its own. No
- * real message is sent.
+ * through the intake path with its engine identity, while display text stays separate, and the
+ * helper never asks the model on its own. No real message is sent.
  */
 class HelperCheckerTest {
     /** A fake engine: [floor] and [stage] are the scan's; reaching the model stage is counted. */
@@ -38,14 +38,60 @@ class HelperCheckerTest {
         }
     }
 
-    private val message = Incoming("app.example.chat", "  Mira Example  ", "Your parcel is held.​ Pay the fee now")
+    private val message = Incoming("app.example.chat", null, "Your parcel is held.​ Pay the fee now", "  Mira Example  ")
 
     @Test
-    fun theMessageTakesTheIntakePathWithItsSenderAsTheFrom() = runBlocking {
+    fun theMessageTakesTheIntakePathWithItsEngineIdentityAsTheFrom() = runBlocking {
         val engine = Engine(Stage.SETTLED, Verdict.FAKE)
         HelperChecker(engine).scan(message, bubblesOn = true)
-        // Normalised as any intake text (the zero-width space removed) and the sender cleaned as a typed From.
-        assertEquals(listOf("Your parcel is held. Pay the fee now" to "Mira Example"), engine.seen)
+        // Normalised as any intake text (the zero-width space removed); a chat display name is not a From.
+        assertEquals(listOf("Your parcel is held. Pay the fee now" to null), engine.seen)
+    }
+
+    @Test
+    fun aChatDisplayNameNeverReachesTheEngineAsAnIdentity() = runBlocking {
+        val text = "Your statement is ready: https://statement.example/s"
+        val facts =
+            NotificationFacts(
+                "app.example.chat",
+                null,
+                false,
+                messagingStyle = true,
+                messages = listOf(FactMessage(text, "ZEPHBK", fromSelf = false, time = 1)),
+            )
+        val incoming = requireNotNull(HelperFilter.newest(facts, smsApp = false))
+        val engine = Engine(Stage.SETTLED, Verdict.ASK)
+
+        HelperChecker(engine).scan(incoming, bubblesOn = true)
+
+        assertEquals("ZEPHBK", incoming.displaySender)
+        assertEquals(listOf(text to null), engine.seen)
+    }
+
+    @Test
+    fun anSmsRawHeaderReachesTheEngineButASavedContactNameDoesNot() = runBlocking {
+        val text = "Your statement is ready: https://statement.example/s"
+        val facts =
+            NotificationFacts(
+                "app.example.sms",
+                null,
+                false,
+                messagingStyle = true,
+                messages = listOf(FactMessage(text, "AX-ZEPHBK-S", fromSelf = false, time = 1)),
+            )
+        val raw = requireNotNull(HelperFilter.newest(facts, smsApp = true))
+        val engine = Engine(Stage.SETTLED, Verdict.ASK)
+
+        HelperChecker(engine).scan(raw, bubblesOn = true)
+
+        assertEquals("AX-ZEPHBK-S", raw.displaySender)
+        assertEquals(listOf(text to "AX-ZEPHBK-S"), engine.seen)
+
+        val named = requireNotNull(HelperFilter.newest(facts.copy(messages = listOf(FactMessage(text, "Zeph Bk", false, 1))), smsApp = true))
+        val namedEngine = Engine(Stage.SETTLED, Verdict.ASK)
+        HelperChecker(namedEngine).scan(named, bubblesOn = true)
+        assertEquals("Zeph Bk", named.displaySender)
+        assertEquals(listOf(text to null), namedEngine.seen)
     }
 
     @Test
@@ -77,7 +123,7 @@ class HelperCheckerTest {
 
     @Test
     fun noWarningSignsOrATrustedSendersPlainMessageGetNothing() = runBlocking {
-        for (sender in listOf("Kiran Example", "AX-ZEPHBK-S")) {
+        for (sender in listOf("AX-ZEPHBK-S", "0123456789")) {
             val engine = Engine(Stage.NEEDS_MODEL, Verdict.REAL)
             val d = HelperChecker(engine).scan(message.copy(sender = sender), bubblesOn = true)
             assertEquals(Warning.NONE, d.warning)

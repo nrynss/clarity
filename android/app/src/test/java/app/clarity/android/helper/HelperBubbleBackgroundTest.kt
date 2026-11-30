@@ -76,7 +76,7 @@ class HelperBubbleBackgroundTest {
         }
     }
 
-    private val message = Incoming("com.example.messages", "Nadia Example", "Your parcel is held, pay the fee at https://parcel.example")
+    private val message = Incoming("com.example.messages", null, "Your parcel is held, pay the fee at https://parcel.example", "Nadia Example")
 
     private suspend fun until(condition: () -> Boolean) =
         withTimeout(5_000) {

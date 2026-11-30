@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** One check per message: updates, re-posts and repeats of the same message are skipped. */
 class DedupeTest {
-    private val m = Incoming("app.example.chat", "Mira Example", "Your parcel is held, pay now")
+    private val m = Incoming("app.example.chat", null, "Your parcel is held, pay now", "Mira Example")
 
     @Test
     fun aMessageIsCheckedOnceAndItsRepeatsAreSkipped() {
@@ -23,8 +23,8 @@ class DedupeTest {
         val d = Dedupe()
         assertTrue(d.first(m))
         assertTrue(d.first(m.copy(packageName = "app.example.sms")))
-        assertTrue(d.first(m.copy(sender = "Ravi Example")))
-        assertTrue(d.first(m.copy(sender = null)))
+        assertTrue(d.first(m.copy(sender = "AX-ZEPHBK-S")))
+        assertTrue(d.first(m.copy(displaySender = "Ravi Example")))
         assertTrue(d.first(m.copy(text = "Your parcel is held, pay today")))
     }
 

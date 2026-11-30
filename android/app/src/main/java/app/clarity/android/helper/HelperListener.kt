@@ -54,7 +54,7 @@ class HelperListener : NotificationListenerService() {
         if (facts.isGroupSummary || !HelperFilter.isMessaging(facts)) return
         settings.sawApp(pkg)
         if (!HelperFilter.accepts(facts, packageName, settings::appOn)) return
-        val message = HelperFilter.newest(facts) ?: return
+        val message = HelperFilter.newest(facts, smsApp = pkg in HelperSettings.smsApps(this)) ?: return
         if (!HelperWork.dedupe.first(message)) {
             Log.i(TAG, "HELPER repeat skipped")
             return

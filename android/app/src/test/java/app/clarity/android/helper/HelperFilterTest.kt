@@ -37,7 +37,7 @@ class HelperFilterTest {
     @Test
     fun theNewestMessageIsTakenWithItsOwnSender() {
         val f = styled(msg("Older line", "Ravi Example", 100), msg("Your parcel is held, pay now", "Mira Example", 300), msg("Middle", "Ravi Example", 200))
-        assertEquals(Incoming(chat, "Mira Example", "Your parcel is held, pay now"), HelperFilter.newest(f))
+        assertEquals(Incoming(chat, null, "Your parcel is held, pay now", "Mira Example"), HelperFilter.newest(f))
     }
 
     @Test
@@ -53,10 +53,22 @@ class HelperFilterTest {
     }
 
     @Test
-    fun withNoSenderOnTheMessageAOneToOneConversationTitleIsTheSender() {
-        assertEquals("AX-ZEPHBK-S", HelperFilter.newest(styled(msg("Statement ready", null, 1), title = "AX-ZEPHBK-S"))?.sender)
-        assertNull(HelperFilter.newest(styled(msg("Statement ready", null, 1), title = "Family group", group = true))?.sender)
-        assertNull(HelperFilter.newest(styled(msg("Statement ready", "  ", 1)))?.sender)
+    fun withNoSenderOnTheMessageAOneToOneConversationTitleIsTheDisplaySender() {
+        assertEquals("AX-ZEPHBK-S", HelperFilter.newest(styled(msg("Statement ready", null, 1), title = "AX-ZEPHBK-S"))?.displaySender)
+        assertNull(HelperFilter.newest(styled(msg("Statement ready", null, 1), title = "Family group", group = true))?.displaySender)
+        assertNull(HelperFilter.newest(styled(msg("Statement ready", "  ", 1)))?.displaySender)
+    }
+
+    @Test
+    fun onlyAnSmsAppCanOfferAPlausibleRawHeaderOrNumberAsIdentity() {
+        assertEquals("AX-ZEPHBK-S", HelperFilter.senderIdentity("AX-ZEPHBK-S", smsApp = true))
+        assertEquals("0123456789", HelperFilter.senderIdentity("0123456789", smsApp = true))
+        assertEquals("+91 01234 56789", HelperFilter.senderIdentity("+91 01234 56789", smsApp = true))
+        assertEquals("ZEPHBK", HelperFilter.senderIdentity("ZEPHBK", smsApp = true))
+        assertNull(HelperFilter.senderIdentity("ZEPHBK", smsApp = false))
+        assertNull(HelperFilter.senderIdentity("Zeph Bk", smsApp = true))
+        assertNull(HelperFilter.senderIdentity("Mira Example", smsApp = true))
+        assertNull(HelperFilter.senderIdentity("zephbk", smsApp = true))
     }
 
     @Test
@@ -69,7 +81,7 @@ class HelperFilterTest {
     @Test
     fun aPlainMessageNotificationGivesItsTextAndTitle() {
         val f = NotificationFacts(chat, "msg", false, messagingStyle = false, title = " 0123456789 ", text = " Pay the fee today ")
-        assertEquals(Incoming(chat, "0123456789", "Pay the fee today"), HelperFilter.newest(f))
+        assertEquals(Incoming(chat, null, "Pay the fee today", "0123456789"), HelperFilter.newest(f))
         assertNull(HelperFilter.newest(f.copy(text = null)))
         assertNull(HelperFilter.newest(f.copy(category = null)))
     }
