@@ -602,6 +602,91 @@ fn a_run_id_on_disk_is_never_sent_again() {
     assert!(err.contains("never re-sent"), "{err}");
 }
 
+/// The sum of the run's spend ledger.
+fn ledger_cost(dir: &Path, run_id: &str) -> f64 {
+    std::fs::read_to_string(tune::tune_dir(dir).join(run_id).join("spend.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| {
+            serde_json::from_str::<Value>(l).unwrap()["cost_usd"]
+                .as_f64()
+                .unwrap()
+        })
+        .sum()
+}
+
+#[test]
+fn every_charge_is_on_disk_before_the_next_call_is_made() {
+    let dir = tempfile::tempdir().unwrap();
+    // With one worker the nth call is the (n+1)th attempt: everything billed
+    // before it must already be recorded, so an interrupt cannot lose it.
+    let run_dir = tune::tune_dir(dir.path()).join("live");
+    let http = FakeHttp::new(move |_, n| {
+        let ledger = std::fs::read_to_string(run_dir.join("spend.jsonl")).unwrap();
+        assert_eq!(
+            ledger.lines().count(),
+            n,
+            "call {n}: earlier spend is on disk"
+        );
+        assert!(run_dir.join("spend.jsonl").exists());
+        ok(&verdict("ASK"))
+    });
+    let mut o = opts(dir.path(), "live", Slice::Tune);
+    o.concurrency = 1;
+    let s = tune::run(&o, &http, &tokens()).unwrap();
+    assert!(s.sent > 1);
+    assert!((ledger_cost(dir.path(), "live") - s.cost_usd).abs() < 1e-12);
+}
+
+#[test]
+fn an_unfinished_run_counts_its_spend_and_never_sends_its_id_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let stopped = tune::tune_dir(dir.path()).join("stopped");
+    std::fs::create_dir_all(&stopped).unwrap();
+    std::fs::write(
+        stopped.join("spend.jsonl"),
+        concat!(
+            "{\"case\":\"en-001\",\"attempt\":1,\"cost_usd\":0.25,\"usage_known\":false}\n",
+            "{\"case\":\"en-002\",\"attempt\":1,\"cost_usd\":0.5,\"usage_known\":true}\n",
+        ),
+    )
+    .unwrap();
+    // The money it spent is counted even with no run.json.
+    assert!((tune::prior_spend(dir.path()).unwrap() - 0.75).abs() < 1e-12);
+    // Its id is taken: nothing is sent or fetched again.
+    let http = FakeHttp::new(|_, _| panic!("nothing may be sent"));
+    let t = tokens();
+    let err = tune::run(&opts(dir.path(), "stopped", Slice::Tune), &http, &t)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("never re-sent"), "{err}");
+    assert_eq!(http.calls(), 0);
+    assert_eq!(t.0.load(Ordering::SeqCst), 0);
+    // That spend counts against the task budget for every later run.
+    let mut o = opts(dir.path(), "next", Slice::Tune);
+    o.budget_usd = 0.5;
+    let err = tune::run(&o, &http, &t).unwrap_err().to_string();
+    assert!(err.contains("budget is spent"), "{err}");
+    assert_eq!(http.calls(), 0);
+    assert_eq!(t.0.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_finished_run_is_counted_once_from_its_summary() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = tune::tune_dir(dir.path()).join("done");
+    std::fs::create_dir_all(&run).unwrap();
+    std::fs::write(run.join("run.json"), json!({"cost_usd": 1.0}).to_string()).unwrap();
+    std::fs::write(
+        run.join("spend.jsonl"),
+        "{\"case\":\"en-001\",\"attempt\":1,\"cost_usd\":2.0,\"usage_known\":true}\n",
+    )
+    .unwrap();
+    // The summary and its ledger describe the same money; counting both
+    // would double it.
+    assert!((tune::prior_spend(dir.path()).unwrap() - 1.0).abs() < 1e-12);
+}
+
 // --- errors, retries, scrubbing ---------------------------------------------------
 
 #[test]

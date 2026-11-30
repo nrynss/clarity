@@ -36,6 +36,7 @@
 //! ```
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -534,7 +535,8 @@ pub struct RunSummary {
     pub sent: usize,
     pub worst_case_usd: f64,
     pub usage: CallUsage,
-    /// Actual cost of this run from `usageMetadata`, list price.
+    /// What this run was charged at list price: reported usage where an
+    /// answer came back, the attempt's worst case where it did not.
     pub cost_usd: f64,
     /// Actual spend of all earlier tune runs.
     pub prior_spend_usd: f64,
@@ -545,7 +547,89 @@ pub struct RunSummary {
     pub reports: Reports,
 }
 
-/// Actual spend recorded by every run under `lab/runs/tune/`.
+/// The running spend of one run, durable as it goes: every settled charge is
+/// appended to `spend.jsonl` and flushed under the run's directory, so a run
+/// that stops before its summary is written still leaves what it spent on
+/// disk. `committed` is the reservation ledger: the prior spend plus every
+/// attempt's worst case, with finished attempts settled to what they cost.
+struct Spend {
+    state: Mutex<SpendState>,
+    budget_usd: f64,
+    prior: f64,
+    ledger_path: PathBuf,
+}
+
+struct SpendState {
+    committed: f64,
+    ledger: std::fs::File,
+}
+
+impl Spend {
+    fn open(ledger_path: PathBuf, prior: f64, budget_usd: f64) -> Result<Self> {
+        let ledger = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&ledger_path)
+            .with_context(|| format!("cannot open {}", ledger_path.display()))?;
+        Ok(Spend {
+            state: Mutex::new(SpendState {
+                committed: prior,
+                ledger,
+            }),
+            budget_usd,
+            prior,
+            ledger_path,
+        })
+    }
+
+    /// Reserve one attempt's worst case. `false` when it would pass the
+    /// budget; nothing is reserved then.
+    fn try_reserve(&self, worst: f64) -> bool {
+        let mut s = self.state.lock().expect("lock");
+        if s.committed + worst > self.budget_usd {
+            return false;
+        }
+        s.committed += worst;
+        true
+    }
+
+    /// Replace a reservation with what the attempt is charged: its reported
+    /// cost, or the reservation itself when the outcome is unknown. The line
+    /// is flushed before the lock is released.
+    fn settle(
+        &self,
+        reserved: f64,
+        charge: f64,
+        case: &str,
+        attempt: u32,
+        usage_known: bool,
+    ) -> Result<()> {
+        let mut s = self.state.lock().expect("lock");
+        s.committed += charge - reserved;
+        let line = json!({
+            "case": case,
+            "attempt": attempt,
+            "cost_usd": charge,
+            "usage_known": usage_known,
+        });
+        writeln!(s.ledger, "{}", serde_json::to_string(&line)?)
+            .with_context(|| format!("cannot append to {}", self.ledger_path.display()))?;
+        s.ledger
+            .flush()
+            .with_context(|| format!("cannot flush {}", self.ledger_path.display()))?;
+        Ok(())
+    }
+
+    /// What this run has been charged so far (its prior spend excluded).
+    fn charged_usd(&self) -> f64 {
+        self.state.lock().expect("lock").committed - self.prior
+    }
+}
+
+/// Actual spend recorded by every run under `lab/runs/tune/`: a finished
+/// run's `cost_usd` from `run.json`, or, for a run that never finished, the
+/// sum of its `spend.jsonl` ledger. A finished run's ledger describes the
+/// same money, so it is not counted twice.
 pub fn prior_spend(root: &Path) -> Result<f64> {
     let dir = tune_dir(root);
     let mut total = 0.0;
@@ -553,16 +637,34 @@ pub fn prior_spend(root: &Path) -> Result<f64> {
         return Ok(0.0);
     };
     for e in entries {
-        let p = e?.path().join("run.json");
-        if !p.exists() {
+        let run = e?.path();
+        let summary = run.join("run.json");
+        if summary.exists() {
+            let v: Value = serde_json::from_str(&std::fs::read_to_string(&summary)?)
+                .with_context(|| format!("{} is not JSON", summary.display()))?;
+            total += v
+                .get("cost_usd")
+                .and_then(Value::as_f64)
+                .with_context(|| format!("{} has no cost_usd", summary.display()))?;
             continue;
         }
-        let v: Value = serde_json::from_str(&std::fs::read_to_string(&p)?)
-            .with_context(|| format!("{} is not JSON", p.display()))?;
-        total += v
-            .get("cost_usd")
-            .and_then(Value::as_f64)
-            .with_context(|| format!("{} has no cost_usd", p.display()))?;
+        let ledger = run.join("spend.jsonl");
+        if !ledger.exists() {
+            continue;
+        }
+        let text = std::fs::read_to_string(&ledger)
+            .with_context(|| format!("cannot read {}", ledger.display()))?;
+        for (n, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let v: Value = serde_json::from_str(line)
+                .with_context(|| format!("{} line {} is not JSON", ledger.display(), n + 1))?;
+            total += v
+                .get("cost_usd")
+                .and_then(Value::as_f64)
+                .with_context(|| format!("{} line {} has no cost_usd", ledger.display(), n + 1))?;
+        }
     }
     Ok(total)
 }
@@ -843,14 +945,27 @@ pub fn run(
         ),
     ];
 
+    // The run id is taken and the spend ledger opened before the first call:
+    // anything billed from here on has a durable record, and the same id can
+    // never be sent again even if the process stops mid-run.
+    let tune_root = tune_dir(&opts.root);
+    std::fs::create_dir_all(&tune_root)
+        .with_context(|| format!("cannot create {}", tune_root.display()))?;
+    match std::fs::create_dir(&dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => bail!(
+            "{} already exists: a run is never re-sent; pick a new --run-id",
+            dir.display()
+        ),
+        Err(e) => return Err(e).with_context(|| format!("cannot create {}", dir.display())),
+    }
+    let spend = Spend::open(dir.join("spend.jsonl"), prior, opts.budget_usd)?;
+
     let jobs: Vec<usize> = (0..planned.len())
         .filter(|&i| planned[i].body.is_some())
         .collect();
     let results: Mutex<Vec<Option<CallResult>>> =
         Mutex::new((0..planned.len()).map(|_| None).collect());
-    // Spend committed so far: actual for finished calls plus the worst case
-    // of calls in flight, so concurrent workers cannot overrun the budget.
-    let committed = Mutex::new(prior);
     let next = AtomicUsize::new(0);
     let stopped = AtomicBool::new(false);
     let aborted: Mutex<Option<String>> = Mutex::new(None);
@@ -866,22 +981,23 @@ pub fn run(
                     let Some(&i) = jobs.get(k) else { return };
                     let body = planned[i].body.as_ref().expect("a job has a body");
                     let w = worst_case_usd(body.len());
-                    {
-                        let mut c = committed.lock().expect("lock");
-                        if *c + w > opts.budget_usd {
-                            stopped.store(true, Ordering::SeqCst);
-                            results.lock().expect("lock")[i] = Some(CallResult {
-                                note: Some("not sent: the task budget would be passed".into()),
-                                ..Default::default()
-                            });
-                            continue;
-                        }
-                        *c += w;
+                    if !spend.try_reserve(w) {
+                        stopped.store(true, Ordering::SeqCst);
+                        results.lock().expect("lock")[i] = Some(CallResult {
+                            note: Some("not sent: the task budget would be passed".into()),
+                            ..Default::default()
+                        });
+                        continue;
                     }
                     let res = call(http, &url, &headers, body, &secrets, opts);
-                    {
-                        let mut c = committed.lock().expect("lock");
-                        *c += res.usage.map_or(0.0, |u| u.cost_usd) - w;
+                    let usage_known = res.usage.is_some();
+                    let charge = res.usage.map_or(w, |u| u.cost_usd);
+                    if let Err(e) = spend.settle(w, charge, &planned[i].case.id, 1, usage_known) {
+                        let msg = scrub_remote(&format!("{e:#}"), &secrets);
+                        let mut a = aborted.lock().expect("lock");
+                        if a.is_none() {
+                            *a = Some(format!("cannot record spend: {msg}"));
+                        }
                     }
                     if let Some(st) = res.status
                         && matches!(st, 400 | 401 | 403 | 404)
@@ -916,6 +1032,7 @@ pub fn run(
     for r in records.iter().filter_map(|r| r.usage.as_ref()) {
         usage.add(r);
     }
+    let charged = spend.charged_usd();
     let summary = RunSummary {
         run_id: opts.run_id.clone(),
         slice: opts.slice,
@@ -933,16 +1050,15 @@ pub fn run(
         sent: records.iter().filter(|r| r.sent).count(),
         worst_case_usd: worst,
         usage,
-        cost_usd: usage.cost_usd,
+        cost_usd: charged,
         prior_spend_usd: prior,
-        total_spend_usd: prior + usage.cost_usd,
+        total_spend_usd: prior + charged,
         budget_usd: opts.budget_usd,
         stopped_at_budget: stopped.load(Ordering::SeqCst),
         aborted,
         reports: reports(&records, opts.slice),
     };
 
-    std::fs::create_dir_all(&dir).with_context(|| format!("cannot create {}", dir.display()))?;
     let mut lines = Vec::new();
     for r in &records {
         lines.extend(serde_json::to_vec(r)?);
