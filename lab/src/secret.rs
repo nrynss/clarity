@@ -26,9 +26,15 @@ impl fmt::Debug for Secret {
 /// Replace every occurrence of every non-empty `secrets` entry in `text`.
 /// Text that came from a remote service goes through this before it reaches
 /// an error message, a log line or a file.
+///
+/// The longest values are replaced first: a shorter value that is the prefix
+/// of a longer one (a project id that starts a token, say) would otherwise
+/// consume the prefix and leave the rest of the longer value in the text.
 pub fn scrub(text: &str, secrets: &[&str]) -> String {
+    let mut ordered: Vec<&str> = secrets.iter().copied().filter(|s| !s.is_empty()).collect();
+    ordered.sort_by_key(|s| std::cmp::Reverse(s.len()));
     let mut out = text.to_string();
-    for s in secrets.iter().filter(|s| !s.is_empty()) {
+    for s in ordered {
         out = out.replace(s, "[redacted]");
     }
     out

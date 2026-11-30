@@ -1491,6 +1491,71 @@ fn remote_text_is_scrubbed_of_values_and_project_numbers() {
     );
 }
 
+#[test]
+fn every_echo_of_the_project_id_and_the_project_number_is_scrubbed() {
+    use clarity_lab::secret::scrub_remote;
+    // An invented id and an invented number: the configured project id is
+    // scrubbed by value, and every `projects/<digits>` echo by its shape,
+    // wherever it appears in the text.
+    let project = "fake-project-eta";
+    let number = "098765432109";
+    let text = format!(
+        "denied for {project}; projects/{number}; \
+         retry projects/{number}/locations/global; console projects/{number}."
+    );
+    let out = scrub_remote(&text, &[project]);
+    assert!(!out.contains(project), "{out}");
+    assert!(!out.contains(number), "{out}");
+    assert_eq!(out.matches("[redacted]").count(), 4, "{out}");
+    // The key with no digits behind it is not a number and stays as it is.
+    assert_eq!(
+        scrub_remote("the projects/ path", &[]),
+        "the projects/ path"
+    );
+    // A number that is not the configured id and not behind `projects/` is
+    // outside the ruled scope: it is not claimed to be redacted.
+    assert_eq!(
+        scrub_remote("project 098765432109", &[project]),
+        "project 098765432109"
+    );
+}
+
+#[test]
+fn a_credential_that_extends_another_is_scrubbed_whole() {
+    use clarity_lab::secret::{scrub, scrub_remote};
+    // The project id can be the prefix of a longer credential value an error
+    // echoes. Replacing the short one first would leave the rest of the long
+    // one in the text.
+    let project = "fake-project-zeta";
+    let longer = "fake-project-zeta-refresh-value";
+    let text = format!("{longer} and {project}");
+    assert_eq!(
+        scrub(&text, &[project, longer]),
+        "[redacted] and [redacted]"
+    );
+    assert_eq!(
+        scrub_remote(&text, &[project, longer]),
+        "[redacted] and [redacted]"
+    );
+}
+
+#[test]
+fn the_account_email_is_never_read_or_printed() {
+    // The ADC file may carry an account e-mail. It is not a credential field
+    // this lab reads, so it never reaches a scrub list, a message or a file.
+    let email = "lab-owner@example.test";
+    let json = format!(
+        r#"{{"type":"{TYPE_USER}","client_id":"{CLIENT_ID}","client_secret":"{CLIENT_SECRET}","{FIELD_LONG_LIVED}":"{LONG_LIVED}","account":"{email}","client_email":"{email}"}}"#
+    );
+    let creds = Credentials::from_json_str(&json).unwrap();
+    let http = FakeHttp::default();
+    let tokens = AdcTokens { http: &http, creds };
+    let values = tokens.scrub_values().join("\n");
+    assert!(!values.contains(email), "{values}");
+    // The values it does list are the credential fields it reads.
+    assert!(values.contains(CLIENT_SECRET));
+}
+
 // --- T2.1b: the rerun lock -------------------------------------------------------
 
 #[test]
