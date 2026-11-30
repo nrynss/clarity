@@ -30,7 +30,7 @@ use std::sync::OnceLock;
 use regex::Regex;
 use serde::Serialize;
 
-use crate::normalize::{normalize, prep};
+use crate::normalize::{normalize, normalize_l, prep};
 
 /// What a message is asking for, as far as the deterministic lexicon can tell.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -120,13 +120,18 @@ fn lexicon() -> &'static Lexicon {
     LEX.get_or_init(|| Lexicon {
         // Warnings that *mention* sharing in order to forbid it. Stripped to
         // the end of the sentence before request patterns run, unless the
-        // match also contains a `negation_pivot`.
+        // match also contains a `negation_pivot`. "Tell" is a warning only
+        // when its object is a secret: "don't tell mom, send money" is a
+        // request, not a warning about disclosing a code.
         negation: re(&[
-            r"\b(do not|don't|dont|never|not to|should not|shouldn't)\s+(share|disclose|give|tell|send|forward)[^.!?।\n]*",
+            r"\b(do not|don't|dont|never|not to|should not|shouldn't)\s+(share|disclose|give|send|forward)[^.!?।\n]*",
+            r"\b(do not|don't|dont|never|not to|should not|shouldn't)\s+tell\b[^.!?।\n]{0,40}\b(otp|o\.t\.p|(?:verification|security|confirmation|login) code|code|pin|password|passcode|cvv|card (?:number|details)|account (?:number|details)|bank details|login details|kyc|aadhaar)\b[^.!?।\n]*",
             r"\b(no one|nobody)\b[^.!?।\n]{0,30}\b(will )?(ask|call)[^.!?।\n]*",
             r"\b(will never|would never|never|will not|won't|does not|doesn't|do not|don't)\s+(ask|call|request|message|e-?mail|sms|text)\b[^.!?।\n]*",
             r"(शेयर|साझा)\s+(न|ना|मत)\s+कर[^.!?।\n]*",
-            r"किसी\s+(को|के साथ)[^.!?।\n]{0,25}(न|ना|मत)\s+(बताएं|बताएँ|बताए|करें|दें)[^.!?।\n]*",
+            r"किसी\s+(को|के साथ)[^.!?।\n]{0,25}(ओटीपी|कोड|पिन|पासवर्ड|पासकोड|सीवीवी|कार्ड नंबर|खाता नंबर|बैंक विवरण)[^.!?।\n]{0,25}(न|ना|मत)\s+(बताएं|बताएँ|बताए)[^.!?।\n]*",
+            r"किसी\s+(को|के साथ)[^.!?।\n]{0,25}(न|ना|मत)\s+(बताएं|बताएँ|बताए)[^.!?।\n]{0,25}(ओटीपी|कोड|पिन|पासवर्ड|पासकोड|सीवीवी|कार्ड नंबर|खाता नंबर|बैंक विवरण)[^.!?।\n]*",
+            r"किसी\s+(को|के साथ)[^.!?।\n]{0,25}(न|ना|मत)\s+(करें|दें)[^.!?।\n]*",
             r"\b(share|bataye?|bataen)\s+(na|mat)\s+(kare|karein|karen|karo)\b[^.!?\n]*",
             r"(ഷെയർ ചെയ്യരുത്|പങ്കിടരുത്|പങ്കുവയ്ക്കരുത്|ആരോടും പറയരുത്|ആർക്കും നൽകരുത്|നൽകരുത്|കൈമാറരുത്)[^.!?\n]*",
         ]),
@@ -287,6 +292,7 @@ fn lexicon() -> &'static Lexicon {
         // not stripped.
         negation_pivot: re(&[
             r"\b(except|but|other than|apart from|besides|save|only)\s+(to\s+|with\s+)?(me|us|myself|ourselves|this number|our)\b",
+            r"\bbut\s+(?:for\s+verification\s+)?(?:please\s+|kindly\s+|pls\s+|plz\s+)?(share|send|move|transfer|pay|deposit|remit|give|tell|provide|forward)\b",
             r",\s*(and|then)\s+(to\s+|please\s+|kindly\s+|pls\s+)?(share|send|move|transfer|pay|deposit|remit|give|tell|provide|forward)\b",
         ]),
         // 10-digit Indian mobile or landline-like run, with optional +91/0
@@ -303,8 +309,31 @@ fn has_phone(text: &str) -> bool {
 }
 
 /// Detect risk signals in raw (un-normalized) message text.
+///
+/// The whole-text reading is unioned with a reading of each line. `normalize`
+/// deliberately collapses line breaks for its pinned canonical output, but a
+/// line break still ends a warning: a request on the next line must not be
+/// swallowed by "do not share …" at the end of the previous one. The union can
+/// only add signals.
 pub fn detect(text: &str) -> Signals {
-    detect_normalized(&normalize(text))
+    detect_lines(text, &normalize(text))
+}
+
+fn detect_lines(text: &str, norm: &str) -> Signals {
+    let mut found = detect_normalized(norm);
+    if text.contains('\n') || text.contains('\r') {
+        for line in text.lines() {
+            found = found.union(detect_normalized(&normalize(line)));
+        }
+    }
+    found
+}
+
+/// The engine's signal input: line-safe detection plus the second reading of
+/// the ambiguous `1` (`1` as `l`), unioned so neither reading can lower
+/// suspicion.
+pub(crate) fn detect_unioned(text: &str, norm: &str) -> Signals {
+    detect_lines(text, norm).union(detect_normalized(&normalize_l(text)))
 }
 
 /// Detect risk signals in text already passed through [`normalize`].

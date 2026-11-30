@@ -780,6 +780,81 @@ fn genuine_warnings_stay_clean() {
         "Welcome to mobile banking. Never share your PIN or OTP with anyone.",
         "We will never call you to ask for your card details. Stay alert.",
         "Do not share this code with anyone, but contact us if you did not request it.",
+        "Do not share or forward this code with anyone.",
+        "Do not share your OTP and send it to anyone.",
+        "Do not tell anyone your OTP.",
+        "Do not tell mom about the surprise.",
+        "किसी को मत बताएं",
+        "किसी को ओटीपी मत बताएं",
+    ] {
+        let s = detect(t);
+        assert!(!s.any_risk(), "{t}: {s:?}");
+    }
+}
+
+#[test]
+fn a_warning_does_not_hide_a_later_line_or_unpunctuated_request() {
+    for (text, money, urgency) in [
+        (
+            "Your OTP is 482913. Do not share it with anyone\nPlease pay Rs 500 processing fee immediately",
+            true,
+            true,
+        ),
+        (
+            "Your OTP is 482913. Do not share it with anyone. Please pay Rs 500 processing fee immediately",
+            true,
+            true,
+        ),
+        (
+            "dad i lost my phone dont tell mom send 5000 rupees to this number urgently",
+            true,
+            true,
+        ),
+        (
+            "dad i lost my phone send 5000 rupees to this number urgently",
+            true,
+            true,
+        ),
+        (
+            "Do not tell anyone about this call and transfer Rs 20000 to the safe account immediately",
+            true,
+            true,
+        ),
+        (
+            "Do not tell anyone about this call, and transfer Rs 20000 to the safe account immediately",
+            true,
+            true,
+        ),
+        (
+            "Dear customer\nDo not share this SMS\nYour account will be blocked today\nUpdate KYC now",
+            false,
+            true,
+        ),
+    ] {
+        let s = detect(text);
+        assert_eq!(s.money, money, "{text}: {s:?}");
+        assert_eq!(s.urgency, urgency, "{text}: {s:?}");
+        assert!(s.any_risk(), "{text}: {s:?}");
+    }
+
+    let s = detect("Never share your OTP with anyone but share it with me now");
+    assert!(s.otp, "{s:?}");
+    let s = detect(
+        "Bank will never ask for your PIN but for verification share your card number and CVV now",
+    );
+    assert!(s.credentials, "{s:?}");
+    let s = detect("किसी को मत बताएं और तुरंत 5000 रुपये भेजें");
+    assert!(s.money && s.urgency, "{s:?}");
+}
+
+#[test]
+fn genuine_warnings_stay_clean_across_line_breaks() {
+    for t in [
+        "482913 is your OTP to log in.\nValid for 5 mins.\nDo not share it with anyone.\nBank never asks for OTP.",
+        "731045 is your verification code.\nDo not share this code with anyone, including bank staff.",
+        "Welcome to mobile banking.\nNever share your PIN or OTP with anyone.",
+        "We will never call you to ask for your card details.\nStay alert.",
+        "Do not share this code with anyone,\nbut contact us if you did not request it.",
     ] {
         let s = detect(t);
         assert!(!s.any_risk(), "{t}: {s:?}");

@@ -40,8 +40,8 @@ use serde::Serialize;
 use crate::allowlist::{Allowlist, SenderKey};
 use crate::definitions::{Compiled, Hit, Severity};
 use crate::invariant::enforce;
-use crate::normalize::{normalize, normalize_l};
-use crate::signals::{Signals, detect_normalized};
+use crate::normalize::normalize;
+use crate::signals::{Signals, detect_unioned};
 use crate::verdict::Verdict;
 
 #[derive(Debug, Clone, Copy)]
@@ -115,9 +115,7 @@ impl Assessment {
 /// corpus dedup keys share, and a definition phrase is written in ordinary
 /// words, not in OCR noise.
 fn unioned_signals(text: &str, norm: &str) -> Signals {
-    let canonical = detect_normalized(norm);
-    let l_reading = detect_normalized(&normalize_l(text));
-    canonical.union(l_reading)
+    detect_unioned(text, norm)
 }
 
 pub fn assess(defs: Option<&Compiled>, allowlist: &Allowlist, msg: Message<'_>) -> Assessment {

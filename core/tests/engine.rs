@@ -380,6 +380,49 @@ fn a_risk_signal_beats_the_allowlist() {
 }
 
 #[test]
+fn a_warning_cannot_hide_a_request_from_an_allowlisted_sender_or_the_model() {
+    for (text, sender) in [
+        (
+            "dad i lost my phone dont tell mom send 5000 rupees to this number urgently",
+            Some(CONTACT),
+        ),
+        (
+            "Do not share this SMS with anyone\nYour account will be blocked today\nUpdate KYC and pay Rs 500 fee now",
+            Some("AX-ZEPHBK"),
+        ),
+        (
+            "Do not tell anyone about this call and transfer Rs 20000 to the safe account immediately",
+            None,
+        ),
+    ] {
+        let a = run(text, sender);
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+            "{text} from {sender:?}"
+        );
+        assert!(a.signals.any_risk(), "{text}: {:?}", a.signals);
+        assert_eq!(a.finalize(None), Verdict::Ask, "{text}");
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask, "{text}");
+    }
+}
+
+#[test]
+fn a_genuine_multiline_warning_from_an_allowlisted_sender_stays_clean() {
+    let a = run(
+        "482913 is your OTP to log in.\nDo not share it with anyone.\nWe will never ask for your PIN.",
+        Some(BANK),
+    );
+    assert!(!a.signals.any_risk(), "{:?}", a.signals);
+    assert_eq!(
+        route(&a),
+        (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted)
+    );
+    assert_eq!(a.finalize(None), Verdict::Real);
+    assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real);
+}
+
+#[test]
 fn the_strongest_family_wins_and_hits_come_back_strongest_first() {
     let a = run(
         "Exclusive member offer: update your KYC, pay the processing fee",
