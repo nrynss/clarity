@@ -425,19 +425,38 @@ pub fn compare(
         ) {
             Ok(report) => report,
             Err(e) => {
-                // Keep the rows already paid for: the comparison is written
-                // before the error leaves, so a later model's failure cannot
-                // discard an earlier model's result (issue #27).
+                // Keep the rows already paid for. A record that failed after
+                // the steps ran still holds the call and its spend, so its row
+                // is kept with a status that says the record is missing. The
+                // rows go to a distinct partial pair: a failed comparison must
+                // never replace an earlier one's complete compare.json and
+                // compare.md (issue #27 review).
+                if let Some(record) = e.record.as_deref() {
+                    let mut row = scoring.row(
+                        model,
+                        record,
+                        &dir.join("runs").join(&run_id),
+                        t0.elapsed().as_secs_f64(),
+                    );
+                    row.verdict = "failed(record)".to_string();
+                    row.failures = vec![format!("{e:#}")];
+                    rows.push(row);
+                }
+                if rows.is_empty() {
+                    return Err(e).with_context(|| {
+                        format!("the comparison stopped at {model} before any row was recorded")
+                    });
+                }
                 let comparison = Comparison { baseline, rows };
-                return match write_comparison(out, &comparison) {
+                return match write_partial(out, &comparison) {
                     Ok(()) => Err(e).with_context(|| {
                         format!(
                             "the comparison stopped at {model}; the rows already paid for are in {}",
-                            out.join("compare.json").display()
+                            out.join("compare.partial.json").display()
                         )
                     }),
                     Err(write_err) => Err(e).context(format!(
-                        "the comparison stopped at {model} and its recorded rows could not be \
+                        "the comparison stopped at {model} and its paid rows could not be \
                          written: {write_err:#}"
                     )),
                 };
@@ -460,15 +479,30 @@ pub fn compare(
     Ok(comparison)
 }
 
-/// Write `compare.json` and `compare.md`. Called on every exit from the loop,
-/// including the error path, so the rows already paid for are always kept.
+/// Write `compare.json` and `compare.md`, the complete pair for a comparison
+/// that finished.
 fn write_comparison(out: &Path, comparison: &Comparison) -> Result<()> {
+    write_pair(out, comparison, "compare.json", "compare.md")
+}
+
+/// Write the rows a failed comparison already paid for, beside the complete
+/// pair. A failed run never replaces an existing complete comparison.
+fn write_partial(out: &Path, comparison: &Comparison) -> Result<()> {
+    write_pair(
+        out,
+        comparison,
+        "compare.partial.json",
+        "compare.partial.md",
+    )
+}
+
+fn write_pair(out: &Path, comparison: &Comparison, json_name: &str, md_name: &str) -> Result<()> {
     std::fs::create_dir_all(out)?;
     std::fs::write(
-        out.join("compare.json"),
+        out.join(json_name),
         serde_json::to_string_pretty(comparison)? + "\n",
     )?;
-    std::fs::write(out.join("compare.md"), table(comparison))?;
+    std::fs::write(out.join(md_name), table(comparison))?;
     Ok(())
 }
 

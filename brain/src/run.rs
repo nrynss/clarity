@@ -13,7 +13,7 @@
 //! submissions pending for the next run (issues #31 and #32). A failing call
 //! that was sent is still kept in the record, whatever the settlement.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use clarity_core::Definitions;
 use clarity_core::testset::{load_allowlist, load_cases};
 use clarity_lab::distill::{not_gated, wrap};
@@ -60,6 +60,44 @@ pub struct RunReport {
     pub location: String,
 }
 
+/// A run that did not return a report. `record` is present when the failure
+/// happened after the run's steps, so a caller can still keep what the run
+/// took in and spent (the comparison's paid row, issue #27).
+#[derive(Debug)]
+pub struct RunFailure {
+    /// The run's record, when the failure came after the steps ran.
+    pub record: Option<Box<RunRecord>>,
+    error: anyhow::Error,
+}
+
+impl RunFailure {
+    fn before_record(error: anyhow::Error) -> Self {
+        Self {
+            record: None,
+            error,
+        }
+    }
+
+    fn after_record(error: anyhow::Error, record: RunRecord) -> Self {
+        Self {
+            record: Some(Box::new(record)),
+            error,
+        }
+    }
+}
+
+impl std::fmt::Display for RunFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:#}", self.error)
+    }
+}
+
+impl std::error::Error for RunFailure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.error.chain().nth(1)
+    }
+}
+
 struct Run<'a> {
     cfg: &'a Config,
     svc: &'a Services<'a>,
@@ -72,14 +110,20 @@ struct Run<'a> {
 
 /// Run once. An `Err` means the record itself could not be written (or the
 /// store could not mark what the run consumed); every other failure is an
-/// outcome in the record.
-pub fn run_once(cfg: &Config, svc: &Services<'_>, settings: &RunSettings) -> Result<RunReport> {
+/// outcome in the record. A [`RunFailure`] carries the record when the steps
+/// ran, so a caller can keep the paid call's row even when the record write
+/// failed.
+pub fn run_once(
+    cfg: &Config,
+    svc: &Services<'_>,
+    settings: &RunSettings,
+) -> Result<RunReport, RunFailure> {
     // The record destination first, beside the gate's inputs: a run whose
     // record cannot be written must not spend (issue #26). A failure here is
     // an error, not an outcome, because no record can hold it.
     svc.recorder
         .preflight(&settings.run_id)
-        .context("the run record cannot be written")?;
+        .map_err(|e| RunFailure::before_record(e.context("the run record cannot be written")))?;
     let mut run = Run {
         cfg,
         svc,
@@ -433,7 +477,7 @@ impl Run<'_> {
         });
     }
 
-    fn finish(mut self) -> Result<RunReport> {
+    fn finish(mut self) -> Result<RunReport, RunFailure> {
         self.rec.spend = self.guard.clone();
         self.consume.sort();
         self.consume.dedup();
@@ -444,34 +488,53 @@ impl Run<'_> {
         recorded.sort();
         recorded.dedup();
         self.rec.consumed = recorded;
-        let run_json = serde_json::to_value(&self.rec).context("cannot render run.json")?;
+        let run_json = match serde_json::to_value(&self.rec) {
+            Ok(v) => v,
+            Err(e) => {
+                return Err(RunFailure::after_record(
+                    anyhow::Error::new(e).context("cannot render run.json"),
+                    self.rec,
+                ));
+            }
+        };
         self.add_json(RUN_FILE, &run_json);
-        let location = match self
-            .svc
-            .recorder
-            .record(&self.rec.run_id, &self.files)
-            .context("cannot write the run record")
-        {
+        let location = match self.svc.recorder.record(&self.rec.run_id, &self.files) {
             Ok(location) => location,
             Err(e) => {
                 // A published version is live: the batch must not stay pending
                 // or the next run pays for it again and publishes v(N+1) from
                 // the same submissions. Consume it even without a record.
-                if self.rec.outcome.published() {
-                    self.svc
+                if self.rec.outcome.published()
+                    && let Err(mark) = self
+                        .svc
                         .store
                         .mark_consumed(&self.consume, &self.rec.run_id)
-                        .context(
+                {
+                    return Err(RunFailure::after_record(
+                        mark.context(
                             "a version was published, but the batch could not be marked consumed",
-                        )?;
+                        ),
+                        self.rec,
+                    ));
                 }
-                return Err(e);
+                return Err(RunFailure::after_record(
+                    e.context("cannot write the run record"),
+                    self.rec,
+                ));
             }
         };
-        self.svc
+        if let Err(e) = self
+            .svc
             .store
             .mark_consumed(&self.consume, &self.rec.run_id)
-            .context("the record is written, but the submissions could not be marked consumed")?;
+        {
+            return Err(RunFailure::after_record(
+                e.context(
+                    "the record is written, but the submissions could not be marked consumed",
+                ),
+                self.rec,
+            ));
+        }
         Ok(RunReport {
             record: self.rec,
             location,

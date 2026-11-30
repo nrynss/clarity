@@ -7,8 +7,9 @@
 //! routes by the call (the triage body has no `responseJsonSchema`, the
 //! distil body does) as well as by the model, so one model used for both
 //! roles still gets its own answer at each stage (issue #37).
-//! [`ReplayHttp::by_model`] is the comparison's form: every call is a distil
-//! call, and one recorded answer is served per model.
+//! [`ReplayHttp::by_model`] is the stage-agnostic form: one recorded answer
+//! per model, whichever stage calls it. The comparison uses it, where every
+//! call is a distil call.
 
 use std::cell::{Cell, RefCell};
 
@@ -78,11 +79,13 @@ impl ReplayHttp {
         }
     }
 
-    /// One recorded answer per model. Every call is a distil call (the
-    /// comparison's form), so the answer is not stage-scoped: a POST to
-    /// `.../models/{model}:...` gets the answer recorded for that model.
-    /// Nothing else is answered: a POST the replay holds no answer for is a
-    /// wiring bug, and the fake refuses it rather than re-serving one.
+    /// One recorded answer per model, not per stage: a POST to
+    /// `.../models/{model}:...` gets the answer recorded for that model at
+    /// any stage. (The comparison uses this form, where every call is a
+    /// distil call; a dry run whose two stages must differ uses
+    /// [`Self::by_stage`].) Nothing else is answered: a POST the replay holds
+    /// no answer for is a wiring bug, and the fake refuses it rather than
+    /// re-serving one.
     pub fn by_model(answers: Vec<(&str, u16, Vec<u8>)>) -> Self {
         ReplayHttp {
             status: 200,

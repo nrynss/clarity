@@ -11,6 +11,7 @@ use clarity_brain::config::Config;
 use clarity_brain::dry::{NoCredential, ReplayHttp};
 use clarity_core::testset::load_allowlist;
 use clarity_core::{Definitions, Message, Verdict, assess, redact};
+use clarity_lab::http::{Http, HttpRequest, HttpResponse};
 use serde_json::{Value, json};
 
 /// The lab's own model ids: nothing under `brain/` spells one.
@@ -275,6 +276,8 @@ fn a_second_comparison_into_the_same_out_makes_no_call() {
     let first_http = ReplayHttp::by_model(vec![(CARBON, 200, whole_set())]);
     compare(&config(), &set(), &first_http, &NoCredential).expect("the first comparison runs");
     assert_eq!(first_http.calls(), 1);
+    let complete_json = std::fs::read(out.join("compare.json")).unwrap();
+    let complete_md = std::fs::read(out.join("compare.md")).unwrap();
 
     let second_http = ReplayHttp::by_model(vec![(CARBON, 200, whole_set())]);
     let err = compare(&config(), &set(), &second_http, &NoCredential)
@@ -287,6 +290,22 @@ fn a_second_comparison_into_the_same_out_makes_no_call() {
         second_http.calls(),
         0,
         "the existing record was found before the model was called"
+    );
+    // #27 review: a refused second comparison has no rows, so it must not
+    // replace the first comparison's complete pair with an empty one.
+    assert_eq!(
+        std::fs::read(out.join("compare.json")).unwrap(),
+        complete_json,
+        "the first compare.json is untouched"
+    );
+    assert_eq!(
+        std::fs::read(out.join("compare.md")).unwrap(),
+        complete_md,
+        "the first compare.md is untouched"
+    );
+    assert!(
+        !out.join("compare.partial.json").exists(),
+        "nothing was paid for, so there is no partial comparison"
     );
 }
 
@@ -403,15 +422,90 @@ fn a_later_record_failure_keeps_the_rows_already_paid_for() {
         "the taken destination is named: {err:#}"
     );
     let kept: Value =
-        serde_json::from_str(&std::fs::read_to_string(out.join("compare.json")).unwrap())
+        serde_json::from_str(&std::fs::read_to_string(out.join("compare.partial.json")).unwrap())
             .expect("the rows already paid for are kept");
     let rows = kept["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 1, "{kept}");
     assert_eq!(rows[0]["model"], json!(CARBON));
     assert!(
-        out.join("compare.md").exists(),
+        out.join("compare.partial.md").exists(),
         "the table is kept beside the rows"
     );
+    assert!(
+        !out.join("compare.json").exists(),
+        "no complete comparison is written when a model failed"
+    );
+}
+
+#[test]
+fn a_paid_call_whose_record_fails_keeps_its_row_in_the_partial_comparison() {
+    // #27 review: the call is paid for, then the record write finds its
+    // destination taken. The row is not lost with the record: the partial
+    // comparison keeps the model, its failed status and its spend.
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let models = vec![CARBON.to_string()];
+    let http = OccupiesRecord {
+        http: ReplayHttp::by_model(vec![(CARBON, 200, whole_set())]),
+        path: out
+            .join(CARBON)
+            .join("runs")
+            .join(format!("compare-{CARBON}")),
+    };
+    let published = seed_v1(tmp.path());
+    let err = compare(
+        &config(),
+        &CompareSet {
+            models: &models,
+            submissions: &set_dir(),
+            published: &published,
+            out: &out,
+            started_at: STARTED_AT,
+            dry_run: true,
+        },
+        &http,
+        &NoCredential,
+    )
+    .expect_err("the record write fails after the call");
+    assert_eq!(http.http.calls(), 1, "the model was called and paid for");
+    assert!(
+        format!("{err:#}").contains("already exists"),
+        "the record failure is named: {err:#}"
+    );
+    assert!(
+        !out.join("compare.json").exists(),
+        "no complete comparison is written when the only run has no record"
+    );
+    let partial: Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("compare.partial.json")).unwrap())
+            .expect("the paid row is kept in the partial comparison");
+    let rows = partial["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{partial}");
+    assert_eq!(rows[0]["model"], json!(CARBON));
+    assert_eq!(rows[0]["verdict"], json!("failed(record)"));
+    assert!(
+        rows[0]["list_usd"].as_f64().unwrap() > 0.0,
+        "the paid call's spend is kept: {}",
+        rows[0]["list_usd"]
+    );
+    assert!(out.join("compare.partial.md").exists());
+}
+
+/// A replay that occupies the model's record directory on its first call, so
+/// the call completes and is paid for before the recorder finds the
+/// destination taken.
+struct OccupiesRecord {
+    http: ReplayHttp,
+    path: PathBuf,
+}
+
+impl Http for OccupiesRecord {
+    fn post(&self, req: &HttpRequest) -> anyhow::Result<HttpResponse> {
+        if self.http.calls() == 0 {
+            std::fs::create_dir_all(&self.path).expect("the record directory is made");
+        }
+        self.http.post(req)
+    }
 }
 
 #[test]
