@@ -275,7 +275,9 @@ impl<'a> CloudStorageRecorder<'a> {
     }
 
     /// Upload one file, retrying transport errors, 429s and 5xx. A 412 means
-    /// the object exists: a record from an earlier run is never overwritten.
+    /// the object exists: a record from an earlier run is never overwritten,
+    /// unless an earlier attempt of this upload may have stored the object
+    /// and lost its answer (issue #28).
     fn upload(
         &self,
         url: &str,
@@ -283,8 +285,11 @@ impl<'a> CloudStorageRecorder<'a> {
         authorization: &str,
         secrets: &[String],
         name: &str,
-        written: &[String],
     ) -> Result<()> {
+        // Whether an earlier attempt of *this* upload may have stored the
+        // object: a retryable answer or a transport error does not prove the
+        // write did not land. A 412 after one of those is our own bytes.
+        let mut ambiguous = false;
         for attempt in 0..self.attempts {
             // A media upload is a POST; the API has no PUT route here and
             // answers 404 (T6.6: the first live cloud record write).
@@ -303,13 +308,12 @@ impl<'a> CloudStorageRecorder<'a> {
                 Ok(resp) if (200..300).contains(&resp.status) => return Ok(()),
                 // A retry after a lost successful answer: our own bytes are
                 // already there, so this is not another run's record.
-                Ok(resp) if resp.status == 412 && written.contains(&name.to_string()) => {
-                    return Ok(());
-                }
+                Ok(resp) if resp.status == 412 && ambiguous => return Ok(()),
                 Ok(resp) if resp.status == 412 => {
                     bail!("{name} already exists; not overwriting a record");
                 }
                 Ok(resp) if resp.status == 429 || resp.status >= 500 => {
+                    ambiguous = true;
                     if attempt + 1 == self.attempts {
                         bail!("the Cloud Storage upload answered HTTP {}", resp.status);
                     }
@@ -317,6 +321,7 @@ impl<'a> CloudStorageRecorder<'a> {
                 }
                 Ok(resp) => bail!("the Cloud Storage upload answered HTTP {}", resp.status),
                 Err(e) => {
+                    ambiguous = true;
                     if attempt + 1 == self.attempts {
                         return Err(anyhow!("{}", scrub_remote(&e.to_string(), &refs(secrets))))
                             .context("cannot write a record file");
@@ -346,7 +351,7 @@ impl RunRecorder for CloudStorageRecorder<'_> {
             "{base}?uploadType=media&ifGenerationMatch=0&name={}",
             query_escape(&name)
         );
-        self.upload(&url, STARTED_BYTES, &authorization, &secrets, &name, &[])
+        self.upload(&url, STARTED_BYTES, &authorization, &secrets, &name)
     }
 
     fn record(&self, run_id: &str, files: &[RecordFile]) -> Result<String> {
@@ -355,7 +360,6 @@ impl RunRecorder for CloudStorageRecorder<'_> {
         }
         let (authorization, secrets) = self.head()?;
         let base = UPLOAD_URL.replace("{bucket}", &query_escape(&self.bucket));
-        let mut written = Vec::new();
         for f in files {
             if !valid_file_name(&f.name) {
                 bail!("a record file name must be a plain name");
@@ -365,8 +369,7 @@ impl RunRecorder for CloudStorageRecorder<'_> {
                 "{base}?uploadType=media&ifGenerationMatch=0&name={}",
                 query_escape(&name)
             );
-            self.upload(&url, &f.bytes, &authorization, &secrets, &name, &written)?;
-            written.push(name);
+            self.upload(&url, &f.bytes, &authorization, &secrets, &name)?;
         }
         Ok(format!("gs://{}/{}{}", self.bucket, self.prefix, run_id))
     }

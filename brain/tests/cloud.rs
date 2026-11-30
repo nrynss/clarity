@@ -673,6 +673,82 @@ fn the_cloud_recorder_keeps_the_same_files_and_never_overwrites_a_record() {
     assert!(dir.record("run-other", &bad).is_err());
 }
 
+#[test]
+fn a_412_after_a_lost_successful_answer_is_our_own_object() {
+    // #28: the first attempt stored the object but its answer was lost. The
+    // retry gets a create-only 412; because the lost attempt may have landed,
+    // the bytes already there are this upload's own and the record is kept.
+    let cloud = FakeCloud::new(Vec::new());
+    let tokens = FixedToken;
+    let lost = LostAnswerCloud {
+        inner: &cloud,
+        lost: std::cell::Cell::new(true),
+        attempts: std::cell::Cell::new(0),
+    };
+    let mut recorder = CloudStorageRecorder::new(BUCKET, "", &lost, &tokens);
+    recorder.attempts = 2;
+    let files = [RecordFile {
+        name: "run.json".to_string(),
+        bytes: b"x".to_vec(),
+    }];
+    recorder
+        .record("run-lost", &files)
+        .expect("a 412 after the lost answer accepts our own bytes");
+    assert_eq!(lost.attempts.get(), 2, "the upload was retried once");
+    assert_eq!(
+        cloud.objects.borrow().get("run-lost/run.json").unwrap(),
+        &b"x".to_vec(),
+        "the object is the one the first attempt stored"
+    );
+}
+
+/// A Cloud Storage fake whose first upload stores the object and then loses
+/// the answer; every later attempt sees the object and answers 412, as
+/// `ifGenerationMatch=0` does.
+struct LostAnswerCloud<'a> {
+    inner: &'a FakeCloud,
+    lost: std::cell::Cell<bool>,
+    attempts: std::cell::Cell<u32>,
+}
+
+impl clarity_lab::http::Http for LostAnswerCloud<'_> {
+    fn post(
+        &self,
+        req: &clarity_lab::http::HttpRequest,
+    ) -> anyhow::Result<clarity_lab::http::HttpResponse> {
+        if req.url.contains("/upload/storage/v1/b/") {
+            self.attempts.set(self.attempts.get() + 1);
+            if self.lost.replace(false) {
+                self.inner.post(req)?;
+                return Err(anyhow::anyhow!("the answer was lost after the write"));
+            }
+            let name = unescape(req.url.rsplit("name=").next().unwrap());
+            if self.inner.objects.borrow().contains_key(&name) {
+                return Ok(clarity_lab::http::HttpResponse {
+                    status: 412,
+                    body: Vec::new(),
+                });
+            }
+        }
+        self.inner.post(req)
+    }
+
+    fn get(
+        &self,
+        url: &str,
+        h: &[(&str, &str)],
+    ) -> anyhow::Result<clarity_lab::http::HttpResponse> {
+        self.inner.get(url, h)
+    }
+
+    fn put(
+        &self,
+        req: &clarity_lab::http::HttpRequest,
+    ) -> anyhow::Result<clarity_lab::http::HttpResponse> {
+        self.inner.put(req)
+    }
+}
+
 /// A Cloud Storage fake that returns 412 for an object that is already there,
 /// as `ifGenerationMatch=0` does on the live API.
 struct PreconditionCloud<'a>(&'a FakeCloud);
