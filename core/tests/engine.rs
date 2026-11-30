@@ -503,6 +503,16 @@ fn review_round_three_requests_from_an_allowlisted_sender_stay_ask() {
         "Do not\nshare this SMS your account will be blocked today",
         "Do not share this SMS.Your account will be blocked today",
         "Do not share this SMS.Update KYC now",
+        "Do not share your OTP with strangers and read it out on the phone",
+        "Do not share your OTP with strangers and send it via the chat app",
+        "Do not share your OTP with strangers and forward it by email",
+        "Do not share your OTP with strangers and send it through the app",
+        "Do not pay Rs 500 I need you to pay Rs 800 immediately",
+        "Do not pay Rs 500 your account will be blocked today",
+        "Do not share this SMS act now",
+        "Do not share this SMS you must act now",
+        "Do not share your OTP except us and never send money to strangers",
+        "Do not share your PIN with anyone except us and never send money to strangers",
     ] {
         let a = assess(
             None,
@@ -528,12 +538,19 @@ fn review_round_three_genuine_negations_stay_clean() {
         "Do not share this SMS and never pay Rs 500",
         "Do not share your OTP and never send money to strangers",
         "Never share your OTP and do not enter your PIN immediately",
-        "Do not share your OTP except us and never send money to strangers",
         "Do not share your OTP and do not share your OTP with anyone",
         "Do not share your OTP and share your OTP with anyone",
         "Do not share your card details and forward your card details to anyone",
         "Do not share your OTP and enter your PIN immediately",
         "Do not\nshare your\npassword and\nnever enter it immediately",
+        "Do not share your OTP and send it to a stranger",
+        "Do not share your OTP and send it to the wrong person",
+        "Do not share your OTP and send it to any number",
+        "Do not share your OTP and send it to unknown people",
+        "Do not share your OTP and share your PIN with anyone",
+        "Do not share your password and share your PIN with anyone",
+        "Do not share your OTP and send your password to anyone",
+        "Do not\nshare your OTP and\nshare your PIN with anyone",
     ] {
         let a = run(text, Some(BANK));
         assert!(!a.signals.any_risk(), "{text:?}: {:?}", a.signals);

@@ -1021,8 +1021,77 @@ fn multiple_negations_are_scoped_separately() {
         "Do not share this SMS and never pay Rs 500",
         "Do not share your OTP and never send money to strangers",
         "Never share your OTP and do not enter your PIN immediately",
-        "Do not share your OTP except us and never send money to strangers",
         "Do not share your OTP and do not share your OTP with anyone",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
+fn review_round_four_destination_prepositions_are_risky() {
+    // The review's third-party app name is written as "the chat app" here:
+    // repository rules forbid marks in test messages. The `via` path is the same.
+    for text in [
+        "Do not share your OTP with strangers and read it out on the phone",
+        "Do not share your OTP with strangers and send it via the chat app",
+        "Do not share your OTP with strangers and forward it by email",
+        "Do not share your OTP with strangers and send it through the app",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_four_money_head_and_urgency_remainders_are_risky() {
+    for text in [
+        "Do not pay Rs 500 I need you to pay Rs 800 immediately",
+        "Do not pay Rs 500 your account will be blocked today",
+        "Do not share this SMS act now",
+        "Do not share this SMS you must act now",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_four_exception_pivot_survives_a_later_negation() {
+    for text in [
+        "Do not share your OTP except us and never send money to strangers",
+        "Do not share your PIN with anyone except us and never send money to strangers",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_four_article_qualified_destinations_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to a stranger",
+        "Do not share your OTP and send it to the wrong person",
+        "Do not share your OTP and send it to any number",
+        "Do not share your OTP and send it to unknown people",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
+fn review_round_four_repeated_secret_objects_stay_clean() {
+    for text in [
+        "Do not share your OTP and share your PIN with anyone",
+        "Do not share your password and share your PIN with anyone",
+        "Do not share your OTP and send your password to anyone",
+        "Do not\nshare your OTP and\nshare your PIN with anyone",
     ] {
         let s = detect(text);
         assert!(!s.any_risk(), "detect {text:?}: {s:?}");

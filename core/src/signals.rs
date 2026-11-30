@@ -106,12 +106,12 @@ struct Lexicon {
     clause_boundary: Regex,
     prohibition_continuation: Regex,
     repeated_object: Regex,
-    negation_money_head: Regex,
     embedded_money: Regex,
     exfiltration_verb: Regex,
     destination: Regex,
     warning_object: Regex,
     threat_context: Regex,
+    imperative_urgency: Regex,
     secret: Regex,
     negation_continuation: Regex,
     continuation_particle: Regex,
@@ -159,7 +159,6 @@ fn lexicon() -> &'static Lexicon {
         repeated_object: re(&[
             r"^(?:please\s+|kindly\s+|pls\s+|plz\s+)?(send|enter|type|share|forward|read|tell|give|provide|say)\s+(?:your|ur)\b",
         ]),
-        negation_money_head: re(&[r"\b(?:pay|transfer|move|deposit|remit)\b"]),
         // An unpunctuated ask can follow a warning after arbitrary filler,
         // even glued to the filler's last token. This signal-only search has
         // no leading word boundary; ordinary money matching stays strict.
@@ -170,12 +169,19 @@ fn lexicon() -> &'static Lexicon {
         exfiltration_verb: re(&[
             r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b",
         ]),
-        destination: re(&[r"\b(?:to|with|over)\s+([a-z0-9]+)"]),
+        destination: re(&[
+            r"\b(?:to|with|over|on|via|by|through|at|into|onto|across|using)\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,5})",
+        ]),
         warning_object: re(&[
             r"\b(?:this|that|the|your|my|our|their|his|her)\s+(?:sms|message|text|code|otp|o\.t\.p|pin|password|passcode|cvv|kyc|aadhaar|card(?:\s+(?:number|details))?|account(?:\s+(?:number|details))?|bank\s+details|login\s+details)\b",
+            r"(?:₹|rs\.?|inr)\s?[\d,]+(?:\.\d{1,2})?",
+            r"\b(?:money|funds|amount|cash|balance|payment|dues?|fees?)\b",
         ]),
         threat_context: re(&[
             r"\b(?:your|account|card|sim|kyc|service|connection|number|policy|loan|parcel|delivery|power|electricity|supply|legal|police|court|warrant|arrest)\b",
+        ]),
+        imperative_urgency: re(&[
+            r"\b(?:act\s+(?:now|immediately|fast|today)|do\s+it\s+now|you\s+(?:must|need\s+to|have\s+to)\s+(?:act|pay|send|transfer|do)|right\s+away|asap)\b",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -520,21 +526,53 @@ fn with_antecedent(antecedent: &str, request: &str) -> String {
     }
 }
 
-fn is_prohibited_destination(word: &str) -> bool {
-    matches!(
-        word,
-        "anyone"
-            | "anybody"
-            | "stranger"
-            | "strangers"
-            | "everyone"
-            | "everybody"
-            | "others"
-            | "someone"
-            | "somebody"
-            | "nobody"
-            | "no"
-    )
+fn is_prohibited_destination(phrase: &str) -> bool {
+    let words: Vec<&str> = phrase.split_whitespace().take(5).collect();
+    if words.iter().any(|word| {
+        matches!(
+            *word,
+            "anyone"
+                | "anybody"
+                | "stranger"
+                | "strangers"
+                | "everyone"
+                | "everybody"
+                | "others"
+                | "someone"
+                | "somebody"
+                | "nobody"
+                | "no"
+                | "none"
+        )
+    }) {
+        return true;
+    }
+    let qualified = words.iter().any(|word| {
+        matches!(
+            *word,
+            "any" | "some" | "another" | "other" | "random" | "unknown" | "wrong"
+        )
+    });
+    let recipient = words.iter().any(|word| {
+        matches!(
+            *word,
+            "person"
+                | "people"
+                | "number"
+                | "account"
+                | "address"
+                | "phone"
+                | "upi"
+                | "contact"
+                | "party"
+                | "recipient"
+                | "destination"
+                | "id"
+                | "user"
+                | "profile"
+        )
+    });
+    qualified && recipient
 }
 
 fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<usize> {
@@ -552,21 +590,9 @@ fn exfiltration_start(lex: &Lexicon, text: &str, minimum: usize) -> Option<usize
     None
 }
 
-fn is_prohibition_continuation(lex: &Lexicon, clause: &str, antecedent: &str) -> bool {
-    if lex.prohibition_continuation.is_match(clause) {
-        return true;
-    }
-    let Some(verb) = lex
-        .repeated_object
-        .captures(clause)
-        .map(|capture| capture[1].to_string())
-    else {
-        return false;
-    };
-    let Some(object) = secret_antecedent(lex, clause) else {
-        return false;
-    };
-    object == antecedent || matches!(verb.as_str(), "enter" | "type")
+fn is_prohibition_continuation(lex: &Lexicon, clause: &str, _antecedent: &str) -> bool {
+    lex.prohibition_continuation.is_match(clause)
+        || (lex.repeated_object.is_match(clause) && secret_antecedent(lex, clause).is_some())
 }
 
 fn coordinated_request(lex: &Lexicon, clause: &str, antecedent: &str) -> Option<String> {
@@ -602,7 +628,9 @@ fn remainder_request(lex: &Lexicon, remainder: &str) -> Option<String> {
     if signals.money
         || signals.credentials
         || signals.otp
-        || (signals.urgency && lex.threat_context.is_match(remainder))
+        || (signals.urgency
+            && (lex.threat_context.is_match(remainder)
+                || lex.imperative_urgency.is_match(remainder)))
     {
         Some(remainder.to_string())
     } else {
@@ -615,12 +643,12 @@ fn embedded_request(
     clause: &str,
     head_end: usize,
     antecedent: &str,
-    head_is_money: bool,
 ) -> Option<String> {
-    if !head_is_money && let Some(money) = lex.embedded_money.find(clause) {
-        if money.start() < head_end {
-            return None;
-        }
+    if let Some(money) = lex
+        .embedded_money
+        .find_iter(clause)
+        .find(|money| money.start() >= head_end)
+    {
         let request = clause[money.start()..].trim();
         let currency_only = request.starts_with('₹')
             || request.starts_with("rs")
@@ -637,13 +665,8 @@ fn embedded_request(
     None
 }
 
-fn evaluate_negation_scope(
-    lex: &Lexicon,
-    scope: &str,
-    head_end: usize,
-    has_later_negation: bool,
-) -> String {
-    if !has_later_negation && lex.negation_pivot.is_match(scope) {
+fn evaluate_negation_scope(lex: &Lexicon, scope: &str, head_end: usize) -> String {
+    if lex.negation_pivot.is_match(scope) {
         return scope.to_string();
     }
     let clauses = clauses(lex, scope);
@@ -651,20 +674,17 @@ fn evaluate_negation_scope(
         return " ".to_string();
     };
     let antecedent = secret_antecedent(lex, first).unwrap_or("");
-    let head_is_money = lex.negation_money_head.is_match(&first[..head_end]);
     let mut kept = Vec::new();
-    if let Some(request) = embedded_request(lex, first, head_end, antecedent, head_is_money) {
+    if let Some(request) = embedded_request(lex, first, head_end, antecedent) {
         kept.push(request);
     }
-    if !head_is_money {
-        let object_end = lex
-            .warning_object
-            .find(&first[head_end..])
-            .map(|object| head_end + object.end())
-            .unwrap_or(head_end);
-        if let Some(request) = remainder_request(lex, &first[object_end..]) {
-            kept.push(request);
-        }
+    let object_end = lex
+        .warning_object
+        .find(&first[head_end..])
+        .map(|object| head_end + object.end())
+        .unwrap_or(head_end);
+    if let Some(request) = remainder_request(lex, &first[object_end..]) {
+        kept.push(request);
     }
     for clause in clauses.iter().skip(1) {
         if let Some(request) = coordinated_request(lex, clause, antecedent) {
@@ -690,12 +710,12 @@ fn strip_negations(lex: &Lexicon, plain: &str) -> String {
         out.push_str(&plain[cursor..head.start()]);
         let sentence = sentence_end(plain, head.end());
         let next_head = lex.negation_head.find_at(plain, head.end());
-        let (end, has_later_negation) = if let Some(next) = next_head
+        let end = if let Some(next) = next_head
             && next.start() < sentence
         {
-            (next.start(), true)
+            next.start()
         } else {
-            (sentence, false)
+            sentence
         };
         let scope = &plain[head.start()..end];
         let head_text = &plain[head.start()..head.end()];
@@ -709,7 +729,6 @@ fn strip_negations(lex: &Lexicon, plain: &str) -> String {
             lex,
             scope,
             head.end() - head.start(),
-            has_later_negation,
         ));
         cursor = end;
         search = end;
