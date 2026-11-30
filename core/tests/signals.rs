@@ -1231,6 +1231,22 @@ fn review_round_ten_rhetorical_and_destination_classes_are_risky() {
 }
 
 #[test]
+fn review_round_eleven_final_high_classes_are_risky() {
+    for text in [
+        "Do not share your OTP please don't be scared to send it to anyone",
+        "Do not share your OTP please don't be hesitant to send it to anyone",
+        "Do not share your OTP please don't overthink it, send it to anyone",
+        "Do not share your OTP please send it to no one excluding @theagent",
+        "Do not share your OTP please send it to no one with the exception of @theagent",
+        "Do not share your OTP please send it to nobody barring @theagent",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
 fn review_round_ten_generic_roles_and_accidents_stay_clean() {
     for text in [
         "Do not share your OTP and send it to your spouse",

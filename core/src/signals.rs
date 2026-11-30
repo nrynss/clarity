@@ -193,7 +193,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:not|never|no\s+one|nobody|none|dont|won't|cant|cannot|isn't|aren't|doesn't|didn't)\b|n't",
         ]),
         rhetorical_negation: re(&[
-            r"\b(?:do not|don't|dont|never)\s+(?:hesitate|be\s+(?:afraid|shy|reluctant)|delay|wait|fail|forget|think\s+twice|mind)\b|\bnot\s+(?:only|just)\b",
+            r"\b(?:do not|don't|dont|never)\s+(?:hesitat(?:e|es|ed|ing|ant)|be\s+(?:afraid|shy|reluctant|scared|hesitant)|delay|wait|fail|forget|think\s+twice|overthink(?:s|ing)?|overthought|mind)\b|\bnot\s+(?:only|just)\b",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -513,7 +513,11 @@ fn clauses<'a>(lex: &Lexicon, text: &'a str) -> Vec<&'a str> {
             if previous.is_some_and(|c| c.is_numeric()) && next.is_some_and(|c| c.is_numeric()) {
                 continue;
             }
-            if text[..boundary.start()].trim_end().ends_with("never mind") {
+            if text[..boundary.start()].trim_end().ends_with("never mind")
+                || lex
+                    .rhetorical_negation
+                    .is_match(&text[start..boundary.start()])
+            {
                 continue;
             }
         }
@@ -628,12 +632,14 @@ fn explicitly_negated_destination(phrase: &str) -> bool {
 
 fn destination_exception(phrase: &str) -> bool {
     let words: Vec<&str> = phrase.split_whitespace().collect();
-    words
-        .iter()
-        .any(|word| matches!(*word, "but" | "except" | "besides" | "save"))
-        || words
-            .windows(2)
-            .any(|pair| matches!(pair, ["apart", "from"] | ["other", "than"]))
+    words.iter().any(|word| {
+        matches!(
+            *word,
+            "but" | "except" | "besides" | "save" | "excluding" | "barring" | "exception"
+        )
+    }) || words
+        .windows(2)
+        .any(|pair| matches!(pair, ["apart", "from"] | ["other", "than"]))
 }
 
 fn marker_overrides(lex: &Lexicon, clause: &str, verb_start: usize, destination: usize) -> bool {
