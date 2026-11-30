@@ -269,6 +269,18 @@ object VerdictModels {
         hybrid ?: HybridVerdictModel(app, ModelConfig.OutputReserves.fromCore(), verdictJsonSchema(), settings).also { hybrid = it }
 
     /**
+     * The work one preparation run does: the real check, download and warm-up. The JVM
+     * test replaces it to drive a skipped run, because the foreground test cannot be faked
+     * there; production never changes it.
+     */
+    internal var prepareWork: suspend () -> String = { prepare() }
+
+    /** Test-only: start these tests from a fresh process's latch state. */
+    internal fun resetPreparationForTest() {
+        preparation.reset()
+    }
+
+    /**
      * Starts the on-device preparation once per process, off the main thread. A run in the
      * background returns "skipped" and hands the latch back rather than spending the
      * process's one attempt, so the first foreground check, a share, a bubble or the home
@@ -279,7 +291,7 @@ object VerdictModels {
         scope.launch {
             var ran = false
             try {
-                ran = !prepare().contains("skipped")
+                ran = !prepareWork().contains("skipped")
             } finally {
                 preparation.finish(ran)
             }

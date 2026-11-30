@@ -63,6 +63,9 @@ class HelperBubbleActivity : ComponentActivity() {
     // T5.10: a collapsed bubble stops the check's model call; expanding it again runs the check again.
     override fun onStart() {
         super.onStart()
+        // The bubble is a foreground entry point: a process that started in the background
+        // may still owe the on-device preparation (issue #51).
+        VerdictModels.prepareInBackground()
         VerdictSession.runner.shown()
     }
 

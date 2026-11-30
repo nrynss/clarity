@@ -16,6 +16,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.content.IntentCompat
 import app.clarity.android.R
+import app.clarity.android.model.VerdictModels
 import app.clarity.android.verdict.Ui
 
 /** How text reached the check screen; only a person's own check may reuse the typed From. */
@@ -59,6 +60,16 @@ class IntakeActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handle(intent)
+    }
+
+    /**
+     * A share, a tile check or a reopened check is a foreground entry point: a process whose
+     * first use of the engine was a background helper scan may still owe the on-device
+     * preparation (issue #51). The latch makes this a no-op once it ran.
+     */
+    override fun onStart() {
+        super.onStart()
+        VerdictModels.prepareInBackground()
     }
 
     /** Android 10+ lets only the focused foreground app read the clipboard, so the tile's check waits for focus. */

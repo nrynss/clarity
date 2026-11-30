@@ -25,4 +25,11 @@ class PrepareOnce {
         running = false
         if (ran) done = true
     }
+
+    /** Test-only: forget the latch, as a fresh process would. */
+    @Synchronized
+    internal fun reset() {
+        running = false
+        done = false
+    }
 }
