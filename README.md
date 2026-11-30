@@ -134,6 +134,31 @@ offline on any phone. The model path needs Gemini Nano on the phone, or a
 network connection for the cloud fallback. App Check enforcement is relaxed
 for the judging window, so a sideloaded build can reach the cloud fallback.
 
+The website runs the same Rust engine's signature scan in your browser,
+compiled to WebAssembly, with no install and no model: a quick way to try
+the first stage before installing the app.
+
+### Where Firebase AI Logic and App Check are in the code
+
+- **The hybrid call:**
+  [`android/app/src/main/java/app/clarity/android/model/HybridVerdictModel.kt`](android/app/src/main/java/app/clarity/android/model/HybridVerdictModel.kt)
+  builds the model with `Firebase.ai(...).generativeModel(...)` and an
+  `InferenceMode` (`ONLY_ON_DEVICE` for Gemini Nano 4 Fast,
+  `PREFER_ON_DEVICE` for the retry and the cloud fallback), and calls
+  `generateContent` at run time. The model names and location are in
+  [`ModelConfig.kt`](android/app/src/main/java/app/clarity/android/model/ModelConfig.kt);
+  on-device availability and preparation are in
+  [`OnDeviceCheck.kt`](android/app/src/main/java/app/clarity/android/model/OnDeviceCheck.kt).
+- **App Check:** installed at start-up in
+  [`ClarityApp.kt`](android/app/src/main/java/app/clarity/android/ClarityApp.kt)
+  through `AppAttestation.install`: Play Integrity in the release build
+  ([`src/release/.../AppAttestation.kt`](android/app/src/release/java/app/clarity/android/AppAttestation.kt)),
+  the debug provider in the debug build
+  ([`src/debug/.../AppAttestation.kt`](android/app/src/debug/java/app/clarity/android/AppAttestation.kt)).
+- **The SDKs:** `firebase-ai`, `firebase-ai-ondevice` and the App Check
+  libraries are declared in
+  [`android/gradle/libs.versions.toml`](android/gradle/libs.versions.toml).
+
 ## Build and run
 
 Everything runs from the repository root. Nothing here spends money, deploys
