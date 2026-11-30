@@ -62,17 +62,24 @@ service cloud.firestore {
         && request.resource.data.verdict in ['ASK', 'FAKE']
         && request.resource.data.stage in ['settled', 'needs_model']
         && request.resource.data.definitions_version is int
-        && request.resource.data.lang is string
+        && request.resource.data.definitions_version >= 1
+        && request.resource.data.lang in ['en', 'hi', 'ml']
         && request.resource.data.channel in ['sms', 'whatsapp', 'call']
         && request.resource.data.consent is map
+        && request.resource.data.consent.keys().hasAll(['accepted', 'screen'])
+        && request.resource.data.consent.keys().hasOnly(['accepted', 'screen'])
         && request.resource.data.consent.accepted == true
         && request.resource.data.consent.screen == 1
         // The phone writes a server timestamp; the rules pin it to the server's request time.
         && request.resource.data.created_at == request.time;
   }
 
-  // The synced allowlist is exactly the phone's three fields, bounded in size. Sender headers,
-  // contact numbers and names are the user's own local data, sent only after Google sign-in.
+  // The synced allowlist is exactly the phone's three fields. The two lists are capped at the
+  // phone's own MAX_ENTRIES (200), and `trusted` is either empty or exactly `name` and `number`
+  // strings of bounded length. Rules cannot iterate a list, so the entries of `senders` and
+  // `contacts` are not individually type- or length-checked; the phone is the only writer,
+  // under its own signed-in uid, and Firestore's document size limit still bounds the whole
+  // document.
   function validAllowlistDocument() {
     return request.resource.data.keys().hasAll(['senders', 'contacts', 'trusted'])
         && request.resource.data.keys().hasOnly(['senders', 'contacts', 'trusted'])
@@ -80,6 +87,13 @@ service cloud.firestore {
         && request.resource.data.senders.size() <= 200
         && request.resource.data.contacts is list
         && request.resource.data.contacts.size() <= 200
-        && request.resource.data.trusted is map;
+        && request.resource.data.trusted is map
+        && request.resource.data.trusted.keys().hasOnly(['name', 'number'])
+        && (request.resource.data.trusted.size() == 0
+            || (request.resource.data.trusted.keys().hasAll(['name', 'number'])
+                && request.resource.data.trusted.name is string
+                && request.resource.data.trusted.name.size() <= 200
+                && request.resource.data.trusted.number is string
+                && request.resource.data.trusted.number.size() <= 40));
   }
 }

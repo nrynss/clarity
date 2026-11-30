@@ -59,6 +59,26 @@ class FirestoreRulesTest {
     }
 
     @Test
+    fun theFixedSubmissionFieldsAreValidatedNotJustTyped() {
+        assertTrue(
+            "definitions_version must be positive",
+            validSubmission.contains("request.resource.data.definitions_version >= 1"),
+        )
+        assertTrue(
+            "lang is the contract's three values",
+            validSubmission.contains("request.resource.data.lang in ['en', 'hi', 'ml']"),
+        )
+        assertTrue(
+            "consent carries only the two contract keys",
+            validSubmission.contains("request.resource.data.consent.keys().hasOnly(['accepted', 'screen'])"),
+        )
+        assertTrue(
+            "consent carries both contract keys",
+            validSubmission.contains("request.resource.data.consent.keys().hasAll(['accepted', 'screen'])"),
+        )
+    }
+
+    @Test
     fun createdAtIsPinnedToTheServerTime() {
         assertTrue(validSubmission.contains("request.resource.data.created_at == request.time"))
     }

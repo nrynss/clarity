@@ -1,5 +1,6 @@
 package app.clarity.android.allowlist
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -8,7 +9,8 @@ import java.io.File
  * Offline evidence for the allowlist stanza of `firestore.rules`: the signed-in account owns
  * its document, no client reads or deletes, and the shape is bounded. There is no emulator
  * here; these pin the committed rules text, the same source-inspection approach as the
- * submission rules test. They also assert the submission stanza is left as it was.
+ * submission rules test. They also assert the submission stanza keeps its anonymous
+ * create-only shape.
  */
 class AllowlistRulesTest {
     private fun loadRules(): String {
@@ -60,7 +62,31 @@ class AllowlistRulesTest {
     }
 
     @Test
-    fun theSubmissionStanzaIsUnchanged() {
+    fun thePhoneCapAndTheRulesCapAreTheSameNumber() {
+        assertEquals(200, AllowlistRepository.MAX_ENTRIES)
+        val valid = rules.substringAfter("function validAllowlistDocument()").substringBefore('}')
+        assertTrue(
+            "senders are capped at the phone's number",
+            valid.contains("request.resource.data.senders.size() <= ${AllowlistRepository.MAX_ENTRIES}"),
+        )
+        assertTrue(
+            "contacts are capped at the phone's number",
+            valid.contains("request.resource.data.contacts.size() <= ${AllowlistRepository.MAX_ENTRIES}"),
+        )
+    }
+
+    @Test
+    fun theTrustedContactIsExactlyTwoBoundedStrings() {
+        val valid = rules.substringAfter("function validAllowlistDocument()").substringBefore('}')
+        assertTrue(valid.contains("request.resource.data.trusted.keys().hasOnly(['name', 'number'])"))
+        assertTrue(valid.contains("request.resource.data.trusted.name is string"))
+        assertTrue(valid.contains("request.resource.data.trusted.name.size() <= 200"))
+        assertTrue(valid.contains("request.resource.data.trusted.number is string"))
+        assertTrue(valid.contains("request.resource.data.trusted.number.size() <= 40"))
+    }
+
+    @Test
+    fun theSubmissionStanzaKeepsItsAnonymousCreateOnlyShape() {
         assertTrue(rules.contains("match /submissions/{submissionId}"))
         assertTrue(rules.contains("request.resource.data.consent.accepted == true"))
         assertTrue(rules.contains("request.resource.data.created_at == request.time"))

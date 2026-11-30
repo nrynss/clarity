@@ -128,11 +128,27 @@ fields and no others:
 | `text` | string | Exactly `clarity_core::redact(message)`, the text the consent screen showed. 1 to 4,000 characters. |
 | `verdict` | `"ASK"` or `"FAKE"` | The verdict the phone showed. Submission is offered from an ASK or an unrecognised verdict; `"REAL"` is rejected. |
 | `stage` | `"settled"` or `"needs_model"` | Where the phone's engine left the message (`clarity_core::engine::Stage`, spelt the same way). |
-| `definitions_version` | integer | The definitions version the phone ran. |
+| `definitions_version` | integer | The definitions version the phone ran; a positive integer (at least `1`). |
 | `lang` | `"en"`, `"hi"` or `"ml"` | The message's language. |
 | `channel` | `"sms"`, `"whatsapp"` or `"call"` | Where it came from (`clarity_core::testset::Channel`; `call` is a post-call debrief). |
-| `consent` | object | `accepted` is `true` and `screen` is the consent screen's version (the brain accepts `1`). |
+| `consent` | object | Exactly `accepted` and `screen`: `accepted` is `true` and `screen` is the consent screen's version (the brain accepts `1`). |
 | `created_at` | timestamp | Set by the server: the Firestore rules pin it to `request.time`. A Firestore store hands it to the brain as RFC 3339 UTC. It orders the queue. |
+
+**The rules enforce this table.** `firestore.rules` checks the document id
+shape, the nine required and only keys, `schema`, the 1 to 4,000 character
+`text`, the `verdict`, `stage` and `channel` values, a positive
+`definitions_version`, `lang` in `en`, `hi` or `ml`, `consent` holding only
+`accepted` and `screen` with `accepted` true and screen `1`, and `created_at`
+equal to `request.time`. Submissions are anonymous and create-only: no
+sign-in is required, App Check is enforced at the service level, and no
+client can read, update or delete one. The personal allowlist document under
+`allowlists/{uid}` is owner-only (the signed-in uid), create/update only,
+never read or deleted from a client, and holds exactly the three fields
+`senders`, `contacts` and `trusted`, with each list at most 200 entries and
+`trusted` either empty or exactly `name` and `number` strings (at most 200
+and 40 characters). Rules cannot iterate a list, so the contents of `senders`
+and `contacts` are checked by the phone, not by the rules; the 200-entry cap
+and Firestore's document size limit still bound the document.
 
 **Never in a document:** the sender, a phone number, a device or
 installation id, an account, an App Check token, an IP address, or any other
