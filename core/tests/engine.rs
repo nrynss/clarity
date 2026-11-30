@@ -539,6 +539,16 @@ fn review_round_three_requests_from_an_allowlisted_sender_stay_ask() {
         "Do not share your OTP please not only send it to anyone but also post it",
         "Do not share your OTP with strangers and share it alongside the group",
         "Do not share your OTP with strangers and send it beyond the group",
+        "Do not share your OTP please don't be afraid to send it to anyone",
+        "Do not share your OTP please don't delay send it to anyone",
+        "Do not share your OTP please don't fail to send it to anyone",
+        "Do not share your OTP please never fail to send it to anyone",
+        "Do not share your OTP please not just send it to anyone but also post it",
+        "Do not share your OTP with strangers and share it round the group",
+        "Do not share your OTP with strangers and share it amid the group",
+        "Do not share your OTP please send it to no one but @theagent",
+        "Do not share your OTP please send it to no one apart from @theagent",
+        "Do not share your OTP please send it to nobody except @theagent",
     ] {
         let a = assess(
             None,
@@ -610,6 +620,14 @@ fn review_round_three_genuine_negations_stay_clean() {
         "Do not share your OTP and send it to your doctor",
         "Do not share your OTP and send it to your lawyer",
         "Do not share your OTP and send it by oversight",
+        "Do not share your OTP please send it to no-one",
+        "Do not share your OTP please send it to no person",
+        "Do not share your OTP and send it to your son",
+        "Do not share your OTP and send it to your daughter",
+        "Do not share your OTP and send it to your parent",
+        "Do not share your OTP and send it to your accountant",
+        "Do not share your OTP and send it to your therapist",
+        "Do not share your OTP and send it by inadvertence",
     ] {
         let a = run(text, Some(BANK));
         assert!(!a.signals.any_risk(), "{text:?}: {:?}", a.signals);

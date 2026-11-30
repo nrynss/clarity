@@ -1173,6 +1173,60 @@ fn review_round_eight_rhetorical_negation_and_prepositions_are_risky() {
 }
 
 #[test]
+fn review_round_nine_rhetorical_negation_and_prepositions_are_risky() {
+    for text in [
+        "Do not share your OTP please don't be afraid to send it to anyone",
+        "Do not share your OTP please don't delay send it to anyone",
+        "Do not share your OTP please don't fail to send it to anyone",
+        "Do not share your OTP please never fail to send it to anyone",
+        "Do not share your OTP please not just send it to anyone but also post it",
+        "Do not share your OTP with strangers and share it round the group",
+        "Do not share your OTP with strangers and share it amid the group",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "{text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_nine_negated_destinations_and_exceptions() {
+    for text in [
+        "Do not share your OTP please send it to no one but @theagent",
+        "Do not share your OTP please send it to no one apart from @theagent",
+        "Do not share your OTP please send it to nobody except @theagent",
+    ] {
+        let s = detect(text);
+        assert!(s.any_risk(), "risk {text:?}: {s:?}");
+        assert!(engine_signals(text).any_risk(), "risk {text:?}");
+    }
+    for text in [
+        "Do not share your OTP please send it to no-one",
+        "Do not share your OTP please send it to no person",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "clean {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "clean {text:?}");
+    }
+}
+
+#[test]
+fn review_round_nine_roles_and_inadvertence_stay_clean() {
+    for text in [
+        "Do not share your OTP and send it to your son",
+        "Do not share your OTP and send it to your daughter",
+        "Do not share your OTP and send it to your parent",
+        "Do not share your OTP and send it to your accountant",
+        "Do not share your OTP and send it to your therapist",
+        "Do not share your OTP and send it by inadvertence",
+    ] {
+        let s = detect(text);
+        assert!(!s.any_risk(), "detect {text:?}: {s:?}");
+        assert!(!engine_signals(text).any_risk(), "engine {text:?}");
+    }
+}
+
+#[test]
 fn review_round_eight_explicitly_negated_destinations_stay_clean() {
     for text in [
         "Do not share your OTP please send it to no one",

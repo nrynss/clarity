@@ -173,7 +173,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b",
         ]),
         destination: re(&[
-            r"\b(?:to|toward|towards|with|over|on|via|by|through|throughout|at|into|onto|across|using|in|among|amongst|around|between|alongside|beyond|within|for)\s+([@+a-z0-9]+(?:\s+[@+a-z0-9]+){0,5})",
+            r"\b(?:to|toward|towards|with|over|on|via|by|through|throughout|at|into|onto|across|using|in|among|amongst|around|round|amid|between|alongside|beyond|within|for)\s+([@+a-z0-9-]+(?:\s+[@+a-z0-9-]+){0,5})",
         ]),
         warning_object: re(&[
             r"\b(?:this|that|the|your|my|our|their|his|her)\s+(?:sms|message|text|code|otp|o\.t\.p|pin|password|passcode|cvv|kyc|aadhaar|card(?:\s+(?:number|details))?|account(?:\s+(?:number|details))?|bank\s+details|login\s+details)\b",
@@ -193,7 +193,7 @@ fn lexicon() -> &'static Lexicon {
             r"\b(?:not|never|no\s+one|nobody|none|dont|won't|cant|cannot|isn't|aren't|doesn't|didn't)\b|n't",
         ]),
         rhetorical_negation: re(&[
-            r"\b(?:do not|don't|dont|never)\s+hesitate\b|\b(?:do not|don't|dont)\s+forget\b|\bnot\s+only\b",
+            r"\b(?:do not|don't|dont|never)\s+(?:hesitate|be\s+afraid|delay|fail|forget)\b|\bnot\s+(?:only|just)\b",
         ]),
         secret: re(&[
             r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
@@ -506,10 +506,20 @@ fn clauses<'a>(lex: &Lexicon, text: &'a str) -> Vec<&'a str> {
     let mut out = Vec::new();
     let mut start = 0;
     for boundary in lex.clause_boundary.find_iter(text) {
-        if &text[boundary.start()..boundary.end()] == "," {
+        let matched = &text[boundary.start()..boundary.end()];
+        if matched == "," {
             let previous = text[..boundary.start()].chars().next_back();
             let next = text[boundary.end()..].chars().next();
             if previous.is_some_and(|c| c.is_numeric()) && next.is_some_and(|c| c.is_numeric()) {
+                continue;
+            }
+        }
+        if matched == "but" {
+            let before = text[..boundary.start()].trim_end();
+            if ["no one", "nobody", "none", "no-one"]
+                .iter()
+                .any(|negated| before.ends_with(negated))
+            {
                 continue;
             }
         }
@@ -555,6 +565,8 @@ fn is_prohibited_destination(phrase: &str) -> bool {
                 | "nobody"
                 | "no"
                 | "none"
+                | "no-one"
+                | "noone"
         )
     }) {
         return true;
@@ -591,6 +603,12 @@ fn is_prohibited_destination(phrase: &str) -> bool {
                 | "roommate"
                 | "doctor"
                 | "lawyer"
+                | "son"
+                | "daughter"
+                | "parent"
+                | "parents"
+                | "accountant"
+                | "therapist"
         )
     }) {
         return true;
@@ -630,8 +648,18 @@ fn has_true_negation(lex: &Lexicon, text: &str) -> bool {
 
 fn explicitly_negated_destination(phrase: &str) -> bool {
     let words: Vec<&str> = phrase.split_whitespace().collect();
-    words.iter().any(|word| matches!(*word, "nobody" | "none"))
-        || words.windows(2).any(|pair| pair == ["no", "one"])
+    words
+        .iter()
+        .any(|word| matches!(*word, "nobody" | "none" | "no-one" | "noone"))
+        || words
+            .windows(2)
+            .any(|pair| matches!(pair, ["no", "one"] | ["no", "person"] | ["no", "people"]))
+}
+
+fn destination_exception(phrase: &str) -> bool {
+    let words: Vec<&str> = phrase.split_whitespace().collect();
+    words.iter().any(|word| matches!(*word, "but" | "except"))
+        || words.windows(2).any(|pair| pair == ["apart", "from"])
 }
 
 fn marker_overrides(lex: &Lexicon, clause: &str, verb_start: usize, destination: usize) -> bool {
@@ -666,16 +694,19 @@ fn exfiltration_start(
                     || word.starts_with("chance")
                     || word.starts_with("error")
                     || word.starts_with("oversight")
+                    || word.starts_with("inadvertence")
             }) {
                 continue;
             }
             let destination_start =
                 verb.end() + destination.get(0).map(|whole| whole.start()).unwrap_or(0);
+            let explicit = explicitly_negated_destination(phrase);
+            let exception = explicit && destination_exception(phrase);
             return Some((
                 verb.start(),
                 destination_start,
-                is_prohibited_destination(phrase),
-                explicitly_negated_destination(phrase),
+                !exception && is_prohibited_destination(phrase),
+                explicit && !exception,
             ));
         }
     }
