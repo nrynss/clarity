@@ -757,6 +757,29 @@ fn record_previous(dir: &Path, previous: Option<&[u8]>) -> Result<()> {
     }
 }
 
+/// The previous version's bytes and parsed form, read once: the body is
+/// rendered from exactly the bytes `record_previous` keeps, so a file replaced
+/// while the call runs cannot leave a repair gating against a predecessor the
+/// model never saw.
+fn read_previous(path: Option<&Path>) -> Result<Option<(Vec<u8>, Value)>> {
+    match path {
+        Some(p) => {
+            let bytes = std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))?;
+            let value = serde_json::from_slice(&bytes)
+                .with_context(|| format!("{} is not valid JSON", p.display()))?;
+            Ok(Some((bytes, value)))
+        }
+        None => Ok(None),
+    }
+}
+
+/// [`render_request`] against an already-read previous version, so a distill
+/// call reads that file only once.
+fn render_against(spec: &RequestSpec, previous: Option<&Value>) -> Result<Vec<u8>> {
+    let files = load_prompt_files(&spec.prompts)?;
+    render_body(&files, spec.version, previous, spec.max_output_tokens)
+}
+
 /// The previous version a repair gates against: `given` when the flag is
 /// repeated, else the copy its distill recorded in `dir` (issue #14). The
 /// returned path is loaded here so a missing or unreadable previous version
@@ -817,18 +840,15 @@ fn resolve_previous(given: Option<&Path>, dir: &Path) -> Result<Option<PathBuf>>
 /// the rendered body's hash must equal it, first run or rerun.
 pub fn distill(opts: &RunOptions, http: &dyn Http, tokens: &dyn TokenSource) -> Result<Outcome> {
     let (_defs, dir) = preflight(opts)?;
-    let body = render_request(&opts.spec)?;
-    // Read the previous version before anything moves: a file that vanished
-    // is a refusal, not a lost archive.
-    let previous = match &opts.spec.previous {
-        Some(p) => Some(std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))?),
-        None => None,
-    };
+    // One read of the previous version: the body the model sees and the copy
+    // recorded beside the request are the same bytes.
+    let previous = read_previous(opts.spec.previous.as_deref())?;
+    let body = render_against(&opts.spec, previous.as_ref().map(|(_, value)| value))?;
     // The pre-send checks run before the lock, so a refusal does not archive
     // the earlier attempt and the next run still needs its approval (#7).
     precheck(&target_for(opts), &body, opts.max_usd, guard)?;
     lock_rerun(&dir, "", &body, opts.rerun_approved.as_deref(), "distill")?;
-    record_previous(&dir, previous.as_deref())?;
+    record_previous(&dir, previous.as_ref().map(|(bytes, _)| bytes.as_slice()))?;
     run_call(opts, http, tokens, &body, &dir, "")
 }
 

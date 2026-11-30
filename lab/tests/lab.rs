@@ -653,6 +653,117 @@ fn repair_refuses_when_the_recorded_previous_version_is_unreadable() {
     assert!(!definitions_path(root.path(), 2).exists());
 }
 
+#[test]
+fn repair_accepts_a_repeated_previous_that_matches_the_recorded_copy() {
+    // Repeating --previous with the file the distill used is accepted, and
+    // the gate compares against the same version the run recorded.
+    let root = tempfile::tempdir().unwrap();
+    let prev = root.path().join("v1.json");
+    previous_with_a_dropped_family(&prev);
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    let mut o = opts(root.path());
+    o.spec.version = 2;
+    o.spec.previous = Some(prev.clone());
+    assert!(!distill::distill(&o, &http, &tokens).unwrap().passed);
+
+    let mut repaired = opts(root.path());
+    repaired.spec.version = 2;
+    repaired.spec.previous = Some(prev);
+    let out = distill::repair(&repaired, &http, &tokens).unwrap();
+    assert_eq!(http.requests(), 2, "the matching previous was refused");
+    assert!(
+        !out.passed,
+        "the repeated previous was not used by the gate"
+    );
+    let msg = out.gate.failures.join("\n");
+    assert!(msg.contains("legacy-dropped-family"), "{msg}");
+    assert!(!definitions_path(root.path(), 2).exists());
+}
+
+#[test]
+fn repair_refuses_a_repeated_previous_that_differs_from_the_recorded_copy() {
+    // A repeated --previous naming another file is refused before the call,
+    // by name, rather than gating against a predecessor the model never saw.
+    let root = tempfile::tempdir().unwrap();
+    let prev = root.path().join("v1.json");
+    previous_with_a_dropped_family(&prev);
+    let other = root.path().join("other-v1.json");
+    let families: Value = serde_json::from_str(&fixture_text("families_ok.json")).unwrap();
+    std::fs::write(&other, wrapped_defs(families)).unwrap();
+    assert_ne!(
+        std::fs::read(&prev).unwrap(),
+        std::fs::read(&other).unwrap()
+    );
+
+    let http = FakeHttp::with(vec![
+        (200, recorded_raw("c_response_schema.response.json")),
+        (200, fixture_text("ok_response.json")),
+    ]);
+    let tokens = FixedToken::new();
+    let mut o = opts(root.path());
+    o.spec.version = 2;
+    o.spec.previous = Some(prev);
+    assert!(!distill::distill(&o, &http, &tokens).unwrap().passed);
+    let dir = run_dir(root.path(), 2);
+
+    let mut repaired = opts(root.path());
+    repaired.spec.version = 2;
+    repaired.spec.previous = Some(other.clone());
+    let err = distill::repair(&repaired, &http, &tokens).unwrap_err();
+    let msg = format!("{err:#}");
+    assert!(msg.contains(&other.display().to_string()), "{msg}");
+    assert!(msg.contains("recorded"), "{msg}");
+    assert!(
+        msg.contains(&dir.join("previous.json").display().to_string()),
+        "{msg}"
+    );
+    assert_eq!(
+        http.requests(),
+        1,
+        "the repair was sent against a different previous"
+    );
+    assert!(!definitions_path(root.path(), 2).exists());
+}
+
+#[test]
+fn the_recorded_previous_copy_is_the_exact_version_the_body_was_rendered_from() {
+    // The distill call reads the previous file once: the copy kept beside the
+    // request is byte-equal to the input and holds the families embedded in
+    // the saved body.
+    let root = tempfile::tempdir().unwrap();
+    let prev = root.path().join("v1.json");
+    previous_with_a_dropped_family(&prev);
+    let input = std::fs::read(&prev).unwrap();
+
+    let http = FakeHttp::with(vec![(200, recorded_raw("c_response_schema.response.json"))]);
+    let mut o = opts(root.path());
+    o.spec.version = 2;
+    o.spec.previous = Some(prev);
+    assert!(
+        !distill::distill(&o, &http, &FixedToken::new())
+            .unwrap()
+            .passed
+    );
+    let dir = run_dir(root.path(), 2);
+
+    let recorded = std::fs::read(dir.join("previous.json")).unwrap();
+    assert_eq!(recorded, input, "the recorded copy is not the input");
+
+    let request: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("request.json")).unwrap()).unwrap();
+    let text = request["contents"][0]["parts"][0]["text"].as_str().unwrap();
+    let recorded_defs: Value = serde_json::from_slice(&recorded).unwrap();
+    let embedded = serde_json::to_string(&recorded_defs["families"]).unwrap();
+    assert!(
+        text.contains(&embedded),
+        "the saved body does not embed the recorded previous"
+    );
+}
+
 // --- the gate command -------------------------------------------------------------
 
 fn wrapped_defs(families: Value) -> String {
