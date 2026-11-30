@@ -28,12 +28,14 @@
 //! [`Assessment::finalize`] returns the floor, except on that benign row,
 //! where an unchecked unknown message is ASK.
 //!
-//! The signal set of rows 3 and of the invariant is read on both foldings of
-//! the ambiguous `1` — the canonical fold and a second reading where `1`
-//! reads as `l` — and unioned (see `unioned_signals`), so it can only grow:
-//! the second reading catches a 1-for-l OCR misread ("detai1s" → "details",
-//! "wi1l" → "will") without ever removing a signal the canonical fold found.
-//! Definitions still scan the canonical fold alone.
+//! The signal set of rows 3 and of the invariant unions the canonical fold
+//! with line-safe and format-character/fullwidth-ASCII readings, and with a
+//! second folding of the ambiguous `1` where it reads as `l` (see
+//! `unioned_signals`). It can only grow: a request on the next line, a word
+//! split by an invisible character, or a 1-for-l OCR misread ("detai1s" →
+//! "details", "wi1l" → "will") reaches the patterns without ever removing a
+//! signal the canonical fold found. Definitions still scan the canonical fold
+//! alone.
 
 use serde::Serialize;
 
@@ -103,17 +105,15 @@ impl Assessment {
     }
 }
 
-/// The engine's risk-signal input: the lexicon run on both foldings of the
-/// ambiguous `1`, unioned. The canonical reading folds `1 → i`
-/// ([`normalize`]); the second folds it as `l` ([`normalize_l`]), so a
-/// 1-for-l OCR misread reaches the lexicon under its own reading
-/// ("detai1s" → "details", "wi1l" → "will") instead of as an extra `i`.
-/// [`Signals::union`] is a superset of the canonical reading's signals — it
-/// can only raise suspicion, never lower it — so routing and the invariant
-/// see an input that only grows. Definitions keep scanning the canonical
-/// fold alone: its single output is the contract brands matching and the
-/// corpus dedup keys share, and a definition phrase is written in ordinary
-/// words, not in OCR noise.
+/// The engine's risk-signal input: the line-safe and signal-only readings,
+/// plus both foldings of the ambiguous `1`, unioned. The canonical reading
+/// folds `1 → i` ([`normalize`]); the second folds it as `l`, so a 1-for-l OCR
+/// misread reaches the lexicon under its own reading ("detai1s" → "details",
+/// "wi1l" → "will") instead of as an extra `i`. [`Signals::union`] is a
+/// superset of every reading's signals — it can only raise suspicion, never
+/// lower it — so routing and the invariant see an input that only grows.
+/// Definitions keep scanning the canonical fold alone: its single output is
+/// the contract brands matching and the corpus dedup keys share.
 fn unioned_signals(text: &str, norm: &str) -> Signals {
     detect_unioned(text, norm)
 }

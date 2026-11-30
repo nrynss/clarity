@@ -16,21 +16,24 @@
 //!
 //! `1` is the one digit the fold cannot settle: one reading turns it into
 //! `i` ("cred1ted"), the other into `l` ("detai1s"). [`normalize`] keeps the
-//! single canonical `i` output, and this module matches one already-folded
-//! text; the engine runs the lexicon once per reading and unions the two
-//! signal sets with [`Signals::union`], so a 1-for-l misread ("bank
-//! detai1s" → "details") reaches the patterns under its own reading and the
-//! union can only add signals, never drop one. The credential branch's
-//! details phrases also read the canonical fold's post-fold residue ("detaiis"
-//! as well as "details"), which keeps a single-reading caller of
-//! [`detect`] honest.
+//! single canonical `i` output. The signal path unions that reading with a
+//! line-safe reading, a format-character/fullwidth-ASCII reading and the
+//! engine's `1`-as-`l` reading. A 1-for-l misread ("bank detai1s" →
+//! "details"), a request on the next line, or a word split by an invisible
+//! format character therefore reaches the patterns under its own reading;
+//! [`Signals::union`] can only add signals, never drop one. The credential
+//! branch's details phrases also read the canonical fold's post-fold residue
+//! ("detaiis" as well as "details"), which keeps a single-reading caller of
+//! [`detect_normalized`] honest.
 
 use std::sync::OnceLock;
 
 use regex::Regex;
 use serde::Serialize;
 
-use crate::normalize::{normalize, normalize_l, prep};
+use crate::normalize::{
+    needs_signal_fold, normalize, normalize_l, normalize_signal, normalize_signal_l, prep,
+};
 
 /// What a message is asking for, as far as the deterministic lexicon can tell.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -64,9 +67,8 @@ impl Signals {
     /// Field-wise union of the signals found under two readings of the same
     /// text: a signal is on if either reading found it. The union is a
     /// superset of both inputs, so it can only raise suspicion — never lower
-    /// it — which is the property the engine relies on when it reads the
-    /// ambiguous `1` both ways and feeds the result to the invariant
-    /// (`engine::assess`).
+    /// it — which is the property the signal path relies on for line breaks,
+    /// format characters, fullwidth ASCII and the ambiguous `1`.
     pub(crate) fn union(self, other: Signals) -> Signals {
         Signals {
             money: self.money || other.money,
@@ -310,11 +312,12 @@ fn has_phone(text: &str) -> bool {
 
 /// Detect risk signals in raw (un-normalized) message text.
 ///
-/// The whole-text reading is unioned with a reading of each line. `normalize`
-/// deliberately collapses line breaks for its pinned canonical output, but a
-/// line break still ends a warning: a request on the next line must not be
-/// swallowed by "do not share …" at the end of the previous one. The union can
-/// only add signals.
+/// The whole-text reading is unioned with a reading of each line and a
+/// signal-only reading that removes Unicode format characters and folds
+/// fullwidth ASCII. `normalize` deliberately collapses line breaks and keeps
+/// those obfuscations for its pinned canonical output, but a line break still
+/// ends a warning and an invisible character must not split a request word.
+/// The union can only add signals.
 pub fn detect(text: &str) -> Signals {
     detect_lines(text, &normalize(text))
 }
@@ -324,16 +327,34 @@ fn detect_lines(text: &str, norm: &str) -> Signals {
     if text.contains('\n') || text.contains('\r') {
         for line in text.lines() {
             found = found.union(detect_normalized(&normalize(line)));
+            if needs_signal_fold(line) {
+                found = found.union(detect_normalized(&normalize_signal(line)));
+            }
         }
+    }
+    if needs_signal_fold(text) {
+        found = found.union(detect_normalized(&normalize_signal(text)));
     }
     found
 }
 
-/// The engine's signal input: line-safe detection plus the second reading of
-/// the ambiguous `1` (`1` as `l`), unioned so neither reading can lower
-/// suspicion.
+/// The engine's signal input: line-safe, format-character and fullwidth
+/// readings plus both foldings of the ambiguous `1` (`i` and `l`), unioned so
+/// no reading can lower suspicion.
 pub(crate) fn detect_unioned(text: &str, norm: &str) -> Signals {
-    detect_lines(text, norm).union(detect_normalized(&normalize_l(text)))
+    let mut found = detect_lines(text, norm).union(detect_normalized(&normalize_l(text)));
+    if needs_signal_fold(text) {
+        found = found.union(detect_normalized(&normalize_signal_l(text)));
+    }
+    if text.contains('\n') || text.contains('\r') {
+        for line in text.lines() {
+            found = found.union(detect_normalized(&normalize_l(line)));
+            if needs_signal_fold(line) {
+                found = found.union(detect_normalized(&normalize_signal_l(line)));
+            }
+        }
+    }
+    found
 }
 
 /// Detect risk signals in text already passed through [`normalize`].

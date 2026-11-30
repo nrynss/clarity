@@ -460,6 +460,23 @@ fn zero_width_characters_and_case_do_not_hide_a_definition_or_a_signal() {
     assert_eq!(a.floor, Verdict::Ask);
 }
 
+#[test]
+fn format_characters_and_fullwidth_ascii_reach_the_invariant() {
+    for text in [
+        "Sh\u{200E}are your O\u{200E}TP with me, p\u{200E}ay Rs 500 imm\u{200E}ediately",
+        "ｐａｙ Rs 500 ｉｍｍｅｄｉａｔｅｌｙ and ｓｈａｒｅ ＯＴＰ",
+    ] {
+        let a = run(text, None);
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+            "{text}"
+        );
+        assert!(a.signals.any_risk(), "{text}: {:?}", a.signals);
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask, "{text}");
+    }
+}
+
 // ---- the T1.3b decisions (decision 1 is row 5 above) ---------------------
 
 #[test]

@@ -87,6 +87,79 @@ pub(crate) fn normalize_l(s: &str) -> String {
     fold(s, 'l')
 }
 
+/// Unicode 16 general category `Cf` (format characters). Kept as ranges so
+/// the signal pass needs neither a second Unicode data dependency nor a regex
+/// allocation for every message.
+fn is_format_character(c: char) -> bool {
+    matches!(
+        c,
+        '\u{00AD}'
+            | '\u{0600}'..='\u{0605}'
+            | '\u{061C}'
+            | '\u{06DD}'
+            | '\u{070F}'
+            | '\u{0890}'..='\u{0891}'
+            | '\u{08E2}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{110BD}'
+            | '\u{110CD}'
+            | '\u{13430}'..='\u{1343F}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0001}'
+            | '\u{E0020}'..='\u{E007F}'
+    )
+}
+
+/// Fullwidth ASCII forms have the same visual shape as their ASCII
+/// counterparts. Only that block is folded: this is not NFKC and does not
+/// turn ligatures, mathematical alphabets or look-alike letters into ASCII.
+fn signal_compat_char(c: char) -> char {
+    match c {
+        '\u{3000}' => ' ',
+        '\u{FF01}'..='\u{FF5E}' => {
+            char::from_u32(c as u32 - 0xFEE0).expect("fullwidth ASCII maps into ASCII")
+        }
+        _ => c,
+    }
+}
+
+/// Whether a signal-only reading can differ from the canonical fold. Ordinary
+/// text avoids the extra lexicon pass entirely.
+pub(crate) fn needs_signal_fold(s: &str) -> bool {
+    s.chars()
+        .any(|c| is_format_character(c) || matches!(c, '\u{3000}' | '\u{FF01}'..='\u{FF5E}'))
+}
+
+/// A signal-only reading: remove every Unicode format character (`Cf`) and
+/// fold fullwidth ASCII before the usual lowercase and OCR pass. The canonical
+/// [`normalize`] output is unchanged, so brands, definitions and corpus dedup
+/// keys keep their pinned contract.
+pub(crate) fn normalize_signal(s: &str) -> String {
+    fold_signal(s, 'i')
+}
+
+/// The same signal-only reading with the ambiguous `1` folded as `l`, for the
+/// engine's union with the canonical `1`-as-`i` pass.
+pub(crate) fn normalize_signal_l(s: &str) -> String {
+    fold_signal(s, 'l')
+}
+
+fn fold_signal(s: &str, one: char) -> String {
+    let ascii: String = s
+        .chars()
+        .filter(|c| !is_format_character(*c))
+        .map(signal_compat_char)
+        .collect();
+    fold(&ascii, one)
+}
+
 fn fold(s: &str, one: char) -> String {
     let lowered = prep(s).to_lowercase();
     let chars: Vec<char> = lowered.chars().collect();
@@ -187,5 +260,30 @@ mod tests {
         // And the canonical reading is exactly what it was.
         assert_eq!(normalize("detai1s"), "detaiis");
         assert_eq!(normalize("b1ocked"), "biocked");
+    }
+
+    #[test]
+    fn the_signal_reading_strips_cf_and_folds_fullwidth_ascii() {
+        assert_eq!(
+            normalize_signal("Sh\u{200E}are y\u{2066}our O\u{180E}TP"),
+            "share your otp"
+        );
+        assert_eq!(
+            normalize_signal("ｐａｙ Rs 500 ｉｍｍｅｄｉａｔｅｌｙ"),
+            "pay rs 500 immediately"
+        );
+        assert_eq!(normalize_signal("ＰＡＹ　ＲＳ　５００"), "pay rs 500");
+        assert_eq!(normalize_signal_l("ｗｉ１ｌ"), "will");
+    }
+
+    #[test]
+    fn signal_only_folds_leave_the_canonical_output_pinned() {
+        assert_eq!(normalize("ＳＨＡＲＥ"), "ｓｈａｒｅ");
+        assert_eq!(normalize("p\u{200E}ay"), "p\u{200E}ay");
+        // No broad compatibility or confusables mapping: a ligature and a
+        // Cyrillic look-alike stay exactly as the canonical fold writes them.
+        assert_eq!(normalize_signal("ﬁle"), normalize("ﬁle"));
+        let cyrillic = "p\u{0430}y";
+        assert_eq!(normalize_signal(cyrillic), normalize(cyrillic));
     }
 }

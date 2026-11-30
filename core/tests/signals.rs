@@ -7,9 +7,10 @@
 //! * A positive and a negative case for every English lexicon branch.
 //!
 //! The measurements run over the engine's signal input (`assess`): the
-//! lexicon read on both foldings of the ambiguous `1` and unioned. That
-//! union is a superset of the single-reading [`detect`], so every number
-//! here is what routing and the invariant actually see.
+//! lexicon read on line-safe and format-character/fullwidth-ASCII forms and
+//! both foldings of the ambiguous `1`, then unioned. That union is a superset
+//! of [`detect`], so every number here is what routing and the invariant
+//! actually see.
 
 use std::path::PathBuf;
 
@@ -174,7 +175,7 @@ fn union_losses(std: &Signals, un: &Signals) -> Vec<&'static str> {
 fn the_union_is_a_superset_over_arbitrary_inputs() {
     const ALPHABET: &[char] = &[
         'a', 'b', 'c', 'd', 'e', 'g', 'h', 'i', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's', 't', 'u',
-        'w', 'y', '0', '1', '3', '5', ' ', '.', ',', ':', '!',
+        'w', 'y', '0', '1', '3', '5', ' ', '.', ',', ':', '!', 'ｐ', 'Ａ', '\u{200E}',
     ];
     let mut state: u64 = 0x541d_924f_3c03_88a5;
     let mut next = move || {
@@ -238,6 +239,68 @@ fn the_l_reading_catches_what_the_i_reading_misses() {
 /// non-word that matches nothing, so the union equals the canonical signal
 /// set. "detai1s" fires under both readings (the details phrases read the
 /// post-fold residue), so the union adds nothing there either.
+#[test]
+fn format_characters_and_fullwidth_ascii_do_not_hide_requests() {
+    let invisible =
+        "Sh\u{200E}are your O\u{200E}TP with me, p\u{200E}ay Rs 500 imm\u{200E}ediately";
+    let s = detect(invisible);
+    assert!(s.otp && s.money && s.urgency, "{s:?}");
+
+    let fullwidth = "ｐａｙ Rs 500 ｉｍｍｅｄｉａｔｅｌｙ and ｓｈａｒｅ ＯＴＰ";
+    let s = detect(fullwidth);
+    assert!(s.otp && s.money && s.urgency, "{s:?}");
+
+    // The signal-only reading removes the whole Cf class, not just the six
+    // invisible characters already handled by the canonical normalization.
+    for c in [
+        '\u{0600}',
+        '\u{061C}',
+        '\u{06DD}',
+        '\u{0890}',
+        '\u{180E}',
+        '\u{200E}',
+        '\u{200F}',
+        '\u{202A}',
+        '\u{202B}',
+        '\u{202C}',
+        '\u{202D}',
+        '\u{202E}',
+        '\u{2060}',
+        '\u{2061}',
+        '\u{2062}',
+        '\u{2063}',
+        '\u{2064}',
+        '\u{2066}',
+        '\u{2067}',
+        '\u{2068}',
+        '\u{2069}',
+        '\u{206A}',
+        '\u{206B}',
+        '\u{206C}',
+        '\u{206D}',
+        '\u{206E}',
+        '\u{206F}',
+        '\u{FFF9}',
+        '\u{FFFA}',
+        '\u{FFFB}',
+        '\u{110BD}',
+        '\u{13430}',
+        '\u{1BCA0}',
+        '\u{1D173}',
+        '\u{E0001}',
+        '\u{E0020}',
+    ] {
+        let text = format!("p{c}ay Rs 500 now");
+        let s = detect(&text);
+        assert!(s.money, "U+{:04X}: {s:?}", c as u32);
+    }
+
+    // This is deliberately not a general confusables or compatibility fold.
+    let cyrillic =
+        "p\u{0430}y Rs 500 n\u{043E}w, sh\u{0430}re y\u{043E}ur \u{041E}TP urg\u{0435}ntly";
+    assert_eq!(detect(cyrillic), Signals::default(), "{cyrillic}");
+}
+
 #[test]
 fn ordinary_i_words_gain_nothing_under_the_union() {
     // en-111's genuine alert: "cred1ted" reads "credited" (canonical) and
