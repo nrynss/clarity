@@ -3,9 +3,12 @@
 //! no credential.
 //!
 //! A dry run makes two model calls, the triage's and the distiller's, so the
-//! replay can serve one recorded answer to each: [`ReplayHttp::by_model`]
-//! answers by the model the endpoint URL names, whichever call is made
-//! first and whichever of the two is made at all.
+//! replay can serve one recorded answer to each. [`ReplayHttp::by_stage`]
+//! routes by the call (the triage body has no `responseJsonSchema`, the
+//! distil body does) as well as by the model, so one model used for both
+//! roles still gets its own answer at each stage (issue #37).
+//! [`ReplayHttp::by_model`] is the comparison's form: every call is a distil
+//! call, and one recorded answer is served per model.
 
 use std::cell::{Cell, RefCell};
 
@@ -13,15 +16,52 @@ use anyhow::Result;
 use clarity_lab::auth::TokenSource;
 use clarity_lab::http::{Http, HttpRequest, HttpResponse};
 use clarity_lab::secret::Secret;
+use serde_json::Value;
+
+/// Which of the dry run's two calls a recorded answer belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Triage,
+    Distil,
+}
+
+impl Stage {
+    fn of(body: &[u8]) -> Option<Self> {
+        let body: Value = serde_json::from_slice(body).ok()?;
+        if body
+            .pointer("/generationConfig/responseJsonSchema")
+            .is_some()
+        {
+            Some(Stage::Distil)
+        } else {
+            Some(Stage::Triage)
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Stage::Triage => "triage",
+            Stage::Distil => "distil",
+        }
+    }
+}
+
+/// One recorded answer: for a model, and optionally for one stage only.
+struct Answer {
+    model: String,
+    /// `None` answers any call to `model`; `Some` answers only that stage, so
+    /// one model used for both roles can hold two distinct answers.
+    stage: Option<Stage>,
+    status: u16,
+    body: Vec<u8>,
+}
 
 /// Answers every POST with `status` and `body`, and remembers the URLs.
 pub struct ReplayHttp {
     pub status: u16,
     pub body: Vec<u8>,
-    /// One recorded answer per model, when the dry run's two calls each
-    /// need their own: a POST to `.../models/{model}:...` gets the answer
-    /// recorded for that model instead of `status`/`body`.
-    models: Vec<(String, u16, Vec<u8>)>,
+    /// Recorded answers, when the dry run's calls each need their own.
+    answers: Vec<Answer>,
     calls: Cell<usize>,
     urls: RefCell<Vec<String>>,
 }
@@ -32,26 +72,62 @@ impl ReplayHttp {
         ReplayHttp {
             status,
             body: body.into(),
-            models: Vec::new(),
+            answers: Vec::new(),
             calls: Cell::new(0),
             urls: RefCell::new(Vec::new()),
         }
     }
 
-    /// One recorded answer per model, for the dry run's two calls: the
-    /// triage call goes to `CLARITY_BRAIN_TRIAGE_MODEL` and the distil call
-    /// to `CLARITY_BRAIN_DISTILLER_MODEL`, so each call is answered by its
-    /// own recorded answer, in any order and whichever of the two is made at
-    /// all. Nothing else is answered: a POST the replay holds no answer for
-    /// is a wiring bug, and the fake refuses it rather than re-serving one.
+    /// One recorded answer per model. Every call is a distil call (the
+    /// comparison's form), so the answer is not stage-scoped: a POST to
+    /// `.../models/{model}:...` gets the answer recorded for that model.
+    /// Nothing else is answered: a POST the replay holds no answer for is a
+    /// wiring bug, and the fake refuses it rather than re-serving one.
     pub fn by_model(answers: Vec<(&str, u16, Vec<u8>)>) -> Self {
         ReplayHttp {
             status: 200,
             body: Vec::new(),
-            models: answers
+            answers: answers
                 .into_iter()
-                .map(|(model, status, body)| (model.to_string(), status, body))
+                .map(|(model, status, body)| Answer {
+                    model: model.to_string(),
+                    stage: None,
+                    status,
+                    body,
+                })
                 .collect(),
+            calls: Cell::new(0),
+            urls: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// One recorded answer per stage, even when both stages name the same
+    /// model: the triage call gets `triage_body` and the distil call
+    /// `distil_body`. The stage is read from the request body, not from the
+    /// order the calls are made.
+    pub fn by_stage(
+        triage_model: &str,
+        triage_body: impl Into<Vec<u8>>,
+        distil_model: &str,
+        distil_body: impl Into<Vec<u8>>,
+    ) -> Self {
+        ReplayHttp {
+            status: 200,
+            body: Vec::new(),
+            answers: vec![
+                Answer {
+                    model: triage_model.to_string(),
+                    stage: Some(Stage::Triage),
+                    status: 200,
+                    body: triage_body.into(),
+                },
+                Answer {
+                    model: distil_model.to_string(),
+                    stage: Some(Stage::Distil),
+                    status: 200,
+                    body: distil_body.into(),
+                },
+            ],
             calls: Cell::new(0),
             urls: RefCell::new(Vec::new()),
         }
@@ -77,18 +153,24 @@ impl Http for ReplayHttp {
     fn post(&self, req: &HttpRequest) -> Result<HttpResponse> {
         self.calls.set(self.calls.get() + 1);
         self.urls.borrow_mut().push(req.url.clone());
-        let (status, body) = if self.models.is_empty() {
+        let (status, body) = if self.answers.is_empty() {
             (self.status, self.body.clone())
         } else {
             let model = Self::model_of(&req.url).unwrap_or_else(|| {
                 panic!("the replay was asked for a URL with no model: {}", req.url)
             });
-            let (_, status, body) = self
-                .models
+            let stage = Stage::of(&req.body);
+            let answer = self
+                .answers
                 .iter()
-                .find(|(m, _, _)| m == model)
-                .unwrap_or_else(|| panic!("the replay has no recorded answer for {model}"));
-            (*status, body.clone())
+                .find(|a| a.model == model && a.stage.is_none_or(|s| Some(s) == stage))
+                .unwrap_or_else(|| {
+                    panic!(
+                        "the replay has no recorded answer for {model} at {}",
+                        stage.map_or("an unrecognised call", Stage::name)
+                    )
+                });
+            (answer.status, answer.body.clone())
         };
         Ok(HttpResponse { status, body })
     }

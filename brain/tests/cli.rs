@@ -203,6 +203,54 @@ fn dry_run_publishes_a_passing_version_under_out() {
 }
 
 #[test]
+fn one_model_for_both_stages_gets_each_its_own_recorded_answer() {
+    // #37: when the triage and distiller share a model id, the replay must
+    // still route by stage: the distil call gets --response, not the triage
+    // answer recorded for the same model.
+    let repo = repo();
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let triage = tmp.path().join("triage-answer.sse");
+    let distil = repo.join("brain/tests/fixtures/answer-v2.sse");
+    std::fs::write(&triage, triage_answer()).unwrap();
+    let run = brain_command(&repo)
+        .env("CLARITY_BRAIN_TRIAGE_MODEL", clarity_lab::request::MODEL)
+        .env("CLARITY_BRAIN_DISTILLER_MODEL", clarity_lab::request::MODEL)
+        .args(["run", "--dry-run", "--submissions"])
+        .arg(repo.join("brain/tests/fixtures/submissions"))
+        .arg("--published")
+        .arg(seed_v1(tmp.path()))
+        .arg("--triage-response")
+        .arg(&triage)
+        .arg("--response")
+        .arg(&distil)
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .expect("the binary runs");
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    assert!(
+        run.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let summary: serde_json::Value = serde_json::from_str(&stdout).expect("a JSON summary");
+    assert_eq!(summary["outcome"]["kind"], "published");
+    assert_eq!(summary["outcome"]["version"], 2);
+    let record = PathBuf::from(summary["record"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read(record.join("triage.response.sse")).unwrap(),
+        std::fs::read(&triage).unwrap(),
+        "the triage call received --triage-response"
+    );
+    assert_eq!(
+        std::fs::read(record.join("response.sse")).unwrap(),
+        std::fs::read(&distil).unwrap(),
+        "the distil call received --response"
+    );
+}
+
+#[test]
 fn a_dry_run_refuses_a_triage_model_with_no_price() {
     // Fail closed at start: a triage model the price table does not hold
     // cannot be bounded, so no run happens and nothing is written.

@@ -192,11 +192,15 @@ fn run_command(
         let triage_body = std::fs::read(&triage_answer)
             .with_context(|| format!("cannot read {}", triage_answer.display()))?;
         // The dry run makes two model calls, the triage's and the distiller's,
-        // each answered by its own recorded response.
-        let http = ReplayHttp::by_model(vec![
-            (cfg.triage_model.as_str(), 200, triage_body),
-            (cfg.distiller_model.as_str(), 200, body),
-        ]);
+        // each answered by its own recorded response. The replay routes by
+        // stage as well as model, so one model in both roles still gets
+        // --triage-response for triage and --response for distil (#37).
+        let http = ReplayHttp::by_stage(
+            cfg.triage_model.as_str(),
+            triage_body,
+            cfg.distiller_model.as_str(),
+            body,
+        );
         let tokens = NoCredential;
         let triage = LabTriage::new(cfg, &http, &tokens)?;
         let distiller = LabDistiller::new(cfg, &http, &tokens)?;
