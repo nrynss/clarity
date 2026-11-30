@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for the brand filter and text helpers of tools/generate/generate.py.
+"""Tests for the brand filter, the text helpers and the API call of
+tools/generate/generate.py.
 
 Run with the standard library only, from the repository root:
 
@@ -11,13 +12,24 @@ test core/tests/corpus.rs stays the authority that rejects anything the
 filter lets through. These tests pin the mirror's side of that agreement:
 a misspelling is caught, an exception word is not, a path with a backslash
 is caught, and the ordinary words that stay flagged are caught.
+
+The call tests use a stub in place of urllib.request.urlopen: no network
+request is made and no real key is used.
 """
 from __future__ import annotations
 
+import argparse
+import contextlib
+import http.client
 import importlib.util
+import io
+import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 
@@ -287,6 +299,228 @@ class HygieneCheckTests(unittest.TestCase):
     def test_a_sender_header_is_checked_when_it_is_a_sender(self) -> None:
         self.assertEqual(self.hyg.check("AX-SBIINB", sender=True), "embedded_mark")
         self.assertIsNone(self.hyg.check("AX-INFOBK", sender=True))
+
+
+class _Response:
+    """The small part of urlopen's response call() reads."""
+
+    def __init__(self, body: bytes) -> None:
+        self.body = body
+
+    def read(self) -> bytes:
+        return self.body
+
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+
+def _answer() -> bytes:
+    return json.dumps(
+        {
+            "choices": [{"message": {"content": "[]"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        }
+    ).encode()
+
+
+class CallTransportTests(unittest.TestCase):
+    """call() treats a dropped connection as a failed attempt, not a crash."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.raw = self.root / "raw"
+        self.raw.mkdir()
+        self.recipe = gen.load_recipe("kyc_block")
+        self.key = "sk-test-0123456789abcdef"
+        self.sleep = mock.patch.object(gen.time, "sleep", lambda _s: None)
+        self.sleep.start()
+        self.addCleanup(self.sleep.stop)
+
+    def _ledger(self, name: str = "ledger.json") -> gen.Ledger:
+        return gen.Ledger(self.root / name, 100, 10.0, 600.0)
+
+    def test_a_dropped_connection_is_retried(self) -> None:
+        calls = []
+
+        def urlopen(_req, timeout=None):
+            calls.append(timeout)
+            if len(calls) == 1:
+                raise http.client.RemoteDisconnected("closed without a response")
+            return _Response(_answer())
+
+        logs = []
+        with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
+            res = gen.call(self.recipe, 0, self.key, self._ledger(), self.raw, logs.append)
+        self.assertIn("payload", res)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any("RemoteDisconnected" in line for line in logs), logs)
+
+    def test_every_ordinary_transport_failure_is_retried(self) -> None:
+        cases = {
+            "RemoteDisconnected": http.client.RemoteDisconnected("closed"),
+            "IncompleteRead": http.client.IncompleteRead(b"partial"),
+            "ConnectionResetError": ConnectionResetError("reset"),
+        }
+
+        def failing(exc):
+            calls = []
+
+            def urlopen(_req, timeout=None):
+                calls.append(timeout)
+                if len(calls) == 1:
+                    raise exc
+                return _Response(_answer())
+
+            return urlopen, calls
+
+        for name, exc in cases.items():
+            with self.subTest(name):
+                urlopen, calls = failing(exc)
+                logs = []
+                with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
+                    res = gen.call(
+                        self.recipe, 0, self.key, self._ledger(f"{name}.json"), self.raw, logs.append
+                    )
+                self.assertIn("payload", res, name)
+                self.assertEqual(len(calls), 2, name)
+
+    def test_a_response_that_is_not_utf8_is_retried(self) -> None:
+        calls = []
+
+        def urlopen(_req, timeout=None):
+            calls.append(timeout)
+            if len(calls) == 1:
+                return _Response(b"\xff\xfe")
+            return _Response(_answer())
+
+        logs = []
+        with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
+            res = gen.call(self.recipe, 0, self.key, self._ledger(), self.raw, logs.append)
+        self.assertIn("payload", res)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any("UnicodeDecodeError" in line for line in logs), logs)
+
+    def test_every_attempt_failing_returns_an_error(self) -> None:
+        calls = []
+
+        def urlopen(_req, timeout=None):
+            calls.append(timeout)
+            raise http.client.RemoteDisconnected("closed without a response")
+
+        logs = []
+        ledger = self._ledger()
+        with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
+            res = gen.call(self.recipe, 0, self.key, ledger, self.raw, logs.append)
+        self.assertEqual(res, {"error": "retries exhausted"})
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(ledger.d["failures"], 3)
+
+
+class CallErrorBodyTests(unittest.TestCase):
+    """A remote error body is scrubbed of the key before it is logged."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.raw = self.root / "raw"
+        self.raw.mkdir()
+        self.recipe = gen.load_recipe("kyc_block")
+        self.key = "sk-test-0123456789abcdef"
+
+    def _log_for(self, body: bytes) -> list[str]:
+        def urlopen(_req, timeout=None):
+            raise gen.urllib.error.HTTPError(
+                gen.API, 401, "Unauthorized", {}, io.BytesIO(body)
+            )
+
+        logs = []
+        ledger = gen.Ledger(self.root / "ledger.json", 100, 10.0, 600.0)
+        with mock.patch.object(gen.urllib.request, "urlopen", urlopen):
+            res = gen.call(self.recipe, 0, self.key, ledger, self.raw, logs.append)
+        self.assertEqual(res, {"error": "http 401"})
+        return logs
+
+    def test_the_key_is_replaced_and_the_status_kept(self) -> None:
+        logs = self._log_for(("rejected key " + self.key + " by the service").encode())
+        joined = "\n".join(logs)
+        self.assertNotIn(self.key, joined)
+        self.assertIn("[redacted]", joined)
+        self.assertIn("HTTP 401", joined)
+
+    def test_a_key_across_the_cut_is_scrubbed_whole(self) -> None:
+        # The body is cut to 300 characters after scrubbing: a key that starts
+        # near the cut would leave its first half in the log if the cut came
+        # first. This body puts the key at character 285.
+        body = ("z" * 285 + self.key + " tail").encode()
+        logs = self._log_for(body)
+        joined = "\n".join(logs)
+        self.assertNotIn(self.key, joined)
+        self.assertNotIn(self.key[:15], joined)
+        self.assertIn("[redacted]", joined)
+
+
+class RunIsolationTests(unittest.TestCase):
+    """One batch's unexpected failure does not end the run or drop the rest."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def _args(self) -> argparse.Namespace:
+        return argparse.Namespace(
+            scratch=str(self.root),
+            dry_run=False,
+            no_write=True,
+            batches=1,
+            concurrency=1,
+            max_requests=100,
+            max_cost=10.0,
+            max_hours=1.0,
+        )
+
+    def test_a_failed_batch_is_recorded_and_the_rest_is_kept(self) -> None:
+        item = {
+            "text": "Your parcel is held. Pay the fee at {URL} today.",
+            "channel": "sms",
+        }
+
+        def fake_call(recipe, _batch, _key, _ledger, _raw, _log):
+            if recipe["name"] == "kyc_block":
+                raise RuntimeError("connection lost")
+            return {
+                "payload": {
+                    "choices": [
+                        {"message": {"content": json.dumps([item])}, "finish_reason": "stop"}
+                    ],
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+                },
+                "seconds": 0.1,
+                "cost": None,
+                "estimate": 0.0,
+            }
+
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"FEATHERLESS_API_KEY": "sk-test"}),
+            mock.patch.object(gen, "call", fake_call),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            rc = gen.run(["kyc_block", "challan"], self._args())
+
+        self.assertEqual(rc, 0, err.getvalue())
+        self.assertIn("failed_batch", out.getvalue())
+        self.assertIn("RuntimeError", err.getvalue())
+        kept = (self.root / "challan.jsonl").read_text(encoding="utf-8")
+        self.assertIn("Your parcel is held", kept)
+        self.assertEqual((self.root / "kyc_block.jsonl").read_text(encoding="utf-8"), "")
 
 
 if __name__ == "__main__":

@@ -25,13 +25,15 @@ scratch directory, outside the repository, across runs; the client stops
 sending at 90% of any limit. Raw responses go to the scratch directory too.
 
 The API key is read from the environment and sent only in the Authorization
-header. It is never printed, logged or written.
+header. It is never printed, logged or written: a remote error body is scrubbed
+of it before its first 300 characters are logged.
 """
 
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import http.client
 import json
 import os
 import random
@@ -599,8 +601,26 @@ class Ledger:
 # --- the API call ----------------------------------------------------------
 
 
+def scrub(text: str, key: str) -> str:
+    """`text` with the API key replaced, before any truncation.
+
+    A remote error body is untrusted text, and the key is the one secret this
+    script holds. Replacing first and cutting afterwards keeps a key that
+    straddles the cut from being half-printed.
+    """
+    return text.replace(key, "[redacted]") if key else text
+
+
 def call(recipe: dict, batch: int, key: str, ledger: Ledger, raw_dir: Path, log) -> dict:
-    """One chat completion for one batch. Retries 429 and 5xx twice."""
+    """One chat completion for one batch.
+
+    Retries 429 and 5xx twice, and treats every transport or decoding failure
+    as a failed attempt too: urllib wraps errors from sending the request in
+    URLError, but a connection dropped while the response is read raises
+    http.client.RemoteDisconnected, IncompleteRead or ConnectionResetError, and
+    a body that is not UTF-8 raises UnicodeDecodeError. None of those may end
+    the run.
+    """
     body = {
         "model": recipe["model"],
         "messages": render(recipe, batch),
@@ -627,14 +647,14 @@ def call(recipe: dict, batch: int, key: str, ledger: Ledger, raw_dir: Path, log)
             with urllib.request.urlopen(req, timeout=600) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            detail = e.read().decode("utf-8", "replace")[:300]
+            detail = scrub(e.read().decode("utf-8", "replace"), key)[:300]
             ledger.settle(None, 0.0, failed=True)
             log(f"{recipe['name']} batch {batch}: HTTP {e.code}: {detail}")
             if e.code == 429 or e.code >= 500:
                 time.sleep(5 * (attempt + 1))
                 continue
             return {"error": f"http {e.code}"}
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        except (OSError, http.client.HTTPException, ValueError) as e:
             ledger.settle(None, 0.0, failed=True)
             log(f"{recipe['name']} batch {batch}: {type(e).__name__}")
             time.sleep(5 * (attempt + 1))
@@ -815,8 +835,16 @@ def run(names: list[str], args) -> int:
                 except GuardStop as e:
                     stopped = str(e)
                     continue
+                except Exception as e:
+                    # One batch must not end the run: the lines the other
+                    # batches produced are still worth writing, and the
+                    # failure is counted and named below. The class name is
+                    # logged, never the message, which may hold remote text.
+                    res = {"error": type(e).__name__}
                 with lock:
                     absorb(n, b, res)
+                if "error" in res:
+                    log(f"{n} batch {b}: failed ({res['error']})")
                 log(f"{n} batch {b}: kept so far {len(state[n]['kept'])}")
             if args.batches is not None:
                 break
