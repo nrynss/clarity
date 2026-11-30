@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 17 claimed: compare, recorder retry and dry-run routing (orchestrator `hungerg`)
+
+Lane 17 (`hungerg-lane17@hungerg`, issues #27, #28 and #37, branch `hungerg/remediation-lane17`, worktree `.claude/worktrees/hungerg-remediation-lane17`) owns `brain/src/compare.rs`, `brain/src/record.rs`, `brain/src/dry.rs`, `brain/src/main.rs`, `brain/src/run.rs` and their tests. #27 must check every model before spending more and keep earlier paid rows on error; #28 must make the cloud recorder's lost-answer retry branch reachable or remove the dead branch honestly; #37 must stop a dry run with one model for both stages from serving the triage answer to the distiller. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
+
 ### Remediation lane 16 claimed: deploy image and task timeout (orchestrator `hungerg`)
 
 Lane 16 (`hungerg-lane16@hungerg`, issues #24 and #30, branch `hungerg/remediation-lane16`, worktree `.claude/worktrees/hungerg-remediation-lane16`) owns `brain/deploy/Dockerfile`, `brain/deploy/cloudbuild.yaml`, `brain/deploy/job.yaml`, `brain/deploy/env.example`, `brain/deploy/deploy.sh` and `brain/deploy/check.sh`. #24 must make the image build context carry the wasm workspace member the build needs; #30 must make the example task timeout longer than one model call's HTTP timeout and keep the dry-run checks honest. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
