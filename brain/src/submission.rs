@@ -182,7 +182,8 @@ pub trait SubmissionStore {
 }
 
 /// A directory of `<id>.json` documents, with the consumed ids kept in
-/// `consumed.jsonl` beside them. Sorted by `created_at`, then id.
+/// `consumed.jsonl` beside them. Sorted by parsed `created_at`, then id; a
+/// document with a missing or unparseable value sorts first, in id order.
 pub struct DirSubmissionStore {
     pub dir: PathBuf,
 }
@@ -213,11 +214,137 @@ impl DirSubmissionStore {
     }
 }
 
-fn created_at(doc: &Value) -> String {
+/// Queue order: parsed `created_at` ascending, then id. The Firestore REST
+/// API returns `timestampValue` as RFC 3339 with anywhere from zero to nine
+/// fractional digits, so text order is not time order for values in the same
+/// second. A document whose `created_at` is missing or not RFC 3339 is placed
+/// before every timed one, in id order among its own: an explicit place, never
+/// a text comparison against real timestamps.
+fn queue_order(a: &RawSubmission, b: &RawSubmission) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (timestamp_key(&a.doc), timestamp_key(&b.doc)) {
+        (Some(a_at), Some(b_at)) => a_at.cmp(&b_at).then_with(|| a.id.cmp(&b.id)),
+        (Some(_), None) => Ordering::Greater,
+        (None, Some(_)) => Ordering::Less,
+        (None, None) => a.id.cmp(&b.id),
+    }
+}
+
+/// The document's `created_at` as whole seconds since the Unix epoch and
+/// nanoseconds within the second.
+fn timestamp_key(doc: &Value) -> Option<(i64, u32)> {
     doc.get("created_at")
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string()
+        .and_then(parse_timestamp)
+}
+
+/// Parse an RFC 3339 timestamp: `YYYY-MM-DDTHH:MM:SS[.fraction]` followed by
+/// `Z` or a numeric offset. Firestore writes UTC with zero to nine fractional
+/// digits. Anything else is not a timestamp here.
+fn parse_timestamp(text: &str) -> Option<(i64, u32)> {
+    let year = i64::from(digits(text.get(0..4)?)?);
+    if text.get(4..5)? != "-" {
+        return None;
+    }
+    let month = digits(text.get(5..7)?)?;
+    if text.get(7..8)? != "-" {
+        return None;
+    }
+    let day = digits(text.get(8..10)?)?;
+    if !matches!(text.get(10..11)?, "T" | "t") {
+        return None;
+    }
+    let hour = digits(text.get(11..13)?)?;
+    if text.get(13..14)? != ":" {
+        return None;
+    }
+    let minute = digits(text.get(14..16)?)?;
+    if text.get(16..17)? != ":" {
+        return None;
+    }
+    let second = digits(text.get(17..19)?)?;
+    if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) {
+        return None;
+    }
+    if hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+
+    let rest = text.get(19..)?;
+    let (fraction, offset) = match rest.strip_prefix('.') {
+        Some(after_dot) => {
+            let end = after_dot
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(after_dot.len());
+            let (fraction, offset) = after_dot.split_at(end);
+            if fraction.is_empty() || fraction.len() > 9 {
+                return None;
+            }
+            (fraction, offset)
+        }
+        None => ("", rest),
+    };
+    let nanos = if fraction.is_empty() {
+        0
+    } else {
+        digits(fraction)? * 10u32.pow(9 - fraction.len() as u32)
+    };
+    let offset_secs = match offset {
+        "Z" | "z" => 0,
+        _ => {
+            let sign = match offset.get(0..1)? {
+                "+" => 1,
+                "-" => -1,
+                _ => return None,
+            };
+            let offset_hours = digits(offset.get(1..3)?)?;
+            if offset.get(3..4)? != ":" {
+                return None;
+            }
+            let offset_minutes = digits(offset.get(4..6)?)?;
+            if offset.len() != 6 || offset_hours > 23 || offset_minutes > 59 {
+                return None;
+            }
+            sign * (i64::from(offset_hours) * 3600 + i64::from(offset_minutes) * 60)
+        }
+    };
+
+    let seconds = days_from_civil(year, month, day) * 86_400
+        + i64::from(hour) * 3600
+        + i64::from(minute) * 60
+        + i64::from(second)
+        - offset_secs;
+    Some((seconds, nanos))
+}
+
+/// An all-ASCII-digit field, parsed.
+fn digits(value: &str) -> Option<u32> {
+    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    value.parse().ok()
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+/// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm), so a
+/// timestamp needs no calendar crate and the lock file gains nothing.
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let month_from_march = i64::from((month + 9) % 12);
+    let day_of_year = (153 * month_from_march + 2) / 5 + i64::from(day) - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
 }
 
 impl SubmissionStore for DirSubmissionStore {
@@ -247,11 +374,7 @@ impl SubmissionStore for DirSubmissionStore {
                 doc,
             });
         }
-        out.sort_by(|a, b| {
-            created_at(&a.doc)
-                .cmp(&created_at(&b.doc))
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        out.sort_by(queue_order);
         Ok(out)
     }
 
@@ -536,11 +659,7 @@ impl SubmissionStore for FirestoreSubmissionStore<'_> {
             .into_iter()
             .filter(|r| !consumed.contains(&r.id))
             .collect();
-        out.sort_by(|a, b| {
-            created_at(&a.doc)
-                .cmp(&created_at(&b.doc))
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        out.sort_by(queue_order);
         Ok(out)
     }
 

@@ -18,8 +18,8 @@ use clarity_brain::record::{
 };
 use clarity_brain::run::{RunReport, RunSettings, Services, run_once};
 use clarity_brain::submission::{
-    CONSUMED_COLLECTION as CONSUMED_VAR, FIRESTORE_COLLECTION as SUBS_VAR, FIRESTORE_PAGE_SIZE,
-    FirestoreSubmissionStore, SubmissionStore,
+    CONSUMED_COLLECTION as CONSUMED_VAR, DirSubmissionStore, FIRESTORE_COLLECTION as SUBS_VAR,
+    FIRESTORE_PAGE_SIZE, FirestoreSubmissionStore, RawSubmission, SubmissionStore, accept,
 };
 use clarity_brain::triage::PassThroughTriage;
 use serde_json::{Value, json};
@@ -327,6 +327,165 @@ fn a_consumed_document_on_a_later_marker_page_is_not_pending() {
         .map(|g| query(&g.url, "pageToken").as_deref() == Some("page-2"))
         .collect();
     assert_eq!(marker_pages, [false, true]);
+}
+
+/// A fixture document with its `created_at` replaced, or with the field
+/// removed when `None`, so a queue can be built in any order.
+fn fixture_at(index: usize, created_at: Option<&str>) -> Value {
+    let mut doc = fixtures()[index].1.clone();
+    let fields = doc.as_object_mut().expect("a fixture is an object");
+    match created_at {
+        Some(value) => {
+            fields.insert("created_at".to_string(), Value::String(value.to_string()));
+        }
+        None => {
+            fields.remove("created_at");
+        }
+    }
+    doc
+}
+
+fn firestore_queue(docs: &[(&str, Value)]) -> Vec<String> {
+    let cloud = FakeCloud::new(
+        docs.iter()
+            .map(|(id, doc)| document(id, doc))
+            .collect::<Vec<_>>(),
+    );
+    let store = FirestoreSubmissionStore::new(PROJECT, SUBS, CONSUMED, &cloud, &FixedToken);
+    store
+        .pending()
+        .expect("the Firestore list works")
+        .into_iter()
+        .map(|r| r.id)
+        .collect()
+}
+
+fn directory_queue(docs: &[(&str, Value)]) -> Vec<String> {
+    let tmp = tempfile::tempdir().expect("a scratch directory");
+    let dir = tmp.path().join("submissions");
+    std::fs::create_dir_all(&dir).unwrap();
+    for (id, doc) in docs {
+        std::fs::write(dir.join(format!("{id}.json")), doc.to_string()).unwrap();
+    }
+    DirSubmissionStore::new(dir)
+        .pending()
+        .expect("the directory list works")
+        .into_iter()
+        .map(|r| r.id)
+        .collect()
+}
+
+#[test]
+fn the_pending_queue_orders_by_the_parsed_timestamp_not_its_text() {
+    // These values are written in text order, which is the wrong order: as
+    // strings, `.250000Z` sorts before `.250001Z` and both sort before `05Z`.
+    // As instants, the whole second is oldest and the two `.25` forms are the
+    // same moment, so their ids break the tie.
+    let docs = [
+        (
+            "sub-equal-b",
+            fixture_at(0, Some("2026-11-15T10:00:05.250000Z")),
+        ),
+        (
+            "sub-fraction",
+            fixture_at(1, Some("2026-11-15T10:00:05.250001Z")),
+        ),
+        (
+            "sub-equal-a",
+            fixture_at(2, Some("2026-11-15T10:00:05.25Z")),
+        ),
+        ("sub-whole", fixture_at(3, Some("2026-11-15T10:00:05Z"))),
+        ("sub-later", fixture_at(4, Some("2026-11-15T10:00:06Z"))),
+    ];
+    let expected = [
+        "sub-whole",
+        "sub-equal-a",
+        "sub-equal-b",
+        "sub-fraction",
+        "sub-later",
+    ];
+    assert_eq!(firestore_queue(&docs), expected);
+    assert_eq!(
+        directory_queue(&docs),
+        expected,
+        "both stores order the same way"
+    );
+}
+
+#[test]
+fn equal_timestamps_are_ordered_by_id() {
+    let docs = [
+        ("sub-c", fixture_at(0, Some("2026-11-15T10:00:05.250Z"))),
+        ("sub-a", fixture_at(1, Some("2026-11-15T10:00:05Z"))),
+        ("sub-b", fixture_at(2, Some("2026-11-15T10:00:05.250000Z"))),
+        ("sub-d", fixture_at(3, Some("2026-11-15T10:00:05.25Z"))),
+    ];
+    let expected = ["sub-a", "sub-b", "sub-c", "sub-d"];
+    assert_eq!(firestore_queue(&docs), expected);
+    assert_eq!(
+        directory_queue(&docs),
+        expected,
+        "both stores break a tie by id"
+    );
+}
+
+#[test]
+fn a_numeric_offset_is_ordered_as_the_instant_it_names() {
+    let docs = [
+        ("sub-z", fixture_at(0, Some("2026-11-15T10:00:05Z"))),
+        (
+            "sub-offset",
+            fixture_at(1, Some("2026-11-15T12:00:05+02:00")),
+        ),
+        (
+            "sub-nanos",
+            fixture_at(2, Some("2026-11-15T10:00:05.000000001Z")),
+        ),
+    ];
+    // The first two name the same instant; the id breaks the tie.
+    let expected = ["sub-offset", "sub-z", "sub-nanos"];
+    assert_eq!(firestore_queue(&docs), expected);
+    assert_eq!(directory_queue(&docs), expected);
+}
+
+#[test]
+fn a_missing_or_unparseable_timestamp_is_placed_first_explicitly() {
+    // An unparseable value is not compared as text: it would sort last here
+    // ("not a timestamp" > "2026-..."), taking the newest slot it does not
+    // have. It is placed with the missing value, before every timed one and
+    // in id order inside that group.
+    let docs = [
+        (
+            "sub-valid-late",
+            fixture_at(0, Some("2026-11-15T10:00:00Z")),
+        ),
+        ("sub-missing", fixture_at(1, None)),
+        (
+            "sub-valid-early",
+            fixture_at(2, Some("2026-11-15T09:00:00Z")),
+        ),
+        ("sub-invalid", fixture_at(3, Some("not a timestamp"))),
+    ];
+    let expected = [
+        "sub-invalid",
+        "sub-missing",
+        "sub-valid-early",
+        "sub-valid-late",
+    ];
+    assert_eq!(firestore_queue(&docs), expected);
+    assert_eq!(directory_queue(&docs), expected);
+
+    // The contract is unchanged: a document with no created_at is rejected,
+    // and the queue still hands it over (so the run records it) instead of
+    // dropping or reordering it silently.
+    let raw = RawSubmission {
+        id: "sub-missing".to_string(),
+        doc: docs[1].1.clone(),
+    };
+    assert!(
+        accept(&raw).is_err(),
+        "a missing created_at is not a document"
+    );
 }
 
 #[test]
