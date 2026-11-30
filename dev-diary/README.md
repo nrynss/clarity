@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 2 landed after clean review (orchestrator `hungerg`)
+
+Lane 2 (`hungerg/remediation-lane2`, issue #2) landed fast-forward at `c0d78e2`. Independent review round 8 returned CLEAN after the redaction scanner was made deterministic and linear: grouped/dotted/bracketed codes, Unicode C/M/P/S separators, stacked currency markers, `/-` amount boundaries, comma-plus-decimal amounts, bracket preservation and an independent property oracle are covered. The orchestrator reran the full gate in the worktree and on `main`; both passed, including the workspace tests, Android build/tests, deploy dry run and secret scan. Nothing pushed; issue #2 remains open.
+
 ### Remediation lane 5 landed after clean review (orchestrator `hungerg`)
 
 Lane 5 (`hungerg/remediation-lane5`, issues #38, #41, #45, #46, #48) landed fast-forward at `8095a71`. Independent review round 6 returned CLEAN after the final account-transition commit point was pinned. The fix bounds Firestore waits and reports queued writes accurately, keeps one document id per check run, prevents repeat consent after SENT/QUEUED, preserves SENT through cancellation, contains sign-in sync failures, distinguishes real coroutine cancellation, clears the finished-at-hide rerun, removes stale senders from clipboard/selection entries, and serializes allowlist account transitions without blocking ordinary edits. The orchestrator reran the full gate in the worktree and on `main`; both passed, including 529 workspace tests, 337 Android tests, deploy dry run and secret scan. Nothing pushed; no issue closed.
