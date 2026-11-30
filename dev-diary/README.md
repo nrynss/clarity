@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 16 claimed: deploy image and task timeout (orchestrator `hungerg`)
+
+Lane 16 (`hungerg-lane16@hungerg`, issues #24 and #30, branch `hungerg/remediation-lane16`, worktree `.claude/worktrees/hungerg-remediation-lane16`) owns `brain/deploy/Dockerfile`, `brain/deploy/cloudbuild.yaml`, `brain/deploy/job.yaml`, `brain/deploy/env.example`, `brain/deploy/deploy.sh` and `brain/deploy/check.sh`. #24 must make the image build context carry the wasm workspace member the build needs; #30 must make the example task timeout longer than one model call's HTTP timeout and keep the dry-run checks honest. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
+
 ### Remediation lane 15 claimed: tools account, generator and visits (orchestrator `hungerg`)
 
 Lane 15 (`hungerg-lane15@hungerg`, issues #12, #13, #16 and #20, branch `hungerg/remediation-lane15`, worktree `.claude/worktrees/hungerg-remediation-lane15`) owns `tools/env.sh`, `tools/generate/generate.py`, `tools/generate/test_generate.py`, `tools/visits.sh` and their tests. #12 must not keep a configuration already exported when the other account is sourced; #13 must keep the run's results when a connection drops; #16 must file totals under the right day and keep the token out of `curl`'s argv; #20 must scrub the key from any remote error text it prints. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
