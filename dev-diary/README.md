@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation wave 4 claimed: lab rerun and repair (orchestrator `hungerg`)
+
+Lane 14 (`hungerg-lane14@hungerg`, issues #7 and #14, branch `hungerg/remediation-lane14`, worktree `.claude/worktrees/hungerg-remediation-lane14`) owns `lab/src/distill.rs`, `lab/src/main.rs`, `lab/tests/lab.rs` and the repair request shape in `lab/src/request.rs`. #7 must make a cost-guard refusal leave the earlier attempt and the rerun lock intact; #14 must make `repair` apply the same previous-version checks as `distill` without requiring `--previous` again. It works only in its worktree and listed ownership. It does not edit `Cargo.lock`, `core/src/lib.rs` or this file, and does not push, deploy, publish, call a model or mark an issue done.
+
 ### Remediation lane 13 landed after review (orchestrator `hungerg`)
 
 Lane 13 (`hungerg/remediation-lane13`, issues #8, #11, #21 and #15) landed fast-forward at `930e015`. Independent review found three low items: the secret scan pruned by path without `-type d`, so a committable regular file named `target` or `android/app/build` was skipped; the `stat -c` guard used a GNU-only `\b`, so it was inert on the BSD grep it was written for; and both commit messages carried `Fixes #N`, which would auto-close issues on a push. The same implementer fixed all three: the prune is wrapped in a directory type test and a self-test plants markers in regular files named like build output, the guard uses a POSIX ERE boundary, and the commits were reworded. Re-review returned CLEAN. The orchestrator reran the full gate in the worktree and on `main`; both passed. Limits recorded: no bash 3.2 and no macOS host was available, so those paths rest on static guards and fake-host probes; `ffi/smoke/run-smoke.sh` still assumes Linux and is a handoff. Nothing pushed; issues remain open.
