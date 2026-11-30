@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation wave 2 claimed: brain run, definitions, allowlist and Firestore rules (orchestrator `hungerg`)
+
+Wave 2 starts while lane 1 finishes, using three free writer slots. Lane 8 (`hungerg-lane8@hungerg`, issues #23, #25, #26, #29, #31, #32, #34, #35, branch `hungerg/remediation-lane8`) is the one brain-run agent and works its issues in order because all touch `brain/src/run.rs`. Lane 3 (`hungerg-lane3@hungerg`, issues #4, #5, branch `hungerg/remediation-lane3`) owns the definitions parser/docs and prepares for #33 after it lands. Lane 7 (`hungerg-lane7@hungerg`, issues #49, #9, branch `hungerg/remediation-lane7`) owns the phone allowlist cap, Firestore rules and `docs/brain.md`. Each works only in its own worktree and listed ownership; a needed file outside it is a handoff, not an edit. The gate lane is held until lane 1 lands so `tools/check.sh` is not changed under an active core branch. The user's #31 ruling permits replacing the deliberate current-behaviour test with a stronger proof; the family-count cap is removed after the definitions lane. No agent edits `Cargo.lock`, `core/src/lib.rs` or this file; no agent pushes, deploys, publishes, calls a model or marks an issue done.
+
 ### Remediation lane 2 landed after clean review (orchestrator `hungerg`)
 
 Lane 2 (`hungerg/remediation-lane2`, issue #2) landed fast-forward at `c0d78e2`. Independent review round 8 returned CLEAN after the redaction scanner was made deterministic and linear: grouped/dotted/bracketed codes, Unicode C/M/P/S separators, stacked currency markers, `/-` amount boundaries, comma-plus-decimal amounts, bracket preservation and an independent property oracle are covered. The orchestrator reran the full gate in the worktree and on `main`; both passed, including the workspace tests, Android build/tests, deploy dry run and secret scan. Nothing pushed; issue #2 remains open.
