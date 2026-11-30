@@ -60,20 +60,21 @@ object ModelStatus {
         private var job: Job? = null
 
         fun start() {
-            // The existing check, started as soon as the home screen is up (it runs once per
-            // process, and only in the foreground).
+            // The home screen asks for the process's one preparation. A run skipped for the
+            // background did not spend the latch (issue #51), so this starts it now; a run
+            // that already prepared keeps the latch and this is a no-op.
             VerdictModels.prepareInBackground()
             job?.cancel()
             job =
                 scope.launch {
-                    var retried = false
+                    var retries = 0
                     while (isActive) {
                         val raw = VerdictModels.prepareStatus
-                        if (raw.contains("skipped") && !retried) {
-                            // The check ran before the screen was in front; run it again now.
-                            retried = true
-                            VerdictModels.prepare()
-                            continue
+                        if (raw.contains("skipped") && retries < RETRIES) {
+                            // Ask again through the latch, never around it, so two
+                            // preparations cannot run at once and a finished skip releases it.
+                            retries++
+                            VerdictModels.prepareInBackground()
                         }
                         val state = parse(raw)
                         view.setText(label(state))
@@ -89,4 +90,7 @@ object ModelStatus {
     }
 
     private const val POLL_MILLIS = 2_000L
+
+    /** How many times the home screen re-asks after a skipped run before it stops trying. */
+    private const val RETRIES = 3
 }

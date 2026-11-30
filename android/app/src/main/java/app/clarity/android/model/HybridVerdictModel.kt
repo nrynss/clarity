@@ -222,8 +222,7 @@ object VerdictModels {
     @Volatile
     private var hybrid: HybridVerdictModel? = null
 
-    @Volatile
-    private var prepareStarted = false
+    private val preparation = PrepareOnce()
 
     /** The debug build's raw-reply capture (`src/debug/`); null in release. */
     @Volatile
@@ -251,7 +250,7 @@ object VerdictModels {
     var settings: ModelSettings = ModelSettings.RELEASE
 
     /** Built on first use, so it takes [settings]' timeout as the build set it. */
-    val stage: ModelStage by lazy { ModelStage({ hybrid() }, settings.timeoutMillis) }
+    val stage: ModelStage by lazy { ModelStage({ hybrid() }, settings.timeoutMillis, prepare = { prepareInBackground() }) }
 
     /** The hybrid model for the default Firebase app, or null when Firebase is not configured. */
     fun hybrid(): HybridVerdictModel? {
@@ -269,13 +268,22 @@ object VerdictModels {
     fun forApp(app: FirebaseApp): HybridVerdictModel =
         hybrid ?: HybridVerdictModel(app, ModelConfig.OutputReserves.fromCore(), verdictJsonSchema(), settings).also { hybrid = it }
 
-    /** Starts the on-device preparation once per process, off the main thread. */
+    /**
+     * Starts the on-device preparation once per process, off the main thread. A run in the
+     * background returns "skipped" and hands the latch back rather than spending the
+     * process's one attempt, so the first foreground check, a share, a bubble or the home
+     * screen starts it again (issue #51).
+     */
     fun prepareInBackground() {
-        synchronized(this) {
-            if (prepareStarted) return
-            prepareStarted = true
+        if (!preparation.claim()) return
+        scope.launch {
+            var ran = false
+            try {
+                ran = !prepare().contains("skipped")
+            } finally {
+                preparation.finish(ran)
+            }
         }
-        scope.launch { prepare() }
     }
 
     suspend fun prepare(): String {

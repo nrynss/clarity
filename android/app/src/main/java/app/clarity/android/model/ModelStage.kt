@@ -91,10 +91,12 @@ class Backoff(
 
 /**
  * The model stage, between `assess` and `finalize`: for a message the engine routed to the
- * model, ask [model] with core's prompt and give core the raw answer. A settled message never
- * calls the model. A missing, failed, timed-out or rejected answer is no answer, and core
- * finalizes it to the floor; an accepted one goes through core's safety invariant. Nothing
- * here reads the answer or decides a verdict.
+ * model, ask [model] with core's prompt and give core the raw answer. Before the first call
+ * the stage asks for the on-device preparation ([prepare]); a process whose first use of the
+ * engine was a background helper scan prepares here on its first foreground check. A settled
+ * message never calls the model. A missing, failed, timed-out or rejected answer is no answer,
+ * and core finalizes it to the floor; an accepted one goes through core's safety invariant.
+ * Nothing here reads the answer or decides a verdict.
  *
  * One more step (T5.3e): when the first try used a Nano 4 preview model ([VerdictModel.hasStableRetry])
  * and it failed on the device, timed out or was rejected by core, the message is asked once more
@@ -116,12 +118,19 @@ class ModelStage(
     private val backoff: Backoff = Backoff(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val retryReserveMillis: Long = RETRY_RESERVE_MILLIS,
+    private val prepare: () -> Unit = {},
 ) {
     /** One call's end: a reply, or why there is none, its safe cause, and how long it took. */
     private class Attempt(val reply: ModelReply?, val failure: String?, val cause: String?, val busy: Boolean, val millis: Long)
 
     suspend fun decide(core: MessageCore): ModelDecision {
         if (core.stage != Stage.NEEDS_MODEL) return floor(core, ModelRecord.NOT_NEEDED)
+        // A check that needs the model asks for the on-device preparation. The process's
+        // first use of the engine may have been a helper scan in the background, where the
+        // preparation is skipped and its latch released (issue #51); asking here makes the
+        // first foreground check prepare the model without waiting for the home screen.
+        // The production hook is VerdictModels.prepareInBackground, a no-op once it ran.
+        prepare()
         val prompt = core.cloudPrompt() ?: return floor(core, ModelRecord(ModelOutcome.NO_PROMPT))
         val m = model() ?: return floor(core, ModelRecord(ModelOutcome.NO_MODEL))
         if (backoff.active()) return floor(core, ModelRecord(ModelOutcome.BACKING_OFF))

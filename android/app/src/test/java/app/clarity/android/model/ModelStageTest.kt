@@ -102,6 +102,23 @@ class ModelStageTest {
     }
 
     @Test
+    fun aCheckThatNeedsTheModelAsksForTheOnDevicePreparation() {
+        var asked = 0
+        val model = FakeModel { cloud(fakeJson) }
+        val s = ModelStage({ model }, 1_000, Backoff(), retryReserveMillis = 300, prepare = { asked++ })
+        runBlocking { s.decide(FakeCore(Stage.NEEDS_MODEL, Verdict.ASK)) }
+        assertEquals("a check that needs the model asks for the preparation", 1, asked)
+    }
+
+    @Test
+    fun aSettledMessageDoesNotAskForThePreparation() {
+        var asked = 0
+        val s = ModelStage({ FakeModel { cloud(fakeJson) } }, 1_000, Backoff(), retryReserveMillis = 300, prepare = { asked++ })
+        runBlocking { s.decide(FakeCore(Stage.SETTLED, Verdict.REAL)) }
+        assertEquals(0, asked)
+    }
+
+    @Test
     fun aValidFakeAnswerRaisesTheVerdictThroughCore() {
         val core = FakeCore(Stage.NEEDS_MODEL, Verdict.ASK, answers = mapOf(fakeJson to accepted(Verdict.FAKE, Verdict.FAKE)))
         val model = FakeModel { cloud(fakeJson) }
