@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import app.clarity.android.definitions.Definitions
+import app.clarity.android.definitions.DefinitionsRefresh
 import com.google.firebase.FirebaseApp
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
@@ -21,8 +22,9 @@ import kotlinx.coroutines.launch
  * a tap on the reminder). Registered from a provider so it needs no edit to the Application
  * class. A process woken only for the reminder's job shows no screen, so it counts as nothing.
  *
- * A tap on the reminder also asks for a fresh definitions fetch, because the process may have
- * been alive since before the tap and the start-up fetch is long past.
+ * A first open of a local day, and a tap on the reminder, also ask for a fresh definitions
+ * fetch, because the process may have been alive since before the day's pack or the tap and
+ * the start-up fetch is long past.
  */
 class ReminderOpenTracker(private val app: Application) : Application.ActivityLifecycleCallbacks {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -30,12 +32,15 @@ class ReminderOpenTracker(private val app: Application) : Application.ActivityLi
     override fun onActivityStarted(activity: Activity) {
         try {
             val controller = Reminders.controller(app)
-            controller.opened(ZonedDateTime.now())
+            val firstOpen = controller.opened(ZonedDateTime.now())
             val intent = activity.intent
-            if (intent != null && intent.getBooleanExtra(ReminderNotification.EXTRA_FROM_REMINDER, false)) {
-                intent.removeExtra(ReminderNotification.EXTRA_FROM_REMINDER)
-                Log.i(TAG, "REMINDER opened from the reminder; fetching definitions")
-                FirebaseApp.getApps(app).firstOrNull()?.let { firebase -> scope.launch { Definitions.refresh(firebase) } }
+            val fromReminder = intent != null && intent.getBooleanExtra(ReminderNotification.EXTRA_FROM_REMINDER, false)
+            if (intent != null && fromReminder) intent.removeExtra(ReminderNotification.EXTRA_FROM_REMINDER)
+            if (DefinitionsRefresh.wanted(firstOpen, fromReminder)) {
+                FirebaseApp.getApps(app).firstOrNull()?.let { firebase ->
+                    Log.i(TAG, "REMINDER definitions refresh first_open=$firstOpen from_reminder=$fromReminder")
+                    scope.launch { Definitions.refresh(firebase) }
+                }
             }
         } catch (e: Exception) {
             Log.w(TAG, "REMINDER open not recorded: ${e.javaClass.simpleName}")
