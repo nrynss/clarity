@@ -33,6 +33,7 @@ use serde::Serialize;
 
 use crate::normalize::{
     needs_signal_fold, normalize, normalize_l, normalize_signal, normalize_signal_l, prep,
+    signal_forms,
 };
 
 /// What a message is asking for, as far as the deterministic lexicon can tell.
@@ -99,10 +100,16 @@ impl Signals {
 }
 
 struct Lexicon {
-    negation: Regex,
-    negation_boundary: Regex,
-    negation_continuation: Regex,
+    negation_head: Regex,
+    negation_secret_head: Regex,
     negation_pivot: Regex,
+    clause_boundary: Regex,
+    prohibition_continuation: Regex,
+    embedded_money: Regex,
+    exfiltration_pivot: Regex,
+    secret: Regex,
+    negation_continuation: Regex,
+    continuation_particle: Regex,
     not_a_request: Regex,
     otp_canonical: Regex,
     money: Regex,
@@ -122,35 +129,52 @@ fn re(parts: &[&str]) -> Regex {
 fn lexicon() -> &'static Lexicon {
     static LEX: OnceLock<Lexicon> = OnceLock::new();
     LEX.get_or_init(|| Lexicon {
-        // Warnings that *mention* sharing in order to forbid it. The tail is
-        // bounded and stops before a semicolon. A coordinated clause inside
-        // the match is re-scanned by `strip_negation`; only a suffix that is
-        // risky on its own is kept, so "do not share your OTP and send it to
-        // anyone" stays a warning while "… and pay Rs 500" stays an ask.
-        // "Tell" is a warning only when its object is a secret: "don't tell
-        // mom, send money" is a request, not a warning about disclosing a code.
-        negation: re(&[
-            r"\b(do not|don't|dont|never|not to|should not|shouldn't)\s+(share|disclose|give|send|forward)[^.!?।\n;]{0,160}",
-            r"\b(do not|don't|dont|never|not to|should not|shouldn't)\s+tell\b[^.!?।\n;]{0,40}\b(otp|o\.t\.p|(?:verification|security|confirmation|login) code|code|pin|password|passcode|cvv|card (?:number|details)|account (?:number|details)|bank details|login details|kyc|aadhaar)\b[^.!?।\n;]{0,160}",
-            r"\b(no one|nobody)\b[^.!?।\n;]{0,30}\b(will )?(ask|call)[^.!?।\n;]{0,160}",
-            r"\b(will never|would never|never|will not|won't|does not|doesn't|do not|don't)\s+(ask|call|request|message|e-?mail|sms|text)\b[^.!?।\n;]{0,160}",
-            r"(शेयर|साझा)\s+(न|ना|मत)\s+कर[^.!?।\n;]{0,160}",
-            r"किसी\s+(को|के साथ)[^.!?।\n;]{0,25}(ओटीपी|कोड|पिन|पासवर्ड|पासकोड|सीवीवी|कार्ड नंबर|खाता नंबर|बैंक विवरण)[^.!?।\n;]{0,25}(न|ना|मत)\s+(बताएं|बताएँ|बताए)[^.!?।\n;]{0,160}",
-            r"किसी\s+(को|के साथ)[^.!?।\n;]{0,25}(न|ना|मत)\s+(बताएं|बताएँ|बताए)[^.!?।\n;]{0,25}(ओटीपी|कोड|पिन|पासवर्ड|पासकोड|सीवीवी|कार्ड नंबर|खाता नंबर|बैंक विवरण)[^.!?।\n;]{0,160}",
-            r"किसी\s+(को|के साथ)[^.!?।\n;]{0,25}(न|ना|मत)\s+(करें|दें)[^.!?।\n;]{0,160}",
-            r"\b(share|bataye?|bataen)\s+(na|mat)\s+(kare|karein|karen|karo)\b[^.!?\n;]{0,160}",
-            r"(ഷെയർ ചെയ്യരുത്|പങ്കിടരുത്|പങ്കുവയ്ക്കരുത്|ആരോടും പറയരുത്|ആർക്കും നൽകരുത്|നൽകരുത്|കൈമാറരുത്)[^.!?\n;]{0,160}",
+        // Negation heads only. `strip_negations` below evaluates the clause
+        // scope, so no regex tail can swallow a later request and no fixed
+        // character cap can split one off.
+        negation_head: re(&[
+            r"\b(?:do not|don't|dont|never|not to|should not|shouldn't)\s+(?:share|disclose|give|send|forward|tell)\b",
+            r"\b(?:no one|nobody)\b[^.!?।\n;:]*?\b(?:will\s+)?(?:ask|call)\b",
+            r"\b(?:will never|would never|never|will not|won't|does not|doesn't|do not|don't)\s+(?:ask|call|request|message|e-?mail|sms|text)\b",
+            r"(?:शेयर|साझा)\s+(?:न|ना|मत)\s+कर",
+            r"किसी\s+(?:को|के साथ)[^.!?।\n;:]*?(?:न|ना|मत)\s+(?:बताएं|बताएँ|बताए|करें|दें)",
+            r"\b(?:share|bataye?|bataen)\s+(?:na|mat)\s+(?:kare|karein|karen|karo)\b",
+            r"(?:ഷെയർ ചെയ്യരുത്|പങ്കിടരുത്|പങ്കുവയ്ക്കരുത്|ആരോടും പറയരുത്|ആർക്കും നൽകരുത്|നൽകരുത്|കൈമാറരുത്)",
         ]),
-        // A conjunction inside a warning can introduce a real request. The
-        // suffix is kept only when it carries risk independently.
-        negation_boundary: re(&[r"\b(?:and|then|but|so|और|फिर)\b"]),
-        // A physical line that ends in a negation lead-in is continued by the
-        // next line. That next line is not scanned as an independent request;
-        // the whole-text reading sees the wrapped warning with its context.
+        // "Tell" is a warning only when its scope names a secret: "don't tell
+        // mom, send money" is a request, not a warning about disclosing a code.
+        negation_secret_head: re(&[
+            r"\b(?:do not|don't|dont|never|not to|should not|shouldn't)\s+tell\b",
+            r"किसी\s+(?:को|के साथ)[^.!?।\n;:]*?(?:न|ना|मत)\s+(?:बताएं|बताएँ|बताए)",
+        ]),
+        clause_boundary: re(&[r"[;:,—–]|\b(?:and|then|but|so|और|फिर)\b"]),
+        prohibition_continuation: re(&[
+            r"^(?:please\s+|kindly\s+|pls\s+|plz\s+)?(?:send|enter|share|forward|read|tell|give|provide|say)\s+(?:it|them|this|that)\b",
+        ]),
+        // An unpunctuated ask can follow a warning after arbitrary filler,
+        // even glued to the filler's last token. This signal-only search has
+        // no leading word boundary; ordinary money matching stays strict.
+        embedded_money: re(&[
+            r"(?:pay|deposit|remit|recharge)\s+(?:₹|rs\.?|inr|rupees|the|a|an|your|now|immediately|money|amount|fee)\b",
+            r"(?:send|transfer|remit|move)(?:\s+(?:the|a|an|my|your|our|their|his|her|this|that|some|me|us|him|her|them|it|back|to|now|please|pls|plz|kindly|quickly|again)){0,3}\s+(?:₹|rs\b|inr\b|rupees\b|money\b|amount\b|fees?\b|funds\b|cash\b|savings\b|balance\b|payment\b|\d[\d,]{2,})",
+        ]),
+        exfiltration_pivot: re(&[
+            r"\b(?:forward|read(?:\s+(?:it|them))?\s+out|send|tell|give|provide|share)\b[^.!?।\n;:]*\b(?:to|with)\s+(?:me|us|myself|ourselves|this number)\b",
+        ]),
+        secret: re(&[
+            r"\b(?:otp|o\.t\.p|(?:verification|security|confirmation|login)\s+code|code|pin|password|passcode|cvv|card\s+(?:number|details)|account\s+(?:number|details)|bank\s+details|login\s+details|kyc|aadhaar)\b",
+            r"(?:ओटीपी|कोड|पिन|पासवर्ड|पासकोड|सीवीवी|कार्ड नंबर|खाता नंबर|बैंक विवरण|केवाईसी)",
+            r"(?:പാസ്വേഡ്|പാസ്വേർഡ്|സിവിവി|കെവൈസി|ആധാർ|പാൻ കാർഡ്|കാർഡ് നമ്പർ|അക്കൗണ്ട് നമ്പർ|എടിഎം പിൻ|യുപിഐ പിൻ|പിൻ നമ്പർ|ലോഗിൻ)",
+        ]),
+        // A physical line can wrap inside the negator, verb or object. Such a
+        // line is accumulated with its continuation and scanned as one context.
         negation_continuation: re(&[
             r"\b(?:do not|don't|dont|never|not to|should not|shouldn't)\s*$",
-            r"\b(?:will never|would never|never|will not|won't|does not|doesn't|do not|don't)\b[^.!?।\n;]*\b(?:for|to|and|or|your|the|a|an)\s*$",
+            r"\b(?:do not|don't|dont|never|not to|should not|shouldn't)\s+(?:share|disclose|give|send|forward|tell)\s*$",
+            r"\b(?:will never|would never|never|will not|won't|does not|doesn't|do not|don't)\s+(?:ask|call|request|message|e-?mail|sms|text)\s*$",
+            r"\b(?:will never|would never|never|will not|won't|does not|doesn't|do not|don't)\b[^.!?।\n;:]*\b(?:for|to|and|or|your|the|a|an)\s*$",
         ]),
+        continuation_particle: re(&[r"\b(?:for|to|and|or|your|the|a|an|with|from|of)\s*$"]),
         money: re(&[
             // English: imperative / obligation to pay, never a receipt.
             // "send", "transfer" and "move" are everyday verbs ("send me the
@@ -326,82 +350,279 @@ fn has_phone(text: &str) -> bool {
 
 /// Detect risk signals in raw (un-normalized) message text.
 ///
-/// The whole-text reading is unioned with independent physical-line readings
-/// and a signal-only reading that removes Unicode format characters and folds
-/// fullwidth ASCII. A line that continues a negation lead-in ("Do not\nshare
-/// …") is not scanned independently: the whole-text reading keeps that wrap in
-/// context. A line after a complete warning remains independent, so a request
-/// on the next line is still seen. The union can only add signals.
+/// The whole-text reading is unioned with physical-line readings. A line that
+/// wraps inside a negation lead-in is accumulated with its continuation and
+/// scanned as one context, so "Do not\nshare …" is a warning rather than an
+/// independent "share …" request. A request after a complete warning line is
+/// still independent. Every added reading is union-only.
 pub fn detect(text: &str) -> Signals {
     detect_readings(text, &normalize(text), false)
 }
 
-/// The engine's signal input: the same context-aware readings plus both
-/// foldings of the ambiguous `1` (`i` and `l`), unioned so no reading can lower
+/// The engine's signal input: the same context-aware readings plus the second
+/// folding of the ambiguous `1` (`l`), unioned so no reading can lower
 /// suspicion.
 pub(crate) fn detect_unioned(text: &str, norm: &str) -> Signals {
     detect_readings(text, norm, true)
 }
 
-fn detect_readings(text: &str, norm: &str, include_l: bool) -> Signals {
-    let lex = lexicon();
-    let mut found = detect_normalized(norm);
-    let mut continuation = false;
-    if text.contains('\n') || text.contains('\r') {
-        for line in text.lines() {
-            if !continuation {
-                let line_norm = normalize(line);
-                found = found.union(detect_normalized(&line_norm));
-                if needs_signal_fold(line) {
-                    found = found.union(detect_normalized(&normalize_signal(line)));
-                }
-                if include_l {
-                    found = found.union(detect_normalized(&normalize_l(line)));
-                    if needs_signal_fold(line) {
-                        found = found.union(detect_normalized(&normalize_signal_l(line)));
-                    }
-                }
-            }
-            continuation = lex.negation_continuation.is_match(&normalize(line));
-        }
-    }
-    if needs_signal_fold(text) {
-        found = found.union(detect_normalized(&normalize_signal(text)));
-    }
+fn scan_reading(text: &str, include_l: bool) -> Signals {
+    let folded = needs_signal_fold(text);
+    let norm = if folded {
+        normalize_signal(text)
+    } else {
+        normalize(text)
+    };
+    let mut found = detect_normalized(&norm);
     if include_l {
-        found = found.union(detect_normalized(&normalize_l(text)));
-        if needs_signal_fold(text) {
-            found = found.union(detect_normalized(&normalize_signal_l(text)));
-        }
+        let l_reading = if folded {
+            normalize_signal_l(text)
+        } else {
+            normalize_l(text)
+        };
+        found = found.union(detect_normalized(&l_reading));
     }
     found
 }
 
-fn strip_negation(lex: &Lexicon, capture: &regex::Captures<'_>) -> String {
-    let warning = &capture[0];
-    if lex.negation_pivot.is_match(warning) {
-        return warning.to_string();
+fn signal_context(text: &str) -> String {
+    if needs_signal_fold(text) {
+        normalize_signal(text)
+    } else {
+        normalize(text)
     }
-    if let Some(boundary) = lex.negation_boundary.find(warning) {
-        let suffix = &warning[boundary.end()..];
-        if detect_normalized(suffix).any_risk() {
-            return suffix.to_string();
+}
+
+fn line_starts_negation_continuation(lex: &Lexicon, line: &str) -> bool {
+    lex.negation_continuation.is_match(&signal_context(line))
+}
+
+fn line_extends_negation_continuation(lex: &Lexicon, line: &str) -> bool {
+    let context = signal_context(line);
+    lex.continuation_particle.is_match(&context) || lex.negation_continuation.is_match(&context)
+}
+
+fn detect_readings(text: &str, norm: &str, include_l: bool) -> Signals {
+    let lex = lexicon();
+    let folded = needs_signal_fold(text);
+    let signal_norm;
+    let primary = if folded {
+        signal_norm = normalize_signal(text);
+        signal_norm.as_str()
+    } else {
+        norm
+    };
+    let mut found = detect_normalized(primary);
+    if text.contains('\n') || text.contains('\r') {
+        let mut pending = String::new();
+        for line in text.lines() {
+            if pending.is_empty() {
+                if line_starts_negation_continuation(lex, line) {
+                    pending.push_str(line);
+                } else {
+                    found = found.union(scan_reading(line, include_l));
+                }
+            } else {
+                pending.push('\n');
+                pending.push_str(line);
+                if !line_extends_negation_continuation(lex, line) {
+                    found = found.union(scan_reading(&pending, include_l));
+                    pending.clear();
+                }
+            }
+        }
+        if !pending.is_empty() {
+            found = found.union(scan_reading(&pending, include_l));
         }
     }
-    " ".to_string()
+    if include_l {
+        let l_reading = if folded {
+            normalize_signal_l(text)
+        } else {
+            normalize_l(text)
+        };
+        found = found.union(detect_normalized(&l_reading));
+    }
+    found
+}
+
+fn sentence_end(text: &str, start: usize) -> usize {
+    let mut previous = text[..start].chars().next_back();
+    for (index, c) in text.char_indices().skip_while(|(index, _)| *index < start) {
+        if matches!(c, '.' | '!' | '?' | '।') {
+            let next = text[index + c.len_utf8()..].chars().next();
+            if c == '.'
+                && previous.is_some_and(|p| p.is_alphanumeric())
+                && next.is_some_and(|n| n.is_alphanumeric())
+            {
+                previous = Some(c);
+                continue;
+            }
+            return index;
+        }
+        previous = Some(c);
+    }
+    text.len()
+}
+
+fn clauses<'a>(lex: &Lexicon, text: &'a str) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    for boundary in lex.clause_boundary.find_iter(text) {
+        if &text[boundary.start()..boundary.end()] == "," {
+            let previous = text[..boundary.start()].chars().next_back();
+            let next = text[boundary.end()..].chars().next();
+            if previous.is_some_and(|c| c.is_numeric()) && next.is_some_and(|c| c.is_numeric()) {
+                continue;
+            }
+        }
+        let clause = text[start..boundary.start()].trim();
+        if !clause.is_empty() {
+            out.push(clause);
+        }
+        start = boundary.end();
+    }
+    let clause = text[start..].trim();
+    if !clause.is_empty() {
+        out.push(clause);
+    }
+    out
+}
+
+fn secret_antecedent<'a>(lex: &Lexicon, text: &'a str) -> Option<&'a str> {
+    lex.secret.find(text).map(|m| m.as_str())
+}
+
+fn with_antecedent(antecedent: &str, request: &str) -> String {
+    if antecedent.is_empty() {
+        request.to_string()
+    } else {
+        format!("{antecedent} {request}")
+    }
+}
+
+fn coordinated_request(lex: &Lexicon, clause: &str, antecedent: &str) -> Option<String> {
+    let clause = clause.trim();
+    if clause.is_empty() {
+        return None;
+    }
+    if lex.exfiltration_pivot.is_match(clause) {
+        return Some(with_antecedent(antecedent, clause));
+    }
+    if lex.prohibition_continuation.is_match(clause) {
+        return None;
+    }
+    if lex.money.is_match(clause)
+        || (lex.otp_term.is_match(clause) && lex.request.is_match(clause))
+        || lex.credentials.is_match(clause)
+        || lex.urgency.is_match(clause)
+    {
+        Some(clause.to_string())
+    } else {
+        None
+    }
+}
+
+fn embedded_request(
+    lex: &Lexicon,
+    clause: &str,
+    head_end: usize,
+    antecedent: &str,
+) -> Option<String> {
+    if let Some(money) = lex.embedded_money.find(clause) {
+        if money.start() < head_end {
+            return None;
+        }
+        let request = clause[money.start()..].trim();
+        let currency_only = request.starts_with('₹')
+            || request.starts_with("rs")
+            || request.starts_with("inr")
+            || request.starts_with("rupees")
+            || request.chars().next().is_some_and(|c| c.is_numeric());
+        if !currency_only {
+            return Some(request.to_string());
+        }
+    }
+    if let Some(pivot) = lex.exfiltration_pivot.find(clause)
+        && pivot.start() >= head_end
+    {
+        return Some(with_antecedent(antecedent, clause[pivot.start()..].trim()));
+    }
+    None
+}
+
+fn evaluate_negation_scope(lex: &Lexicon, scope: &str, head_end: usize) -> String {
+    if lex.negation_pivot.is_match(scope) {
+        return scope.to_string();
+    }
+    let clauses = clauses(lex, scope);
+    let Some(first) = clauses.first() else {
+        return " ".to_string();
+    };
+    let antecedent = secret_antecedent(lex, first).unwrap_or("");
+    let mut kept = Vec::new();
+    if let Some(request) = embedded_request(lex, first, head_end, antecedent) {
+        kept.push(request);
+    }
+    for clause in clauses.iter().skip(1) {
+        if let Some(request) = coordinated_request(lex, clause, antecedent) {
+            kept.push(request);
+        }
+    }
+    if kept.is_empty() {
+        " ".to_string()
+    } else {
+        kept.join(" ")
+    }
+}
+
+fn strip_negations(lex: &Lexicon, plain: &str) -> String {
+    let mut out = String::with_capacity(plain.len());
+    let mut cursor = 0;
+    let mut search = 0;
+    while let Some(head) = lex.negation_head.find_at(plain, search) {
+        if head.start() < cursor {
+            search = head.end();
+            continue;
+        }
+        out.push_str(&plain[cursor..head.start()]);
+        let end = sentence_end(plain, head.end());
+        let scope = &plain[head.start()..end];
+        let head_text = &plain[head.start()..head.end()];
+        if lex.negation_secret_head.is_match(head_text) && secret_antecedent(lex, scope).is_none() {
+            out.push_str(head_text);
+            cursor = head.end();
+            search = head.end();
+            continue;
+        }
+        out.push_str(&evaluate_negation_scope(
+            lex,
+            scope,
+            head.end() - head.start(),
+        ));
+        cursor = end;
+        search = end;
+    }
+    out.push_str(&plain[cursor..]);
+    out
 }
 
 /// Detect risk signals in text already passed through [`normalize`].
 pub fn detect_normalized(norm: &str) -> Signals {
     let lex = lexicon();
+    let signal_norm;
+    let norm = if needs_signal_fold(norm) {
+        signal_norm = signal_forms(norm);
+        signal_norm.as_str()
+    } else {
+        norm
+    };
     let canon = lex.otp_canonical.replace_all(norm, "otp");
     let canon = canon.as_ref();
     let plain = lex.not_a_request.replace_all(canon, " ");
     let plain = plain.as_ref();
-    let stripped = lex
-        .negation
-        .replace_all(plain, |c: &regex::Captures| strip_negation(lex, c));
-    let stripped = stripped.as_ref();
+    let stripped = strip_negations(lex, plain);
+    let stripped = stripped.as_str();
 
     Signals {
         money: lex.money.is_match(stripped),

@@ -137,27 +137,28 @@ pub(crate) fn needs_signal_fold(s: &str) -> bool {
         .any(|c| is_format_character(c) || matches!(c, '\u{3000}' | '\u{FF01}'..='\u{FF5E}'))
 }
 
+/// Remove Unicode format characters and fold fullwidth ASCII without changing
+/// case, whitespace or OCR digits. The signal matcher applies this to an
+/// already-normalized reading, including the engine's `1`-as-`l` reading.
+pub(crate) fn signal_forms(s: &str) -> String {
+    s.chars()
+        .filter(|c| !is_format_character(*c))
+        .map(signal_compat_char)
+        .collect()
+}
+
 /// A signal-only reading: remove every Unicode format character (`Cf`) and
 /// fold fullwidth ASCII before the usual lowercase and OCR pass. The canonical
 /// [`normalize`] output is unchanged, so brands, definitions and corpus dedup
 /// keys keep their pinned contract.
 pub(crate) fn normalize_signal(s: &str) -> String {
-    fold_signal(s, 'i')
+    fold(&signal_forms(s), 'i')
 }
 
 /// The same signal-only reading with the ambiguous `1` folded as `l`, for the
 /// engine's union with the canonical `1`-as-`i` pass.
 pub(crate) fn normalize_signal_l(s: &str) -> String {
-    fold_signal(s, 'l')
-}
-
-fn fold_signal(s: &str, one: char) -> String {
-    let ascii: String = s
-        .chars()
-        .filter(|c| !is_format_character(*c))
-        .map(signal_compat_char)
-        .collect();
-    fold(&ascii, one)
+    fold(&signal_forms(s), 'l')
 }
 
 fn fold(s: &str, one: char) -> String {

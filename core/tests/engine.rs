@@ -457,6 +457,59 @@ fn coordinated_asks_from_an_allowlisted_sender_cannot_finalize_real() {
 }
 
 #[test]
+fn review_round_two_requests_from_an_allowlisted_sender_stay_ask() {
+    let long = format!(
+        "Do not share this SMS with anyone {}pay Rs 500",
+        "x".repeat(130)
+    );
+    for text in [
+        "Do not share this SMS with anyone, pay Rs 500 immediately",
+        "Do not share this SMS with anyone: pay Rs 500 immediately",
+        "Do not share this SMS with anyone — pay Rs 500 immediately",
+        "Do not\nshare this SMS with anyone, pay Rs 500 immediately",
+        "Do not share your OTP with anyone and forward it to me now",
+        "Do not share your OTP with anyone and read it out to me now",
+        "Do not share your card details with anyone and forward them to me now",
+        long.as_str(),
+    ] {
+        let a = run(text, Some(BANK));
+        assert!(a.signals.any_risk(), "{text:?}: {:?}", a.signals);
+        assert_eq!(
+            route(&a),
+            (Verdict::Ask, Stage::NeedsModel, Reason::RiskSignals),
+            "{text:?}"
+        );
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Ask, "{text:?}");
+    }
+}
+
+#[test]
+fn review_round_two_wrapped_warnings_and_prohibitions_stay_clean() {
+    for text in [
+        "Do not give\nyour password",
+        "Do not send\nyour card details",
+        "Do not disclose\nyour CVV",
+        "Never forward\nyour password",
+        "Do not share\nyour KYC",
+        "We will never ask\nfor\nyour password",
+        "Ｄｏ ｎｏｔ\nshare your OTP with anyone",
+        "Do not\u{061C}\nshare your OTP with anyone",
+        "Do not share your OTP and send it urgently",
+        "Do not share your OTP and send it immediately",
+        "Do not share your PIN and enter it immediately",
+    ] {
+        let a = run(text, Some(BANK));
+        assert!(!a.signals.any_risk(), "{text:?}: {:?}", a.signals);
+        assert_eq!(
+            route(&a),
+            (Verdict::Real, Stage::NeedsModel, Reason::Allowlisted),
+            "{text:?}"
+        );
+        assert_eq!(a.finalize(Some(Verdict::Real)), Verdict::Real, "{text:?}");
+    }
+}
+
+#[test]
 fn wrapped_genuine_warnings_from_an_allowlisted_sender_stay_clean() {
     for text in [
         "Do not\nshare this code with anyone.",
