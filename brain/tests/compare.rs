@@ -330,6 +330,91 @@ fn a_bad_answer_is_a_failed_column_not_a_published_one() {
 }
 
 #[test]
+fn a_model_with_no_price_stops_the_comparison_before_any_call() {
+    // #27: every model's distiller is built before the first call. A model
+    // whose price is missing is knowable up front, so no model is paid for
+    // before the comparison is refused.
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let models = vec![CARBON.to_string(), "model-with-no-price".to_string()];
+    let http = ReplayHttp::by_model(vec![
+        (CARBON, 200, whole_set()),
+        ("model-with-no-price", 200, whole_set()),
+    ]);
+    let published = seed_v1(tmp.path());
+    let err = compare(
+        &config(),
+        &CompareSet {
+            models: &models,
+            submissions: &set_dir(),
+            published: &published,
+            out: &out,
+            started_at: STARTED_AT,
+            dry_run: true,
+        },
+        &http,
+        &NoCredential,
+    )
+    .expect_err("the unpriceable model refuses the comparison");
+    assert!(
+        format!("{err:#}").contains("no list price"),
+        "the missing price is named: {err:#}"
+    );
+    assert_eq!(http.calls(), 0, "no model was called before the refusal");
+    assert!(
+        !out.join("compare.json").exists(),
+        "no comparison is written when nothing ran"
+    );
+}
+
+#[test]
+fn a_later_record_failure_keeps_the_rows_already_paid_for() {
+    // #27: the first model ran and was paid for; the second's record
+    // destination is already taken, so its run fails before a call. The
+    // comparison is still written with the first model's row, so a re-run
+    // does not have to pay for it again.
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out");
+    let models = vec![CARBON.to_string(), NEON.to_string()];
+    let taken = out.join(NEON).join("runs").join(format!("compare-{NEON}"));
+    std::fs::create_dir_all(&taken).unwrap();
+    let http = ReplayHttp::by_model(vec![
+        (CARBON, 200, whole_set()),
+        (NEON, 200, answer_with(&json!([water(), solar()]))),
+    ]);
+    let published = seed_v1(tmp.path());
+    let err = compare(
+        &config(),
+        &CompareSet {
+            models: &models,
+            submissions: &set_dir(),
+            published: &published,
+            out: &out,
+            started_at: STARTED_AT,
+            dry_run: true,
+        },
+        &http,
+        &NoCredential,
+    )
+    .expect_err("the taken record destination stops the comparison");
+    assert_eq!(http.calls(), 1, "only Carbon was called");
+    assert!(
+        format!("{err:#}").contains("already exists"),
+        "the taken destination is named: {err:#}"
+    );
+    let kept: Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("compare.json")).unwrap())
+            .expect("the rows already paid for are kept");
+    let rows = kept["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{kept}");
+    assert_eq!(rows[0]["model"], json!(CARBON));
+    assert!(
+        out.join("compare.md").exists(),
+        "the table is kept beside the rows"
+    );
+}
+
+#[test]
 fn a_failed_call_stops_the_comparison_before_the_next_model() {
     // Carbon's call is answered with an error: it is recorded, and Neon is
     // never called.

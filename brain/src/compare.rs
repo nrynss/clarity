@@ -382,12 +382,21 @@ pub fn compare(
             .collect(),
     };
     let baseline = scoring.baseline()?;
+    // Build every model's distiller before the first call (issue #27). A
+    // missing list price or an unapproved prompt file is knowable without
+    // spending, so the whole comparison is refused up front instead of
+    // failing after an earlier model was paid for.
+    let prepared: Vec<(Config, LabDistiller<'_>)> = models
+        .iter()
+        .map(|model| {
+            let mut mcfg = cfg.clone();
+            mcfg.distiller_model = model.clone();
+            LabDistiller::new(&mcfg, http, tokens).map(|distiller| (mcfg, distiller))
+        })
+        .collect::<Result<_>>()?;
     let mut rows = Vec::new();
-    for model in models {
-        let mut mcfg = cfg.clone();
-        mcfg.distiller_model = model.clone();
+    for (model, (mcfg, distiller)) in models.iter().zip(prepared) {
         let dir = out.join(slug(model));
-        let distiller = LabDistiller::new(&mcfg, http, tokens)?;
         let store = ReadOnlyStore(dir_store(submissions)?);
         let publisher = DirPublisher {
             seed: Some(published.to_path_buf()),
@@ -405,7 +414,7 @@ pub fn compare(
         };
         let run_id = format!("compare-{}", slug(model));
         let t0 = Instant::now();
-        let report = run_once(
+        let report = match run_once(
             &mcfg,
             &services,
             &RunSettings {
@@ -413,7 +422,27 @@ pub fn compare(
                 started_at: started_at.to_string(),
                 dry_run,
             },
-        )?;
+        ) {
+            Ok(report) => report,
+            Err(e) => {
+                // Keep the rows already paid for: the comparison is written
+                // before the error leaves, so a later model's failure cannot
+                // discard an earlier model's result (issue #27).
+                let comparison = Comparison { baseline, rows };
+                return match write_comparison(out, &comparison) {
+                    Ok(()) => Err(e).with_context(|| {
+                        format!(
+                            "the comparison stopped at {model}; the rows already paid for are in {}",
+                            out.join("compare.json").display()
+                        )
+                    }),
+                    Err(write_err) => Err(e).context(format!(
+                        "the comparison stopped at {model} and its recorded rows could not be \
+                         written: {write_err:#}"
+                    )),
+                };
+            }
+        };
         let wall = t0.elapsed().as_secs_f64();
         rows.push(scoring.row(model, &report.record, &dir.join("runs").join(&run_id), wall));
         // A call that failed or was refused stops the comparison: no later
@@ -427,13 +456,20 @@ pub fn compare(
         }
     }
     let comparison = Comparison { baseline, rows };
+    write_comparison(out, &comparison)?;
+    Ok(comparison)
+}
+
+/// Write `compare.json` and `compare.md`. Called on every exit from the loop,
+/// including the error path, so the rows already paid for are always kept.
+fn write_comparison(out: &Path, comparison: &Comparison) -> Result<()> {
     std::fs::create_dir_all(out)?;
     std::fs::write(
         out.join("compare.json"),
-        serde_json::to_string_pretty(&comparison)? + "\n",
+        serde_json::to_string_pretty(comparison)? + "\n",
     )?;
-    std::fs::write(out.join("compare.md"), table(&comparison))?;
-    Ok(comparison)
+    std::fs::write(out.join("compare.md"), table(comparison))?;
+    Ok(())
 }
 
 fn opt<T: std::fmt::Display>(v: Option<T>) -> String {
