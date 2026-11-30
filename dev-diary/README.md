@@ -256,6 +256,10 @@ Out: SMS-read permission, live call audio (CallScreening is dialer-only), web cr
 
 Newest first.
 
+### Remediation lane 1 landed after bounded review (orchestrator `hungerg`)
+
+Lane 1 (`hungerg/remediation-lane1`, issues #1, #3, #6) landed fast-forward at `ed6f3de`. The review was frozen after round 11 to block only new classes or safety holes: the final high-only commit closes the rhetorical-negation and exception-connector classes, while medium destination-compound false positives and accidental-adverb placement are accepted backlog, not blockers. The branch also adds line-safe and format/fullwidth signal readings, keeps canonical `normalize` unchanged, and covers the missing bare-domain TLDs; the invariant and its tests are untouched. The orchestrator reran the full gate in the worktree and on `main`; both passed, including the 392-message gate with zero REAL false FAKEs. Nothing pushed; issues #1, #3 and #6 remain open.
+
 ### Remediation lane 3 landed after clean review (orchestrator `hungerg`)
 
 Lane 3 (`hungerg/remediation-lane3`, issues #4 and #5) landed fast-forward at `df1cf1e`. Independent review returned CLEAN. `validate()` now rejects any non-ASCII `generated_at` before the byte-10 split, so a multibyte date can never panic, and `min_hits` validation counts the sender once exactly as `scan()` does; docs and the rule index match. The orchestrator reran the full gate in the worktree and on `main`; both passed. One low out-of-scope doc drift remains: `lab/prompts/distill.md` still describes the old `min_hits` bound; changing it changes the approved Carbon prompt hash, so it is a handoff for the prompt owner. Nothing pushed; issues #4 and #5 remain open.
