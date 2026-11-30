@@ -17,8 +17,8 @@
 # CLARITY_GCP_CONFIGURATION (optional) names a gcloud configuration inside the
 # selected directory. When set, the project is read from that configuration's
 # [core] project instead of the active one's, so the project does not depend on
-# which configuration happens to be active. Unset, nothing changes. A name
-# with no such configuration fails, names it on stderr and exports nothing.
+# which configuration happens to be active. Unset, nothing changes. A name with
+# no such configuration fails and names it on stderr.
 #
 # A directory that is neither of the two known ones is legitimate when it is
 # named only by CLOUDSDK_CONFIG: it is used, it is unnamed, and the caller's
@@ -37,12 +37,20 @@
 # Then:  CLARITY_GCP=personal CLARITY_GCP_CONFIGURATION=<name> source tools/env.sh
 #
 # Rules it keeps:
-#   - A variable the caller set is left alone. A value this file exported on an
-#     earlier source is its own: a later source with another selector replaces
-#     it, so CLARITY_GCP=personal source tools/env.sh really switches in a shell
-#     that already sourced the default instead of silently keeping it.
+#   - A variable the caller set is left alone. A value this file exported is its
+#     own, in this shell and in a child shell that inherited it: a later source
+#     with another selector replaces it, so CLARITY_GCP=personal source
+#     tools/env.sh really switches instead of silently keeping the default. The
+#     records that make this possible are exported too, so the guarantee does
+#     not stop at the shell that sourced the file. A value the caller re-set to
+#     the same text as this file's export is indistinguishable and is replaced
+#     by the equivalent value for the selected configuration.
 #   - An explicit selector that disagrees with a CLOUDSDK_CONFIG the caller set
-#     is an error named on stderr; nothing is exported and the shell survives.
+#     is an error named on stderr. CLOUDSDK_CONFIG, CLARITY_GCP_PROJECT and
+#     GOOGLE_APPLICATION_CREDENTIALS are left untouched; only CLARITY_GCP is set
+#     to describe the directory still in use (or unset when it was this file's
+#     and that directory is unnamed), so the label never disagrees with the
+#     credentials. The caller's shell survives.
 #   - After a source, CLARITY_GCP holds the label of the configuration in use
 #     and is the selector on the next source: pass the other label to switch
 #     back, because a bare source keeps the configuration already in use.
@@ -79,12 +87,15 @@ unset _clarity_sourced
 # --- values this file exported on an earlier source --------------------------
 
 # CLARITY_GCP is both the selector and the label of the directory in use, so a
-# second source in the same shell cannot tell its own earlier export from a
-# value the caller set. The four shell variables below (not exported) record
-# what this file exported last time. A current value that still equals its
-# record is ours to replace; any other value was set by the caller and is left
-# alone. This is what makes CLARITY_GCP=personal source tools/env.sh switch in
-# a shell that already sourced the default, instead of keeping the default.
+# second source cannot tell its own earlier export from a value the caller set.
+# The four variables below record what this file exported last time. They are
+# exported too, so a child shell that inherits this file's CLOUDSDK_CONFIG,
+# CLARITY_GCP, CLARITY_GCP_PROJECT and GOOGLE_APPLICATION_CREDENTIALS can still
+# tell them from values the caller set and switch instead of keeping the
+# parent's project and ADC path. A current value that still equals its record is
+# ours to replace; any other value was set by the caller and is left alone. This
+# is what makes CLARITY_GCP=personal source tools/env.sh switch, in this shell
+# and in a child of one that already sourced the default.
 _clarity_exported_value() {
     case "$1" in
         CLOUDSDK_CONFIG) printf '%s' "${_CLARITY_ENV_EXPORTED_CLOUDSDK_CONFIG:-}" ;;
@@ -94,10 +105,10 @@ _clarity_exported_value() {
     esac
 }
 
-# True when $1 holds a value this file exported on an earlier source. A value
-# the caller set, including one the caller re-set to the same text, cannot be
-# told apart from ours; replacing it with the equivalent value for the selected
-# configuration is the documented behaviour of a switch.
+# True when $1 holds a value this file exported, here or in a parent shell. A
+# value the caller set, including one the caller re-set to the same text, cannot
+# be told apart from ours; replacing it with the equivalent value for the
+# selected configuration is the documented behaviour of a switch.
 _clarity_is_own() {
     _clarity_own_prev=$(_clarity_exported_value "$1")
     eval "_clarity_own_cur=\${$1-}"
@@ -156,10 +167,10 @@ _clarity_repair_label() {
     esac
     if [ -n "$_clarity_repair" ]; then
         export CLARITY_GCP=$_clarity_repair
-        _CLARITY_ENV_EXPORTED_LABEL=$_clarity_repair
+        export _CLARITY_ENV_EXPORTED_LABEL=$_clarity_repair
     elif _clarity_is_own CLARITY_GCP; then
         unset CLARITY_GCP
-        _CLARITY_ENV_EXPORTED_LABEL=
+        export _CLARITY_ENV_EXPORTED_LABEL=
     fi
     unset _clarity_repair
 }
@@ -188,7 +199,7 @@ if [ -n "${CLARITY_GCP_CONFIGURATION:-}" ]; then
             ;;
     esac
     if [ -z "$_clarity_named_ini" ]; then
-        printf "tools/env.sh: CLARITY_GCP_CONFIGURATION names no gcloud configuration: '%s' under %s; nothing exported\n" \
+        printf "tools/env.sh: CLARITY_GCP_CONFIGURATION names no gcloud configuration: '%s' under %s; CLOUDSDK_CONFIG, CLARITY_GCP_PROJECT and GOOGLE_APPLICATION_CREDENTIALS are unchanged, and CLARITY_GCP describes the directory still in use, if any\n" \
             "$CLARITY_GCP_CONFIGURATION" "$_clarity_config" >&2
         _clarity_repair_label
         unset _clarity_named_ini _clarity_config _clarity_config_ours _clarity_home _clarity_gcp
@@ -212,9 +223,10 @@ esac
 
 # An explicit selector is one the caller set, not a label this file exported on
 # an earlier source. If it disagrees with a directory the caller pinned through
-# CLOUDSDK_CONFIG, the run would use the other account: say so, change nothing
-# and fail. A selector this file exported never reaches this check, because the
-# directory it named was replaced by the new selector's default above.
+# CLOUDSDK_CONFIG, the run would use the other account: say so, leave the
+# directory, project and ADC path untouched, repair only the label and fail. A
+# selector this file exported never reaches this check, because the directory it
+# named was replaced by the new selector's default above.
 _clarity_explicit=0
 if [ -n "${CLARITY_GCP+x}" ] && ! _clarity_is_own CLARITY_GCP; then
     _clarity_explicit=1
@@ -222,10 +234,10 @@ fi
 if [ "$_clarity_config_ours" -eq 0 ] && [ "$_clarity_explicit" -eq 1 ] &&
     [ "${_clarity_label:-}" != "$_clarity_gcp" ]; then
     if [ -n "$_clarity_label" ]; then
-        printf "tools/env.sh: asked for '%s' but CLOUDSDK_CONFIG already selects '%s'; unset CLOUDSDK_CONFIG, CLARITY_GCP_PROJECT and GOOGLE_APPLICATION_CREDENTIALS first, or drop the selector; nothing exported\n" \
+        printf "tools/env.sh: asked for '%s' but CLOUDSDK_CONFIG already selects '%s'; unset CLOUDSDK_CONFIG, CLARITY_GCP_PROJECT and GOOGLE_APPLICATION_CREDENTIALS first, or drop the selector; those three are unchanged and CLARITY_GCP names the directory in use\n" \
             "$_clarity_gcp" "$_clarity_label" >&2
     else
-        printf "tools/env.sh: asked for '%s' but CLOUDSDK_CONFIG names neither the lab nor the personal directory; unset CLOUDSDK_CONFIG, CLARITY_GCP_PROJECT and GOOGLE_APPLICATION_CREDENTIALS first, or drop the selector; nothing exported\n" \
+        printf "tools/env.sh: asked for '%s' but CLOUDSDK_CONFIG names neither the lab nor the personal directory; unset CLOUDSDK_CONFIG, CLARITY_GCP_PROJECT and GOOGLE_APPLICATION_CREDENTIALS first, or drop the selector; those three are unchanged and CLARITY_GCP is left as it was\n" \
             "$_clarity_gcp" >&2
     fi
     _clarity_repair_label
@@ -322,34 +334,36 @@ _clarity_adc=$_clarity_config/application_default_credentials.json
 # --- exports -----------------------------------------------------------------
 
 # Nothing is exported before this point, so a failure above leaves the shell in
-# the configuration it already had instead of a half-switched one.
+# the configuration it already had instead of a half-switched one. The records
+# are exported with the values they describe, so a child shell inherits both
+# and can still tell this file's exports from values the caller set.
 export CLOUDSDK_CONFIG=$_clarity_config
 if [ "$_clarity_config_ours" -eq 1 ]; then
-    _CLARITY_ENV_EXPORTED_CLOUDSDK_CONFIG=$_clarity_config
+    export _CLARITY_ENV_EXPORTED_CLOUDSDK_CONFIG=$_clarity_config
 else
-    _CLARITY_ENV_EXPORTED_CLOUDSDK_CONFIG=
+    export _CLARITY_ENV_EXPORTED_CLOUDSDK_CONFIG=
 fi
 
 if [ -n "$_clarity_label" ]; then
     export CLARITY_GCP=$_clarity_label
-    _CLARITY_ENV_EXPORTED_LABEL=$_clarity_label
+    export _CLARITY_ENV_EXPORTED_LABEL=$_clarity_label
 else
     if _clarity_is_own CLARITY_GCP; then
         unset CLARITY_GCP
     fi
-    _CLARITY_ENV_EXPORTED_LABEL=
+    export _CLARITY_ENV_EXPORTED_LABEL=
 fi
 
 if [ "$_clarity_project_ours" -eq 1 ]; then
     export CLARITY_GCP_PROJECT=$_clarity_project
-    _CLARITY_ENV_EXPORTED_PROJECT=$_clarity_project
+    export _CLARITY_ENV_EXPORTED_PROJECT=$_clarity_project
 else
-    _CLARITY_ENV_EXPORTED_PROJECT=
+    export _CLARITY_ENV_EXPORTED_PROJECT=
 fi
 
 if [ "$_clarity_adc_ours" -eq 1 ]; then
     export GOOGLE_APPLICATION_CREDENTIALS=$_clarity_adc
-    _CLARITY_ENV_EXPORTED_ADC=$_clarity_adc
+    export _CLARITY_ENV_EXPORTED_ADC=$_clarity_adc
     if [ ! -f "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
         # The path is the correct one for this configuration; the file is
         # created by 'gcloud auth application-default login'. Say so, do not
@@ -358,7 +372,7 @@ if [ "$_clarity_adc_ours" -eq 1 ]; then
             "$GOOGLE_APPLICATION_CREDENTIALS" >&2
     fi
 else
-    _CLARITY_ENV_EXPORTED_ADC=
+    export _CLARITY_ENV_EXPORTED_ADC=
 fi
 
 unset _clarity_project _clarity_project_ours _clarity_config _clarity_config_ours

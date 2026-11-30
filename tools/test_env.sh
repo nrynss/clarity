@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Offline tests for tools/env.sh (issue #12): a second source in one shell must
-# switch when the selector names another configuration, while the documented
-# default still leaves an environment the caller set alone.
+# Offline tests for tools/env.sh (issue #12): a second source must switch when
+# the selector names another configuration, in the same shell and in a child
+# shell that inherited the first source, while the documented default still
+# leaves an environment the caller set alone.
 #
 # Run from anywhere:   bash tools/test_env.sh
 #
@@ -37,6 +38,24 @@ printf '[core]\nproject = invented-custom-project\n' >"$custom/configurations/co
 : >"$lab/application_default_credentials.json"
 : >"$personal/application_default_credentials.json"
 : >"$custom/application_default_credentials.json"
+
+# A child shell inherits only exported values. It unsets CLOUDSDK_CONFIG and
+# asks for personal; the inherited project and ADC path must be recognised as
+# the parent's exports and replaced, not kept as if the caller had set them.
+child=$tmp/child-switch.sh
+cat >"$child" <<'SH'
+set -u
+env_sh=$1 lab=$2 personal=$3
+unset CLOUDSDK_CONFIG
+export CLARITY_GCP=personal
+. "$env_sh" || { echo "child source failed: $?"; exit 21; }
+[ "$CLOUDSDK_CONFIG" = "$personal" ] || { echo "child config: $CLOUDSDK_CONFIG"; exit 22; }
+[ "$CLARITY_GCP" = personal ] || { echo "child label: ${CLARITY_GCP-<unset>}"; exit 23; }
+[ "$CLARITY_GCP_PROJECT" = invented-personal-project ] ||
+    { echo "child project: ${CLARITY_GCP_PROJECT-<unset>}"; exit 24; }
+[ "$GOOGLE_APPLICATION_CREDENTIALS" = "$personal/application_default_credentials.json" ] ||
+    { echo "child ADC: ${GOOGLE_APPLICATION_CREDENTIALS-<unset>}"; exit 25; }
+SH
 
 fails=0
 cases=0
@@ -98,6 +117,22 @@ if command -v zsh >/dev/null 2>&1; then
 else
     printf 'skip switching (zsh): no zsh\n'
 fi
+
+# The review's Medium: the switch must also work in a child shell. The child
+# inherits the exported CLOUDSDK_CONFIG, label, project and ADC path, but not
+# the parent's shell variables; before the records were exported it treated the
+# inherited project and ADC as caller-set and kept the lab values while the
+# label said personal.
+case_run "a child shell switches too" bash '
+set -u
+env_sh=$1 home=$2 lab=$3 personal=$4 custom=$5 tmp=$6
+export HOME=$home
+unset CLARITY_GCP CLARITY_GCP_CONFIGURATION CLOUDSDK_CONFIG
+unset CLARITY_GCP_PROJECT GOOGLE_APPLICATION_CREDENTIALS
+. "$env_sh" || { echo "parent source failed: $?"; exit 11; }
+bash "$tmp/child-switch.sh" "$env_sh" "$lab" "$personal" ||
+    { echo "child switch failed: $?"; exit 12; }
+'
 
 # The default (no selector) still leaves an environment the caller set alone:
 # a custom CLOUDSDK_CONFIG, project and ADC path are kept, the label is unset
