@@ -33,6 +33,10 @@ spec:
         spec:
           serviceAccountName: "@@RUNTIME_IDENTITY@@"
           maxRetries: 0
+          # deploy.sh fills this from CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS
+          # and refuses a value that does not outlive one run's two model
+          # calls (lab/src/http.rs, HTTP_TIMEOUT) plus the gate. A shorter
+          # value stops the task mid-call: no record, no spend recorded.
           timeoutSeconds: "@@TASK_TIMEOUT_SECONDS@@"
           containers:
             - image: "@@IMAGE@@"

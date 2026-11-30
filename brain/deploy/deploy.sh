@@ -263,11 +263,34 @@ command -v git >/dev/null 2>&1 || die "git is needed: the image is built from th
 commit=$(git rev-parse --short=12 HEAD 2>/dev/null) || die "this is not a git checkout"
 image="$region-docker.pkg.dev/$project/$repository/$job:$commit"
 
-# What the image is built from, as paths in the repository.
-context_paths="Cargo.toml Cargo.lock rust-toolchain.toml core ffi lab brain testset"
+# What the image is built from, as paths in the repository. Every workspace
+# member (the root Cargo.toml's `members`) must be here: Cargo loads each
+# member's manifest even when building one package with -p, and a member the
+# context leaves out stops the build before it compiles anything.
+# brain/deploy/check.sh compares this list with Cargo.toml.
+context_paths="Cargo.toml Cargo.lock rust-toolchain.toml core ffi lab brain wasm testset"
 
 rust_version=$(git show HEAD:rust-toolchain.toml | sed -n 's/^channel *= *"\([0-9][0-9.]*\)".*/\1/p')
 [ -n "$rust_version" ] || die "rust-toolchain.toml at HEAD names no numbered channel"
+
+# One run makes two model calls (triage, then distil), each on the lab's HTTP
+# client, whose total timeout, body read included, is HTTP_TIMEOUT in
+# lab/src/http.rs. If Cloud Run stops the task before that timeout can fire,
+# the process dies mid-call: no record is written and the spend is recorded
+# nowhere. So the task timeout must outlive both calls plus a margin for the
+# gate and the record. The bound is read from HEAD, the code the image runs.
+call_timeout=$(git show HEAD:lab/src/http.rs 2>/dev/null |
+    sed -n 's/^pub const HTTP_TIMEOUT: Duration = Duration::from_secs(\([0-9*+ ]*\)).*$/\1/p' |
+    tr -d '[:space:]')
+case "$call_timeout" in
+    "" | *[!0-9*+]*) die "lab/src/http.rs at HEAD does not spell HTTP_TIMEOUT as Duration::from_secs(<numbers, * and + only>)"
+        ;;
+esac
+call_timeout=$((call_timeout))
+task_floor=$((2 * call_timeout + 300))
+if [ "$CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS" -le "$task_floor" ]; then
+    die "CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=$CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS is not above one run's two model calls plus the gate ($task_floor seconds); raise it"
+fi
 
 # The five fixed prompt files the image will carry must be the ones the user
 # approved by hash. The brain checks this itself before any distiller call;

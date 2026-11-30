@@ -20,6 +20,7 @@
 set -uo pipefail
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
+repo_root=$(CDPATH= cd -- "$script_dir/../.." && pwd -P) || exit 1
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 
@@ -39,6 +40,11 @@ EOF
 chmod +x "$work/bin/gcloud"
 
 all_steps="apis identity storage image job context status schedule execute teardown"
+
+# The task timeout the shipped example sets. The positive dry run below uses
+# it, so an example below the bound deploy.sh enforces fails here, at the
+# gate, rather than on a live deploy.
+example_timeout=$(sed -n "s/^export CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS='\([0-9][0-9]*\)'$/\1/p" "$script_dir/env.example")
 
 settings() {
     env -i PATH="$work/bin:$PATH" HOME="$work" \
@@ -61,7 +67,7 @@ settings() {
         CLARITY_BRAIN_DEPLOY_SERVICE_ACCOUNT=check-brain-run \
         CLARITY_BRAIN_DEPLOY_BUILD_SERVICE_ACCOUNT=check-build \
         CLARITY_BRAIN_DEPLOY_BUCKET_LOCATION=check-region1 \
-        CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=3600 \
+        "CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=$example_timeout" \
         CLARITY_BRAIN_DEPLOY_SCHEDULE='15 3 * * *' \
         CLARITY_BRAIN_DEPLOY_SCHEDULE_TIME_ZONE=Etc/UTC \
         CLARITY_BRAIN_DEPLOY_SCHEDULER_SERVICE_ACCOUNT=check-brain-schedule \
@@ -149,6 +155,53 @@ for var in CLARITY_BRAIN_DISTILLER_MODEL CLARITY_BRAIN_STORAGE_BUCKET CLARITY_BR
 done
 
 if [ -e "$work/gcloud-calls" ]; then bad "a refused run called gcloud"; else ok "no run above called gcloud"; fi
+
+# The image's build context carries every workspace member (issue #24). Cargo
+# loads every member's manifest even when building one package with -p, so a
+# member the context leaves out stops the build before it compiles anything.
+printf 'the image build context\n'
+context_line=$(sed -n 's/^context_paths="\(.*\)"$/\1/p' "$script_dir/deploy.sh")
+if [ -n "$context_line" ]; then
+    ok "deploy.sh names the image's context paths"
+else
+    bad "deploy.sh names no context_paths line"
+fi
+members=$(sed -n 's/^members *= *\[\(.*\)\].*$/\1/p' "$repo_root/Cargo.toml" |
+    tr ',' '\n' | sed -n 's/^ *"\([^"]*\)" *$/\1/p')
+if [ -n "$members" ]; then
+    ok "Cargo.toml names the workspace members"
+else
+    bad "Cargo.toml names no members line"
+fi
+for member in $members; do
+    case " $context_line " in
+        *" $member "*) ok "the image context carries the workspace member $member" ;;
+        *) bad "the image context omits the workspace member $member" ;;
+    esac
+done
+
+# One run makes two model calls (triage, then distil), each on the lab's HTTP
+# client, so the task timeout must outlive both plus the gate. deploy.sh reads
+# HTTP_TIMEOUT from lab/src/http.rs and refuses less; the shipped example must
+# pass that same refusal, and job.yaml must take the value from deploy.sh.
+printf 'the task timeout\n'
+if [ -n "$example_timeout" ]; then
+    ok "env.example sets the example task timeout"
+else
+    bad "env.example sets no example task timeout"
+fi
+if grep -q 'timeoutSeconds: "@@TASK_TIMEOUT_SECONDS@@"' "$script_dir/job.yaml"; then
+    ok "job.yaml takes the task timeout from deploy.sh"
+else
+    bad "job.yaml does not take the task timeout from deploy.sh"
+fi
+settings env CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS=1 \
+    "$script_dir/deploy.sh" >"$work/timeout" 2>&1
+if [ $? -ne 0 ] && grep -q 'CLARITY_BRAIN_DEPLOY_TASK_TIMEOUT_SECONDS' "$work/timeout"; then
+    ok "a task timeout below the two model calls is refused by name"
+else
+    bad "a task timeout below the two model calls was not refused"
+fi
 
 printf 'nothing hard-coded under brain/deploy (file names only)\n'
 # brain/tests/constants.rs already fails the gate on a literal project in a
