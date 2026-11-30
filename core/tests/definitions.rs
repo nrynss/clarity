@@ -436,6 +436,41 @@ fn specific_single_words_and_guarded_weak_patterns_pass() {
     assert_eq!(defs().validate(), vec![]);
 }
 
+/// `min_hits` is bounded by the evidence `scan` can actually collect: each
+/// phrase and regex counts one, and the sender counts once however many of its
+/// patterns match. A family whose bound is above that can never hit.
+#[test]
+fn min_hits_counts_the_sender_once_like_scan() {
+    // One phrase, no regex, three sender patterns: at most one phrase hit plus
+    // one sender hit are obtainable, so 3 and above are dead bounds.
+    let build = |min_hits: u8| {
+        let mut d = defs();
+        let f = &mut d.families[2];
+        f.regex.clear();
+        f.phrases = vec!["parcel held".into()];
+        f.sender_patterns = vec!["^AX-".into(), "NK$".into(), "^AX-ZEPHBNK$".into()];
+        f.min_hits = min_hits;
+        d
+    };
+
+    for min_hits in [3, 4, u8::MAX] {
+        let issues = build(min_hits).validate();
+        assert!(
+            issues.iter().any(|i| i.rule == Rule::MinHits),
+            "min_hits {min_hits} -> {issues:#?}"
+        );
+    }
+
+    // 2 is the real maximum, and all three sender patterns matching still add
+    // one piece of sender evidence.
+    let d = build(2);
+    assert_eq!(d.validate(), vec![]);
+    let c = d.compile().expect("min_hits 2 is matchable");
+    let hits = c.scan(&normalize("parcel held at the depot"), Some("AX-ZEPHBNK"));
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].evidence.len(), 2, "{:?}", hits[0].evidence);
+}
+
 #[test]
 fn issues_serialize_with_their_rule_code() {
     let mut d = defs();

@@ -109,6 +109,7 @@ pub struct Family {
     #[serde(default)]
     pub sender_patterns: Vec<String>,
     /// Distinct phrase/regex/sender hits needed before the family matches.
+    /// The sender counts once, however many [`Family::sender_patterns`] match.
     pub min_hits: u8,
     /// One-line why-this-is-a-scam, per language.
     pub explanation: Localized,
@@ -239,7 +240,8 @@ pub enum Rule {
     TooManyRegex,
     /// More than [`limits::MAX_SENDER_PATTERNS`] sender patterns.
     TooManySenderPatterns,
-    /// `min_hits` is 0 or more than the family's patterns.
+    /// `min_hits` is 0 or more than the family's patterns (the sender counts
+    /// once, as in [`Compiled::scan`]).
     MinHits,
     /// `asks_for` is empty or repeats a value.
     AsksFor,
@@ -790,7 +792,9 @@ impl Definitions {
                     ),
                 );
             }
-            let patterns = f.phrases.len() + f.regex.len() + f.sender_patterns.len();
+            // The scan adds at most one piece of sender evidence, however
+            // many sender patterns match, so the sender counts once here too.
+            let patterns = f.phrases.len() + f.regex.len() + f.sender_patterns.len().min(1);
             if f.min_hits == 0 || f.min_hits as usize > patterns.max(1) {
                 bad(
                     Rule::MinHits,

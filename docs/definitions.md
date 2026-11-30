@@ -63,7 +63,7 @@ misspelt field is an error, never silently ignored.
 | `phrases` | array of strings | Literal phrases. Matched as substrings of the normalized message (see [Matching](#matching)). At most **24** (`too_many_phrases`); each 3 to 80 characters after normalization (`phrase_length`); no two may normalize to the same text (`duplicate_phrase`). Optional; defaults to empty. |
 | `regex` | array of strings | Regular expressions in Rust `regex` syntax, matched case-insensitively against the normalized message. At most **6** (`too_many_regex`). Optional; defaults to empty. |
 | `sender_patterns` | array of strings | Regular expressions matched case-insensitively against the sender string as received (trimmed, not lowercased or normalized), e.g. a personal number posing as a bank header. At most **6** (`too_many_sender_patterns`). Optional; defaults to empty. |
-| `min_hits` | integer | How many distinct patterns must match before the family matches. Each phrase, each regex, and the sender (once, if any sender pattern matches) count one. From 1 to the family's total number of patterns (`min_hits`). |
+| `min_hits` | integer | How many distinct patterns must match before the family matches. Each phrase and each regex counts one, and the sender counts once if any sender pattern matches. From 1 to that obtainable total, which is the number of phrases plus regexes, plus one when the family has any sender pattern (`min_hits`); a higher value could never be reached. |
 | `explanation` | localized | One line: why this is a scam. At most **240** characters per language. Shown to the user and fed to the on-device model. |
 | `action` | localized | One line: what to do. At most **120** characters per language. Shown to the user. |
 
@@ -278,7 +278,7 @@ that `validate`, `compile` and `load` all reject it.
 | `too_many_phrases` | more than 24 phrases |
 | `too_many_regex` | more than 6 regexes |
 | `too_many_sender_patterns` | more than 6 sender patterns |
-| `min_hits` | `min_hits` 0 or more than the family's patterns |
+| `min_hits` | `min_hits` 0 or more than the family's obtainable patterns, the sender counting once however many sender patterns match |
 | `asks_for` | `asks_for` empty or repeating a value |
 | `impersonates` | `impersonates` blank or over 60 characters |
 | `phrase_length` | a phrase outside 3 to 80 characters after normalization |
